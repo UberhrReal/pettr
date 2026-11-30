@@ -3840,10 +3840,10 @@ def test_v10_0_snapshot_lock_in_briefing_and_mobile_ergonomics(temp_db, monkeypa
     assert 'it.tier === "trivial" ? "Trivial"' in dash_js
 
     # Static cache-busters bumped to v13.0
-    assert "pettr.css?v=14.2" in index_html
-    assert "dashboard.js?v=14.2" in index_html
-    assert "entity_modal.js?v=14.2" in index_html
-    assert "app.js?v=14.2" in index_html
+    assert "pettr.css?v=14.3" in index_html
+    assert "dashboard.js?v=14.3" in index_html
+    assert "entity_modal.js?v=14.3" in index_html
+    assert "app.js?v=14.3" in index_html
 
 
 def test_v10_5_refinements():
@@ -3898,8 +3898,8 @@ def test_v10_5_refinements():
     assert "getAccessibleAccentColor(" in exploded_js
     assert "getAccessibleAccentColor(" in cockpit_js
     assert "color-mix(in srgb, var(--tag-color" in css
-    assert "history.js?v=14.2" in index_html
-    assert "timeline.js?v=14.2" in index_html
+    assert "history.js?v=14.3" in index_html
+    assert "timeline.js?v=14.3" in index_html
 
     # 8. Restored v10.3 glass shading, removed snapshot light splotches, mobile-only + Queue, bold numeric ranks, 'Items' count, Unorganised spacing & safe Unorganised Queue buttons
     assert "rgba(255, 255, 255, 0.44)" in css
@@ -4030,9 +4030,9 @@ def test_v11_notes_folders_and_ui_refinements(tmp_path):
     exploded_js = (root_dir / "frontend" / "js" / "exploded.js").read_text(encoding="utf-8")
 
     # Cache busters bumped to v13.0
-    assert "pettr.css?v=14.2" in index_html
-    assert "dashboard.js?v=14.2" in index_html
-    assert "notes.js?v=14.2" in index_html
+    assert "pettr.css?v=14.3" in index_html
+    assert "dashboard.js?v=14.3" in index_html
+    assert "notes.js?v=14.3" in index_html
 
     # Item 1: Safe data-* drag handler & container dropzone on #dailyOrderContainer
     assert "onBriefingRowDragStart(" in dash_js
@@ -4203,7 +4203,7 @@ def test_v11_2_tactile_motes_reactive_canvas_and_flow_glow():
     dnd_js = (root_dir / "frontend" / "js" / "drag_drop.js").read_text(encoding="utf-8")
 
     # 1. Script inclusion & Snapshot bottom flow progress + lock shimmer markup (micro-soundscape cleanly removed)
-    assert '<script src="/static/js/tactile.js?v=14.2"></script>' in index_html
+    assert '<script src="/static/js/tactile.js?v=14.3"></script>' in index_html
     assert 'id="soundFxToggleBtn"' not in index_html
     assert "AudioContext" not in tactile_js
     assert 'id="snapshotFlowProgressTrack"' in index_html
@@ -4268,8 +4268,8 @@ def test_v12_theme_worlds_gateway_and_deep_blue():
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Scripts & World Selector UI in index.html
-    assert '<script src="/static/js/world_gateway.js?v=14.2"></script>' in index_html
-    assert '<script src="/static/js/world_deepblue.js?v=14.2"></script>' in index_html
+    assert '<script src="/static/js/world_gateway.js?v=14.3"></script>' in index_html
+    assert '<script src="/static/js/world_deepblue.js?v=14.3"></script>' in index_html
     assert 'id="worldSelectorGrid"' in index_html
     assert 'data-world-option="nature"' in index_html
     assert 'data-world-option="gateway"' in index_html
@@ -4383,8 +4383,8 @@ def test_v12_2_worlds_realism_scenic_time_and_cockpit_backdrop():
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v12.6 across CSS & JS assets
-    assert '/static/css/pettr.css?v=14.2' in index_html
-    for asset in ["app.js?v=14.2", "focus_cockpit.js?v=14.2", "world_gateway.js?v=14.2", "world_deepblue.js?v=14.2"]:
+    assert '/static/css/pettr.css?v=14.3' in index_html
+    for asset in ["app.js?v=14.3", "focus_cockpit.js?v=14.3", "world_gateway.js?v=14.3", "world_deepblue.js?v=14.3"]:
         assert asset in index_html, f"Missing v12.6 cache-buster for {asset}"
 
     # 2. Focus Cockpit: duplicate Return to Dashboard button removed + Universal Backdrop Frost moved to Theme Configuration Panel
@@ -4504,8 +4504,8 @@ def test_v12_4_scenic_worlds_overhaul_theme_harmony_and_mobile():
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v12.6 across CSS & all world/app assets
-    assert '/static/css/pettr.css?v=14.2' in index_html
-    for asset in ["app.js?v=14.2", "wave_canvas.js?v=14.2", "world_gateway.js?v=14.2", "world_deepblue.js?v=14.2"]:
+    assert '/static/css/pettr.css?v=14.3' in index_html
+    for asset in ["app.js?v=14.3", "wave_canvas.js?v=14.3", "world_gateway.js?v=14.3", "world_deepblue.js?v=14.3"]:
         assert asset in index_html, f"Missing v12.6 cache-buster for {asset}"
 
     # 2. Gateway v12.4 scenic realism, infrastructure, scale, military/liner craft & offshore F9 pad
@@ -4577,8 +4577,8 @@ def test_v12_5_gateway_infrastructure_container_ships_and_deepblue_design():
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v12.6
-    assert '/static/css/pettr.css?v=14.2' in index_html
-    for asset in ["world_gateway.js?v=14.2", "world_deepblue.js?v=14.2"]:
+    assert '/static/css/pettr.css?v=14.3' in index_html
+    for asset in ["world_gateway.js?v=14.3", "world_deepblue.js?v=14.3"]:
         assert asset in index_html, f"Missing v12.6 cache-buster for {asset}"
 
     # 2. Gateway v12.5 upgrades
@@ -4617,8 +4617,8 @@ def test_v12_6_gateway_fh_megaliner_deepblue_hex_leviathan_and_ui_streamlining()
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v12.6 across all assets
-    assert '/static/css/pettr.css?v=14.2' in index_html
-    for asset in ["app.js?v=14.2", "focus_cockpit.js?v=14.2", "world_gateway.js?v=14.2", "world_deepblue.js?v=14.2"]:
+    assert '/static/css/pettr.css?v=14.3' in index_html
+    for asset in ["app.js?v=14.3", "focus_cockpit.js?v=14.3", "world_gateway.js?v=14.3", "world_deepblue.js?v=14.3"]:
         assert asset in index_html, f"Missing v12.6 cache-buster for {asset}"
 
     # 2. UI streamlining: Appearance/World, Blur & Dim split, heavier drawer blur, draggable Cockpit & recentre
@@ -4678,8 +4678,8 @@ def test_v12_7_gateway_perspectives_deluge_rail_megaliner_and_deepblue_wildlife_
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v12.7 across index.html
-    assert '/static/css/pettr.css?v=14.2' in index_html
-    for asset in ["app.js?v=14.2", "focus_cockpit.js?v=14.2", "world_gateway.js?v=14.2", "world_deepblue.js?v=14.2"]:
+    assert '/static/css/pettr.css?v=14.3' in index_html
+    for asset in ["app.js?v=14.3", "focus_cockpit.js?v=14.3", "world_gateway.js?v=14.3", "world_deepblue.js?v=14.3"]:
         assert asset in index_html, f"Missing v12.7 cache-buster for {asset}"
 
     # 2. Gateway v12.7 Tokens
@@ -4726,8 +4726,8 @@ def test_v12_8_gateway_polish_heavy_heli_and_deepblue_shipwreck_expansion():
     gateway_js = (root_dir / "frontend" / "js" / "world_gateway.js").read_text(encoding="utf-8")
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
-    assert '/static/css/pettr.css?v=14.2' in index_html
-    for asset in ["app.js?v=14.2", "focus_cockpit.js?v=14.2", "world_gateway.js?v=14.2", "world_deepblue.js?v=14.2"]:
+    assert '/static/css/pettr.css?v=14.3' in index_html
+    for asset in ["app.js?v=14.3", "focus_cockpit.js?v=14.3", "world_gateway.js?v=14.3", "world_deepblue.js?v=14.3"]:
         assert asset in index_html, f"Missing v12.8 cache-buster for {asset}"
 
     for token in [
@@ -4762,8 +4762,8 @@ def test_v12_9_gateway_flyover_bridge_chinook_deepblue_director_wreck_subs_mobil
     gateway_js = (root_dir / "frontend" / "js" / "world_gateway.js").read_text(encoding="utf-8")
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
-    assert "/static/css/pettr.css?v=14.2" in index_html
-    for asset in ["app.js?v=14.2", "focus_cockpit.js?v=14.2", "world_gateway.js?v=14.2", "world_deepblue.js?v=14.2"]:
+    assert "/static/css/pettr.css?v=14.3" in index_html
+    for asset in ["app.js?v=14.3", "focus_cockpit.js?v=14.3", "world_gateway.js?v=14.3", "world_deepblue.js?v=14.3"]:
         assert asset in index_html, f"Missing v13.0 cache-buster for {asset}"
 
     # Focus Cockpit triggers world pulse on completeCurrentTask
@@ -4825,8 +4825,8 @@ def test_v13_0_defaults_cockpit_unhide_triggers_stunts_skycrane_megagate_wildlif
     wave_js = (root_dir / "frontend" / "js" / "wave_canvas.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.0 + holidays.js inclusion
-    assert "/static/css/pettr.css?v=14.2" in index_html
-    for asset in ["holidays.js?v=14.2", "app.js?v=14.2", "focus_cockpit.js?v=14.2", "world_gateway.js?v=14.2", "world_deepblue.js?v=14.2", "wave_canvas.js?v=14.2"]:
+    assert "/static/css/pettr.css?v=14.3" in index_html
+    for asset in ["holidays.js?v=14.3", "app.js?v=14.3", "focus_cockpit.js?v=14.3", "world_gateway.js?v=14.3", "world_deepblue.js?v=14.3", "wave_canvas.js?v=14.3"]:
         assert asset in index_html, f"Missing v13.0 cache-buster for {asset}"
 
     # 2. Per-theme backdrop defaults
@@ -4925,8 +4925,8 @@ def test_v13_1_bwb_megaliner_drogues_cleaning_station_los_angeles_ssn():
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.1
-    assert "/static/css/pettr.css?v=14.2" in index_html
-    for asset in ["world_gateway.js?v=14.2", "world_deepblue.js?v=14.2"]:
+    assert "/static/css/pettr.css?v=14.3" in index_html
+    for asset in ["world_gateway.js?v=14.3", "world_deepblue.js?v=14.3"]:
         assert asset in index_html, f"Missing v13.1 cache-buster for {asset}"
 
     # 2. Gateway: Blended-wing Mega-Liner + preserved double-deck + larger triple-canopy drogue chutes
@@ -4972,8 +4972,8 @@ def test_v13_2_gateway_8s_liveries_nature_large_2d_deepblue_surrounding_reef_opa
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.2
-    assert "/static/css/pettr.css?v=14.2" in index_html
-    for asset in ["wave_canvas.js?v=14.2", "world_gateway.js?v=14.2", "world_deepblue.js?v=14.2"]:
+    assert "/static/css/pettr.css?v=14.3" in index_html
+    for asset in ["wave_canvas.js?v=14.3", "world_gateway.js?v=14.3", "world_deepblue.js?v=14.3"]:
         assert asset in index_html, f"Missing v13.2 cache-buster for {asset}"
 
     # 2. Gateway: 6 randomised liveries, ~8s formation timing, C2 smooth5 maneuvering & ribbon trails
@@ -5033,8 +5033,8 @@ def test_v13_3_nature_diurnal_shaded_gateway_night_port_deepblue_manta_leviathan
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.3
-    assert "/static/css/pettr.css?v=14.2" in index_html
-    for asset in ["wave_canvas.js?v=14.2", "world_gateway.js?v=14.2", "world_deepblue.js?v=14.2"]:
+    assert "/static/css/pettr.css?v=14.3" in index_html
+    for asset in ["wave_canvas.js?v=14.3", "world_gateway.js?v=14.3", "world_deepblue.js?v=14.3"]:
         assert asset in index_html, f"Missing v13.3 cache-buster for {asset}"
 
     # 2. Nature: C2 smooth5 transitions across multi-species thermal flock phenomena
@@ -5091,8 +5091,8 @@ def test_v13_4_holiday_crest_theming_and_diurnal_celestial_lighting():
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.4
-    assert "/static/css/pettr.css?v=14.2" in index_html
-    for asset in ["holidays.js?v=14.2", "dashboard.js?v=14.2", "app.js?v=14.2", "wave_canvas.js?v=14.2", "world_gateway.js?v=14.2", "world_deepblue.js?v=14.2"]:
+    assert "/static/css/pettr.css?v=14.3" in index_html
+    for asset in ["holidays.js?v=14.3", "dashboard.js?v=14.3", "app.js?v=14.3", "wave_canvas.js?v=14.3", "world_gateway.js?v=14.3", "world_deepblue.js?v=14.3"]:
         assert asset in index_html, f"Missing v13.4 cache-buster for {asset}"
 
     # 2. Stylised Holiday Crest Badge & Deep Festive World Overlays
@@ -5155,8 +5155,8 @@ def test_v13_5_fixed_crest_wildlife_rework_compact_gateway_port_and_manta_cycle(
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.5
-    assert "/static/css/pettr.css?v=14.2" in index_html
-    for asset in ["holidays.js?v=14.2", "dashboard.js?v=14.2", "app.js?v=14.2", "wave_canvas.js?v=14.2", "world_gateway.js?v=14.2", "world_deepblue.js?v=14.2"]:
+    assert "/static/css/pettr.css?v=14.3" in index_html
+    for asset in ["holidays.js?v=14.3", "dashboard.js?v=14.3", "app.js?v=14.3", "wave_canvas.js?v=14.3", "world_gateway.js?v=14.3", "world_deepblue.js?v=14.3"]:
         assert asset in index_html, f"Missing v13.5 cache-buster for {asset}"
 
     # 2. Fixed crest plaque layout (does not slide with typewriter text)
@@ -5216,8 +5216,8 @@ def test_v13_6_holiday_funfacts_gateway_6angle_port_mobile_deepblue_manta_leviat
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.6
-    assert "/static/css/pettr.css?v=14.2" in index_html
-    for asset in ["holidays.js?v=14.2", "dashboard.js?v=14.2", "app.js?v=14.2", "wave_canvas.js?v=14.2", "world_gateway.js?v=14.2", "world_deepblue.js?v=14.2"]:
+    assert "/static/css/pettr.css?v=14.3" in index_html
+    for asset in ["holidays.js?v=14.3", "dashboard.js?v=14.3", "app.js?v=14.3", "wave_canvas.js?v=14.3", "world_gateway.js?v=14.3", "world_deepblue.js?v=14.3"]:
         assert asset in index_html, f"Missing v13.6 cache-buster for {asset}"
 
     # 2. General: Holiday fun-fact popup & full-screen celebration canvas
@@ -5286,9 +5286,9 @@ def test_v13_7_dashboard_holiday_layer_nature_phenomena_gateway_peninsula_flight
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.7 + dashboard holiday canvas DOM element
-    assert "/static/css/pettr.css?v=14.2" in index_html
+    assert "/static/css/pettr.css?v=14.3" in index_html
     assert 'id="dashboardHolidayCanvas"' in index_html
-    for asset in ["holidays.js?v=14.2", "dashboard.js?v=14.2", "app.js?v=14.2", "wave_canvas.js?v=14.2", "world_gateway.js?v=14.2", "world_deepblue.js?v=14.2"]:
+    for asset in ["holidays.js?v=14.3", "dashboard.js?v=14.3", "app.js?v=14.3", "wave_canvas.js?v=14.3", "world_gateway.js?v=14.3", "world_deepblue.js?v=14.3"]:
         assert asset in index_html, f"Missing v13.7 cache-buster for {asset}"
 
     # 2. General: Dashboard-scoped Holiday Layer hidden when Dashboard is hidden
@@ -5344,14 +5344,14 @@ def test_v13_8_nature_species_flock_gateway_pier_taxi_climb_deepblue_3d_manta_wr
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.8
-    assert "/static/css/pettr.css?v=14.2" in index_html
+    assert "/static/css/pettr.css?v=14.3" in index_html
     for asset in [
-        "holidays.js?v=14.2",
-        "dashboard.js?v=14.2",
-        "app.js?v=14.2",
-        "wave_canvas.js?v=14.2",
-        "world_gateway.js?v=14.2",
-        "world_deepblue.js?v=14.2",
+        "holidays.js?v=14.3",
+        "dashboard.js?v=14.3",
+        "app.js?v=14.3",
+        "wave_canvas.js?v=14.3",
+        "world_gateway.js?v=14.3",
+        "world_deepblue.js?v=14.3",
     ]:
         assert asset in index_html, f"Missing v13.8 cache-buster for {asset}"
 
@@ -5409,14 +5409,14 @@ def test_v13_9_deepblue_manta_clear_hunt_reefs_gateway_cranes_lights_wakes_natur
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.9
-    assert "/static/css/pettr.css?v=14.2" in index_html
+    assert "/static/css/pettr.css?v=14.3" in index_html
     for asset in [
-        "holidays.js?v=14.2",
-        "dashboard.js?v=14.2",
-        "app.js?v=14.2",
-        "wave_canvas.js?v=14.2",
-        "world_gateway.js?v=14.2",
-        "world_deepblue.js?v=14.2",
+        "holidays.js?v=14.3",
+        "dashboard.js?v=14.3",
+        "app.js?v=14.3",
+        "wave_canvas.js?v=14.3",
+        "world_gateway.js?v=14.3",
+        "world_deepblue.js?v=14.3",
     ]:
         assert asset in index_html, f"Missing v14.0 cache-buster for {asset}"
 
@@ -5446,7 +5446,7 @@ def test_v13_9_deepblue_manta_clear_hunt_reefs_gateway_cranes_lights_wakes_natur
         "PAPI",
         "REIL",
         "ICAO Runway Centerline",
-        "Aerodrome Beacon",
+        "_drawTowerRotatingRadar(",
         "b.phaseDuration = 30.0;",
         "b.phaseDuration = 34.0;",
         "this._rand(175.0, 215.0)",
@@ -5478,8 +5478,8 @@ def test_v14_0_visual_streamlining():
     hist_js = (frontend_dir / "js" / "history.js").read_text(encoding="utf-8")
 
     # 1. Asset cache-busters bumped to v14.0
-    assert "/static/css/pettr.css?v=14.2" in index_html
-    for js_file in ["app.js?v=14.2", "dashboard.js?v=14.2", "entity_modal.js?v=14.2", "notes.js?v=14.2", "history.js?v=14.2", "focus_cockpit.js?v=14.2", "horace_chat.js?v=14.2"]:
+    assert "/static/css/pettr.css?v=14.3" in index_html
+    for js_file in ["app.js?v=14.3", "dashboard.js?v=14.3", "entity_modal.js?v=14.3", "notes.js?v=14.3", "history.js?v=14.3", "focus_cockpit.js?v=14.3", "horace_chat.js?v=14.3"]:
         assert js_file in index_html
 
     # 2. PIN Lock brand splash with full acronym; main header drops .brand-full-name
@@ -5531,8 +5531,8 @@ def test_v14_1_streamlining_and_gateway_flight():
     gateway_js = (frontend_dir / "js" / "world_gateway.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster bumped to v14.1
-    assert "/static/css/pettr.css?v=14.2" in index_html
-    assert "world_gateway.js?v=14.2" in index_html
+    assert "/static/css/pettr.css?v=14.3" in index_html
+    assert "world_gateway.js?v=14.3" in index_html
 
     # 2. Theme drawer removes redundant Light/Dark block and keeps compact Auto chip by Solar Time
     drawer_start = index_html.index('id="themeSliderDrawer"')
@@ -5576,8 +5576,8 @@ def test_v14_2_polish_and_worlds_realism():
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster bumped to v14.2
-    assert "/static/css/pettr.css?v=14.2" in index_html
-    for asset in ["dashboard.js?v=14.2", "history.js?v=14.2", "world_gateway.js?v=14.2", "world_deepblue.js?v=14.2"]:
+    assert "/static/css/pettr.css?v=14.3" in index_html
+    for asset in ["dashboard.js?v=14.3", "history.js?v=14.3", "world_gateway.js?v=14.3", "world_deepblue.js?v=14.3"]:
         assert asset in index_html
 
     # 2. Unqueued tasks modal removes redundant Launch Focus button while keeping Notes (events) & Sequence
@@ -5607,3 +5607,45 @@ def test_v14_2_polish_and_worlds_realism():
     # 6. Deep Blue realism: seabed walkway stanchions, continuous Leviathan dorsal arc/fin handoffs, detailed shark hunt & directional crescent roar waves
     for tok in ["pierSeabedY", "_drawHuntShark(", "frontDorsalArc", "drawAnalKeelFin", "bellowPeak", 'rr.kind === "roar"', "arcSpan"]:
         assert tok in deepblue_js, f"Missing Deep Blue v14.2 token: {tok}"
+
+
+def test_v14_3_viewport_crop_cockpit_settings_tower_radar():
+    """Verify v14.3 viewport-clamped background cropping, Focus Cockpit background settings layering, and Gateway ATC rotating flat radar."""
+    frontend_dir = Path("frontend")
+    index_html = (frontend_dir / "index.html").read_text(encoding="utf-8")
+    css = (frontend_dir / "css" / "pettr.css").read_text(encoding="utf-8")
+    app_js = (frontend_dir / "js" / "app.js").read_text(encoding="utf-8")
+    wave_js = (frontend_dir / "js" / "wave_canvas.js").read_text(encoding="utf-8")
+    gateway_js = (frontend_dir / "js" / "world_gateway.js").read_text(encoding="utf-8")
+    deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
+
+    # 1. Cache-buster bumped to v14.3
+    assert "/static/css/pettr.css?v=14.3" in index_html
+    for asset in ["app.js?v=14.3", "wave_canvas.js?v=14.3", "world_gateway.js?v=14.3", "world_deepblue.js?v=14.3"]:
+        assert asset in index_html
+
+    # 2. Viewport-clamped cropping in Gateway & Deep Blue + resize cache check in WaveCanvas
+    for src in [gateway_js, deepblue_js]:
+        assert "MIN_STAGE_W" in src
+        assert "MIN_STAGE_H" in src
+        assert "_getStageViewport(" in src
+    assert "_lastCropX" in deepblue_js[deepblue_js.index("pulseActivity("):deepblue_js.index("draw(ctx, viewW")]
+    assert "gwVp.stageW" in wave_js and "dbVp.stageW" in wave_js
+
+    # 3. Focus Cockpit allows modifying background settings without minimizing
+    scenic_bar_block = css[css.index(".scenic-restore-bar {"):css.index(".scenic-world-quick {")]
+    assert "z-index: 10060;" in scenic_bar_block
+    scenic_pop_block = css[css.index(".scenic-time-popover {"):css.index(".scenic-time-popover-header {")]
+    assert "z-index: 10070;" in scenic_pop_block
+    cockpit_overlay_block = css[css.rindex(".cockpit-overlay {"):css.index(".theme-slider-title-row {")]
+    assert "pointer-events: none;" in cockpit_overlay_block
+    cockpit_card_block = css[css.rindex(".cockpit-card {"):css.index(".cockpit-card.is-recentering {")]
+    assert "pointer-events: auto;" in cockpit_card_block
+    esc_block = app_js[app_js.index("  handleGlobalEscape(e) {"):app_js.index("  bindKeyboardShortcuts() {")]
+    assert esc_block.index("scenicTimePopover") < esc_block.index("focusCockpitModal")
+
+    # 4. Gateway ATC Control Tower replaces rotating light beam with 2.5D rotating flat radar
+    assert "_drawTowerRotatingRadar(" in gateway_js
+    assert "Aerodrome Beacon" not in gateway_js
+    assert 'rgb: "255, 250, 235"' not in gateway_js
+

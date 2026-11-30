@@ -169,8 +169,18 @@ const WaveCanvas = {
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     this.stars = [];
-    if (typeof WorldGateway !== "undefined") WorldGateway.cacheKey = "";
-    if (typeof WorldDeepBlue !== "undefined") WorldDeepBlue.cacheKey = "";
+    if (typeof WorldGateway !== "undefined") {
+      const gwVp = WorldGateway._getStageViewport ? WorldGateway._getStageViewport(w, h) : { stageW: w, stageH: h };
+      if (WorldGateway._lastW !== gwVp.stageW || WorldGateway._lastH !== gwVp.stageH) {
+        WorldGateway.cacheKey = "";
+      }
+    }
+    if (typeof WorldDeepBlue !== "undefined") {
+      const dbVp = WorldDeepBlue._getStageViewport ? WorldDeepBlue._getStageViewport(w, h) : { stageW: w, stageH: h };
+      if (WorldDeepBlue._lastW !== dbVp.stageW || WorldDeepBlue._lastH !== dbVp.stageH) {
+        WorldDeepBlue.cacheKey = "";
+      }
+    }
   },
 
   animate(ts) {

@@ -1732,6 +1732,12 @@ const App = {
       return dismiss();
     }
 
+    const scenicTimePopover = document.getElementById("scenicTimePopover");
+    if (scenicTimePopover && scenicTimePopover.style.display !== "none") {
+      this.closeScenicTimePopover();
+      return dismiss();
+    }
+
     const cockpitPicker = document.getElementById("cockpitTaskPicker");
     if (cockpitPicker && cockpitPicker.style.display !== "none" && typeof FocusCockpit !== "undefined") {
       FocusCockpit.toggleTaskPicker(false);
@@ -1747,12 +1753,6 @@ const App = {
     const themeDrawer = document.getElementById("themeSliderDrawer");
     if (themeDrawer && themeDrawer.style.display !== "none") {
       this.closeThemeSlider();
-      return dismiss();
-    }
-
-    const scenicTimePopover = document.getElementById("scenicTimePopover");
-    if (scenicTimePopover && scenicTimePopover.style.display !== "none") {
-      this.closeScenicTimePopover();
       return dismiss();
     }
 

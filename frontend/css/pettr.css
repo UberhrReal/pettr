@@ -13393,7 +13393,7 @@ body.scenic-hidden-mode .toast-container {
   position: fixed;
   top: 18px;
   right: 20px;
-  z-index: 10020;
+  z-index: 10060;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -13524,7 +13524,7 @@ body.scenic-hidden-mode .toast-container {
   -webkit-backdrop-filter: blur(24px) saturate(165%);
   border: 1px solid var(--glass-edge);
   box-shadow: var(--glass-inset-gleam), var(--shadow-floating-hover);
-  z-index: 10030;
+  z-index: 10070;
   animation: drawerSlideDown 0.18s ease-out;
 }
 
@@ -13591,7 +13591,7 @@ body.scenic-hidden-mode .toast-container {
   background: transparent !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  pointer-events: auto;
+  pointer-events: none;
 }
 
 .theme-slider-title-row {
@@ -13652,6 +13652,7 @@ body.scenic-hidden-mode .toast-container {
 }
 
 .cockpit-card {
+  pointer-events: auto;
   background: color-mix(in srgb, var(--glass-sheet) 88%, transparent) !important;
   backdrop-filter: blur(26px) saturate(165%) !important;
   -webkit-backdrop-filter: blur(26px) saturate(165%) !important;

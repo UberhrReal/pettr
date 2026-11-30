@@ -18,6 +18,25 @@ const WorldGateway = {
   cacheCanvas: null,
   fgCacheCanvas: null,
   cacheKey: "",
+  MIN_STAGE_W: 1160,
+  MIN_STAGE_H: 660,
+  CROP_ANCHOR_X: 0.50,
+  CROP_ANCHOR_Y: 0.52,
+  _lastViewW: 0,
+  _lastViewH: 0,
+  _lastCropX: 0,
+  _lastCropY: 0,
+
+  _getStageViewport(viewW, viewH) {
+    const vw = Math.max(1, viewW || 1);
+    const vh = Math.max(1, viewH || 1);
+    const stageW = Math.max(vw, this.MIN_STAGE_W);
+    const stageH = Math.max(vh, this.MIN_STAGE_H);
+    const cropX = Math.max(0, (stageW - vw) * this.CROP_ANCHOR_X);
+    const cropY = Math.max(0, (stageH - vh) * this.CROP_ANCHOR_Y);
+    return { viewW: vw, viewH: vh, stageW, stageH, cropX, cropY, isCropped: stageW > vw || stageH > vh };
+  },
+
   stars: [],
   clouds: [],
   cirrus: [],
@@ -3929,7 +3948,7 @@ const WorldGateway = {
     ctx.fillStyle = pal.windowGlow;
     ctx.fillRect(ax - 9.8 * hScale, cabTop + 5.2 * hScale, 19.6 * hScale, 4.4 * hScale);
 
-    // 2.5D Cantilevered Roof Deck + Sunlit Overhang Rim + ASDE-X Surveillance Dome on Collar
+    // 2.5D Cantilevered Roof Deck + Sunlit Overhang Rim + Stepped Radar Turntable Pedestal
     ctx.fillStyle = pal.archMid;
     ctx.beginPath();
     ctx.ellipse(ax, cabTop + 1.2 * hScale, 17.8 * hScale, 4.4 * hScale, 0, 0, Math.PI * 2);
@@ -3938,24 +3957,234 @@ const WorldGateway = {
     ctx.lineWidth = 0.9;
     ctx.stroke();
 
-    ctx.fillStyle = pal.archDark;
-    ctx.fillRect(ax - 3.2 * hScale, cabTop - 2.6 * hScale, 6.4 * hScale, 3.0 * hScale);
-    const asdeG = ctx.createRadialGradient(ax - 1.5 * hScale, cabTop - 6.8 * hScale, 0.8, ax, cabTop - 5.2 * hScale, 4.8 * hScale);
-    asdeG.addColorStop(0, pal.archLight);
-    asdeG.addColorStop(1, pal.archDark);
-    ctx.fillStyle = asdeG;
+    // Grounded 2.5D stepped cylindrical turntable base + tapered rotary drive shaft for planar ASR/ASDE radar
+    ctx.fillStyle = pal.isDark ? "rgba(2, 6, 16, 0.44)" : "rgba(15, 23, 42, 0.20)";
     ctx.beginPath();
-    ctx.arc(ax, cabTop - 5.2 * hScale, 4.6 * hScale, 0, Math.PI * 2);
+    ctx.ellipse(ax, cabTop + 0.6 * hScale, 6.2 * hScale, 1.8 * hScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = pal.towerSteel;
-    ctx.lineWidth = 1.3;
+    // Lower stepped cylindrical drum (west/east lit split)
+    ctx.fillStyle = westLit ? pal.archLight : pal.archDark;
+    ctx.fillRect(ax - 5.2 * hScale, cabTop - 2.6 * hScale, 5.2 * hScale, 3.2 * hScale);
+    ctx.fillStyle = westLit ? pal.archDark : pal.archMid;
+    ctx.fillRect(ax, cabTop - 2.6 * hScale, 5.2 * hScale, 3.2 * hScale);
+    ctx.fillStyle = pal.archMid;
     ctx.beginPath();
-    ctx.moveTo(ax - 6.5 * hScale, cabTop - 0.5 * hScale);
-    ctx.lineTo(ax - 6.5 * hScale, cabTop - 15 * hScale);
-    ctx.moveTo(ax + 6.5 * hScale, cabTop - 0.5 * hScale);
-    ctx.lineTo(ax + 6.5 * hScale, cabTop - 11 * hScale);
+    ctx.ellipse(ax, cabTop - 2.6 * hScale, 5.2 * hScale, 1.5 * hScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Upper tapered rotary pedestal column rising to radar pivot
+    ctx.fillStyle = westLit ? pal.archMid : pal.archDark;
+    ctx.beginPath();
+    ctx.moveTo(ax - 3.2 * hScale, cabTop - 2.4 * hScale);
+    ctx.lineTo(ax - 2.0 * hScale, cabTop - 8.6 * hScale);
+    ctx.lineTo(ax, cabTop - 8.6 * hScale);
+    ctx.lineTo(ax, cabTop - 2.4 * hScale);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = westLit ? pal.archDark : pal.archMid;
+    ctx.beginPath();
+    ctx.moveTo(ax, cabTop - 2.4 * hScale);
+    ctx.lineTo(ax, cabTop - 8.6 * hScale);
+    ctx.lineTo(ax + 2.0 * hScale, cabTop - 8.6 * hScale);
+    ctx.lineTo(ax + 3.2 * hScale, cabTop - 2.4 * hScale);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = pal.towerSteel;
+    ctx.beginPath();
+    ctx.ellipse(ax, cabTop - 8.6 * hScale, 2.2 * hScale, 0.7 * hScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Twin perimeter VHF/UHF comms whip antennas outboard of radar sweep
+    ctx.strokeStyle = pal.towerSteel;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(ax - 11.5 * hScale, cabTop + 0.2 * hScale);
+    ctx.lineTo(ax - 11.5 * hScale, cabTop - 9.5 * hScale);
+    ctx.moveTo(ax + 11.5 * hScale, cabTop + 0.2 * hScale);
+    ctx.lineTo(ax + 11.5 * hScale, cabTop - 8.5 * hScale);
     ctx.stroke();
+    ctx.restore();
+  },
+
+  // 2.5D Rotating Flat Planar-Array Airfield/Spaceport Surveillance Radar Atop ATC Control Tower
+  _drawTowerRotatingRadar(ctx, L, pal, step) {
+    const hScale = L.isNarrow ? 0.72 : 1.05;
+    const ax = L.atcX;
+    const ay = L.atcY;
+    const shaftH = 74 * hScale;
+    const cabTop = ay - shaftH - 12.5 * hScale;
+    const rx = ax;
+    const ry = cabTop - 10.4 * hScale;
+
+    const ang = step * 2.1;
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    const tiltSin = 0.28;
+    const halfL = 13.8 * hScale;
+    const halfT = 1.3 * hScale;
+    const halfH = 1.9 * hScale;
+    const sd = pal.sunDir || 0.8;
+
+    const proj = (lx, nx, dy) => ({
+      x: rx + lx * ca - nx * sa,
+      y: ry + (lx * sa + nx * ca) * tiltSin + dy
+    });
+
+    ctx.save();
+
+    // Rotating solar shadow projected across ATC roof deck
+    ctx.save();
+    ctx.translate(ax + sd * 2.4 * hScale, cabTop + 0.8 * hScale);
+    ctx.strokeStyle = pal.shadowColor;
+    ctx.lineWidth = Math.max(2.0, 2.8 * hScale);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-halfL * ca, -halfL * sa * tiltSin);
+    ctx.lineTo(halfL * ca, halfL * sa * tiltSin);
+    ctx.stroke();
+    ctx.restore();
+
+    // Hub flange collar connecting shaft to rotating radar boom
+    ctx.fillStyle = pal.towerSteel;
+    ctx.fillRect(rx - 1.6 * hScale, ry + halfH - 0.5 * hScale, 3.2 * hScale, 2.2 * hScale);
+
+    // Light modulation smoothly driven by face normal vs solar azimuth
+    const faceSign = ca >= 0 ? 1 : -1; // +1 = front waveguide face visible, -1 = back transceiver face visible
+    const faceSun = this._clamp(0.5 + 0.5 * ((-sa) * (sd >= 0 ? -0.75 : 0.75)), 0, 1);
+
+    // 1. Visible broad face (+halfT if ca >= 0 else -halfT)
+    const broadNx = faceSign * halfT;
+    const bLTop = proj(-halfL, broadNx, -halfH);
+    const bRTop = proj(halfL, broadNx, -halfH);
+    const bRBot = proj(halfL, broadNx, halfH);
+    const bLBot = proj(-halfL, broadNx, halfH);
+
+    if (faceSign > 0) {
+      // Sunlit front slotted-waveguide emitter planar array
+      const bg = ctx.createLinearGradient(bLTop.x, bLTop.y, bRBot.x, bRBot.y);
+      const hiCol = pal.isDark
+        ? `rgba(226, 232, 240, ${(0.88 + faceSun * 0.10).toFixed(3)})`
+        : "#F8FAFC";
+      const loCol = pal.isDark
+        ? `rgba(148, 163, 184, ${(0.86 + faceSun * 0.12).toFixed(3)})`
+        : "#CBD5E1";
+      bg.addColorStop(0, hiCol);
+      bg.addColorStop(1, loCol);
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.moveTo(bLTop.x, bLTop.y);
+      ctx.lineTo(bRTop.x, bRTop.y);
+      ctx.lineTo(bRBot.x, bRBot.y);
+      ctx.lineTo(bLBot.x, bLBot.y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Safety orange-red outer blade tip markings when face has width
+      if (Math.abs(ca) > 0.08) {
+        const lerpPt = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+        const tipCol = pal.isDark ? "#FB7185" : "#EF4444";
+        ctx.fillStyle = tipCol;
+        [
+          [0, 0.13],
+          [0.87, 1]
+        ].forEach(([t0, t1]) => {
+          const p0 = lerpPt(bLTop, bRTop, t0);
+          const p1 = lerpPt(bLTop, bRTop, t1);
+          const p2 = lerpPt(bLBot, bRBot, t1);
+          const p3 = lerpPt(bLBot, bRBot, t0);
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.lineTo(p3.x, p3.y);
+          ctx.closePath();
+          ctx.fill();
+        });
+
+        // Waveguide central slot rib line
+        const midL = { x: (bLTop.x + bLBot.x) * 0.5, y: (bLTop.y + bLBot.y) * 0.5 };
+        const midR = { x: (bRTop.x + bRBot.x) * 0.5, y: (bRTop.y + bRBot.y) * 0.5 };
+        ctx.strokeStyle = pal.isDark ? "rgba(15, 23, 42, 0.55)" : "rgba(51, 65, 85, 0.45)";
+        ctx.lineWidth = Math.max(0.75, 0.9 * hScale);
+        ctx.beginPath();
+        ctx.moveTo(midL.x, midL.y);
+        ctx.lineTo(midR.x, midR.y);
+        ctx.stroke();
+      }
+    } else {
+      // Shaded rear transceiver backing + central stiffening spine
+      ctx.fillStyle = pal.archDark;
+      ctx.beginPath();
+      ctx.moveTo(bLTop.x, bLTop.y);
+      ctx.lineTo(bRTop.x, bRTop.y);
+      ctx.lineTo(bRBot.x, bRBot.y);
+      ctx.lineTo(bLBot.x, bLBot.y);
+      ctx.closePath();
+      ctx.fill();
+
+      if (Math.abs(ca) > 0.08) {
+        const lerpPt = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+        ctx.fillStyle = pal.archMid;
+        const cT0 = lerpPt(bLTop, bRTop, 0.34);
+        const cT1 = lerpPt(bLTop, bRTop, 0.66);
+        const cB1 = lerpPt(bLBot, bRBot, 0.66);
+        const cB0 = lerpPt(bLBot, bRBot, 0.34);
+        ctx.beginPath();
+        ctx.moveTo(cT0.x, cT0.y);
+        ctx.lineTo(cT1.x, cT1.y);
+        ctx.lineTo(cB1.x, cB1.y);
+        ctx.lineTo(cB0.x, cB0.y);
+        ctx.closePath();
+        ctx.fill();
+
+        const midL = { x: (bLTop.x + bLBot.x) * 0.5, y: (bLTop.y + bLBot.y) * 0.5 };
+        const midR = { x: (bRTop.x + bRBot.x) * 0.5, y: (bRTop.y + bRBot.y) * 0.5 };
+        ctx.strokeStyle = pal.towerSteel;
+        ctx.lineWidth = Math.max(0.75, 0.9 * hScale);
+        ctx.beginPath();
+        ctx.moveTo(midL.x, midL.y);
+        ctx.lineTo(midR.x, midR.y);
+        ctx.stroke();
+      }
+    }
+
+    // 2. Visible narrow end-cap face (+halfL if sa >= 0 else -halfL) -> smoothly widens at edge-on angles
+    if (Math.abs(sa) > 0.02) {
+      const capLx = (sa >= 0 ? 1 : -1) * halfL;
+      const cFTop = proj(capLx, halfT, -halfH);
+      const cBTop = proj(capLx, -halfT, -halfH);
+      const cBBot = proj(capLx, -halfT, halfH);
+      const cFBot = proj(capLx, halfT, halfH);
+      ctx.fillStyle = pal.isDark ? "#E11D48" : "#DC2626";
+      ctx.beginPath();
+      ctx.moveTo(cFTop.x, cFTop.y);
+      ctx.lineTo(cBTop.x, cBTop.y);
+      ctx.lineTo(cBBot.x, cBBot.y);
+      ctx.lineTo(cFBot.x, cFBot.y);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 3. Top sunlit housing bevel face
+    const tFL = proj(-halfL, halfT, -halfH);
+    const tFR = proj(halfL, halfT, -halfH);
+    const tBR = proj(halfL, -halfT, -halfH);
+    const tBL = proj(-halfL, -halfT, -halfH);
+    ctx.fillStyle = pal.roofHighlight;
+    ctx.beginPath();
+    ctx.moveTo(tFL.x, tFL.y);
+    ctx.lineTo(tFR.x, tFR.y);
+    ctx.lineTo(tBR.x, tBR.y);
+    ctx.lineTo(tBL.x, tBL.y);
+    ctx.closePath();
+    ctx.fill();
+
+    // 4. Center top rotary spindle cap
+    ctx.fillStyle = pal.archMid;
+    ctx.beginPath();
+    ctx.ellipse(rx, ry - halfH - 0.5 * hScale, 2.2 * hScale, 0.9 * hScale, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   },
 
@@ -5222,8 +5451,12 @@ const WorldGateway = {
     }
   },
 
-  draw(ctx, w, h, mode, dt, step, diurnalHour = null) {
-    // Invalidate dynamic entity sizing cleanly across responsive desktop <-> mobile resizes
+  draw(ctx, viewW, viewH, mode, dt, step, diurnalHour = null) {
+    const vp = this._getStageViewport(viewW, viewH);
+    const w = vp.stageW;
+    const h = vp.stageH;
+
+    // Invalidate dynamic entity sizing only when stage dimensions meaningfully change
     if (this._lastW && Math.abs(this._lastW - w) > 20) {
       this.groundVehicles = [];
       this.ships = [];
@@ -5233,6 +5466,10 @@ const WorldGateway = {
       this.stars = [];
       this.satellites = [];
     }
+    this._lastViewW = vp.viewW;
+    this._lastViewH = vp.viewH;
+    this._lastCropX = vp.cropX;
+    this._lastCropY = vp.cropY;
     this._lastW = w;
     this._lastH = h;
     this._lastMode = mode;
@@ -5247,6 +5484,14 @@ const WorldGateway = {
     pal.sunDir = cel.shadowDir;
     pal.celestial = cel;
     pal.diurnalHour = cel.hour;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, vp.viewW, vp.viewH);
+    ctx.clip();
+    if (vp.cropX !== 0 || vp.cropY !== 0) {
+      ctx.translate(-vp.cropX, -vp.cropY);
+    }
 
     // 1. Blit offscreen cached 2.5D coastal terrain, runway, crawlerway & pad infrastructure
     ctx.drawImage(this.cacheCanvas, 0, 0, w, h);
@@ -5298,8 +5543,9 @@ const WorldGateway = {
     // 6. Blit Foreground 2.5D Architectural Occlusion Layer (VAB, North Campus, Star Terminals, Hangar Base, Radar, Bridge)
     ctx.drawImage(this.fgCacheCanvas, 0, 0, w, h);
 
-    // 7. HIF Shell, Dynamic Beacons, Runway Lights & Synchronized Parabolic Dishes
+    // 7. HIF Shell, Dynamic Beacons, ATC Flat Rotating Radar, Runway Lights & Synchronized Parabolic Dishes
     this._drawHIFOcclusionRoof(ctx, L, pal);
+    this._drawTowerRotatingRadar(ctx, L, pal, step);
     this._drawComplexLights(ctx, L, pal, step);
     this._drawAnimatedRadarDishes(ctx, L, pal, step);
 
@@ -5330,6 +5576,7 @@ const WorldGateway = {
 
     // 14. Dynamic Rolling Dawn Fog (morning mode)
     this._updateAndDrawDawnFog(ctx, w, h, L, mode, dt, now);
+    ctx.restore();
   },
 
   _drawAnimatedSkyAndWater(ctx, w, h, L, pal, mode, dt, step, diurnalHour = null) {
@@ -7578,11 +7825,12 @@ const WorldGateway = {
     const beaconA = pal.isNightLights ? (0.48 + 0.52 * pulse) : (0.16 + 0.22 * pulse);
 
     ctx.save();
-    const atcTopOff = (L.isNarrow ? 0.72 : 1.05) * 103;
+    const atcHScale = L.isNarrow ? 0.72 : 1.05;
+    const atcTopOff = atcHScale * 99.5;
     const beacons = [
       { x: L.towerLeftX, y: L.padY - L.towerH - 14 },
       { x: L.towerRightX, y: L.padY - L.towerH - 14 },
-      { x: L.atcX - 5 * (L.isNarrow ? 0.72 : 1.05), y: L.atcY - atcTopOff },
+      { x: L.atcX, y: L.atcY - atcTopOff },
       ...(!L.isNarrow ? [
         { x: L.vabX + L.vabW * 0.34, y: L.vabY - L.vabH - 14 },
         { x: L.hangarX, y: L.hangarY - L.hangarH * 0.65 },
@@ -7603,29 +7851,6 @@ const WorldGateway = {
     });
 
     if (pal.lightIntensity > 0.28) {
-      // Rotating Civilian Airport/Spaceport Dual Green & Warm-White Aerodrome Beacon atop ATC Tower!
-      const rotAng = step * 2.4;
-      const bcnX = L.atcX - 5 * (L.isNarrow ? 0.72 : 1.05);
-      const bcnY = L.atcY - atcTopOff - 3;
-      const beamLen = L.isNarrow ? 42 : 76;
-      [
-        { ang: rotAng, rgb: "52, 211, 153" },
-        { ang: rotAng + Math.PI, rgb: "255, 250, 235" }
-      ].forEach(arm => {
-        const bx2 = bcnX + Math.cos(arm.ang) * beamLen;
-        const by2 = bcnY + Math.sin(arm.ang) * (beamLen * 0.28);
-        const bg = ctx.createLinearGradient(bcnX, bcnY, bx2, by2);
-        bg.addColorStop(0, `rgba(${arm.rgb}, ${(0.46 * pal.lightIntensity).toFixed(3)})`);
-        bg.addColorStop(1, `rgba(${arm.rgb}, 0)`);
-        ctx.fillStyle = bg;
-        ctx.beginPath();
-        ctx.moveTo(bcnX, bcnY);
-        ctx.lineTo(bx2 - Math.sin(arm.ang) * 7, by2 + Math.cos(arm.ang) * 3.5);
-        ctx.lineTo(bx2 + Math.sin(arm.ang) * 7, by2 - Math.cos(arm.ang) * 3.5);
-        ctx.closePath();
-        ctx.fill();
-      });
-
       // Western Extended Pier Approach Lighting System (ALS) strobing rabbit & REIL threshold strobes
       if (!L.isNarrow) {
         const alsSeq = Math.floor(step * 14) % 5;

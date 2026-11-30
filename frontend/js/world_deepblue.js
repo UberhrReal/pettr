@@ -14,6 +14,25 @@ const WorldDeepBlue = {
   cacheCanvas: null,
   stationCacheCanvas: null,
   cacheKey: "",
+  MIN_STAGE_W: 1120,
+  MIN_STAGE_H: 660,
+  CROP_ANCHOR_X: 0.50,
+  CROP_ANCHOR_Y: 0.56,
+  _lastViewW: 0,
+  _lastViewH: 0,
+  _lastCropX: 0,
+  _lastCropY: 0,
+
+  _getStageViewport(viewW, viewH) {
+    const vw = Math.max(1, viewW || 1);
+    const vh = Math.max(1, viewH || 1);
+    const stageW = Math.max(vw, this.MIN_STAGE_W);
+    const stageH = Math.max(vh, this.MIN_STAGE_H);
+    const cropX = Math.max(0, (stageW - vw) * this.CROP_ANCHOR_X);
+    const cropY = Math.max(0, (stageH - vh) * this.CROP_ANCHOR_Y);
+    return { viewW: vw, viewH: vh, stageW, stageH, cropX, cropY, isCropped: stageW > vw || stageH > vh };
+  },
+
   farLife: [],
   nearLife: [],
   fishSchools: [],
@@ -3488,8 +3507,8 @@ const WorldDeepBlue = {
   pulseActivity({ kind = "complete", x = null, y = null } = {}) {
     const w = this._lastW || window.innerWidth;
     const h = this._lastH || window.innerHeight;
-    const rx = (typeof x === "number" && isFinite(x)) ? x : w * 0.5;
-    const ry = (typeof y === "number" && isFinite(y)) ? y : h * 0.45;
+    const rx = (typeof x === "number" && isFinite(x)) ? (x + (this._lastCropX || 0)) : w * 0.5;
+    const ry = (typeof y === "number" && isFinite(y)) ? (y + (this._lastCropY || 0)) : h * 0.45;
     const isMajor = kind === "queue_clear" || kind === "finalise";
 
     if (kind === "complete" || isMajor) {
@@ -3536,8 +3555,12 @@ const WorldDeepBlue = {
     }
   },
 
-  draw(ctx, w, h, mode, dt, step, diurnalHour = null) {
-    // Reset viewport-dependent entities cleanly on desktop <-> mobile resize so Director enforces new budget immediately
+  draw(ctx, viewW, viewH, mode, dt, step, diurnalHour = null) {
+    const vp = this._getStageViewport(viewW, viewH);
+    const w = vp.stageW;
+    const h = vp.stageH;
+
+    // Reset viewport-dependent entities only when stage dimensions meaningfully change
     if (this._lastW && Math.abs(this._lastW - w) > 20) {
       this.kelp = [];
       this.divers = [];
@@ -3560,6 +3583,10 @@ const WorldDeepBlue = {
       this.cleanerWrasse = [];
       this.cleanSparkles = [];
     }
+    this._lastViewW = vp.viewW;
+    this._lastViewH = vp.viewH;
+    this._lastCropX = vp.cropX;
+    this._lastCropY = vp.cropY;
     this._lastW = w;
     this._lastH = h;
     this.ensureStaticCache(w, h, mode, diurnalHour);
@@ -3570,6 +3597,14 @@ const WorldDeepBlue = {
     const cel = this.getCelestialLight(w, h, mode, diurnalHour);
     pal.celestial = cel;
     pal.diurnalHour = cel.hour;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, vp.viewW, vp.viewH);
+    ctx.clip();
+    if (vp.cropX !== 0 || vp.cropY !== 0) {
+      ctx.translate(-vp.cropX, -vp.cropY);
+    }
 
     // 1. Blit offscreen cached water ocean column, sandy valley floor & background cleaning reefs
     ctx.drawImage(this.cacheCanvas, 0, 0, w, h);
@@ -3625,6 +3660,7 @@ const WorldDeepBlue = {
     // 9. Rising Bubbles, Hydrothermal Vent Plumes, Marine Snow & Reactive Sonar Rings
     this._updateAndDrawVentBubbles(ctx, w, h, L, pal, dt, step);
     this._updateAndDrawAmbientParticles(ctx, w, h, pal, dt);
+    ctx.restore();
   },
 
   // Dynamic 2.5D Projected Cellular Voronoi-Lattice Water Caustics tracked by above-water celestial light focus
