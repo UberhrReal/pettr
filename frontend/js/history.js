@@ -431,16 +431,29 @@ const History = {
 
       const kpiDiff = document.getElementById("focusKpiDiff");
       if (kpiDiff) {
-        const sign = data.diff_hours >= 0 ? "+" : "";
-        kpiDiff.textContent = `${sign}${data.diff_hours}h (${sign}${data.diff_pct}%) vs last week`;
-        kpiDiff.style.color = data.diff_hours >= 0 ? "var(--normal-green)" : "var(--urgent-orange)";
+        const diffHours = Number(data.diff_hours || 0);
+        const diffPct = Number(data.diff_pct || 0);
+        const sign = diffHours >= 0 ? "+" : "";
+        kpiDiff.textContent = `${sign}${diffHours}h (${sign}${diffPct}%) vs last week`;
+        kpiDiff.classList.remove("is-positive", "is-negative", "is-neutral");
+        if (diffHours > 0) kpiDiff.classList.add("is-positive");
+        else if (diffHours < 0) kpiDiff.classList.add("is-negative");
+        else kpiDiff.classList.add("is-neutral");
       }
 
       const kpiTaskRate = document.getElementById("focusKpiTaskRate");
+      const rateRing = document.getElementById("focusTaskRingProgress");
+      const rateVal = Math.max(0, Math.min(100, Number(prodData?.week?.week_average ?? 0)));
+      const rateTone = rateVal >= 70 ? "var(--normal-green)" : (rateVal > 0 ? "var(--accent-cyan)" : "var(--urgent-orange)");
       if (kpiTaskRate) {
-        const rate = prodData?.week?.week_average ?? 0;
-        kpiTaskRate.textContent = `${rate}%`;
-        kpiTaskRate.style.color = rate >= 70 ? "var(--normal-green)" : (rate > 0 ? "var(--accent-cyan)" : "var(--urgent-orange)");
+        kpiTaskRate.textContent = `${rateVal}%`;
+        kpiTaskRate.style.color = rateTone;
+      }
+      if (rateRing) {
+        const circ = 2 * Math.PI * 15; // r=15 -> ~94.25
+        rateRing.style.strokeDasharray = circ.toFixed(2);
+        rateRing.style.strokeDashoffset = (circ * (1 - rateVal / 100)).toFixed(2);
+        rateRing.style.stroke = rateTone;
       }
 
       const kpiTaskSummary = document.getElementById("focusKpiTaskSummary");
@@ -465,43 +478,73 @@ const History = {
       const kpiAllTimeSessions = document.getElementById("focusKpiAllTimeSessions");
       if (kpiAllTimeSessions) kpiAllTimeSessions.textContent = `${data.all_time_sessions} sessions`;
 
-      // Render 7-day weekly bar chart
+      // Render 7-day weekly bar chart with peak summary & daily average reference line
       const barsContainer = document.getElementById("focusWeeklyBars");
+      const summaryPill = document.getElementById("focusChartSummaryPill");
       if (barsContainer && Array.isArray(data.daily_breakdown)) {
-        const maxH = Math.max(...data.daily_breakdown.map(d => d.hours), 3);
-        barsContainer.innerHTML = data.daily_breakdown.map(d => {
-          const pct = Math.min(100, Math.round((d.hours / maxH) * 100));
-          return `
-            <div class="focus-bar-col ${d.is_today ? 'is-today' : ''}" title="${d.label}: ${d.hours} hrs (${d.sessions} sessions)">
-              <span class="focus-bar-val">${d.hours > 0 ? d.hours + 'h' : ''}</span>
-              <div class="focus-bar-track">
-                <div class="focus-bar-fill" style="height: ${pct}%;"></div>
+        const daily = data.daily_breakdown;
+        const maxDayHours = Math.max(...daily.map(d => Number(d.hours || 0)), 0);
+        const maxH = Math.max(maxDayHours, 3);
+        const avgHrs = Number(data.daily_avg_hours || 0);
+        const avgPct = avgHrs > 0 ? Math.min(96, Math.max(4, Math.round((avgHrs / maxH) * 100))) : 0;
+
+        if (summaryPill) {
+          const peakDay = daily.reduce((best, cur) => (Number(cur.hours || 0) > Number(best?.hours || -1) ? cur : best), null);
+          if (peakDay && Number(peakDay.hours || 0) > 0) {
+            summaryPill.textContent = `Avg ${avgHrs}h/d · Peak ${peakDay.day_name} (${peakDay.hours}h)`;
+          } else {
+            summaryPill.textContent = "Avg 0.0h/d · Start a sprint to track daily flow";
+          }
+        }
+
+        const avgLineHtml = avgPct > 0
+          ? `<div class="focus-avg-line" id="focusAvgLine" style="bottom: calc(var(--bar-bottom-off, 22px) + var(--bar-track-h, 82px) * ${(avgPct / 100).toFixed(4)});" title="Daily average: ${avgHrs}h"><span>Avg ${avgHrs}h</span></div>`
+          : "";
+
+        barsContainer.innerHTML = `
+          ${avgLineHtml}
+          ${daily.map(d => {
+            const hrs = Number(d.hours || 0);
+            const pct = hrs > 0 ? Math.max(6, Math.min(100, Math.round((hrs / maxH) * 100))) : 0;
+            const sess = Number(d.sessions || 0);
+            return `
+              <div class="focus-bar-col ${d.is_today ? 'is-today' : ''} ${hrs === 0 ? 'is-zero' : ''}" title="${d.label}: ${hrs} hrs (${sess} ${sess === 1 ? 'sprint' : 'sprints'})">
+                <span class="focus-bar-val">${hrs > 0 ? hrs + 'h' : '·'}</span>
+                <div class="focus-bar-track">
+                  <div class="focus-bar-fill" style="height: ${pct}%;"></div>
+                </div>
+                <span class="focus-bar-day">${d.day_name}</span>
               </div>
-              <span class="focus-bar-day">${d.day_name}</span>
-            </div>
-          `;
-        }).join("");
+            `;
+          }).join("")}
+        `;
       }
 
-      // Render weekly history comparison rows
+      // Render weekly history comparison rows with proportional volume bars
       const tableBody = document.getElementById("focusWeeksTableBody");
       if (tableBody && Array.isArray(data.weekly_history)) {
-        tableBody.innerHTML = data.weekly_history.map(w => {
+        const maxWeekHours = Math.max(...data.weekly_history.map(w => Number(w.hours || 0)), 1);
+        tableBody.innerHTML = data.weekly_history.map((w, idx) => {
+          const hrs = Number(w.hours || 0);
+          const barPct = hrs > 0 ? Math.max(6, Math.min(100, Math.round((hrs / maxWeekHours) * 100))) : 0;
           let badgeClass = "trivial";
           let badgeText = "IDLE";
-          if (w.hours >= 12) { badgeClass = "urgent"; badgeText = "HIGH VELOCITY"; }
-          else if (w.hours >= 5) { badgeClass = "focus"; badgeText = "SOLID MOMENTUM"; }
-          else if (w.hours > 0) { badgeClass = "normal"; badgeText = "ACTIVE"; }
+          if (hrs >= 12) { badgeClass = "urgent"; badgeText = "HIGH VELOCITY"; }
+          else if (hrs >= 5) { badgeClass = "focus"; badgeText = "SOLID MOMENTUM"; }
+          else if (hrs > 0) { badgeClass = "normal"; badgeText = "ACTIVE"; }
 
           return `
-            <tr>
+            <tr class="${idx === 0 ? 'is-current-week-row' : ''}">
               <td style="padding: 10px 12px;">
                 <strong style="color: var(--text-main); font-size: 13px;">${w.label}</strong>
                 <span style="font-size: 11px; color: var(--text-muted); display: block;">${w.range}</span>
               </td>
-              <td style="padding: 10px 12px;">
-                <span class="font-mono font-bold" style="font-size: 13.5px; color: var(--focus-indigo);">${w.hours} hrs</span>
-                <span style="font-size: 11px; color: var(--text-muted); display: block;">${Math.round(w.seconds / 60)} mins</span>
+              <td style="padding: 10px 12px; min-width: 140px;">
+                <div style="display:flex; align-items:baseline; gap:8px;">
+                  <span class="font-mono font-bold" style="font-size: 13.5px; color: var(--focus-indigo);">${hrs} hrs</span>
+                  <span style="font-size: 11px; color: var(--text-muted);">${Math.round(w.seconds / 60)}m</span>
+                </div>
+                <div class="focus-week-vol-track"><div class="focus-week-vol-fill" style="width:${barPct}%;"></div></div>
               </td>
               <td style="padding: 10px 12px; font-size: 12.5px;">
                 ${w.sessions} ${w.sessions === 1 ? 'sprint' : 'sprints'}
@@ -514,18 +557,31 @@ const History = {
         }).join("");
       }
 
-      // Project breakdown
+      // Project breakdown with proportional distribution bars
       const projContainer = document.getElementById("focusProjectBreakdown");
       if (projContainer && Array.isArray(data.project_breakdown)) {
         if (data.project_breakdown.length === 0) {
-          projContainer.innerHTML = `<span style="font-size: 12px; color: var(--text-muted);">No focus sessions logged this week yet.</span>`;
+          projContainer.innerHTML = `
+            <div class="focus-proj-empty">
+              <span>No focus sessions logged this week yet.</span>
+              <button type="button" class="action-icon-btn" onclick="if(typeof FocusCockpit!=='undefined') FocusCockpit.open();" style="font-size:11px; padding:4px 10px; font-weight:600;">
+                Launch Focus
+              </button>
+            </div>
+          `;
         } else {
           projContainer.innerHTML = data.project_breakdown.map(p => {
             const pCol = p.color || (typeof Dashboard !== "undefined" && Dashboard.getProjectColor ? Dashboard.getProjectColor(p.project_name) : "#3b82f6");
+            const pct = Math.max(0, Math.min(100, Number(p.percentage || 0)));
             return `
-            <div class="focus-proj-pill" title="${p.percentage}% of weekly focus">
-              <span class="project-tag" style="--tag-color: ${this.escapeHtml(pCol)};">${this.escapeHtml(p.project_name)}</span>
-              <span class="font-mono font-bold" style="font-size: 11.5px; color: var(--text-main);">${p.hours}h (${p.percentage}%)</span>
+            <div class="focus-proj-pill" title="${pct}% of weekly focus">
+              <div class="focus-proj-row-top">
+                <span class="project-tag" style="--tag-color: ${this.escapeHtml(pCol)};">${this.escapeHtml(p.project_name)}</span>
+                <span class="font-mono font-bold" style="font-size: 11.5px; color: var(--text-main);">${p.hours}h <span style="color:var(--text-muted);font-weight:500;">(${pct}%)</span></span>
+              </div>
+              <div class="focus-proj-bar-track">
+                <div class="focus-proj-bar-fill" style="width: ${Math.max(4, pct)}%; background: ${this.escapeHtml(pCol)};"></div>
+              </div>
             </div>
           `;
           }).join("");

@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=14.1">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=14.2">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -904,27 +904,35 @@
 
           <!-- KPI Summary Cards -->
           <div class="focus-kpi-grid" id="focusKpiGrid">
-            <div class="focus-kpi-card">
+            <div class="focus-kpi-card focus-kpi-accent-indigo">
               <span class="focus-kpi-label">This Week</span>
               <span class="focus-kpi-val" id="focusKpiThisWeek">0.0h</span>
-              <span class="focus-kpi-sub" id="focusKpiDiff">vs last week</span>
+              <span class="focus-kpi-sub focus-kpi-delta-pill is-neutral" id="focusKpiDiff">vs last week</span>
             </div>
-            <div class="focus-kpi-card" id="yourStatsCompletionCard" onclick="App.switchTab('dashboard')" style="cursor: pointer;" title="View weekly breakdown">
-              <span class="focus-kpi-label">Task Completion</span>
-              <span class="focus-kpi-val" id="focusKpiTaskRate" style="color: var(--normal-green);">0%</span>
+            <div class="focus-kpi-card focus-kpi-accent-green focus-kpi-card-ring" id="yourStatsCompletionCard" onclick="App.switchTab('dashboard')" style="cursor: pointer;" title="View weekly breakdown">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
+                  <span class="focus-kpi-label">Task Completion</span>
+                  <span class="focus-kpi-val" id="focusKpiTaskRate" style="color: var(--normal-green);">0%</span>
+                </div>
+                <svg class="focus-task-ring" viewBox="0 0 38 38" width="38" height="38" aria-hidden="true">
+                  <circle class="focus-task-ring-bg" cx="19" cy="19" r="15" />
+                  <circle class="focus-task-ring-fill" id="focusTaskRingProgress" cx="19" cy="19" r="15" stroke-dasharray="94.25" stroke-dashoffset="94.25" />
+                </svg>
+              </div>
               <span class="focus-kpi-sub" id="focusKpiTaskSummary">0 of 0 tasks</span>
             </div>
-            <div class="focus-kpi-card">
+            <div class="focus-kpi-card focus-kpi-accent-cyan">
               <span class="focus-kpi-label">Weekly Sprints</span>
               <span class="focus-kpi-val" id="focusKpiSessions">0</span>
-              <span class="focus-kpi-sub">sprints</span>
+              <span class="focus-kpi-sub">completed sprints</span>
             </div>
-            <div class="focus-kpi-card">
+            <div class="focus-kpi-card focus-kpi-accent-amber">
               <span class="focus-kpi-label">Daily Avg</span>
               <span class="focus-kpi-val" id="focusKpiDailyAvg">0.0h</span>
               <span class="focus-kpi-sub" id="focusKpiActiveDays">0 active days</span>
             </div>
-            <div class="focus-kpi-card">
+            <div class="focus-kpi-card focus-kpi-accent-purple">
               <span class="focus-kpi-label">All-Time Total</span>
               <span class="focus-kpi-val" id="focusKpiAllTime">0.0h</span>
               <span class="focus-kpi-sub" id="focusKpiAllTimeSessions">0 sessions</span>
@@ -933,31 +941,32 @@
 
           <!-- 7-Day Weekly Bar Chart Visualizer -->
           <div class="focus-weekly-chart-card">
-            <div class="focus-chart-header">
+            <div class="focus-chart-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
               <span style="font-size: 12px; font-weight: 700; color: var(--text-main);">This Week (Mon – Sun)</span>
+              <span class="focus-chart-summary-pill" id="focusChartSummaryPill">Avg 0.0h/d</span>
             </div>
             <div class="focus-bars-container" id="focusWeeklyBars">
-              <!-- Rendered 7 daily bars -->
+              <!-- Rendered 7 daily bars + avg line -->
             </div>
           </div>
 
-          <!-- Project Attribution Pills for This Week -->
-          <div style="margin-top: 14px;">
+          <!-- Project Attribution Distribution for This Week -->
+          <div style="margin-top: 16px;">
             <div style="font-size: 11.5px; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.04em;">By Project</div>
-            <div class="focus-proj-wrap" id="focusProjectBreakdown" style="display: flex; gap: 8px; flex-wrap: wrap;">
-              <!-- Project pills -->
+            <div class="focus-proj-wrap" id="focusProjectBreakdown">
+              <!-- Proportional project cards -->
             </div>
           </div>
 
           <!-- Past Weeks History Comparison Table -->
-          <div class="focus-history-block" style="margin-top: 16px;">
+          <div class="focus-history-block" style="margin-top: 18px;">
             <div style="font-size: 12px; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">Weekly Progression</div>
             <div class="focus-weeks-table-wrap" style="overflow-x: auto;">
               <table class="focus-weeks-table" id="focusWeeksTable" style="width: 100%; border-collapse: collapse; text-align: left;">
                 <thead>
                   <tr style="border-bottom: 1px solid var(--card-border); font-size: 11px; color: var(--text-muted); text-transform: uppercase;">
                     <th style="padding: 8px 12px;">Week</th>
-                    <th style="padding: 8px 12px;">Total</th>
+                    <th style="padding: 8px 12px;">Focus Volume</th>
                     <th style="padding: 8px 12px;">Sprints</th>
                     <th style="padding: 8px 12px;">Status</th>
                   </tr>
@@ -1161,7 +1170,7 @@
       <div class="guide-header-block" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
         <div>
           <h2 id="guideHeaderTitle" style="font-size: 20px; font-weight: 800; letter-spacing: -0.02em; margin: 0;">User Guide</h2>
-          <p id="guideHeaderSubtitle" style="font-size: 12.5px; color: var(--text-muted); margin: 3px 0 0 0;">Workflows, focus systems, notes organisation, and daily rituals.</p>
+          <p id="guideHeaderSubtitle" style="font-size: 12.5px; color: var(--text-muted); margin: 3px 0 0 0;">Core workflows, daily rituals, and tips for getting the most out of PETTR.</p>
         </div>
         <div class="scale-switch-group guide-track-switcher" role="tablist" aria-label="Documentation section track">
           <button type="button" class="guide-track-btn active" data-guide-track="user" onclick="App.switchGuideTrack('user', this)">
@@ -1177,552 +1186,310 @@
         <aside class="guide-sidebar" id="guideSidebarNav">
           <!-- User Guide Links -->
           <button type="button" class="guide-nav-link active" data-guide-track="user" data-guide-section="quickstart" onclick="App.switchGuideSection('quickstart', this)">
-            <i data-lucide="rocket"></i> <span>Quick Start &amp; Ingestion</span>
-          </button>
-          <button type="button" class="guide-nav-link" data-guide-track="user" data-guide-section="cockpit" onclick="App.switchGuideSection('cockpit', this)">
-            <i data-lucide="clock"></i> <span>Mission Clock &amp; Focus</span>
+            <i data-lucide="rocket"></i> <span>Quick Start &amp; Capture</span>
           </button>
           <button type="button" class="guide-nav-link" data-guide-track="user" data-guide-section="snapshot" onclick="App.switchGuideSection('snapshot', this)">
-            <i data-lucide="list-ordered"></i> <span>Snapshot &amp; Priority</span>
+            <i data-lucide="list-ordered"></i> <span>Daily Flow &amp; Lock-In</span>
           </button>
-          <button type="button" class="guide-nav-link" data-guide-track="user" data-guide-section="notesguide" onclick="App.switchGuideSection('notesguide', this)">
-            <i data-lucide="folder-tree"></i> <span>Notes &amp; Auto-Folders</span>
+          <button type="button" class="guide-nav-link" data-guide-track="user" data-guide-section="cockpit" onclick="App.switchGuideSection('cockpit', this)">
+            <i data-lucide="clock"></i> <span>Focus, Timeline &amp; Notes</span>
           </button>
-          <button type="button" class="guide-nav-link" data-guide-track="user" data-guide-section="command" onclick="App.switchGuideSection('command', this)">
-            <i data-lucide="terminal"></i> <span>Command Palette</span>
-          </button>
-          <button type="button" class="guide-nav-link" data-guide-track="user" data-guide-section="debrief" onclick="App.switchGuideSection('debrief', this)">
-            <i data-lucide="moon-star"></i> <span>Evening Debrief</span>
+          <button type="button" class="guide-nav-link" data-guide-track="user" data-guide-section="tips" onclick="App.switchGuideSection('tips', this)">
+            <i data-lucide="sparkles"></i> <span>Tips &amp; Tricks</span>
           </button>
 
           <!-- For Development Links -->
           <button type="button" class="guide-nav-link" data-guide-track="dev" data-guide-section="styleguide" style="display: none;" onclick="App.switchGuideSection('styleguide', this)">
-            <i data-lucide="palette"></i> <span>Style Guide &amp; Typography</span>
+            <i data-lucide="palette"></i> <span>Architecture &amp; Style Guide</span>
           </button>
           <button type="button" class="guide-nav-link" data-guide-track="dev" data-guide-section="deployment" style="display: none;" onclick="App.switchGuideSection('deployment', this)">
-            <i data-lucide="server"></i> <span>Ubuntu &amp; Docker Setup</span>
-          </button>
-          <button type="button" class="guide-nav-link" data-guide-track="dev" data-guide-section="ai-voice" style="display: none;" onclick="App.switchGuideSection('ai-voice', this)">
-            <i data-lucide="bot"></i> <span>Local AI &amp; Voice Input</span>
+            <i data-lucide="server"></i> <span>Docker, Ollama &amp; Tailscale</span>
           </button>
           <button type="button" class="guide-nav-link" data-guide-track="dev" data-guide-section="hardware" style="display: none;" onclick="App.switchGuideSection('hardware', this)">
-            <i data-lucide="cpu"></i> <span>Shuttle DH610 Optimisation</span>
+            <i data-lucide="cpu"></i> <span>Server &amp; Hardware Tuning</span>
           </button>
           <button type="button" class="guide-nav-link" data-guide-track="dev" data-guide-section="persistence" style="display: none;" onclick="App.switchGuideSection('persistence', this)">
-            <i data-lucide="shield-check"></i> <span>Zero Data Loss &amp; Backup</span>
+            <i data-lucide="shield-check"></i> <span>Data, API &amp; Backups</span>
           </button>
         </aside>
 
         <!-- Main Guide Content Panes -->
         <div class="guide-content">
 
-          <!-- Section 1: Quick Start -->
+          <!-- User Section 1: Quick Start & Capture -->
           <div id="guideSection_quickstart" class="guide-section-card">
-            <h2 class="guide-editorial-title"><i data-lucide="compass"></i> Quick Start &amp; Daily Workflow</h2>
+            <h2 class="guide-editorial-title"><i data-lucide="rocket"></i> Quick Start &amp; Capture</h2>
             <p class="guide-lead">
-              PETTR is designed for high-focus execution. Log thoughts at stream of consciousness, and let the system organise tasks, projects, events, and reminders in real-time.
+              Dump thoughts into the Quick Log bar in plain English. Deterministic rules handle dates and priorities immediately, while local Ollama classifies projects and ambiguous items.
             </p>
 
             <div class="guide-step-card">
               <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">1</span> Natural Language &amp; Priority Ingestion
+                <span class="guide-step-num">1</span> Natural Language Input Syntax
               </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                Type any task naturally into the quick log bar. Priority words are automatically mapped and stripped:
-              </p>
               <div class="guide-code-block">
-Review propulsion test telemetry tonight 2359 top priority
-Schedule CAD model review Friday 1500 high priority
-Order 3D printer filament whenever
+Review propulsion telemetry tonight 2359 top priority
+Design review meeting Friday 1400-1530 for Capstone
+Water plants every Sunday reminder
+Order thermal paste whenever
               </div>
-              <p style="font-size: 12.5px; color: var(--text-muted);">
-                • <code>top priority</code> / <code>p0</code>: Ranks item into Position #1 and shifts other tasks down.<br>
-                • <code>high priority</code>: Places item in the upper quartile of pending focus tasks.<br>
-                • <code>whenever</code> / <code>lowest priority</code>: Routes to the bottom of the backlog.
+              <p style="font-size: 12.5px; color: var(--text-muted); line-height: 1.6;">
+                • <code>top priority</code> / <code>p0</code> places the item at slot #1.<br>
+                • <code>high priority</code> puts it near the top of your Focus tasks; <code>whenever</code> sends it to the bottom.<br>
+                • Mention a time span (<code>1400-1530</code>) or <code>meeting</code> / <code>class</code> to route straight to Scheduled Events.
               </p>
             </div>
 
             <div class="guide-step-card">
               <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">2</span> Voice Speech-to-Text Input
+                <span class="guide-step-num">2</span> Voice Capture &amp; Unorganised Queue
               </h4>
               <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                Tap the microphone icon <i data-lucide="mic" style="width:13px;height:13px;display:inline-block;vertical-align:-2px;"></i> in the quick input bar to speak. PETTR streams real-time speech transcription directly into the box with tactile haptics. Tap again to stop and submit with Enter.
-              </p>
-            </div>
-
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">3</span> Horizontal Swipeable Ruler Timeline
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                Switch to the <strong>Timeline</strong> tab to view your day mapped across an interactive 24-hour ruler. A glowing orange vertical beam slides across the ruler tracking current time in real-time. Scroll with your mouse wheel anywhere over the timeline to smoothly pan time forward and backward, or swipe horizontally on trackpads. Tap any hour label to jump immediately to that point in the day.
-              </p>
-            </div>
-
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">4</span> 3D Point-Cloud Exploded View
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                The <strong>Exploded View</strong> renders your entire personal repository inside a slow-rotating 3D celestial sphere. Task and project clusters illuminate with electric tag colours, with particle scale and brightness reflecting project activity. Drag to orbit, wheel to zoom, and click any star node to inspect or re-sort.
+                Tap <i data-lucide="mic" style="width:13px;height:13px;display:inline-block;vertical-align:-2px;"></i> to dictate straight into the bar and press Enter to submit. Whenever classification is unsure—or when you pick <em>Unorganised</em> in the Edit modal—items wait safely in the collapsible <strong>Unorganised</strong> queue until triaged.
               </p>
             </div>
           </div>
 
-          <!-- Section: Mission Clock & Focus Cockpit -->
-          <div id="guideSection_cockpit" class="guide-section-card" style="display: none;">
-            <h2 class="guide-editorial-title"><i data-lucide="clock"></i> Mission Clock &amp; Focus Cockpit</h2>
-            <p class="guide-lead">
-              Precision timekeeping meets distraction-free deep work execution with client-side procedural sound generation.
-            </p>
-
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">1</span> Welcome Splash &amp; Dynamic Header Compaction
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                The top header opens with an expansive editorial title, full acronym breakdown, and rotating tagline carousel. As you scroll down into your tasks, the header smoothly compacts into a sleek, blurred-glass navigation pill with zero layout jitter.
-              </p>
-            </div>
-
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">2</span> Live Mission Clock &amp; Travel Mode
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                The dashboard features a live 24-hour military Mission Clock with running progress second-bar and formatted date. When traveling across time zones:
-                <br>• Click the timezone badge or globe icon on the clock to open the <strong>Travel Mode</strong> selector.
-                <br>• Choose from popular worldwide hubs (Tokyo, London, Paris, New York, Singapore) or input any IANA timezone (e.g., <code>Europe/Berlin</code>).
-                <br>• Click <em>Reset to System Local</em> at any time to restore your host's local clock.
-              </p>
-            </div>
-
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">3</span> Context-Aware Header Mini Clock
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                A compact digital time pill is built directly into the sticky top navigation header. To prevent redundant visual clutter, this mini clock remains <strong>strictly hidden</strong> while the main Mission Clock is visible in your viewport. It activates automatically only when you scroll past the main clock or navigate to secondary tabs (Timeline, Exploded View, History, Notes, Guide).
-              </p>
-            </div>
-
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">4</span> Focus Cockpit &amp; Sprint Intervals
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                Click <strong>Focus Mode</strong> on any task card or launch it from the Command Palette to enter full-screen execution. Choose between <strong>25m Sprint</strong> (Pomodoro), <strong>50m Deep Work</strong>, <strong>90m Ultradian</strong>, or open-ended <strong>Stopwatch</strong> mode.
-              </p>
-            </div>
-
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">5</span> 100% Offline Ambient Sound Deck
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                The Focus Cockpit features a client-side procedural sound generator built entirely on the HTML5 Web Audio API:
-                <br>• <strong>Brown Noise (1/f²)</strong>: Deep, warm low-frequency rumble ideal for heavy technical problem solving.
-                <br>• <strong>Pink Noise (1/f)</strong>: Balanced waterfall frequency curve for reading and writing flow.
-                <br>• <strong>Synthesized Rain</strong>: Soft band-filtered white noise texture simulating rainfall against a windowpane.
-                <br><em>Zero network requests, zero audio file downloads, and zero cloud tracking—operates seamlessly completely offline.</em>
-              </p>
-            </div>
-
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">6</span> Fleeting Thoughts Scratchpad
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                Avoid context switching when a distracting idea strikes mid-sprint. Jot thoughts into the in-cockpit scratchpad, then click <em>Save to Task</em> to automatically append them as structured notes on the active task without interrupting your timer.
-              </p>
-            </div>
-          </div>
-
-          <!-- Section: Snapshot & Tasking Priority -->
+          <!-- User Section 2: Daily Flow & Lock-In -->
           <div id="guideSection_snapshot" class="guide-section-card" style="display: none;">
-            <h2 class="guide-editorial-title"><i data-lucide="list-ordered"></i> Snapshot, Tasking Priority &amp; Lock-In Briefing</h2>
+            <h2 class="guide-editorial-title"><i data-lucide="list-ordered"></i> Daily Flow &amp; Snapshot Lock-In</h2>
             <p class="guide-lead">
-              Plan your day cleanly in Edit Mode, sequence your Tasking Priority queue, and hit Lock in to transform the Snapshot into a focused, diurnal-themed briefing.
+              Decide your sequence once in the morning, Lock In the dashboard to remove editing clutter, and execute straight down the list.
             </p>
 
             <div class="guide-step-card">
               <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">1</span> Locking In Your Natural-Language Snapshot
+                <span class="guide-step-num">1</span> Edit Mode &rarr; Sequence &rarr; Lock In
               </h4>
               <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                Once your dashboard and Tasking Priority queue are set, press <strong>Lock in</strong> to freeze the editing panes into a clean narrative briefing:
-                <br>• <strong>Procedural Accuracy</strong>: Counts of Focus tasks, Trivial errands, Scheduled events, Projects, Reminders, and your queued sequence are computed deterministically with zero hallucinations.
-                <br>• <strong>Witty Outlook Remark</strong>: Horace (via your local Ollama model when online) adds a short light-hearted observation on the day's load.
-                <br>• <strong>Diurnal Aesthetics</strong>: The Snapshot shifts gradients and subtle motion to match Dawn, Daytime, Golden Hour Evening, or Midnight Night.
-                <br>• <strong>Quick Actions Kept Handy</strong>: Launch <strong>Focus</strong> Cockpit, hit <strong>Unlock</strong> anytime to resume editing, <strong>Copy</strong> the brief, or open <strong>Debrief</strong> after 18:00.
+                Click <strong>+ Queue</strong> on any item or reorder rows in <strong>Tasking Priority</strong> (drag on desktop, or tap <strong>&#9650; / &#9660;</strong> on mobile). Hit <strong>Lock in</strong> to turn the Snapshot into a clean narrative briefing for that date.
+              </p>
+              <p style="font-size: 12.5px; color: var(--text-muted); line-height: 1.6; margin-top: 6px;">
+                • Click <em>unqueued</em> inside the Lock-In prose to open the unqueued list, check items off, or slot them directly into your sequence.<br>
+                • Hit <strong>Unlock</strong> anytime to jump back into Edit Mode; sequence and lock state stay synced across devices.
               </p>
             </div>
 
             <div class="guide-step-card">
               <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">2</span> Building &amp; Reordering Tasking Priority (Desktop &amp; Mobile)
+                <span class="guide-step-num">2</span> Evening Debrief (<kbd>18:00+</kbd> or <kbd>Shift+K</kbd>)
               </h4>
               <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                The <strong>Tasking Priority</strong> list locks your active items into exact execution order (#01, #02, #03...):
-                <br>• <strong>Desktop &amp; Touch Friendly</strong>: Drag rows on desktop or tap <strong>+ Queue</strong> on any item in Snapshot, then adjust slots using the compact <strong>▲ / ▼</strong> buttons or tap <strong>✎</strong> to edit inline on any phone.
-                <br>• <strong>Synced Across Devices</strong>: Both your priority sequence and Lock-In state persist in SQLite so your desktop plan awaits you on mobile over Tailscale.
+                The Debrief button highlights after <strong>18:00</strong> (or run it anytime via the Command Palette). Inspect your completion score, push remaining unfinished items with <strong>Roll to Tomorrow</strong> / <strong>Roll All Remaining</strong>, and log a one-line takeaway.
               </p>
             </div>
           </div>
 
-          <!-- Section: Command Palette & Keybinds -->
-          <div id="guideSection_command" class="guide-section-card" style="display: none;">
-            <h2 class="guide-editorial-title"><i data-lucide="terminal"></i> Command Palette &amp; Keyboard Mastery</h2>
+          <!-- User Section 3: Focus, Timeline & Notes -->
+          <div id="guideSection_cockpit" class="guide-section-card" style="display: none;">
+            <h2 class="guide-editorial-title"><i data-lucide="clock"></i> Focus Cockpit, Timeline &amp; Notes</h2>
             <p class="guide-lead">
-              Navigate, search, and execute actions at lightning speed without ever lifting your hands from the keyboard.
+              Integrated deep-work execution, 24-hour time navigation, and zero-friction note filing.
             </p>
 
             <div class="guide-step-card">
               <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">1</span> Activating the Omni-Search Palette
+                <span class="guide-step-num">1</span> Focus Cockpit &amp; Offline Audio
               </h4>
               <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                Press any of the following hotkeys from anywhere in PETTR, or click the <span class="font-mono" style="padding:2px 6px; background:var(--card-bg); border:1px solid var(--card-border); border-radius:4px;">Shift+K</span> pill in the top header:
+                Launch Focus on any task for <strong>25m</strong>, <strong>50m</strong>, <strong>90m</strong>, or <strong>Stopwatch</strong> tracking. Built-in Web Audio synthesis provides <em>Brown Noise</em>, <em>Pink Noise</em>, and <em>Rain</em> 100% offline. Use the in-cockpit scratchpad + <em>Save to Task</em> to park distractions without breaking focus.
               </p>
+            </div>
+
+            <div class="guide-step-card">
+              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
+                <span class="guide-step-num">2</span> Timeline, Exploded View &amp; Auto-Folders
+              </h4>
+              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
+                • <strong>Timeline</strong>: Swipe or scroll horizontally across the 24h ruler; tap any hour mark to jump and track the live beam.<br>
+                • <strong>Exploded View</strong>: Orbit your 3D project/task galaxy to spot stalled clusters at a glance.<br>
+                • <strong>Notes</strong>: Event notes automatically nest inside their parent Project folder; launch from any Snapshot event or Project card.
+              </p>
+            </div>
+          </div>
+
+          <!-- User Section 4: Optimal Tips & Tricks -->
+          <div id="guideSection_tips" class="guide-section-card" data-guide-track="user" style="display: none;">
+            <h2 class="guide-editorial-title"><i data-lucide="sparkles"></i> Tips &amp; Tricks for Optimal Use</h2>
+            <p class="guide-lead">
+              Small habits and hidden shortcuts that keep PETTR fast, calm, and high-signal.
+            </p>
+
+            <div class="guide-step-card">
+              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
+                <span class="guide-step-num">1</span> Keyboard-First Speed
+              </h4>
               <div class="guide-code-block">
-Shift+K   • Universal shortcut (reliable on all browsers &amp; operating systems)
-Alt+K     • Alternate modifier shortcut
-Ctrl+P    • Quick-open hotkey (familiar to VS Code / Sublime users)
-\         • Single backslash shortcut (when not typing in an input field)
+/         Focus Quick Log input from any tab
+Shift+K   Open Command Palette (also Alt+K, Ctrl+P, or \)
+Alt+H     Toggle Horace AI companion drawer
               </div>
-            </div>
-
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">2</span> Unified Cross-Repository Search
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                Start typing to instantly query across all items in your system with real-time scoring:
-                <br>• <strong>Active Tasks</strong>: Filter by title, priority tier, or project tag.
-                <br>• <strong>Projects</strong>: Jump straight to any active project and view attached tasks.
-                <br>• <strong>Markdown Notes</strong>: Search note headers, tags, and body excerpts.
-                <br>• <strong>Navigation &amp; Actions</strong>: Switch tabs, launch Focus Cockpit, run Evening Debrief, or switch themes (Auto / Light / Dark).
+              <p style="font-size: 12.5px; color: var(--text-muted); line-height: 1.6;">
+                Use the Command Palette to jump straight to any Project, Task, Note, Tab, or launch the Focus Cockpit without touching your mouse.
               </p>
             </div>
 
             <div class="guide-step-card">
               <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">3</span> Global Quick Input Focus (<kbd>/</kbd>)
+                <span class="guide-step-num">2</span> High-Signal Daily Workflow
               </h4>
               <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                Pressing <kbd>/</kbd> from any tab immediately navigates back to the Dashboard and places your cursor inside the natural language quick log input.
+                • <strong>Cap Priority Tasking at 3–5 items</strong>: Queue only today's true deliverables before hitting Lock In; leave overflow unqueued so Lock In stays realistic.<br>
+                • <strong>Keep Focus vs Trivial honest</strong>: Mark chores/errands as <em>Trivial</em> so weekly completion telemetry and Horace stay sharp.<br>
+                • <strong>Park mid-sprint ideas in the Scratchpad</strong>: Never leave Focus mode to write down a tangent—dump it in the cockpit scratchpad and sort after the bell.<br>
+                • <strong>Adjust Atmosphere &amp; Worlds</strong>: Click the theme pill next to Travel Mode to drag the <em>Solar Time</em> slider (or toggle <em>Auto</em>), adjust <em>Blur/Dim</em>, and switch between Waves, Nature, Gateway, and Deep Blue—or hide UI chrome for scenic focus.<br>
+                • <strong>Mobile on Tailscale</strong>: Save <code>http://&lt;tailscale-host&gt;:8000</code> as a home-screen shortcut on your phone for instant capture away from your desk.
               </p>
             </div>
           </div>
 
-          <!-- Section: Evening Debrief -->
-          <div id="guideSection_debrief" class="guide-section-card" style="display: none;">
-            <h2 class="guide-editorial-title"><i data-lucide="moon-star"></i> Evening Debrief</h2>
-            <p class="guide-lead">
-              A structured daily ritual to close open loops, roll unfinished tasks, and reflect on key milestones.
-            </p>
-
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">1</span> Daily Availability &amp; Access
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                The debrief button <i data-lucide="moon-star" style="width:13px;height:13px;display:inline-block;vertical-align:-1px;"></i> in the top-right header automatically becomes active and highlights at <strong>18:00 hrs</strong> (6:00 PM) each day. If you wrap up work earlier, you can launch the debrief at any time via the Command Palette (<kbd>Shift+K</kbd> → <em>"Run Evening Debrief"</em>).
-              </p>
-            </div>
-
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">2</span> Daily Scorecard &amp; Loop Audit
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                The debrief scorecard computes your completion percentage and audited ratio of completed items against total planned tasks for the date.
-              </p>
-            </div>
-
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">3</span> Rapid Loop Triage &amp; One-Click Rollover
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                Review all unfinished tasks in a single glance:
-                <br>• <strong>Roll to Tomorrow</strong>: Push individual tasks to tomorrow's schedule without rewriting them.
-                <br>• <strong>Roll All Remaining</strong>: One-click button to migrate all unclosed tasks forward in batch.
-                <br>• <strong>Complete Now</strong>: Check off tasks completed away from your desk.
-              </p>
-            </div>
-
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">4</span> One-Line Retrospective Logging
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                Record your closing takeaway or tap quick retrospective chips (<em>"Deep flow achieved"</em>, <em>"Targets conquered"</em>, <em>"Steady pacing"</em>, <em>"Need rest"</em>). When saved, your reflection is stored in the historical ledger alongside your completion scorecard to build long-term momentum.
-              </p>
-            </div>
-          </div>
-
-          <!-- User Section: Notes & Auto-Organised Folders -->
-          <div id="guideSection_notesguide" class="guide-section-card" data-guide-track="user" style="display: none;">
-            <h2 class="guide-editorial-title"><i data-lucide="folder-tree"></i> Notes &amp; Hierarchical Project/Event Folders</h2>
-            <p class="guide-lead">
-              Keep lecture notes, meeting agendas, and project logs neatly structured automatically—without manual folder wrangling.
-            </p>
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">1</span> Instant Event Notes from Finalised Snapshot
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                In the Finalised Snapshot view, scheduled events display a <strong>Notes</strong> action instead of a Focus play button. Clicking it immediately creates a pre-titled note linked to that event and opens the Notes editor inside its matching folder.
-              </p>
-            </div>
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">2</span> Automatic Project &rarr; Event Nesting
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                If an event belongs to a Project, its collapsible event folder nests automatically underneath that parent Project's broader folder. Project cards on both the Dashboard and the Global Project Pool also include a direct <strong>Notes</strong> shortcut to jump straight to that project's folder.
-              </p>
-            </div>
-          </div>
-
-          <!-- Dev Section: Style Guide & Design System -->
+          <!-- Dev Section: Architecture & Style Guide -->
           <div id="guideSection_styleguide" class="guide-section-card" data-guide-track="dev" style="display: none;">
-            <h2 class="guide-editorial-title"><i data-lucide="palette"></i> PETTR Design System &amp; Style Guide</h2>
+            <h2 class="guide-editorial-title"><i data-lucide="palette"></i> Architecture &amp; Style Guide</h2>
             <p class="guide-lead">
-              Reference specification for fonts, diurnal color tokens, translucent frosted glassmorphism surfaces, squircle geometry, and badge hierarchy.
+              Stack overview, typography hierarchy, diurnal color variables, and translucent frosted glass tokens.
             </p>
 
             <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 10px;">
-                <span class="guide-step-num">1</span> Typography &amp; Complete Font Stack
+              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">
+                <span class="guide-step-num">1</span> Stack &amp; Repository Layout
               </h4>
-              <p style="font-size: 12.5px; color: var(--text-muted); line-height: 1.55; margin-bottom: 12px;">
-                All nine Google Fonts imported by PETTR (via <code>frontend/index.html</code> &amp; <code>frontend/css/pettr.css</code>) and their designated interface roles:
-              </p>
-              <div class="styleguide-font-grid">
-                <div class="styleguide-font-card">
-                  <div class="styleguide-font-meta"><code>--font-family</code> · Primary UI</div>
-                  <div class="styleguide-font-sample" style="font-family: 'Geist', sans-serif;">Geist — High-legibility interface body, controls, and queue rows</div>
-                  <div class="styleguide-font-sub">Weights: 200–800 · Primary font in <code>--font-family</code></div>
-                </div>
-                <div class="styleguide-font-card">
-                  <div class="styleguide-font-meta"><code>--font-family</code> · Secondary Sans</div>
-                  <div class="styleguide-font-sample" style="font-family: 'Inter', sans-serif;">Inter — Clean neutral fallback for dense cards &amp; system labels</div>
-                  <div class="styleguide-font-sub">Weights: 200–800 · Paired in <code>--font-family</code> &amp; <code>--font-logo</code></div>
-                </div>
-                <div class="styleguide-font-card">
-                  <div class="styleguide-font-meta"><code>--font-logo</code> · Brand Wordmark</div>
-                  <div class="styleguide-font-sample" style="font-family: 'Urbanist', sans-serif; font-weight: 700; letter-spacing: 0.04em;">Urbanist — PETTR Brand Header, PIN Lock &amp; Hero Headings</div>
-                  <div class="styleguide-font-sub">Weights: 100–700 (Regular &amp; Italic) · Primary display wordmark</div>
-                </div>
-                <div class="styleguide-font-card">
-                  <div class="styleguide-font-meta"><code>--font-logo</code> · Geometric Display</div>
-                  <div class="styleguide-font-sample" style="font-family: 'Outfit', sans-serif; font-weight: 600;">Outfit — Soft geometric partner face for headers &amp; capsules</div>
-                  <div class="styleguide-font-sub">Weights: 100–700 · Wordmark &amp; pool header fallback</div>
-                </div>
-                <div class="styleguide-font-card">
-                  <div class="styleguide-font-meta">Display Extended · Geometric Sans</div>
-                  <div class="styleguide-font-sample" style="font-family: 'Space Grotesk', sans-serif; font-weight: 600;">Space Grotesk — Technical neo-grotesque display accent</div>
-                  <div class="styleguide-font-sub">Weights: 300–900 · Available for architectural titles</div>
-                </div>
-                <div class="styleguide-font-card">
-                  <div class="styleguide-font-meta">Display Expressive · Wide Headline</div>
-                  <div class="styleguide-font-sample" style="font-family: 'Syne', sans-serif; font-weight: 700;">Syne — Wide editorial display lettering for high-contrast promos</div>
-                  <div class="styleguide-font-sub">Weights: 700–900 · High-impact statement headings</div>
-                </div>
-                <div class="styleguide-font-card">
-                  <div class="styleguide-font-meta"><code>--font-serif</code> · Snapshot Editorial</div>
-                  <div class="styleguide-font-sample" style="font-family: 'Newsreader', Georgia, serif; font-size: 16px;">Newsreader — Calm editorial serif for Finalised Snapshot briefings</div>
-                  <div class="styleguide-font-sub">Weights: 400–700 (opsz 6..72, Regular &amp; Italic) · Used in <code>.snapshot-unified-prose</code> &amp; <code>.snapshot-unified-item-title</code></div>
-                </div>
-                <div class="styleguide-font-card">
-                  <div class="styleguide-font-meta">Editorial Accent · Condensed Serif</div>
-                  <div class="styleguide-font-sample" style="font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-size: 18px;">Instrument Serif — Refined italic contrast phrases &amp; pull quotes</div>
-                  <div class="styleguide-font-sub">Styles: Normal &amp; Italic · Editorial emphasis serif</div>
-                </div>
-                <div class="styleguide-font-card">
-                  <div class="styleguide-font-meta"><code>--font-mono</code> · Telemetry &amp; Code</div>
-                  <div class="styleguide-font-sample" style="font-family: 'JetBrains Mono', monospace;">JetBrains Mono — 08:30–17:45 · Timestamps, counts &amp; code blocks</div>
-                  <div class="styleguide-font-sub">Weights: 400, 500, 700 · Used for military times, counters &amp; <code>&lt;code&gt;</code></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 10px;">
-                <span class="guide-step-num">2</span> Diurnal Solar Theme Tokens
-              </h4>
-              <p style="font-size: 12.5px; color: var(--text-muted); line-height: 1.55; margin-bottom: 12px;">
-                PETTR adapts continuously across four solar themes driven by the live <code>data-theme</code> attribute over the interactive wave canvas (<code>#bgWaveCanvas</code>):
-              </p>
-              <div class="styleguide-theme-grid">
-                <div class="styleguide-theme-card">
-                  <div class="styleguide-theme-title">Dawn (<code>[data-theme="morning"]</code>)</div>
-                  <div class="styleguide-swatches">
-                    <span class="styleguide-swatch"><i style="background:#FCF8F5"></i>#FCF8F5 Base</span>
-                    <span class="styleguide-swatch"><i style="background:#EA580C"></i>#EA580C Ember</span>
-                    <span class="styleguide-swatch"><i style="background:#E11D48"></i>#E11D48 Rose</span>
-                    <span class="styleguide-swatch"><i style="background:#D97706"></i>#D97706 Gold</span>
-                  </div>
-                </div>
-                <div class="styleguide-theme-card">
-                  <div class="styleguide-theme-title">Daylight Clean (<code>[data-theme="light"]</code>)</div>
-                  <div class="styleguide-swatches">
-                    <span class="styleguide-swatch"><i style="background:#FBFBFD"></i>#FBFBFD Base</span>
-                    <span class="styleguide-swatch"><i style="background:#6366F1"></i>#6366F1 Indigo</span>
-                    <span class="styleguide-swatch"><i style="background:#0284C7"></i>#0284C7 Sky</span>
-                    <span class="styleguide-swatch"><i style="background:#FF4500"></i>#FF4500 Urgent</span>
-                  </div>
-                </div>
-                <div class="styleguide-theme-card">
-                  <div class="styleguide-theme-title">Golden Sunset (<code>[data-theme="evening"]</code>)</div>
-                  <div class="styleguide-swatches">
-                    <span class="styleguide-swatch"><i style="background:#1A130E"></i>#1A130E Base</span>
-                    <span class="styleguide-swatch"><i style="background:#FBBF24"></i>#FBBF24 Honey</span>
-                    <span class="styleguide-swatch"><i style="background:#FB7185"></i>#FB7185 Blush</span>
-                    <span class="styleguide-swatch"><i style="background:#34D399"></i>#34D399 Emerald</span>
-                  </div>
-                </div>
-                <div class="styleguide-theme-card">
-                  <div class="styleguide-theme-title">Obsidian Night (<code>[data-theme="dark"]</code>)</div>
-                  <div class="styleguide-swatches">
-                    <span class="styleguide-swatch"><i style="background:#08080A"></i>#08080A Base</span>
-                    <span class="styleguide-swatch"><i style="background:#6366F1"></i>#6366F1 Indigo</span>
-                    <span class="styleguide-swatch"><i style="background:#38BDF8"></i>#38BDF8 Cyan</span>
-                    <span class="styleguide-swatch"><i style="background:#10B981"></i>#10B981 Mint</span>
-                  </div>
-                </div>
+              <div class="guide-code-block">
+backend/app.py         FastAPI REST + WebSocket broadcast (/ws)
+backend/database.py    SQLite WAL schema, backups, focus telemetry &amp; config
+backend/daily_intel.py Deterministic parser + Ollama LLM / Horace endpoints
+frontend/index.html    Single-page app shell (6 workspace tabs + modals)
+frontend/css/pettr.css Diurnal CSS tokens, frosted glass &amp; mobile layout
+frontend/js/           Modular UI (dashboard, timeline, exploded, notes, history, worlds)
               </div>
             </div>
 
             <div class="guide-step-card">
               <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">
-                <span class="guide-step-num">3</span> Frosted Glassmorphism &amp; Surface Tokens
+                <span class="guide-step-num">2</span> Core Typography Stack
               </h4>
-              <div class="guide-code-block">
---glass-sheet:          translucent panel layer over #bgWaveCanvas (blur 22px, saturate 155-160%)
---glass-sheet-subtle:   inner subcards, task rows, and timeline panels
---glass-sheet-elevated: modals, Focus Cockpit, Horace drawer, command palette
---glass-edge:           1px crisp specular perimeter highlight
---glass-inset-gleam:    inset 0 1px 0 subtle top glass rim highlight
---radius-squircle:      20px continuous panel corners (16px cards, 10px controls, 6px chips)
+              <div class="styleguide-font-grid">
+                <div class="styleguide-font-card">
+                  <div class="styleguide-font-meta"><code>--font-family</code> · UI Sans</div>
+                  <div class="styleguide-font-sample" style="font-family: 'Geist', 'Inter', sans-serif;">Geist / Inter — Body controls, cards &amp; dense lists</div>
+                </div>
+                <div class="styleguide-font-card">
+                  <div class="styleguide-font-meta"><code>--font-logo</code> · Brand Display</div>
+                  <div class="styleguide-font-sample" style="font-family: 'Urbanist', sans-serif; font-weight: 700; letter-spacing: 0.04em;">Urbanist — Wordmark &amp; PIN lock splash</div>
+                </div>
+                <div class="styleguide-font-card">
+                  <div class="styleguide-font-meta"><code>--font-serif</code> · Briefing</div>
+                  <div class="styleguide-font-sample" style="font-family: 'Newsreader', Georgia, serif; font-size: 16px;">Newsreader — Finalised Snapshot narrative prose</div>
+                </div>
+                <div class="styleguide-font-card">
+                  <div class="styleguide-font-meta"><code>--font-mono</code> · Telemetry</div>
+                  <div class="styleguide-font-sample" style="font-family: 'JetBrains Mono', monospace;">JetBrains Mono — 08:30–17:45 · Timers &amp; stats</div>
+                </div>
               </div>
-              <p style="font-size: 12.5px; color: var(--text-muted); line-height: 1.55;">
-                Keep animated canvas visibility authentic: avoid opaque panel backgrounds when extending cards, keep accent highlights high-contrast against light/dawn themes via <code>App.getAccessibleAccentColor()</code>, and reuse <code>.action-icon-btn</code> and <code>.project-tag</code> utility classes.
+              <p style="font-size: 11.5px; color: var(--text-dim); margin-top: 8px; margin-bottom: 0;">
+                Additional bundled display/editorial families: <code>Outfit</code>, <code>Space Grotesk</code>, <code>Syne</code>, and <code>Instrument Serif</code>.
+              </p>
+            </div>
+
+            <div class="guide-step-card">
+              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">
+                <span class="guide-step-num">3</span> Diurnal Themes &amp; Glass Tokens
+              </h4>
+              <div class="styleguide-theme-grid">
+                <div class="styleguide-theme-card">
+                  <div class="styleguide-theme-title">Dawn (<code>morning</code>)</div>
+                  <div class="styleguide-swatches">
+                    <span class="styleguide-swatch"><i style="background:#FCF8F5"></i>#FCF8F5</span>
+                    <span class="styleguide-swatch"><i style="background:#EA580C"></i>#EA580C</span>
+                  </div>
+                </div>
+                <div class="styleguide-theme-card">
+                  <div class="styleguide-theme-title">Daylight (<code>light</code>)</div>
+                  <div class="styleguide-swatches">
+                    <span class="styleguide-swatch"><i style="background:#FBFBFD"></i>#FBFBFD</span>
+                    <span class="styleguide-swatch"><i style="background:#6366F1"></i>#6366F1</span>
+                  </div>
+                </div>
+                <div class="styleguide-theme-card">
+                  <div class="styleguide-theme-title">Evening (<code>evening</code>)</div>
+                  <div class="styleguide-swatches">
+                    <span class="styleguide-swatch"><i style="background:#1A130E"></i>#1A130E</span>
+                    <span class="styleguide-swatch"><i style="background:#FBBF24"></i>#FBBF24</span>
+                  </div>
+                </div>
+                <div class="styleguide-theme-card">
+                  <div class="styleguide-theme-title">Night (<code>dark</code>)</div>
+                  <div class="styleguide-swatches">
+                    <span class="styleguide-swatch"><i style="background:#08080A"></i>#08080A</span>
+                    <span class="styleguide-swatch"><i style="background:#38BDF8"></i>#38BDF8</span>
+                  </div>
+                </div>
+              </div>
+              <div class="guide-code-block" style="margin-top: 10px;">
+--glass-sheet / --glass-sheet-subtle / --glass-sheet-elevated
+--glass-edge / --glass-inset-gleam / --radius-squircle (20px)
+              </div>
+              <p style="font-size: 12px; color: var(--text-muted); line-height: 1.5;">
+                Keep cards translucent over <code>#bgWaveCanvas</code>, check tag contrast with <code>App.getAccessibleAccentColor()</code>, and reuse <code>.action-icon-btn</code> and <code>.project-tag</code>.
               </p>
             </div>
           </div>
 
-          <!-- Dev Section: Deployment Guide -->
+          <!-- Dev Section: Local Dev, Docker & Tailscale -->
           <div id="guideSection_deployment" class="guide-section-card" data-guide-track="dev" style="display: none;">
-            <h2 class="guide-editorial-title"><i data-lucide="server"></i> Shuttle DH610 &amp; Ubuntu 26.04.1 LTS Deployment</h2>
+            <h2 class="guide-editorial-title"><i data-lucide="server"></i> Local Dev, Docker &amp; Tailscale</h2>
             <p class="guide-lead">
-              Step-by-step deployment guide for running PETTR in a Docker container on Ubuntu Server with native Tailscale and host Ollama AI integration.
+              Run locally during development or deploy headless via Docker Compose with native host Ollama and Tailscale.
             </p>
 
             <div class="guide-step-card">
               <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">1</span> Install Tailscale on Ubuntu Host
+                <span class="guide-step-num">1</span> Local Development &amp; Test Suite
               </h4>
               <div class="guide-code-block">
-curl -fsSL https://tailscale.com/install.sh | sh
-sudo tailscale up
+uvicorn backend.app:app --reload --host 0.0.0.0 --port 8000
+pytest tests -q --tb=line
               </div>
-              <p style="font-size: 12.5px; color: var(--text-muted);">
-                Binds <code>0.0.0.0:8000</code>. On your phone or laptop on your Tailnet, open <code>http://&lt;shuttle-machine-name&gt;:8000</code>.
+              <p style="font-size: 12.5px; color: var(--text-muted); line-height: 1.55;">
+                Note: <code>tests/</code> is the canonical unit &amp; integration suite (always invoke <code>pytest tests</code> rather than scanning scratch scripts).
               </p>
             </div>
 
             <div class="guide-step-card">
               <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">2</span> Configure Host Ollama for Docker Bridge
+                <span class="guide-step-num">2</span> Production Docker + Ollama + Tailscale
               </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                Install native Ollama and allow internal Docker bridge connections:
-              </p>
               <div class="guide-code-block">
-curl -fsSL https://ollama.com/install.sh | sh
+# Host Ollama accessible from Docker bridge
 sudo mkdir -p /etc/systemd/system/ollama.service.d
 echo -e '[Service]\nEnvironment="OLLAMA_HOST=0.0.0.0:11434"\nEnvironment="OLLAMA_ORIGINS=*"' | sudo tee /etc/systemd/system/ollama.service.d/override.conf
 sudo systemctl daemon-reload &amp;&amp; sudo systemctl restart ollama
 ollama pull llama3.2:3b
-              </div>
-            </div>
 
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">3</span> Deploy with Docker Compose
-              </h4>
-              <div class="guide-code-block">
-cd ~/pettr
-docker compose up -d --build
+# Deploy / update container
+git pull &amp;&amp; docker compose up -d --build
               </div>
               <p style="font-size: 12.5px; color: var(--text-muted);">
-                Docker automatically binds host volumes <code>./data</code>, <code>./config</code>, and <code>./backups</code>, ensuring zero data loss across container updates.
-              </p>
-            </div>
-
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">4</span> Seamless Git Updates
-              </h4>
-              <div class="guide-code-block">
-git pull
-docker compose up -d --build
-              </div>
-            </div>
-          </div>
-
-          <!-- Section 3: AI & Voice Input -->
-          <div id="guideSection_ai-voice" class="guide-section-card" style="display: none;">
-            <h2 class="guide-editorial-title"><i data-lucide="bot"></i> Offline AI &amp; Voice Input Architecture</h2>
-            <p class="guide-lead">
-              PETTR operates under a zero-failure hybrid architecture: 100% private, 100% offline, zero cloud reliance.
-            </p>
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                Deterministic Date &amp; Priority Parsing (Always Online)
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                Dates, times, recurrence rules (RRULE), and priority intents are extracted deterministically with regex and parsedatetime. This guarantees sub-millisecond parsing latency and 100% deterministic predictability without needing any neural model.
-              </p>
-            </div>
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                Local Ollama 3B Intent &amp; Project Classification
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                When Ollama is running on the host, PETTR feeds the cleaned context to <code>llama3.2:3b</code> (or <code>qwen2.5:3b</code>) to detect multi-step projects, categorise focus vs trivial tiers, and route uncertain entries into the Unorganised Safety Queue.
-              </p>
-            </div>
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                Horace: Persistent Local AI Companion &amp; Server Persona (<kbd>Alt+H</kbd>)
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                Click <strong>Horace</strong> in the top header or press <kbd>Alt+H</kbd> to open the slide-out chat drawer. Horace represents the home server hosting PETTR: he treats PETTR like a little brother, understands your active focus tasks and projects through live telemetry, and chats with persistent SQLite history.
+                Bind-mounted volumes <code>./data</code>, <code>./config</code>, and <code>./backups</code> persist across rebuilds; Tailscale exposes <code>http://&lt;host&gt;:8000</code> cleanly to your devices.
               </p>
             </div>
           </div>
 
-          <!-- Section 4: Hardware Optimisation -->
-          <div id="guideSection_hardware" class="guide-section-card" style="display: none;">
-            <h2 class="guide-editorial-title"><i data-lucide="cpu"></i> Shuttle DH610 &amp; Intel 12th Gen Tuning</h2>
+          <!-- Dev Section: Hardware Tuning -->
+          <div id="guideSection_hardware" class="guide-section-card" data-guide-track="dev" style="display: none;">
+            <h2 class="guide-editorial-title"><i data-lucide="cpu"></i> Server &amp; Hardware Tuning</h2>
             <p class="guide-lead">
-              Configuring the Intel Core i3 12th Gen (4C/8T) and Shuttle DH610 industrial slim chassis for silent, 24/7 low-power operation.
+              Keep always-on Linux mini-PC hosts (e.g., Shuttle DH610 / Intel 12th Gen) silent, low-power, and auto-recovering.
             </p>
             <div class="guide-step-card">
               <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                Recommended Hardware, BIOS &amp; Linux Settings
+                Recommended Host Checklist
               </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                • <strong>Hardware Always-On Jumper (JP01)</strong>: Set the physical <code>JP01</code> jumper on the Shuttle motherboard to pins 1-2. This forces the system to power on immediately whenever AC power is connected, ensuring 100% headless boot recovery even if the CMOS battery is exhausted.<br>
-                • <strong>BIOS AC Power Loss</strong>: In BIOS under <em>Advanced -> Power Management Configuration</em>, verify <em>Restore AC Power Loss</em> is set to <code>Power On</code>.<br>
-                • <strong>Shuttle Smart Fan Profile</strong>: Under <em>Advanced -> Smart Fan</em>, set the profile to <code>Ultra-Low Mode</code> or <code>Smart Mode</code>. Shuttle's dual-heatpipe ICE cooling module with twin 60mm fans keeps the i3 under 45°C whisper-quietly.<br>
-                • <strong>Dual Intel LAN (1GbE + 2.5GbE)</strong>: Plug your primary network cable into the Intel 2.5GbE port for highest local throughput and Tailscale mesh routing.<br>
-                • <strong>Intel P-State Energy Bias</strong>: Ubuntu 26.04.1 LTS automatically uses the native <code>intel_pstate</code> driver. Set Energy Performance Preference (EPP) to <code>balance_power</code> for ~7-10W idle draw:
+              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.65;">
+                • <strong>Auto Power Recovery</strong>: Set motherboard jumper <code>JP01</code> (pins 1-2) and BIOS <em>Restore AC Power Loss &rarr; Power On</em> for unattended reboot after power outages.<br>
+                • <strong>Acoustics</strong>: Set BIOS Smart Fan to <code>Ultra-Low</code> or <code>Smart</code> mode.<br>
+                • <strong>Network</strong>: Use the primary 2.5GbE NIC for Tailscale + Ollama throughput.<br>
+                • <strong>CPU Efficiency</strong>: Prefer <code>balance_power</code> EPP (~7–10W idle):
               </p>
               <div class="guide-code-block">
 echo "balance_power" | sudo tee /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference
@@ -1730,35 +1497,31 @@ echo "balance_power" | sudo tee /sys/devices/system/cpu/cpu*/cpufreq/energy_perf
             </div>
           </div>
 
-          <!-- Section 5: Zero Data Loss & Backups -->
-          <div id="guideSection_persistence" class="guide-section-card" style="display: none;">
-            <h2 class="guide-editorial-title"><i data-lucide="shield-check"></i> Zero Data Loss Architecture</h2>
+          <!-- Dev Section: Persistence & API -->
+          <div id="guideSection_persistence" class="guide-section-card" data-guide-track="dev" style="display: none;">
+            <h2 class="guide-editorial-title"><i data-lucide="shield-check"></i> Data, API &amp; Backups</h2>
             <p class="guide-lead">
-              Engineered with industrial SQLite persistence, WAL journaling, and automated compressed snapshots.
+              SQLite WAL durability, compressed backup archives, and core HTTP/WebSocket surface.
             </p>
             <div class="guide-step-card">
               <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                SQLite WAL (Write-Ahead Logging) Durability
+                <span class="guide-step-num">1</span> SQLite WAL &amp; Restore Flow
               </h4>
               <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                PETTR initialises SQLite with <code>PRAGMA journal_mode=WAL;</code> and <code>PRAGMA synchronous=NORMAL;</code>. Every write is verified before response. In the event of a sudden power outage or kernel panic, SQLite automatically replays the uncommitted WAL logs upon reboot with zero table corruption.
+                <code>./data/pettr.sqlite</code> runs with <code>PRAGMA journal_mode=WAL;</code> and <code>synchronous=NORMAL</code>. Backups in <code>./backups/PETTR_*.zip</code> bundle <code>pettr.sqlite</code>, the digest, and <code>pettr_config.json</code>. To restore: stop the server, replace <code>data/pettr.sqlite</code>, and restart.
               </p>
             </div>
             <div class="guide-step-card">
               <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                Persistent Host Bind Mounts
+                <span class="guide-step-num">2</span> Core Endpoints
               </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                Your database (<code>./data/pettr.sqlite</code>), configuration (<code>./config/pettr_config.json</code>), and backups (<code>./backups/PETTR_*.zip</code>) reside directly on your host NVMe SSD. Rebuilding or pruning Docker containers will never touch or erase your stored data.
-              </p>
-            </div>
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                Restoring From a Backup Archive
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                Each archive in <code>backups/PETTR_&lt;dd_mm_yyyy&gt;.zip</code> contains a full snapshot of your database (<code>pettr.sqlite</code>), Markdown digest, and configuration. To restore, stop PETTR, extract <code>pettr.sqlite</code> into the <code>data/</code> directory (replacing the current file), and restart PETTR.
-              </p>
+              <div class="guide-code-block">
+GET  /api/dashboard       Full day payload, queue, projects &amp; lock state
+POST /api/ingest          Parse &amp; store natural-language capture
+GET  /api/focus/metrics   Weekly hours, 7-day chart, project share &amp; history
+GET  /api/productivity    Task completion telemetry
+WS   /ws                  Real-time multi-device dashboard sync
+              </div>
             </div>
           </div>
 
@@ -2601,24 +2364,24 @@ echo "balance_power" | sudo tee /sys/devices/system/cpu/cpu*/cpufreq/energy_perf
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=14.1"></script>
-  <script src="/static/js/app.js?v=14.1"></script>
-  <script src="/static/js/drag_drop.js?v=14.1"></script>
-  <script src="/static/js/holidays.js?v=14.1"></script>
-  <script src="/static/js/world_gateway.js?v=14.1"></script>
-  <script src="/static/js/world_deepblue.js?v=14.1"></script>
-  <script src="/static/js/wave_canvas.js?v=14.1"></script>
-  <script src="/static/js/tactile.js?v=14.1"></script>
-  <script src="/static/js/entity_modal.js?v=14.1"></script>
-  <script src="/static/js/timeline.js?v=14.1"></script>
-  <script src="/static/js/mindmap.js?v=14.1"></script>
-  <script src="/static/js/dashboard.js?v=14.1"></script>
-  <script src="/static/js/exploded.js?v=14.1"></script>
-  <script src="/static/js/notes.js?v=14.1"></script>
-  <script src="/static/js/history.js?v=14.1"></script>
-  <script src="/static/js/command_palette.js?v=14.1"></script>
-  <script src="/static/js/focus_cockpit.js?v=14.1"></script>
-  <script src="/static/js/evening_debrief.js?v=14.1"></script>
-  <script src="/static/js/horace_chat.js?v=14.1"></script>
+  <script src="/static/js/pin_lock.js?v=14.2"></script>
+  <script src="/static/js/app.js?v=14.2"></script>
+  <script src="/static/js/drag_drop.js?v=14.2"></script>
+  <script src="/static/js/holidays.js?v=14.2"></script>
+  <script src="/static/js/world_gateway.js?v=14.2"></script>
+  <script src="/static/js/world_deepblue.js?v=14.2"></script>
+  <script src="/static/js/wave_canvas.js?v=14.2"></script>
+  <script src="/static/js/tactile.js?v=14.2"></script>
+  <script src="/static/js/entity_modal.js?v=14.2"></script>
+  <script src="/static/js/timeline.js?v=14.2"></script>
+  <script src="/static/js/mindmap.js?v=14.2"></script>
+  <script src="/static/js/dashboard.js?v=14.2"></script>
+  <script src="/static/js/exploded.js?v=14.2"></script>
+  <script src="/static/js/notes.js?v=14.2"></script>
+  <script src="/static/js/history.js?v=14.2"></script>
+  <script src="/static/js/command_palette.js?v=14.2"></script>
+  <script src="/static/js/focus_cockpit.js?v=14.2"></script>
+  <script src="/static/js/evening_debrief.js?v=14.2"></script>
+  <script src="/static/js/horace_chat.js?v=14.2"></script>
 </body>
 </html>

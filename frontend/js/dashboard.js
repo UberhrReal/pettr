@@ -3035,7 +3035,7 @@ const Dashboard = {
       } else if (tasks.length === 0) {
         subEl.textContent = `All tasks are in sequence (${events.length} scheduled event${events.length === 1 ? "" : "s"} remain outside the queue).`;
       } else {
-        subEl.textContent = "These active items from today have not been added into Priority Tasking yet. Launch Focus, check them off, or slot them directly into the queue.";
+        subEl.textContent = "These active items from today are not in Priority Tasking yet. Check them off or slot them directly into the queue.";
       }
     }
 
@@ -3067,15 +3067,11 @@ const Dashboard = {
               </div>
               ${!isLockedDay ? `
                 <div class="snapshot-unqueued-row-actions">
-                  ${it.itemType === "task" ? `
-                    <button type="button" class="action-icon-btn snapshot-unified-focus-btn" onclick="Dashboard.closeSnapshotUnqueuedModal(); Dashboard.launchLockedFocusTask(${it.id})" title="Start Deep Work Focus Sprint" aria-label="Start Focus Sprint">
-                      <i data-lucide="play" class="snapshot-focus-play-icon" style="width:13px;height:13px;"></i>
-                    </button>
-                  ` : `
+                  ${it.itemType === "event" ? `
                     <button type="button" class="action-icon-btn snapshot-unified-notes-btn" onclick="Dashboard.closeSnapshotUnqueuedModal(); Notes.openEventNote(${it.id}, ${App.escapeJsAttr(it.title || 'Event')}, ${App.escapeJsAttr(it.project_name || '')})" title="Create & open Notes linked to this event" aria-label="Create note for event">
                       <i data-lucide="notebook-pen" style="width:12px;height:12px;"></i> <span>Notes</span>
                     </button>
-                  `}
+                  ` : ""}
                   <button type="button" class="snapshot-quick-queue-btn" onclick="Dashboard.queueUnqueuedFromModal('${it.itemType}', ${it.id})" title="Add to Priority Sequence">
                     <i data-lucide="plus" style="width:12px;height:12px;"></i> Sequence
                   </button>

@@ -1296,10 +1296,10 @@ const App = {
     const subEl = document.getElementById("guideHeaderSubtitle");
     if (cleanTrack === "dev") {
       if (titleEl) titleEl.textContent = "For Development";
-      if (subEl) subEl.textContent = "Style guide, typography, Docker deployment, hardware tuning & SQLite backup internals.";
+      if (subEl) subEl.textContent = "Architecture, design tokens, Docker/Tailscale setup, server tuning & API reference.";
     } else {
       if (titleEl) titleEl.textContent = "User Guide";
-      if (subEl) subEl.textContent = "Workflows, focus systems, notes organisation, and daily rituals.";
+      if (subEl) subEl.textContent = "Core workflows, daily rituals, and tips for getting the most out of PETTR.";
     }
 
     const navLinks = Array.from(document.querySelectorAll("#guideSidebarNav .guide-nav-link"));
