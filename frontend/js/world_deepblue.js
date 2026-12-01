@@ -6460,20 +6460,25 @@ const WorldDeepBlue = {
   // Task-Complete-Only Colossal Serpentine Sea Leviathan with Continuous 3D Cylinder Shading & Silky Fin Handoffs
   _drawLeviathanBody(ctx, cfg, pal, step) {
     const bodyLen = cfg.bodyLen;
-    const segs = 32;
+    const segs = 44;
     const maxRad = bodyLen > 600 ? 34 : 23;
     const jawOpen = cfg.jawOpen || 0;
     const baseRoll = cfg.rollAngle || 0;
     const rollWave = Boolean(cfg.rollWave);
     const dScale = cfg.depthScale || 1.0;
     const pitch = cfg.pitch || 0;
+    const headLift = cfg.headLift || 0;
     const depthFog = cfg.depthFog || 0;
     const biolumBoost = cfg.biolumBoost || 0;
 
-    // Continuous float RGBA blending eliminates integer-rounding color flicker during helix & roll animations
+    // Continuous float RGBA blending (supports both #rrggbb and rgb()/rgba() outputs so nested blends never fall back!)
     const parseRgb = c => {
-      if (typeof c === "string" && c.startsWith("#")) {
-        return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+      if (typeof c === "string") {
+        if (c.startsWith("#")) {
+          return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+        }
+        const m = c.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i);
+        if (m) return [parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3])];
       }
       return [60, 100, 140];
     };
@@ -6534,7 +6539,9 @@ const WorldDeepBlue = {
       segSin.push(sr);
       segRolls.push(segRoll);
       const px = cfg.x - f * bodyLen;
-      const py = cfg.y + Math.sin(cfg.swimPhase - f * 5.4) * (16 + f * 30);
+      // Localized anterior cervical arch during roar while trailing trunk keeps calm oceanic swim curve
+      const neckArc = (headLift > 0.001 && f < 0.30) ? -headLift * 20 * smooth01(1 - f / 0.30, 0, 1) : 0;
+      const py = cfg.y + neckArc + Math.sin(cfg.swimPhase - f * 5.4) * (16 + f * 30);
       let radius;
       if (f < 0.12) radius = maxRad * (0.52 + (f / 0.12) * 0.48);
       else radius = maxRad * Math.pow(1 - (f - 0.12) / 0.88, 0.78) * (1 + 0.15 * Math.sin(f * Math.PI * 3.5));
@@ -6631,7 +6638,7 @@ const WorldDeepBlue = {
       ctx.restore();
     };
 
-    // Single ventral anal fin seated flush on rotating ventral keel (smooth Z handoff & extension scaling!)
+    // Single ventral anal fin seated flush on rotating ventral keel (smooth Z handoff & continuous zAlpha!)
     const drawAnalKeelFin = wantFront => {
       const rRoll = segRolls[iAnal19];
       const rootPos = rot3DYZ(segRads[iAnal19] * 0.96, 0, rRoll);
@@ -6641,10 +6648,12 @@ const WorldDeepBlue = {
       const extSmooth = smooth01(Math.abs(segCos[iAnal19]), 0.08, 0.42);
       if (extSmooth <= 0.02) return;
       const tipY = this._lerp(rootPos.y, tipPos.y, extSmooth);
+      const zNorm = rootPos.z / Math.max(6, segRads[iAnal19]);
+      const zAlpha = 0.72 + 0.23 * smooth01(zNorm, -0.35, 0.18);
       const zShade = this._clamp(0.5 - tipPos.z / Math.max(8, segRads[iAnal19] * 2.0), 0, 1);
 
       ctx.save();
-      ctx.globalAlpha = (isNear ? 0.95 : 0.72) * extSmooth;
+      ctx.globalAlpha = zAlpha * extSmooth;
       ctx.fillStyle = blendRgb(finCol, dorsalCol, zShade * 0.48);
       ctx.beginPath();
       ctx.moveTo(midPts[iAnal19].x, midPts[iAnal19].y + rootPos.y);
@@ -6662,17 +6671,27 @@ const WorldDeepBlue = {
     drawPelvicFinSide(1, false);
     drawAnalKeelFin(false);
 
-    ctx.fillStyle = blendRgb(dorsalCol, pal.waterMid, 0.16);
     for (let i = 2; i < segs - 2; i++) {
-      if (segSin[i] >= 0.0) continue; // Strictly back hemisphere only (hands off seamlessly at segSin === 0!)
+      if (segSin[i] >= 0.0) continue; // Strictly back hemisphere only (zero pop at segSin === 0!)
       const spY = spinePts[i].y;
       const finH = ((1 - i / segs) * (maxRad * 0.85) + 4) * segCos[i];
+      const backFog = smooth01(-segSin[i], 0.0, 0.65) * 0.16;
+      const rimAlpha = smooth01(segSin[i], -0.18, 0.22);
+      ctx.fillStyle = blendRgb(dorsalCol, pal.waterMid, backFog);
       ctx.beginPath();
       ctx.moveTo(spinePts[i].x, spY);
       ctx.lineTo(spinePts[i].x - 14, spY - finH);
       ctx.lineTo(spinePts[i + 1].x, spinePts[i + 1].y);
       ctx.closePath();
       ctx.fill();
+      if (rimAlpha > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = rimAlpha;
+        ctx.strokeStyle = rimCol;
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // Tall Forked Lunate Tail Fluke rotating cleanly with aft roll phase
@@ -6748,22 +6767,31 @@ const WorldDeepBlue = {
       ctx.fill();
     }
 
-    // Segment-following 3D cylindrical surface highlight & bottom shadow bands (follows body curve smoothly!)
-    ctx.fillStyle = `rgba(186, 230, 253, ${(0.14 * (1 - depthFog)).toFixed(3)})`;
-    ctx.beginPath();
-    ctx.moveTo(topPts[0].x + 26, midPts[0].y - segRads[0] * 0.25);
-    for (let i = 0; i <= segs; i++) ctx.lineTo(topPts[i].x, topPts[i].y);
-    for (let i = segs; i >= 0; i--) ctx.lineTo(midPts[i].x, midPts[i].y - segRads[i] * 0.22);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = "rgba(2, 10, 24, 0.32)";
-    ctx.beginPath();
-    ctx.moveTo(midPts[0].x + 24, midPts[0].y + segRads[0] * 0.16);
-    for (let i = 0; i <= segs; i++) ctx.lineTo(midPts[i].x, midPts[i].y + segRads[i] * 0.16);
-    for (let i = segs; i >= 0; i--) ctx.lineTo(botPts[i].x, botPts[i].y);
-    ctx.closePath();
-    ctx.fill();
+    // Silky Multi-Band Feathered Cylindrical Surface Shading (zero vertical segment seams & zero hard bands!)
+    const hlAlpha = 0.17 * (1 - depthFog);
+    const shAlpha = 0.34 * (1 - depthFog * 0.5);
+    const fillContinuousBand = (rgbaStr, edgeTopPts, edgeBotFrac) => {
+      ctx.fillStyle = rgbaStr;
+      ctx.beginPath();
+      ctx.moveTo(edgeTopPts[0].x + 26, edgeTopPts[0].y);
+      for (let i = 0; i <= segs; i++) ctx.lineTo(edgeTopPts[i].x, edgeTopPts[i].y);
+      for (let i = segs; i >= 0; i--) ctx.lineTo(midPts[i].x, midPts[i].y + segRads[i] * edgeBotFrac);
+      ctx.closePath();
+      ctx.fill();
+    };
+    const fillContinuousLowerBand = (rgbaStr, edgeTopFrac, edgeBotPts) => {
+      ctx.fillStyle = rgbaStr;
+      ctx.beginPath();
+      ctx.moveTo(midPts[0].x + 24, midPts[0].y + segRads[0] * edgeTopFrac);
+      for (let i = 0; i <= segs; i++) ctx.lineTo(midPts[i].x, midPts[i].y + segRads[i] * edgeTopFrac);
+      for (let i = segs; i >= 0; i--) ctx.lineTo(edgeBotPts[i].x, edgeBotPts[i].y);
+      ctx.closePath();
+      ctx.fill();
+    };
+    fillContinuousBand(`rgba(186, 230, 253, ${(hlAlpha * 0.42).toFixed(3)})`, topPts, -0.18);
+    fillContinuousBand(`rgba(186, 230, 253, ${(hlAlpha * 0.58).toFixed(3)})`, topPts, -0.58);
+    fillContinuousLowerBand(`rgba(2, 10, 24, ${(shAlpha * 0.44).toFixed(3)})`, 0.08, botPts);
+    fillContinuousLowerBand(`rgba(2, 10, 24, ${(shAlpha * 0.56).toFixed(3)})`, 0.48, botPts);
     ctx.restore();
 
     // Crisp pelagic silhouette rim highlight along upper contour
@@ -6774,22 +6802,28 @@ const WorldDeepBlue = {
     topPts.forEach(p => ctx.lineTo(p.x, p.y));
     ctx.stroke();
 
-    // LAYER 3: Near-side appendages IN FRONT of cylindrical torso (solid opaque at profile segSin >= 0; zero alpha dip!)
+    // LAYER 3: Near-side appendages IN FRONT of cylindrical torso (solid opaque & continuous rim fade at segSin >= 0!)
     ctx.fillStyle = dorsalCol;
     for (let i = 2; i < segs - 2; i++) {
       if (segSin[i] < 0.0) continue;
       const p = spinePts[i];
       const next = spinePts[i + 1];
       const outwardY = -((1 - i / segs) * (maxRad * 0.85) + 4) * segCos[i];
+      const rimAlpha = smooth01(segSin[i], -0.18, 0.22);
       ctx.beginPath();
       ctx.moveTo(p.x, p.y);
       ctx.lineTo(p.x - 14, p.y + outwardY);
       ctx.lineTo(next.x, next.y);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = rimCol;
-      ctx.lineWidth = 0.7;
-      ctx.stroke();
+      if (rimAlpha > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = rimAlpha;
+        ctx.strokeStyle = rimCol;
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // Bioluminescent lateral-line nodes wrapping smoothly across the near cylinder hemisphere!
@@ -6891,32 +6925,34 @@ const WorldDeepBlue = {
     let jawOpen = 0;
     let rollYOff = 0;
     let pursuitPitch = 0;
+    let headLift = 0;
     let biolumBoost = 0;
     let swimPhaseRate = lev.stunt === "body_roll" ? 1.85 : 1.55;
 
     if (lev.stunt === "roar") {
-      // Dramatic 3-phase roar: Charge & head-rear -> Explosive Wide-Jaw Bellow w/ directional shockwaves -> Recovery glide
+      // Natural fluid roar: graceful cervical head-arch + steady forward glide & jaw vibration without tail thrashing
       const centerProx = 1 - Math.min(1, Math.abs(lev.x - w * 0.5) / Math.max(140, w * 0.28));
       const roarIntensity = smooth5(centerProx);
       const bellowPeak = Math.max(0, (roarIntensity - 0.38) / 0.62);
-      const tremor = bellowPeak > 0.05 ? Math.sin(step * 42) * 0.016 * bellowPeak : 0;
+      const jawTremor = bellowPeak > 0.05 ? Math.sin(step * 26) * 0.038 * bellowPeak : 0;
 
-      speedMult = 1.0 - roarIntensity * 0.76;
-      jawOpen = Math.pow(roarIntensity, 0.72) * 1.06;
-      pursuitPitch = -roarIntensity * 0.20 + tremor;
+      speedMult = 1.0 - roarIntensity * 0.40;
+      headLift = roarIntensity;
+      jawOpen = Math.pow(roarIntensity, 0.72) * 1.02 + jawTremor;
+      pursuitPitch = -roarIntensity * 0.04;
       biolumBoost = roarIntensity * 1.25;
-      swimPhaseRate = 1.4 + roarIntensity * 1.45;
+      swimPhaseRate = 1.50 * (0.76 + 0.24 * speedMult);
 
       if (bellowPeak > 0.08 && lev.roarEmitted < 6 && Math.floor(bellowPeak * 7) > lev.roarEmitted) {
         lev.roarEmitted++;
         const mouthX = lev.x + lev.dir * 26;
-        const mouthY = lev.y - 6;
+        const mouthY = lev.y - 6 - roarIntensity * 18;
         lev.roarRings.push({
           kind: "roar",
           x: mouthX,
           y: mouthY,
           dir: lev.dir,
-          pitchAngle: pursuitPitch,
+          pitchAngle: -roarIntensity * 0.18,
           r: 14,
           maxR: bodyLen * 0.48,
           life: 0,
@@ -7199,7 +7235,7 @@ const WorldDeepBlue = {
         });
       }
     } else {
-      this._drawLeviathanBody(ctx, { x: lev.x, y: lev.y, dir: lev.dir, bodyLen, swimPhase: lev.swimPhase, jawOpen, rollAngle, rollWave, pitch: pursuitPitch, biolumBoost }, pal, step);
+      this._drawLeviathanBody(ctx, { x: lev.x, y: lev.y, dir: lev.dir, bodyLen, swimPhase: lev.swimPhase, jawOpen, rollAngle, rollWave, pitch: pursuitPitch, headLift, biolumBoost }, pal, step);
     }
 
     // Organic Directional Crescent Acoustic Roar Waves & Hydrodynamic Bite Ripples (Zero sonar rings!)

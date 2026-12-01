@@ -13,7 +13,12 @@ const HolidayThemes = {
       funFacts: [
         "Julius Caesar established January 1 as the start of the civic year in 46 BCE, honouring Janus — the Roman god of doorways and new beginnings.",
         "Kiribati's Line Islands in the Pacific greet every New Year first, while American Samoa welcomes it a full 25 hours later.",
-        "Around the world, eating round foods — like grapes in Spain or rice cakes in East Asia — symbolises continuity and good fortune."
+        "Around the world, eating round foods — like grapes in Spain or rice cakes in East Asia — symbolises continuity and good fortune.",
+        "Ancient Babylonians recorded the earliest known New Year festivities nearly 4,000 years ago during Akitu, shortly after the spring equinox.",
+        "In Spain and much of Latin America, eating twelve grapes at midnight — one per clock chime — is said to bring good luck for each coming month.",
+        "Scottish First-Footing tradition holds that the first person to cross a home's threshold after midnight brings the year's fortunes, often carrying coal, shortbread, or whisky.",
+        "At stroke of midnight in Tokyo, Buddhist temples ring their bronze bonshō bells 108 times (Joya no Kane) to clear away worldly worries.",
+        "Over half of all New Year's resolutions fade before spring — choosing one tiny daily habit has a far higher success rate than sweeping overhauls."
       ]
     },
     "2-14": {
@@ -24,7 +29,12 @@ const HolidayThemes = {
       funFacts: [
         "The oldest surviving Valentine's love poem was written in 1415 by Charles, Duke of Orléans, to his wife while imprisoned in the Tower of London.",
         "Richard Cadbury created the very first heart-shaped box of chocolates for Valentine's Day in 1861 — designed to store love letters afterward.",
-        "In Finland and Estonia, February 14 is celebrated as 'Friend's Day' (Ystävänpäivä / Sõbrapäev), honouring friendships as much as romance."
+        "In Finland and Estonia, February 14 is celebrated as 'Friend's Day' (Ystävänpäivä / Sõbrapäev), honouring friendships as much as romance.",
+        "Geographer Geoffrey Chaucer first linked February 14 with romantic courtship in his 1382 poem 'Parliament of Fowls', noting it was when birds choose mates.",
+        "By the mid-19th century, British illustrator Esther Howland helped turn delicate lace-paper Valentines into a beloved keepsake craft across North America.",
+        "Over 250 million roses are grown worldwide each year specifically for February 14, with deep red symbolising timeless devotion.",
+        "In Japan, chocolate gifting follows two chapters: Honmei-choco on February 14, followed a month later by White Day on March 14.",
+        "The city of Verona — setting of Shakespeare's Romeo and Juliet — still receives thousands of handwritten love letters every February addressed to 'Juliet'."
       ]
     },
     "3-17": {
@@ -35,7 +45,12 @@ const HolidayThemes = {
       funFacts: [
         "The colour originally linked with St. Patrick was 'St. Patrick's Blue' — green became the global emblem later during 18th-century Irish movements.",
         "The first St. Patrick's Day parade didn't take place in Ireland — it was marched in St. Augustine, Florida in 1601, before Dublin's first parade in 1931.",
-        "The botanical chances of finding a genuine four-leaf clover are roughly 1 in 5,000, making each extra leaflet a traditional token of luck."
+        "The botanical chances of finding a genuine four-leaf clover are roughly 1 in 5,000, making each extra leaflet a traditional token of luck.",
+        "Since 1962, Chicago has dyed the Chicago River vivid emerald green every March using an environmentally safe vegetable-based pigment.",
+        "Irish tradition relates that St. Patrick used the three leaves of a shamrock to illustrate a unified whole from three distinct parts.",
+        "For most of the 20th century, March 17 was a quiet religious feast day in Ireland until Dublin expanded it into a multi-day arts festival in 1996.",
+        "Green isn't only about grass — 'The Emerald Isle' earned its poetic nickname in 1795 after William Drennan's poem 'When Erin First Rose'.",
+        "The world's shortest St. Patrick's Day parade was once held in the tiny Irish village of Dripsey, marching just 23 metres between two pubs."
       ]
     },
     "4-22": {
@@ -46,7 +61,12 @@ const HolidayThemes = {
       funFacts: [
         "When Earth Day launched on April 22, 1970, 20 million people took part in rallies and cleanups — roughly 10% of the entire United States population at the time.",
         "Over 71% of Earth's surface is ocean, and marine phytoplankton quietly generate about half of the oxygen in every breath we take.",
-        "The Paris Climate Agreement was formally opened for signature on Earth Day in 2016, joined by 175 countries in a single day."
+        "The Paris Climate Agreement was formally opened for signature on Earth Day in 2016, joined by 175 countries in a single day.",
+        "Senators Gaylord Nelson and Denis Hayes picked April 22 intentionally because it fell between spring break and final exams on university campuses.",
+        "A mature leafy oak tree can transpire over 150,000 litres of water back into the atmosphere in a single growing season, cooling surrounding air.",
+        "The deep ocean remains less mapped at fine sonar resolution than the surface of Mars or the far side of Earth's Moon.",
+        "Coral reefs cover less than 1% of the ocean floor yet shelter roughly 25% of all known marine fish and invertebrate species.",
+        "Since 1990, Earth Day has grown from a civic rally into a global movement observed in over 190 countries with native tree plantings and habitat restoration."
       ]
     },
     "6-21": {
@@ -57,7 +77,12 @@ const HolidayThemes = {
       funFacts: [
         "The word 'solstice' comes from Latin 'solstitium' — literally 'sun standing still' — because the Sun's noon altitude pauses before reversing.",
         "Despite having the longest daylight of the year, Earth is actually nearing aphelion, its farthest orbital distance from the Sun.",
-        "Ancient monuments from Stonehenge in England to Chichén Itzá in Mexico align precisely with solstice sunrise and sunset azimuths."
+        "Ancient monuments from Stonehenge in England to Chichén Itzá in Mexico align precisely with solstice sunrise and sunset azimuths.",
+        "Above the Arctic Circle at the June solstice, the Sun sweeps in a full 360° loop around the sky without ever dipping below the horizon.",
+        "In Sweden, Midsommar rivals New Year's as the biggest outdoor celebration, centred around flower crowns, birch-draped maypoles, and pickled herring.",
+        "Due to the heat-storage lag of Earth's oceans and continents, the warmest days of summer typically arrive several weeks after the solstice itself.",
+        "Using solstice noon shadow angles in Syene and Alexandria around 240 BCE, Eratosthenes calculated Earth's circumference within a couple of percent.",
+        "Because sunlight bends through Earth's atmosphere at the horizon, solstice daylight lasts several minutes longer than pure geometry alone would predict."
       ]
     },
     "8-9": {
@@ -68,7 +93,12 @@ const HolidayThemes = {
       funFacts: [
         "Each of the five stars on Singapore's flag stands for democracy, peace, progress, justice, and equality, beside the crescent of a young nation rising.",
         "Red symbolises universal brotherhood and equality, while white represents pervading and everlasting purity and virtue.",
-        "The first National Day Parade was held on the Padang in 1966, and Marina Bay flypasts and harbour fireworks remain signature traditions."
+        "The first National Day Parade was held on the Padang in 1966, and Marina Bay flypasts and harbour fireworks remain signature traditions.",
+        "Singapore's state crest takes its motto 'Majulah Singapura' — 'Onward Singapore' — which also titles the national anthem composed by Zubir Said in 1958.",
+        "Vanda Miss Joaquim, a resilient hybrid orchid bred in Singapore in 1893, became the nation's official flower in 1981 for its year-round bloom.",
+        "During the August 9 parade, RSAF helicopters hoist a giant 30m × 20m State Flag across the city skyline to the strains of the anthem.",
+        "Singapore's botanical greening has earned it the moniker 'City in a Garden', weaving skyrise greenery, coastlines, and reservoir parks together.",
+        "Neighbourhood heartland celebrations and Marina Bay waterfront lightups draw crowds every August to sing classic NDP songs like 'Home'."
       ]
     },
     "10-31": {
@@ -79,7 +109,12 @@ const HolidayThemes = {
       funFacts: [
         "Jack-o'-lanterns originally began in Ireland and Scotland carved out of turnips, rutabagas, and beets before immigrants discovered North American pumpkins.",
         "Halloween evolves from the ancient Celtic harvest festival of Samhain, which marked the turning of the year into the darker winter half.",
-        "A single little brown bat near dusk can catch up to 1,000 mosquito-sized insects per hour using biological sonar."
+        "A single little brown bat near dusk can catch up to 1,000 mosquito-sized insects per hour using biological sonar.",
+        "The name 'Halloween' is a Scots contraction of 'All-Hallows-Even', meaning the evening right before All Hallows' (All Saints') Day on November 1.",
+        "Pumpkins are botanically fruits — a type of winter squash native to Mesoamerica that has been cultivated for more than 7,500 years.",
+        "Black cats gained superstitious lore only in medieval Europe; in ancient Egypt and across Japanese and Scottish folklore, they are emblems of good luck.",
+        "Trick-or-treating grew out of medieval Scottish and Irish 'guising', where children sang songs or recited rhymes from door to door for oatcakes and nuts.",
+        "A full moon on October 31 is relatively uncommon — occurring roughly once every 19 years by the Metonic lunar cycle."
       ]
     },
     "12-24": {
@@ -90,7 +125,12 @@ const HolidayThemes = {
       funFacts: [
         "'Silent Night' (Stille Nacht) was first performed on Christmas Eve 1818 in Oberndorf, Austria, accompanied only by guitar because the church organ had rusted.",
         "NORAD's Santa Tracker began by accident in 1955 after a department store newspaper misprinted an emergency defense hotline number.",
-        "In Iceland, Jólabókaflóð ('Christmas Book Flood') sees families exchange books on Christmas Eve and spend the night reading with hot chocolate."
+        "In Iceland, Jólabókaflóð ('Christmas Book Flood') sees families exchange books on Christmas Eve and spend the night reading with hot chocolate.",
+        "Along the Western Front in December 1914, opposing soldiers spontaneously sang carols across No Man's Land during the famous Christmas Truce.",
+        "Across Latin America, Nochebuena culminates in a warm midnight family dinner rather than waiting until December 25.",
+        "Italian coastal households celebrate La Vigilia with the Feast of the Seven Fishes, a culinary tradition anchored in Mediterranean winter harvests.",
+        "Czech Christmas Eve tradition floats miniature walnut-shell boats holding lit tealight candles in bowls of water to tell New Year fortunes.",
+        "Hanging stockings by the chimney echoes folklore about St. Nicholas tossing gold coins down a hearth to dry socks by the fire."
       ]
     },
     "12-25": {
@@ -101,7 +141,12 @@ const HolidayThemes = {
       funFacts: [
         "Every winter snowflake forms a unique six-sided crystal symmetry shaped by the exact humidity and temperature cloud layers it tumbles through.",
         "The 1965 NASA Gemini 6 crew played 'Jingle Bells' on a smuggled mini harmonica and sleigh bells — making it the first song ever broadcast from space.",
-        "Evergreen pine boughs became winter festival decorations millennia ago as a vivid promise that spring greenery would return."
+        "Evergreen pine boughs became winter festival decorations millennia ago as a vivid promise that spring greenery would return.",
+        "Tinsel was invented in Nuremberg, Germany around 1610 using hammered strands of real silver to shimmer by candlelight on indoor trees.",
+        "Candy canes' iconic red-and-white stripes and peppermint flavour didn't become standard until late-19th-century Victorian confectioners popularised them.",
+        "'Jingle Bells' was written by James Lord Pierpont in 1857 originally as a lively New England sleigh-racing song called 'The One Horse Open Sleigh'.",
+        "Poinsettias earned their festive popularity in the 1820s after U.S. minister Joel Roberts Poinsett introduced the vibrant red-bracted Mexican plant abroad.",
+        "In Norway and Britain, gifting a grand spruce tree to London's Trafalgar Square every December honours wartime friendship since 1947."
       ]
     },
     "12-26": {
@@ -112,7 +157,12 @@ const HolidayThemes = {
       funFacts: [
         "The name 'Boxing Day' comes from 19th-century Britain, when alms boxes opened in churches and gift boxes were given to tradespeople and staff on December 26.",
         "In Ireland, December 26 is St. Stephen's Day (Wren Day), celebrated with traditional music processions.",
-        "Boxing Day cricket Test matches at the Melbourne Cricket Ground date all the way back to 1950."
+        "Boxing Day cricket Test matches at the Melbourne Cricket Ground date all the way back to 1950.",
+        "Down under in Sydney, the famous 628-nautical-mile Sydney to Hobart Yacht Race sets sail from Sydney Harbour every Boxing Day afternoon.",
+        "Throughout Catalonia and northern Italy, December 26 (Sant Esteve / Santo Stefano) is traditionally reserved for handmade cannelloni using festive leftovers.",
+        "In Switzerland and Sweden, December 26 is celebrated as the Second Day of Christmas (Stephanstag / Annandag Jul) — a quiet unhurried family day.",
+        "Medieval alms boxes on merchant sailing ships were opened by priests every December 26 so donations reached coastal families after safe voyages.",
+        "South Africa marks December 26 as the Day of Goodwill, a calm midsummer holiday of coastal picnics and community gatherings."
       ]
     },
     "12-31": {
@@ -123,7 +173,12 @@ const HolidayThemes = {
       funFacts: [
         "Times Square's illuminated New Year's Eve Ball first dropped in 1907 made of iron, wood, and 100 incandescent light bulbs.",
         "Scottish poet Robert Burns transcribed 'Auld Lang Syne' in 1788 — an old Scots phrase roughly meaning 'for the sake of old times.'",
-        "In Denmark, leaping off a chair just as midnight strikes symbolises literally jumping smoothly into the new year."
+        "In Denmark, leaping off a chair just as midnight strikes symbolises literally jumping smoothly into the new year.",
+        "In Japan, Ōmisoka families share steaming bowls of toshikoshi soba ('year-crossing noodles'), whose thin shape slips away from past hardships.",
+        "Across Sydney Harbour, Edinburgh's Hogmanay, and Marina Bay, midnight pyrotechnics are choreographed to within milliseconds by GPS timecode.",
+        "On occasional December 31 midnights when Earth's rotation slows slightly, international timekeepers insert a 61st 'leap second' at 23:59:60 UTC.",
+        "The Time Ball tradition comes from 19th-century maritime observatories dropping roof spheres at 1 PM so harbour ships could calibrate marine chronometers.",
+        "Because the International Date Line zigzags across the Pacific, Samoa and New Zealand ring in midnight hours before Europe and the Americas."
       ]
     }
   },
@@ -132,7 +187,8 @@ const HolidayThemes = {
     // Lunar New Year
     ...[
       [2025, 1, 28, 1, 30], [2026, 2, 16, 2, 18], [2027, 2, 5, 2, 7],
-      [2028, 1, 26, 1, 28], [2029, 2, 13, 2, 15]
+      [2028, 1, 26, 1, 28], [2029, 2, 13, 2, 15], [2030, 2, 2, 2, 4],
+      [2031, 1, 22, 1, 24], [2032, 2, 10, 2, 12]
     ].map(([y, sm, sd, em, ed]) => [y, sm, sd, em, ed, {
       id: "cny", family: "lantern", name: "Lunar New Year", icon: "🏮",
       kicker: "Spring Festival", tagline: "Crimson silk lanterns, reunion feasts, and warm fortune.",
@@ -141,13 +197,19 @@ const HolidayThemes = {
       funFacts: [
         "Because the lunisolar calendar tracks both Moon phases and solar seasons, Lunar New Year always falls on the second New Moon after the Winter Solstice.",
         "Mandarin oranges (橘) are exchanged in pairs because their Cantonese pronunciation sounds like 'gold' and 'good luck.'",
-        "Reunion dinner dishes tell wishes aloud — whole fish (余) for abundance year after year and long noodles for longevity."
+        "Reunion dinner dishes tell wishes aloud — whole fish (余) for abundance year after year and long noodles for longevity.",
+        "Crimson paper spring couplets (Chunlian) painted with gold ink frame doorways to welcome good fortune and ward off stale winter luck.",
+        "Across Southeast Asia, Lo Hei (Prosperity Toss) gathers everyone around a shared platter to toss shredded ingredients high for rising fortunes.",
+        "Red envelopes (Hongbao / Angbao) symbolise good wishes wrapped in auspicious colour rather than the amount tucked inside.",
+        "The 15-day festival closes on the first full Moon of the lunar year with illuminated paper riddles hung beneath Lantern Festival displays.",
+        "In the 12-animal zodiac cycle, each year pairs with one of five classical elements — Wood, Fire, Earth, Metal, or Water — forming a 60-year loop."
       ]
     }]),
     // Easter Weekend
     ...[
       [2025, 4, 18, 4, 21], [2026, 4, 3, 4, 6], [2027, 3, 26, 3, 29],
-      [2028, 4, 14, 4, 17], [2029, 3, 30, 4, 2]
+      [2028, 4, 14, 4, 17], [2029, 3, 30, 4, 2], [2030, 4, 19, 4, 22],
+      [2031, 4, 11, 4, 14], [2032, 3, 26, 3, 29]
     ].map(([y, sm, sd, em, ed]) => [y, sm, sd, em, ed, {
       id: "easter", family: "easter", name: "Easter", icon: "🌸",
       kicker: "Spring Bloom", tagline: "Pastel spring blossoms and gentle renewal.",
@@ -156,13 +218,19 @@ const HolidayThemes = {
       funFacts: [
         "Easter falls on the first Sunday after the first full Moon following the March vernal equinox, so its date moves between March 22 and April 25.",
         "Intricately hand-painted Easter eggs (pysanky) have been crafted in Eastern Europe for over a millennium as symbols of spring renewal.",
-        "The spring tradition of chocolate eggs began in 19th-century France and Germany before becoming a global craft."
+        "The spring tradition of chocolate eggs began in 19th-century France and Germany before becoming a global craft.",
+        "Astronomer Carl Friedrich Gauss published an exact algebraic algorithm in 1800 just to compute movable Easter calendar dates centuries ahead.",
+        "Spiced hot cross buns have been baked for Good Friday since at least the 14th century — soft brioche dough infused with nutmeg, cinnamon, and currants.",
+        "In Finland and Sweden, children dress as friendly spring 'Påskkärring' with painted freckles and swap willow twigs for sweets on Maundy Thursday.",
+        "The iconic curved Easter Lily is actually native to Japan's Ryukyu Islands before Victorian botanists bred it for spring gardens worldwide.",
+        "On Bermuda beaches, Good Friday afternoons fill the sky with handcrafted hexagonal tissue-paper kites humming in ocean trade winds."
       ]
     }]),
     // Mid-Autumn Festival
     ...[
       [2025, 10, 6, 10, 6], [2026, 9, 25, 9, 25], [2027, 9, 15, 9, 15],
-      [2028, 10, 3, 10, 3], [2029, 9, 22, 9, 22]
+      [2028, 10, 3, 10, 3], [2029, 9, 22, 9, 22], [2030, 9, 12, 9, 12],
+      [2031, 10, 1, 10, 1], [2032, 9, 19, 9, 19]
     ].map(([y, sm, sd, em, ed]) => [y, sm, sd, em, ed, {
       id: "mid_autumn", family: "mid_autumn", name: "Mid-Autumn Festival", icon: "🌕",
       kicker: "Harvest Moon", tagline: "Luminous harvest moon, glowing lanterns, and mooncakes.",
@@ -171,13 +239,19 @@ const HolidayThemes = {
       funFacts: [
         "Celebrated on the 15th day of the 8th lunar month, Mid-Autumn night coincides with one of the brightest, fullest moons of the autumn sky.",
         "Because the Moon's surface dark basalt plains look like a rabbit pounding herbs with a mortar, folklore pairs the Jade Rabbit with mooncakes.",
-        "China's Chang'e lunar exploration programme takes its name directly from the Moon goddess celebrated on Mid-Autumn night."
+        "China's Chang'e lunar exploration programme takes its name directly from the Moon goddess celebrated on Mid-Autumn night.",
+        "Because the autumn equinox lies nearby, the Moon rises earlier and lingers low and golden for several consecutive evenings — the classic Harvest Moon.",
+        "During the 14th century, secret messages coordinating unity were famously tucked inside round mooncakes passed softly among neighbours.",
+        "Osmanthus blossoms peak right in September and October, scenting evening parks, teas, and Mid-Autumn floral wine across East Asia.",
+        "In Vietnam's Tết Trung Thu, star-shaped bamboo-and-cellophane lanterns (đèn ông sao) light up lively children's street parades.",
+        "Pomelos are eaten at Mid-Autumn gatherings because the fruit's round shape symbolises unity, and children often turn the peel into little lanterns."
       ]
     }]),
     // Diwali / Festival of Lights
     ...[
       [2025, 10, 20, 10, 20], [2026, 11, 8, 11, 8], [2027, 10, 29, 10, 29],
-      [2028, 10, 17, 10, 17], [2029, 11, 5, 11, 5]
+      [2028, 10, 17, 10, 17], [2029, 11, 5, 11, 5], [2030, 10, 26, 10, 26],
+      [2031, 11, 14, 11, 14], [2032, 11, 2, 11, 2]
     ].map(([y, sm, sd, em, ed]) => [y, sm, sd, em, ed, {
       id: "diwali", family: "diwali", name: "Diwali", icon: "🪔",
       kicker: "Festival of Lights", tagline: "Golden earthen lamps and radiant courtyard light.",
@@ -186,13 +260,19 @@ const HolidayThemes = {
       funFacts: [
         "The word 'Diwali' comes from Sanskrit 'Deepavali', meaning 'rows of lighted lamps' — signifying light overcoming darkness.",
         "Colourful courtyard rangoli mandalas made from dyed rice flour or flower petals welcome guests and share food with tiny birds and insects.",
-        "In 2024, over 2.5 million clay oil diyas were lit simultaneously along the Sarayu riverfront in Ayodhya."
+        "In 2024, over 2.5 million clay oil diyas were lit simultaneously along the Sarayu riverfront in Ayodhya.",
+        "Diwali spans five distinct festive days: starting with Dhanteras and peaking on Amavasya, the darkest new-moon night lit up by millions of warm lamps.",
+        "In Leicester, England — as well as Singapore's Little India along Serangoon Road — Diwali celebrations rank among the grandest public lightups outside India.",
+        "Homemade mithai sweets like saffron-kissed kaju katli and cardamom barfi are boxed and exchanged between friends, colleagues, and neighbours.",
+        "For merchants across South Asia, Diwali marks the start of the traditional Chopra Pujan accounting new year with crisp fresh ledgers.",
+        "Handcrafted terracotta diyas have been fired from river clay and lit with cotton wicks and sesame or mustard oil for over 2,000 years."
       ]
     }]),
     // Thanksgiving
     ...[
       [2025, 11, 27, 11, 27], [2026, 11, 26, 11, 26], [2027, 11, 25, 11, 25],
-      [2028, 11, 23, 11, 23], [2029, 11, 22, 11, 22]
+      [2028, 11, 23, 11, 23], [2029, 11, 22, 11, 22], [2030, 11, 28, 11, 28],
+      [2031, 11, 27, 11, 27], [2032, 11, 25, 11, 25]
     ].map(([y, sm, sd, em, ed]) => [y, sm, sd, em, ed, {
       id: "thanksgiving", family: "thanksgiving", name: "Thanksgiving", icon: "🍁",
       kicker: "Autumn Harvest", tagline: "Amber maple leaves, harvest warmth, and gratitude.",
@@ -201,7 +281,12 @@ const HolidayThemes = {
       funFacts: [
         "President Abraham Lincoln proclaimed Thanksgiving a national annual holiday in 1863 after magazine editor Sarah Josepha Hale campaigned for 17 years.",
         "Cranberries earn the nickname 'bounceberries' because farmers test ripeness by whether fresh berries bounce briskly off wooden sorting boards.",
-        "Maple trees turn fiery amber and crimson in autumn as cool nights reveal carotenoid and anthocyanin pigments hidden beneath summer chlorophyll."
+        "Maple trees turn fiery amber and crimson in autumn as cool nights reveal carotenoid and anthocyanin pigments hidden beneath summer chlorophyll.",
+        "At the 1621 Plymouth autumn feast, historians note the spread featured venison, wildfowl, shellfish, flint corn, and autumn squash rather than spiced pie.",
+        "In Canada, Thanksgiving is celebrated earlier on the second Monday of October, timed closely with northern grain and orchard harvests.",
+        "Wild turkeys can run nearly 40 km/h on land and fly in bursts of up to 88 km/h — despite domestic birds being famously grounded.",
+        "TV dinners were actually invented in 1953 after Swanson had 260 tons of unsold Thanksgiving turkey and packed them into segmented aluminium airline trays.",
+        "Benjamin Franklin praised the wild turkey as a far more respectable and courageous native North American bird than the opportunistic bald eagle."
       ]
     }])
   ],
@@ -210,6 +295,8 @@ const HolidayThemes = {
   _serverHoliday: null,
   _particles: [],
   _particleSig: "",
+  _dashParticles: [],
+  _dashParticleSig: "",
   _fireworks: [],
   _fwTimer: 0,
   _bats: [],
@@ -219,11 +306,39 @@ const HolidayThemes = {
   _surfaceBurstTimer: 0.6,
   _factIndexByHoliday: {},
   _factDismissTimer: null,
+  _factTimerRemaining: 9500,
+  _factTimerPaused: false,
+  _factActiveHoliday: null,
   _dashboardCanvas: null,
   _dashStep: 0,
   _celebrationCanvas: null,
   _celebrationRaf: null,
   _celebrationState: null,
+
+  _prefersReducedMotion() {
+    try {
+      return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } catch (_) {
+      return false;
+    }
+  },
+
+  _roundRect(ctx, x, y, w, h, r) {
+    if (typeof ctx.roundRect === "function") {
+      ctx.roundRect(x, y, w, h, r);
+      return;
+    }
+    const rad = Math.max(0, Math.min(r || 0, Math.min(Math.abs(w), Math.abs(h)) * 0.5));
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+  },
 
   _escapeHtml(str) {
     return String(str || "")
@@ -258,6 +373,8 @@ const HolidayThemes = {
     this._previewHolidayId = idOrNull ? String(idOrNull).trim() : null;
     this._particles = [];
     this._particleSig = "";
+    this._dashParticles = [];
+    this._dashParticleSig = "";
     this._fireworks = [];
     this._bats = [];
     this._sleigh = null;
@@ -396,21 +513,32 @@ const HolidayThemes = {
     ].join("");
   },
 
-  _ensureParticles(hol, w, h, dt) {
+  _ensureParticles(hol, w, h, dt, opts = {}) {
+    const isDash = Boolean(opts.dashboard);
     const isNarrow = w < 720;
-    const sig = `${hol.id}:${isNarrow ? "m" : "d"}`;
-    const targetCount = isNarrow ? 18 : 34;
-    if (this._particleSig !== sig || this._particles.length === 0) {
-      this._particleSig = sig;
-      this._particles = [];
+    const sig = `${hol.id}:${isNarrow ? "m" : "d"}:${isDash ? "dash" : "world"}`;
+    const targetCount = isDash ? (isNarrow ? 10 : 18) : (isNarrow ? 18 : 34);
+    const list = isDash ? this._dashParticles : this._particles;
+    const prevSig = isDash ? this._dashParticleSig : this._particleSig;
+
+    if (prevSig !== sig || list.length === 0) {
+      const fresh = [];
       for (let i = 0; i < targetCount; i++) {
-        this._particles.push(this._makeParticle(hol, w, h, true));
+        fresh.push(this._makeParticle(hol, w, h, true));
+      }
+      if (isDash) {
+        this._dashParticleSig = sig;
+        this._dashParticles = fresh;
+      } else {
+        this._particleSig = sig;
+        this._particles = fresh;
       }
     }
+    const activeList = isDash ? this._dashParticles : this._particles;
     const fam = hol.family;
     const rises = fam === "lantern" || fam === "diwali" || fam === "mid_autumn" || fam === "earth_day" || fam === "midsummer";
-    for (let i = 0; i < this._particles.length; i++) {
-      const p = this._particles[i];
+    for (let i = 0; i < activeList.length; i++) {
+      const p = activeList[i];
       p.phase += dt * 1.65;
       p.rot += p.rotSpd * dt;
       if (rises) {
@@ -624,13 +752,26 @@ const HolidayThemes = {
     this._fireworks = alive;
   },
 
-  _drawSnowflakesAndParticles(ctx, hol, isDarkMode) {
+  _drawSnowflakesAndParticles(ctx, hol, isDarkMode, opts = {}) {
     const fam = hol.family;
-    for (let i = 0; i < this._particles.length; i++) {
-      const p = this._particles[i];
+    const isDash = Boolean(opts.dashboard);
+    const list = isDash ? this._dashParticles : this._particles;
+    const vw = opts.w || 1440;
+    const vh = opts.h || 900;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
       ctx.save();
       ctx.translate(p.x, p.y);
-      const a = p.alpha * (isDarkMode ? 0.90 : 0.78);
+      let centerFeather = 1.0;
+      if (isDash && vw >= 720) {
+        // Softly feather opacity across the central dashboard reading zone so task cards stay crisp
+        const nx = p.x / Math.max(1, vw);
+        const ny = p.y / Math.max(1, vh);
+        if (nx > 0.18 && nx < 0.82 && ny > 0.16 && ny < 0.86) {
+          centerFeather = 0.28;
+        }
+      }
+      const a = p.alpha * (isDarkMode ? 0.88 : 0.76) * centerFeather;
       ctx.globalAlpha = a;
 
       if (fam === "christmas") {
@@ -666,7 +807,7 @@ const HolidayThemes = {
         ctx.fill();
         ctx.fillStyle = `rgba(${hol.accent}, 0.92)`;
         ctx.beginPath();
-        ctx.roundRect(-wL * 0.5, -hL * 0.5, wL, hL, wL * 0.36);
+        this._roundRect(ctx, -wL * 0.5, -hL * 0.5, wL, hL, wL * 0.36);
         ctx.fill();
         ctx.fillStyle = `rgba(${hol.secondary}, 0.90)`;
         ctx.fillRect(-wL * 0.36, -hL * 0.52, wL * 0.72, 1.4);
@@ -913,7 +1054,7 @@ const HolidayThemes = {
     }
     ctx.fillStyle = "rgba(30, 41, 59, 0.88)";
     ctx.beginPath();
-    ctx.roundRect(-24, -4, 16, 7, 2);
+    this._roundRect(ctx, -24, -4, 16, 7, 2);
     ctx.fill();
     ctx.strokeStyle = "rgba(250, 204, 21, 0.72)";
     ctx.lineWidth = 1.1;
@@ -1328,25 +1469,50 @@ const HolidayThemes = {
     ctx.restore();
   },
 
-  getFunFact(holiday) {
+  getFunFactMeta(holiday) {
     const base = (holiday && holiday.id) ? (this._lookupById(holiday.id) || {}) : {};
     const merged = { ...base, ...(holiday || {}) };
     const facts = Array.isArray(merged.funFacts) && merged.funFacts.length > 0
       ? merged.funFacts
       : ["Seasonal festivals around the world bring warmth, shared stories, and traditions across the calendar."];
     const key = merged.id || merged.name || "generic";
-    const idx = (this._factIndexByHoliday[key] || 0) % facts.length;
+    if (this._factIndexByHoliday[key] === undefined) {
+      // Seed starting fact cleanly from day-of-year so each visit greets the user with a fresh fact
+      const now = new Date();
+      const startOfYear = new Date(now.getFullYear(), 0, 0);
+      const dayOfYear = Math.floor((now - startOfYear) / 86400000);
+      this._factIndexByHoliday[key] = Math.abs(dayOfYear) % facts.length;
+    }
+    const idx = this._factIndexByHoliday[key] % facts.length;
     this._factIndexByHoliday[key] = (idx + 1) % facts.length;
-    return facts[idx];
+    return { text: facts[idx], index: idx + 1, total: facts.length };
+  },
+
+  getFunFact(holiday) {
+    return this.getFunFactMeta(holiday).text;
+  },
+
+  _clearFactDismissTimer() {
+    if (this._factDismissTimer) {
+      clearTimeout(this._factDismissTimer);
+      this._factDismissTimer = null;
+    }
+  },
+
+  _armFactDismissTimer(delayMs = 9500) {
+    this._clearFactDismissTimer();
+    this._factTimerRemaining = delayMs;
+    if (this._factTimerPaused) return;
+    this._factDismissTimer = setTimeout(() => {
+      this.dismissHolidayFactPopup();
+    }, delayMs);
   },
 
   dismissHolidayFactPopup() {
     const pop = document.getElementById("holidayFactPopup");
     if (pop) pop.classList.remove("is-visible");
-    if (this._factDismissTimer) {
-      clearTimeout(this._factDismissTimer);
-      this._factDismissTimer = null;
-    }
+    this._clearFactDismissTimer();
+    this._factTimerPaused = false;
   },
 
   showHolidayFactPopup(holiday) {
@@ -1354,8 +1520,9 @@ const HolidayThemes = {
     if (!hol || !hol.name) return;
     const base = hol.id ? (this._lookupById(hol.id) || {}) : {};
     const merged = { ...base, ...hol };
+    this._factActiveHoliday = merged;
     const fam = merged.family || "generic";
-    const factText = this.getFunFact(merged);
+    const meta = this.getFunFactMeta(merged);
     const flourish = this._getFamilyFlourishSvg(fam);
 
     let pop = document.getElementById("holidayFactPopup");
@@ -1374,6 +1541,35 @@ const HolidayThemes = {
       };
       document.addEventListener("keydown", this._boundFactEscListener);
     }
+    if (!this._boundFactOutsideListener) {
+      this._boundFactOutsideListener = (ev) => {
+        const p = document.getElementById("holidayFactPopup");
+        if (!p || !p.classList.contains("is-visible")) return;
+        const badge = document.getElementById("dashboardHolidayBadge");
+        if (p.contains(ev.target) || (badge && badge.contains(ev.target))) return;
+        this.dismissHolidayFactPopup();
+      };
+      document.addEventListener("click", this._boundFactOutsideListener);
+    }
+    if (!pop.dataset.hoverPauseBound) {
+      pop.dataset.hoverPauseBound = "1";
+      pop.addEventListener("mouseenter", () => {
+        this._factTimerPaused = true;
+        this._clearFactDismissTimer();
+      });
+      pop.addEventListener("mouseleave", () => {
+        this._factTimerPaused = false;
+        if (pop.classList.contains("is-visible")) this._armFactDismissTimer(6000);
+      });
+      pop.addEventListener("focusin", () => {
+        this._factTimerPaused = true;
+        this._clearFactDismissTimer();
+      });
+      pop.addEventListener("focusout", () => {
+        this._factTimerPaused = false;
+        if (pop.classList.contains("is-visible")) this._armFactDismissTimer(6000);
+      });
+    }
 
     pop.dataset.holidayFamily = fam;
     pop.dataset.holidayId = merged.id || "generic";
@@ -1390,30 +1586,46 @@ const HolidayThemes = {
       `<strong class="holiday-fact-popup-name">${this._escapeHtml(merged.name)}</strong>`,
       `</div>`,
       `</div>`,
+      `<div style="display:inline-flex;align-items:center;gap:6px;flex-shrink:0;">`,
+      `<span class="holiday-fact-popup-count font-mono" aria-label="Fact counter">${meta.index} / ${meta.total}</span>`,
       `<button type="button" class="holiday-fact-popup-close" aria-label="Close holiday fun fact">&times;</button>`,
       `</div>`,
-      `<p class="holiday-fact-popup-body">${this._escapeHtml(factText)}</p>`,
+      `</div>`,
+      `<p class="holiday-fact-popup-body">${this._escapeHtml(meta.text)}</p>`,
       `<div class="holiday-fact-popup-footer">`,
       `<span class="holiday-fact-popup-tagline">${this._escapeHtml(merged.tagline || "")}</span>`,
-      `<button type="button" class="holiday-fact-popup-replay">${this._escapeHtml(merged.icon || "✨")} Replay &amp; Next Fact</button>`,
+      `<div class="holiday-fact-popup-actions">`,
+      `<button type="button" class="holiday-fact-popup-next" title="Read next fact">Next Fact →</button>`,
+      `<button type="button" class="holiday-fact-popup-replay">${this._escapeHtml(merged.icon || "✨")} Replay</button>`,
+      `</div>`,
       `</div>`,
       `</div>`
     ].join("");
 
     const closeBtn = pop.querySelector(".holiday-fact-popup-close");
     if (closeBtn) closeBtn.onclick = () => this.dismissHolidayFactPopup();
+    const nextBtn = pop.querySelector(".holiday-fact-popup-next");
+    if (nextBtn) {
+      nextBtn.onclick = (e) => {
+        e.stopPropagation();
+        this.showHolidayFactPopup(this._factActiveHoliday || merged);
+      };
+    }
     const replayBtn = pop.querySelector(".holiday-fact-popup-replay");
-    if (replayBtn) replayBtn.onclick = () => this.triggerCelebration(merged);
+    if (replayBtn) {
+      replayBtn.onclick = (e) => {
+        e.stopPropagation();
+        this.triggerCelebration(this._factActiveHoliday || merged);
+      };
+    }
 
     // Trigger CSS entrance animation reliably
     pop.classList.remove("is-visible");
     void pop.offsetWidth;
     pop.classList.add("is-visible");
 
-    if (this._factDismissTimer) clearTimeout(this._factDismissTimer);
-    this._factDismissTimer = setTimeout(() => {
-      this.dismissHolidayFactPopup();
-    }, 8500);
+    this._factTimerPaused = false;
+    this._armFactDismissTimer(9500);
   },
 
   clearCelebrationCanvas() {
@@ -1433,6 +1645,7 @@ const HolidayThemes = {
   launchFullScreenAnimation(holiday) {
     const hol = holiday || this.getActiveHoliday();
     if (!hol) return;
+    if (this._prefersReducedMotion()) return;
     const base = hol.id ? (this._lookupById(hol.id) || {}) : {};
     const merged = { ...base, ...hol };
     const fam = merged.family || "generic";
@@ -1447,14 +1660,25 @@ const HolidayThemes = {
     }
     this._celebrationCanvas = canvas;
 
-    const w = window.innerWidth || 1440;
-    const h = window.innerHeight || 900;
+    let w = Math.max(1, window.innerWidth || 1440);
+    let h = Math.max(1, window.innerHeight || 900);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.max(1, Math.round(w * dpr));
-    canvas.height = Math.max(1, Math.round(h * dpr));
+    const syncCelebSize = () => {
+      w = Math.max(1, window.innerWidth || 1440);
+      h = Math.max(1, window.innerHeight || 900);
+      canvas.width = Math.max(1, Math.round(w * dpr));
+      canvas.height = Math.max(1, Math.round(h * dpr));
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+    };
+    syncCelebSize();
+    if (!this._boundCelebResize) {
+      this._boundCelebResize = () => {
+        if (this._celebrationCanvas && this._celebrationCanvas.style.display === "block") syncCelebSize();
+      };
+      window.addEventListener("resize", this._boundCelebResize);
+    }
     canvas.style.display = "block";
-    canvas.style.width = `${w}px`;
-    canvas.style.height = `${h}px`;
 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
@@ -1659,7 +1883,7 @@ const HolidayThemes = {
           ctx.fill();
           ctx.fillStyle = `rgba(${it.rgb}, ${a.toFixed(3)})`;
           ctx.beginPath();
-          ctx.roundRect(-it.size * 0.55, -it.size * 0.72, it.size * 1.1, it.size * 1.44, it.size * 0.35);
+          this._roundRect(ctx, -it.size * 0.55, -it.size * 0.72, it.size * 1.1, it.size * 1.44, it.size * 0.35);
           ctx.fill();
           ctx.fillStyle = `rgba(254, 240, 138, ${a.toFixed(3)})`;
           ctx.fillRect(-it.size * 0.25, it.size * 0.62, it.size * 0.5, it.size * 0.16);
@@ -1739,7 +1963,9 @@ const HolidayThemes = {
   },
 
   renderDashboardLayer(dt = 0.016, mode = "light", step = 0) {
-    this._dashStep = step || (this._dashStep + dt);
+    if (typeof document !== "undefined" && document.hidden) return false;
+    const safeDt = Math.min(0.05, Math.max(0.008, Number(dt) || 0.016));
+    this._dashStep = step || (this._dashStep + safeDt);
     const body = document.body;
     const isHidden = Boolean(
       (body && (body.classList.contains("scenic-hidden-mode") || body.classList.contains("cockpit-active"))) ||
@@ -1786,42 +2012,55 @@ const HolidayThemes = {
 
     const isDark = mode === "dark" || mode === "evening";
     const fam = hol.family;
+    const reduced = this._prefersReducedMotion();
     ctx.save();
     this._drawSeasonalAtmosphere(ctx, w, h, hol, isDark);
 
-    // Dashboard-framed holiday lights, lanterns, sleigh/bats/diyas & gentle ambient particles
+    // Static edge-framed accents for reduced-motion mode without particle drift
+    if (reduced) {
+      if (fam === "christmas") {
+        this._drawLightGarland(ctx, w * 0.03, 4, w * 0.97, 4, 11, w < 720 ? 10 : 18, 0, ["239, 68, 68", "52, 211, 153", "250, 204, 21"]);
+      } else if (fam === "lantern" || fam === "thanksgiving") {
+        const cols = fam === "lantern" ? ["239, 68, 68", "250, 204, 21"] : ["234, 88, 12", "245, 158, 11", "220, 38, 38", "253, 224, 71"];
+        this._drawLightGarland(ctx, w * 0.03, 4, w * 0.97, 4, 11, w < 720 ? 8 : 14, 0, cols, { lanterns: fam === "lantern" });
+      }
+      ctx.restore();
+      return true;
+    }
+
+    // Dashboard-framed holiday lights, lanterns, sleigh/bats/diyas & edge-feathered ambient particles
     if (fam === "thanksgiving") {
       const harvestCols = ["234, 88, 12", "245, 158, 11", "220, 38, 38", "253, 224, 71"];
       this._drawLightGarland(ctx, w * 0.02, 4, w * 0.30, 8, 13, 8, step, harvestCols);
       this._drawLightGarland(ctx, w * 0.70, 8, w * 0.98, 4, 13, 8, step + 1.2, harvestCols);
       this._drawDiyaRow(ctx, [0.06, 0.94].map(f => ({ x: w * f, y: h - 10 })), step, 0.86);
-      this._ensureParticles(hol, w, h, dt);
-      this._drawSnowflakesAndParticles(ctx, hol, isDark);
+      this._ensureParticles(hol, w, h, safeDt, { dashboard: true });
+      this._drawSnowflakesAndParticles(ctx, hol, isDark, { dashboard: true, w, h });
     } else if (fam === "christmas") {
-      this._ensureParticles(hol, w, h, dt);
-      this._drawSnowflakesAndParticles(ctx, hol, isDark);
+      this._ensureParticles(hol, w, h, safeDt, { dashboard: true });
+      this._drawSnowflakesAndParticles(ctx, hol, isDark, { dashboard: true, w, h });
       this._drawLightGarland(ctx, w * 0.03, 4, w * 0.97, 4, 11, w < 720 ? 10 : 18, step, ["239, 68, 68", "52, 211, 153", "250, 204, 21"]);
-      this._drawSantaSleighSilhouette(ctx, w, Math.min(h, 460), dt, step);
+      this._drawSantaSleighSilhouette(ctx, w, Math.min(h, 460), safeDt, step);
     } else if (fam === "lantern") {
       this._drawLightGarland(ctx, w * 0.03, 4, w * 0.97, 4, 11, w < 720 ? 8 : 14, step, ["239, 68, 68", "250, 204, 21"], { lanterns: true });
-      this._ensureParticles(hol, w, h, dt);
-      this._drawSnowflakesAndParticles(ctx, hol, isDark);
-      this._updateFireworks(ctx, w, h * 0.52, hol, dt, null);
+      this._ensureParticles(hol, w, h, safeDt, { dashboard: true });
+      this._drawSnowflakesAndParticles(ctx, hol, isDark, { dashboard: true, w, h });
+      this._updateFireworks(ctx, w, h * 0.52, hol, safeDt, null);
     } else if (fam === "diwali") {
       const diyaSpots = [0.08, 0.22, 0.78, 0.92].map(f => ({ x: w * f, y: h - 10 }));
       this._drawDiyaRow(ctx, diyaSpots, step, w < 720 ? 0.85 : 1.05);
-      this._ensureParticles(hol, w, h, dt);
-      this._drawSnowflakesAndParticles(ctx, hol, isDark);
-      this._updateFireworks(ctx, w, h * 0.52, hol, dt, null);
+      this._ensureParticles(hol, w, h, safeDt, { dashboard: true });
+      this._drawSnowflakesAndParticles(ctx, hol, isDark, { dashboard: true, w, h });
+      this._updateFireworks(ctx, w, h * 0.52, hol, safeDt, null);
     } else if (fam === "new_year" || fam === "national_day") {
-      this._updateFireworks(ctx, w, h * 0.52, hol, dt, null);
+      this._updateFireworks(ctx, w, h * 0.52, hol, safeDt, null);
     } else if (fam === "halloween" || fam === "mid_autumn") {
-      this._drawMoonAndBats(ctx, w, h, hol, dt, step, w * 0.92, h * 0.14, w < 720 ? 18 : 26);
+      this._drawMoonAndBats(ctx, w, h, hol, safeDt, step, w * 0.92, h * 0.14, w < 720 ? 18 : 26);
       if (fam === "halloween") {
         this._drawJackOLanterns(ctx, [{ x: w * 0.05, y: h - 14 }, { x: w * 0.95, y: h - 14 }], step, 1.10);
       }
-      this._ensureParticles(hol, w, h, dt);
-      this._drawSnowflakesAndParticles(ctx, hol, isDark);
+      this._ensureParticles(hol, w, h, safeDt, { dashboard: true });
+      this._drawSnowflakesAndParticles(ctx, hol, isDark, { dashboard: true, w, h });
     } else {
       if (fam === "st_patricks") {
         ctx.save();
@@ -1837,8 +2076,8 @@ const HolidayThemes = {
         });
         ctx.restore();
       }
-      this._ensureParticles(hol, w, h, dt);
-      this._drawSnowflakesAndParticles(ctx, hol, isDark);
+      this._ensureParticles(hol, w, h, safeDt, { dashboard: true });
+      this._drawSnowflakesAndParticles(ctx, hol, isDark, { dashboard: true, w, h });
     }
     ctx.restore();
     return true;

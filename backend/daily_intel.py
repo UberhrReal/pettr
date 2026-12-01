@@ -197,30 +197,45 @@ MOVABLE_HOLIDAYS = [
     (2027, 2, 5, 2, 7, {"id": "cny", "name": "Lunar New Year", "icon": "🏮", "theme": "crimson lanterns, reunion feasts, tangerine luck, and lively lion dances"}),
     (2028, 1, 26, 1, 28, {"id": "cny", "name": "Lunar New Year", "icon": "🏮", "theme": "crimson lanterns, reunion feasts, tangerine luck, and lively lion dances"}),
     (2029, 2, 13, 2, 15, {"id": "cny", "name": "Lunar New Year", "icon": "🏮", "theme": "crimson lanterns, reunion feasts, tangerine luck, and lively lion dances"}),
+    (2030, 2, 2, 2, 4, {"id": "cny", "name": "Lunar New Year", "icon": "🏮", "theme": "crimson lanterns, reunion feasts, tangerine luck, and lively lion dances"}),
+    (2031, 1, 22, 1, 24, {"id": "cny", "name": "Lunar New Year", "icon": "🏮", "theme": "crimson lanterns, reunion feasts, tangerine luck, and lively lion dances"}),
+    (2032, 2, 10, 2, 12, {"id": "cny", "name": "Lunar New Year", "icon": "🏮", "theme": "crimson lanterns, reunion feasts, tangerine luck, and lively lion dances"}),
     # Easter Weekend
     (2025, 4, 18, 4, 21, {"id": "easter", "name": "Easter", "icon": "🌸", "theme": "pastel spring blossoms, orchard strolls, sweet treats, and gentle renewal"}),
     (2026, 4, 3, 4, 6, {"id": "easter", "name": "Easter", "icon": "🌸", "theme": "pastel spring blossoms, orchard strolls, sweet treats, and gentle renewal"}),
     (2027, 3, 26, 3, 29, {"id": "easter", "name": "Easter", "icon": "🌸", "theme": "pastel spring blossoms, orchard strolls, sweet treats, and gentle renewal"}),
     (2028, 4, 14, 4, 17, {"id": "easter", "name": "Easter", "icon": "🌸", "theme": "pastel spring blossoms, orchard strolls, sweet treats, and gentle renewal"}),
     (2029, 3, 30, 4, 2, {"id": "easter", "name": "Easter", "icon": "🌸", "theme": "pastel spring blossoms, orchard strolls, sweet treats, and gentle renewal"}),
+    (2030, 4, 19, 4, 22, {"id": "easter", "name": "Easter", "icon": "🌸", "theme": "pastel spring blossoms, orchard strolls, sweet treats, and gentle renewal"}),
+    (2031, 4, 11, 4, 14, {"id": "easter", "name": "Easter", "icon": "🌸", "theme": "pastel spring blossoms, orchard strolls, sweet treats, and gentle renewal"}),
+    (2032, 3, 26, 3, 29, {"id": "easter", "name": "Easter", "icon": "🌸", "theme": "pastel spring blossoms, orchard strolls, sweet treats, and gentle renewal"}),
     # Mid-Autumn Festival
     (2025, 10, 6, 10, 6, {"id": "mid_autumn", "name": "Mid-Autumn Festival", "icon": "🌕", "theme": "luminous harvest moon, glowing paper lanterns, mooncakes, and warm gatherings"}),
     (2026, 9, 25, 9, 25, {"id": "mid_autumn", "name": "Mid-Autumn Festival", "icon": "🌕", "theme": "luminous harvest moon, glowing paper lanterns, mooncakes, and warm gatherings"}),
     (2027, 9, 15, 9, 15, {"id": "mid_autumn", "name": "Mid-Autumn Festival", "icon": "🌕", "theme": "luminous harvest moon, glowing paper lanterns, mooncakes, and warm gatherings"}),
     (2028, 10, 3, 10, 3, {"id": "mid_autumn", "name": "Mid-Autumn Festival", "icon": "🌕", "theme": "luminous harvest moon, glowing paper lanterns, mooncakes, and warm gatherings"}),
     (2029, 9, 22, 9, 22, {"id": "mid_autumn", "name": "Mid-Autumn Festival", "icon": "🌕", "theme": "luminous harvest moon, glowing paper lanterns, mooncakes, and warm gatherings"}),
+    (2030, 9, 12, 9, 12, {"id": "mid_autumn", "name": "Mid-Autumn Festival", "icon": "🌕", "theme": "luminous harvest moon, glowing paper lanterns, mooncakes, and warm gatherings"}),
+    (2031, 10, 1, 10, 1, {"id": "mid_autumn", "name": "Mid-Autumn Festival", "icon": "🌕", "theme": "luminous harvest moon, glowing paper lanterns, mooncakes, and warm gatherings"}),
+    (2032, 9, 19, 9, 19, {"id": "mid_autumn", "name": "Mid-Autumn Festival", "icon": "🌕", "theme": "luminous harvest moon, glowing paper lanterns, mooncakes, and warm gatherings"}),
     # Diwali / Festival of Lights
     (2025, 10, 20, 10, 20, {"id": "diwali", "name": "Diwali", "icon": "🪔", "theme": "golden oil lamps, courtyard rangoli colours, cardamom sweets, and radiant light"}),
     (2026, 11, 8, 11, 8, {"id": "diwali", "name": "Diwali", "icon": "🪔", "theme": "golden oil lamps, courtyard rangoli colours, cardamom sweets, and radiant light"}),
     (2027, 10, 29, 10, 29, {"id": "diwali", "name": "Diwali", "icon": "🪔", "theme": "golden oil lamps, courtyard rangoli colours, cardamom sweets, and radiant light"}),
     (2028, 10, 17, 10, 17, {"id": "diwali", "name": "Diwali", "icon": "🪔", "theme": "golden oil lamps, courtyard rangoli colours, cardamom sweets, and radiant light"}),
     (2029, 11, 5, 11, 5, {"id": "diwali", "name": "Diwali", "icon": "🪔", "theme": "golden oil lamps, courtyard rangoli colours, cardamom sweets, and radiant light"}),
+    (2030, 10, 26, 10, 26, {"id": "diwali", "name": "Diwali", "icon": "🪔", "theme": "golden oil lamps, courtyard rangoli colours, cardamom sweets, and radiant light"}),
+    (2031, 11, 14, 11, 14, {"id": "diwali", "name": "Diwali", "icon": "🪔", "theme": "golden oil lamps, courtyard rangoli colours, cardamom sweets, and radiant light"}),
+    (2032, 11, 2, 11, 2, {"id": "diwali", "name": "Diwali", "icon": "🪔", "theme": "golden oil lamps, courtyard rangoli colours, cardamom sweets, and radiant light"}),
     # Thanksgiving
     (2025, 11, 27, 11, 27, {"id": "thanksgiving", "name": "Thanksgiving", "icon": "🍁", "theme": "crimson maple leaves, roasted feasts, spiced pie, and grateful company"}),
     (2026, 11, 26, 11, 26, {"id": "thanksgiving", "name": "Thanksgiving", "icon": "🍁", "theme": "crimson maple leaves, roasted feasts, spiced pie, and grateful company"}),
     (2027, 11, 25, 11, 25, {"id": "thanksgiving", "name": "Thanksgiving", "icon": "🍁", "theme": "crimson maple leaves, roasted feasts, spiced pie, and grateful company"}),
     (2028, 11, 23, 11, 23, {"id": "thanksgiving", "name": "Thanksgiving", "icon": "🍁", "theme": "crimson maple leaves, roasted feasts, spiced pie, and grateful company"}),
-    (2029, 11, 22, 11, 22, {"id": "thanksgiving", "name": "Thanksgiving", "icon": "🍁", "theme": "crimson maple leaves, roasted feasts, spiced pie, and grateful company"})
+    (2029, 11, 22, 11, 22, {"id": "thanksgiving", "name": "Thanksgiving", "icon": "🍁", "theme": "crimson maple leaves, roasted feasts, spiced pie, and grateful company"}),
+    (2030, 11, 28, 11, 28, {"id": "thanksgiving", "name": "Thanksgiving", "icon": "🍁", "theme": "crimson maple leaves, roasted feasts, spiced pie, and grateful company"}),
+    (2031, 11, 27, 11, 27, {"id": "thanksgiving", "name": "Thanksgiving", "icon": "🍁", "theme": "crimson maple leaves, roasted feasts, spiced pie, and grateful company"}),
+    (2032, 11, 25, 11, 25, {"id": "thanksgiving", "name": "Thanksgiving", "icon": "🍁", "theme": "crimson maple leaves, roasted feasts, spiced pie, and grateful company"})
 ]
 
 def get_holiday_info(target_date: datetime.date) -> Optional[Dict[str, Any]]:

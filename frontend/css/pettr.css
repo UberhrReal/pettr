@@ -1122,12 +1122,13 @@ html[data-holiday] body:not(.scenic-hidden-mode) .mission-beacon-dot {
 
 .holiday-ornaments-container {
   position: absolute;
-  top: -22px;
+  top: -16px;
   right: 14px;
   display: flex;
-  gap: 12px;
+  gap: 10px;
   pointer-events: none;
   z-index: 5;
+  opacity: 0.68;
 }
 
 .dashboard-holiday-canvas {
@@ -1243,9 +1244,19 @@ html[data-holiday] body:not(.scenic-hidden-mode) .mission-beacon-dot {
 }
 
 .holiday-fact-popup-name {
-  font-family: "Newsreader", Georgia, serif;
-  font-size: 17px;
-  line-height: 1.2;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 18px;
+  line-height: 1.18;
+}
+
+.holiday-fact-popup-count {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(var(--holiday-accent, 234, 88, 12), 0.14);
+  border: 1px solid rgba(var(--holiday-accent, 234, 88, 12), 0.30);
+  opacity: 0.88;
 }
 
 .holiday-fact-popup-close {
@@ -1288,26 +1299,44 @@ html[data-holiday] body:not(.scenic-hidden-mode) .mission-beacon-dot {
   font-style: italic;
 }
 
+.holiday-fact-popup-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.holiday-fact-popup-next,
 .holiday-fact-popup-replay {
   border: 1px solid rgba(var(--holiday-accent, 234, 88, 12), 0.45);
   background: rgba(var(--holiday-accent, 234, 88, 12), 0.15);
   color: inherit;
   border-radius: 999px;
-  padding: 5px 12px;
-  font-size: 12px;
+  padding: 5px 11px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.18s ease, transform 0.16s ease;
 }
 
+.holiday-fact-popup-next {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+[data-theme="dark"] .holiday-fact-popup-next,
+[data-theme="evening"] .holiday-fact-popup-next {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.holiday-fact-popup-next:hover,
 .holiday-fact-popup-replay:hover {
   background: rgba(var(--holiday-accent, 234, 88, 12), 0.28);
   transform: translateY(-1px);
 }
 
 .holiday-ornament {
-  font-size: 20px;
-  opacity: 0.85;
+  font-size: 16px;
+  opacity: 0.80;
   animation: holidayFloat 3.2s ease-in-out infinite alternate;
   display: inline-block;
   user-select: none;

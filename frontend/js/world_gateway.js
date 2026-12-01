@@ -1411,16 +1411,33 @@ const WorldGateway = {
       this._drawCryoTankFarm(fgCtx, L.atcX + 6, L.atcY + 26, pal, { compact: true });
       this._draw25DBuilding(fgCtx, L.rwRightX - 46, L.rwRightY - 34, 24, 9, pal, { style: "warehouse", floors: 1, perspSlope: 0.04 });
 
-      // Elevated ATC Meteorological Weather Radar Dome pedestal beside ATC Tower
+      // Elevated ATC Meteorological Weather Radar Dome 2.5D concrete pedestal beside ATC Tower
       const wxX = L.atcX + 26;
       const wxY = L.atcY - 12;
+      const wxSd = pal.sunDir || 0.8;
       fgCtx.save();
+      // Ground-anchored cast shadow starting flush at square pedestal corner
       fgCtx.fillStyle = pal.shadowColor;
       fgCtx.beginPath();
-      fgCtx.ellipse(wxX + 4 * pal.sunDir, wxY + 2, 10, 3.2, 0, 0, Math.PI * 2);
+      if (wxSd >= 0) {
+        fgCtx.moveTo(wxX + 6, wxY - 1);
+        fgCtx.lineTo(wxX + 6 + Math.max(8, 22 * wxSd), wxY + 3.5);
+        fgCtx.lineTo(wxX - 3 + Math.max(8, 22 * wxSd), wxY + 5.5);
+        fgCtx.lineTo(wxX - 6, wxY + 1.5);
+      } else {
+        fgCtx.moveTo(wxX - 6, wxY - 1);
+        fgCtx.lineTo(wxX + 6, wxY + 1.5);
+        fgCtx.lineTo(wxX + 3 + Math.min(-8, 22 * wxSd), wxY + 5.5);
+        fgCtx.lineTo(wxX - 6 + Math.min(-8, 22 * wxSd), wxY + 3.5);
+      }
+      fgCtx.closePath();
       fgCtx.fill();
-      fgCtx.fillStyle = pal.archDark;
-      fgCtx.fillRect(wxX - 3.5, wxY - 22, 7, 22);
+      // 2.5D Stepped square concrete base plinth + steel radar tower column
+      this._draw25DBuilding(fgCtx, wxX - 6.5, wxY + 1.2, 13, 5.5, pal, { style: "ops", floors: 1, perspSlope: 0.03 });
+      fgCtx.fillStyle = wxSd >= -0.15 ? pal.archMid : pal.archDark;
+      fgCtx.fillRect(wxX - 3.5, wxY - 22, 3.5, 17);
+      fgCtx.fillStyle = wxSd >= -0.15 ? pal.archDark : pal.archMid;
+      fgCtx.fillRect(wxX, wxY - 22, 3.5, 17);
       fgCtx.fillStyle = pal.archLight;
       fgCtx.beginPath();
       fgCtx.arc(wxX, wxY - 28, 7.5, 0, Math.PI * 2);
@@ -2958,6 +2975,32 @@ const WorldGateway = {
     // Support pier & western strobe catwalk underneath extended left runway
     this._drawRunwayOverwaterPier(ctx, L, pal);
 
+    // 1. Draw South Apron Taxiways FIRST so runway asphalt & edge lines cover taxiway ends cleanly (zero runway overlap!)
+    ctx.save();
+    const net = this._getNetworkPaths(L, w);
+    ctx.strokeStyle = pal.runwayFill;
+    ctx.lineWidth = 9.5;
+    ctx.lineCap = "round";
+    ctx.globalAlpha = 0.72;
+    ctx.beginPath();
+    this._strokeCubicSegments(ctx, net.exitToEast, true);
+    this._strokeCubicSegments(ctx, net.eastToHangar, true);
+    this._strokeCubicSegments(ctx, net.mainSouth, true);
+    this._strokeCubicSegments(ctx, net.swToMegaApp, false);
+    this._strokeCubicSegments(ctx, net.megaAppToHold, false);
+    if (L.megaGate) {
+      this._strokeCubicSegments(ctx, net.megaLeadIn, true);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(251, 191, 36, 0.44)";
+    ctx.lineWidth = 1.0;
+    ctx.setLineDash([5, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // 2. Main Runway Asphalt Slab, White Edge Stripes & Thresholds drawn cleanly ABOVE taxiway junctions
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(L.rwLeftX, L.rwLeftY - L.rwLeftHalf);
@@ -2976,6 +3019,28 @@ const WorldGateway = {
     ctx.moveTo(L.rwLeftX, L.rwLeftY + L.rwLeftHalf - 2);
     ctx.lineTo(L.rwRightX, L.rwRightY + L.rwRightHalf - 4);
     ctx.stroke();
+
+    // ICAO Runway Hold-Short double bars just outside north edge of taxiway junctions
+    [L.rwEntryT, L.rwExitT].forEach(rt => {
+      const rp = L.rwPt(rt);
+      const half = L.rwLeftHalf + rt * (L.rwRightHalf - L.rwLeftHalf);
+      ctx.save();
+      ctx.translate(rp.x, rp.y - half - 2.2);
+      ctx.rotate(L.rwAng);
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.78)";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-6, -1.3);
+      ctx.lineTo(6, -1.3);
+      ctx.stroke();
+      ctx.setLineDash([2.2, 2.0]);
+      ctx.beginPath();
+      ctx.moveTo(-6, -3.1);
+      ctx.lineTo(6, -3.1);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    });
 
     // Piano-key runway threshold stripes & blast-pad yellow chevrons
     const rwAng = L.rwAng;
@@ -3033,45 +3098,6 @@ const WorldGateway = {
       ctx.lineTo(p1.x, p1.y);
       ctx.stroke();
     }
-
-    // Open South Apron & Continuous Cohesive Gate Lead-In Taxiway Network (Single-source-of-truth _getNetworkPaths!)
-    const net = this._getNetworkPaths(L, w);
-    ctx.strokeStyle = pal.runwayFill;
-    ctx.lineWidth = 9.5;
-    ctx.lineCap = "round";
-    ctx.globalAlpha = 0.72;
-    ctx.beginPath();
-    this._strokeCubicSegments(ctx, net.exitToEast, true);
-    this._strokeCubicSegments(ctx, net.eastToHangar, true);
-    this._strokeCubicSegments(ctx, net.mainSouth, true);
-    this._strokeCubicSegments(ctx, net.swToMegaApp, false);
-    this._strokeCubicSegments(ctx, net.megaAppToHold, false);
-    if (L.megaGate) {
-      this._strokeCubicSegments(ctx, net.megaLeadIn, true);
-    }
-    ctx.stroke();
-
-    ctx.strokeStyle = "rgba(251, 191, 36, 0.44)";
-    ctx.lineWidth = 1.0;
-    ctx.setLineDash([5, 6]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Narrower Lead-In Gate Spurs linking each Terminal Gate flush onto the South Apron Taxiway
-    ctx.strokeStyle = pal.runwayFill;
-    ctx.lineWidth = 6.2;
-    ctx.globalAlpha = 0.68;
-    ctx.beginPath();
-    Object.keys(net.gateBranches).forEach((gid, idx) => {
-      if (L.isNarrow && idx >= 2) return;
-      this._strokeCubicSegments(ctx, net.gateBranches[gid].segs, true);
-    });
-    ctx.stroke();
-    ctx.strokeStyle = "rgba(251, 191, 36, 0.36)";
-    ctx.lineWidth = 0.85;
-    ctx.setLineDash([4, 5]);
-    ctx.stroke();
-    ctx.setLineDash([]);
 
     // Foreshortened gate lead-in markings rendered cleanly via _drawPerspectiveGateBay in _drawTarmacDetails!
     ctx.restore();
@@ -3801,61 +3827,99 @@ const WorldGateway = {
     const ctSd = pal.sunDir || 0.8;
     const westLit = ctSd >= -0.15;
 
-    // 1. Grounded Apron Apron Pad + 2.5D Stepped Concrete Foundation Plinth directly beneath Tower Base (Eliminates Floating!)
+    // 1. Solidly Grounded 2.5D Concrete Foundation Plaza Slab + Flush Curb (Eliminates Floating Illusion!)
+    const padL = ax - 42 * hScale;
+    const padR = ax + 18 * hScale;
+    const padBackY = ay - 3.5 * hScale;
+    const padFrontY = ay + 9.2 * hScale;
+    const curbH = 2.6 * hScale;
+    // Curb ground contact seam
+    ctx.fillStyle = pal.shadowColor;
+    ctx.beginPath();
+    ctx.moveTo(padL - 2, padFrontY + curbH - 0.5);
+    ctx.lineTo(padR + 4, padFrontY + curbH + 1.5);
+    ctx.lineTo(padR + 12 * hScale, padBackY + curbH + 1.2);
+    ctx.lineTo(padR + 10 * hScale, padBackY + curbH + 3.2);
+    ctx.lineTo(padR + 3, padFrontY + curbH + 3.4);
+    ctx.lineTo(padL - 2, padFrontY + curbH + 2.0);
+    ctx.closePath();
+    ctx.fill();
+    // Plaza top terrace
     ctx.fillStyle = pal.apronFill;
     ctx.beginPath();
-    ctx.ellipse(ax - 8 * hScale, ay + 6 * hScale, 38 * hScale, 13 * hScale, 0, 0, Math.PI * 2);
+    ctx.moveTo(padL + 8 * hScale, padBackY);
+    ctx.lineTo(padR + 10 * hScale, padBackY + 0.8 * hScale);
+    ctx.lineTo(padR, padFrontY + 1.4 * hScale);
+    ctx.lineTo(padL, padFrontY);
+    ctx.closePath();
+    ctx.fill();
+    // Solid front concrete curb drop wall
+    ctx.fillStyle = pal.archDark;
+    ctx.beginPath();
+    ctx.moveTo(padL, padFrontY);
+    ctx.lineTo(padR, padFrontY + 1.4 * hScale);
+    ctx.lineTo(padR, padFrontY + 1.4 * hScale + curbH);
+    ctx.lineTo(padL, padFrontY + curbH);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = pal.archMid;
+    ctx.beginPath();
+    ctx.moveTo(padR, padFrontY + 1.4 * hScale);
+    ctx.lineTo(padR + 10 * hScale, padBackY + 0.8 * hScale);
+    ctx.lineTo(padR + 10 * hScale, padBackY + 0.8 * hScale + curbH);
+    ctx.lineTo(padR, padFrontY + 1.4 * hScale + curbH);
+    ctx.closePath();
     ctx.fill();
 
     // Ground operations terminal annex seamlessly joined on left of tower podium
-    this._draw25DBuilding(ctx, ax - 32 * hScale, ay + 6.5, 34 * hScale, 13.5 * hScale, pal, { style: "ops", floors: 2, perspSlope: 0.04 });
+    this._draw25DBuilding(ctx, ax - 36 * hScale, ay + 6.8 * hScale, 30 * hScale, 12.5 * hScale, pal, { style: "ops", floors: 2, perspSlope: 0.04 });
 
-    // 2. Long directional solar cast shadow anchored flush at podium edge
+    // 2. Rectangular 2.5D Base Operations Podium Building + Long Ground-Anchored Tower Shaft Shadow
+    const podX = ax - 17 * hScale;
+    const podY = ay + 6.5 * hScale;
+    const podW = 38 * hScale;
+    const podH = 14.5 * hScale;
+    const podFrontW = podW * 0.68;
+    const podSy = podFrontW * 0.04;
+
+    // Long tower shaft directional cast shadow anchored flush at the podium's grounded corner
     ctx.fillStyle = pal.shadowColor;
     ctx.beginPath();
     if (ctSd >= 0) {
-      ctx.moveTo(ax + 8 * hScale, ay - 2);
-      ctx.lineTo(ax + Math.max(12, 46 * ctSd) * hScale, ay + 6);
-      ctx.lineTo(ax + Math.max(14, 48 * ctSd) * hScale, ay + 14);
-      ctx.lineTo(ax - 6 * hScale, ay + 5);
+      ctx.moveTo(podX + podFrontW, podY + podSy);
+      ctx.lineTo(podX + podW + Math.max(12, 42 * ctSd) * hScale, podY + podSy - 1 * hScale);
+      ctx.lineTo(podX + podW + Math.max(14, 46 * ctSd) * hScale, podY + podSy + 6 * hScale);
+      ctx.lineTo(podX + podFrontW - 4 * hScale, podY + podSy + 4 * hScale);
     } else {
-      ctx.moveTo(ax - 8 * hScale, ay - 2);
-      ctx.lineTo(ax + 6 * hScale, ay + 5);
-      ctx.lineTo(ax + Math.min(-12, 46 * ctSd) * hScale, ay + 14);
-      ctx.lineTo(ax + Math.min(-14, 48 * ctSd) * hScale, ay + 6);
+      ctx.moveTo(podX, podY);
+      ctx.lineTo(podX - 18 * hScale + Math.min(-8, 30 * ctSd) * hScale, podY + 2 * hScale);
+      ctx.lineTo(podX - 14 * hScale + Math.min(-8, 30 * ctSd) * hScale, podY + 8 * hScale);
+      ctx.lineTo(podX + 4 * hScale, podY + 3 * hScale);
     }
     ctx.closePath();
     ctx.fill();
 
-    // 2.5D Octagonal Stepped Tower Base Podium + AO Contact Skirt
-    ctx.fillStyle = pal.isDark ? "rgba(2, 6, 16, 0.52)" : "rgba(15, 23, 42, 0.24)";
-    ctx.beginPath();
-    ctx.ellipse(ax, ay + 4.5 * hScale, 16.5 * hScale, 5.2 * hScale, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // Grounded 2.5D Podium structure directly beneath the Tower Shaft
+    this._draw25DBuilding(ctx, podX, podY, podW, podH, pal, { style: "terminal_annex", floors: 2, perspSlope: 0.04 });
 
-    ctx.fillStyle = westLit ? pal.archMid : pal.archDark;
+    // Roof-top Square Structural Collar & Shaft Shadow binding tower shaft onto Podium roof!
+    const shaftBaseY = podY - podH - 1.2 * hScale;
+    ctx.fillStyle = pal.shadowColor;
     ctx.beginPath();
-    ctx.moveTo(ax - 14.5 * hScale, ay + 4 * hScale);
-    ctx.lineTo(ax - 12 * hScale, ay - 6.5 * hScale);
-    ctx.lineTo(ax, ay - 4.5 * hScale);
-    ctx.lineTo(ax, ay + 5.5 * hScale);
+    ctx.ellipse(ax + 5 * ctSd * hScale, shaftBaseY + 0.5 * hScale, 12.5 * hScale, 2.2 * hScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = pal.archDark;
+    ctx.beginPath();
+    ctx.moveTo(ax - 11.2 * hScale, shaftBaseY + 1.8 * hScale);
+    ctx.lineTo(ax - 9.8 * hScale, shaftBaseY - 2.2 * hScale);
+    ctx.lineTo(ax + 10.6 * hScale, shaftBaseY - 2.2 * hScale);
+    ctx.lineTo(ax + 11.6 * hScale, shaftBaseY + 1.8 * hScale);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = westLit ? pal.archDark : pal.archMid;
-    ctx.beginPath();
-    ctx.moveTo(ax, ay - 4.5 * hScale);
-    ctx.lineTo(ax + 12 * hScale, ay - 6.5 * hScale);
-    ctx.lineTo(ax + 14.5 * hScale, ay + 4 * hScale);
-    ctx.lineTo(ax, ay + 5.5 * hScale);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = pal.archLight;
-    ctx.beginPath();
-    ctx.ellipse(ax, ay - 6.2 * hScale, 12.2 * hScale, 3.6 * hScale, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = pal.archMid;
+    ctx.fillRect(ax - 9.8 * hScale, shaftBaseY - 2.6 * hScale, 20.4 * hScale, 1.4 * hScale);
 
-    // 3. Multi-Faceted 2.5D Tapered Tower Shaft rising solidly out of Podium
-    const shaftBaseY = ay - 4.5 * hScale;
+    // 3. Multi-Faceted 2.5D Tapered Tower Shaft rising solidly out of Podium Roof Collar
     const wLitCol = westLit ? pal.archLight : pal.archMid;
     const eLitCol = westLit ? pal.archDark : pal.archLight;
     // Left beveled facet
@@ -4426,21 +4490,42 @@ const WorldGateway = {
     return this._getGateToHangarPath(L, srcGate);
   },
 
-  // Smooth C1-tangent spaceplane climbout clearing East Hangar silhouette into sustained 35-42° climb
+  // Steady C1-tangent spaceplane climbout clearing East Hangar silhouette into progressive aviation climb
   _getTakeoffClimbPath(L, w, h, sp) {
     const liftPt = L.rwPt(0.56);
     const dirX = Math.cos(L.rwAng);
     const dirY = Math.sin(L.rwAng);
-    const climbGain = (h < 720 ? 355 : 535) + (sp.id === "sp_flight_2" ? 30 : 0);
-    const endY = Math.max(h * 0.02, liftPt.y - climbGain);
+    const endX = w + 165;
+    const dx = Math.max(220, endX - liftPt.x);
+    const climbTan = (h < 720 ? 0.44 : 0.50) + (sp && sp.id === "sp_flight_2" ? 0.04 : 0);
+    const climbRise = dx * climbTan;
     return this._buildArcPath([
       [
         liftPt,
         { x: liftPt.x + dirX * 118, y: liftPt.y + dirY * 118 - 4 },
-        { x: Math.min(w - 20, liftPt.x + 255), y: liftPt.y - climbGain * 0.54 },
-        { x: w + 145, y: endY }
+        { x: liftPt.x + dx * 0.62, y: liftPt.y - climbRise * 0.46 },
+        { x: endX, y: liftPt.y - climbRise }
       ]
-    ], 64);
+    ], 72);
+  },
+
+  // Gentle C1-tangent ~9.5° heavy-transport glideslope flaring smoothly onto tdPt for Mega-Liner landings
+  _getMegaLinerApproachPath(L) {
+    const tdPt = L.rwPt(0.14);
+    const glideSlopeAng = L.rwAng + 0.165;
+    const startX = -145;
+    const dx = tdPt.x - startX;
+    const startPt = { x: startX, y: Math.max(L.horizonY + 4, tdPt.y - Math.tan(glideSlopeAng) * dx) };
+    const dirX = Math.cos(L.rwAng);
+    const dirY = Math.sin(L.rwAng);
+    return this._buildArcPath([
+      [
+        startPt,
+        { x: startPt.x + dx * 0.44, y: startPt.y + (tdPt.y - startPt.y) * 0.54 },
+        { x: tdPt.x - dirX * 185, y: tdPt.y - dirY * 185 - 2.2 },
+        tdPt
+      ]
+    ], 72);
   },
 
   // Gentle C1-tangent ~11° glideslope flattening smoothly along runway heading to kiss tdPt!
@@ -5879,20 +5964,32 @@ const WorldGateway = {
       const isUpperContainer = s.zone === "upper" && (s.kind === "container_ship" || s.kind === "cargo_far");
       const hazeAlpha = isUpperContainer ? 0.42 : (s.zone === "upper" ? 0.50 : 0.96);
 
-      // Diagonal foreground/channel container vessels use true 2.5D perspective hull + projected waterline wake
-      if (s.kind === "container_ship" && s.zone !== "upper" && Math.abs(s.vy || 0) > 0.15) {
+      // ALL foreground/channel vessels render in true 2.5D perspective with projected waterline wakes!
+      if (s.zone !== "upper") {
+        const vesselHeading = Math.atan2(s.vy || 0, s.vx || dir);
+        const vesselSpeed = Math.max(0.55, Math.min(2.2, Math.hypot(s.vx, s.vy || 0) * 1.4));
         ctx.save();
         ctx.globalAlpha = hazeAlpha;
-        this._drawContainerShip5Angle(ctx, {
-          x: s.x,
-          y: s.y,
-          heading: Math.atan2(s.vy, s.vx),
-          speed: Math.min(2.2, Math.hypot(s.vx, s.vy) * 0.08),
-          cargoSlots: s._cargoSlots || (s._cargoSlots = Array.from({ length: 8 }, (_, k) => ({
-            active: k < 7,
-            color: [pal.liveryAccent, pal.chuteColor, pal.archMid, "#0D9488"][k % 4]
-          })))
-        }, pal, step, sc * 0.95);
+        if (s.kind === "container_ship") {
+          this._drawContainerShip5Angle(ctx, {
+            x: s.x,
+            y: s.y,
+            heading: vesselHeading,
+            speed: vesselSpeed,
+            cargoSlots: s._cargoSlots || (s._cargoSlots = Array.from({ length: 8 }, (_, k) => ({
+              active: k < 7,
+              color: [pal.liveryAccent, pal.chuteColor, pal.archMid, "#0D9488"][k % 4]
+            })))
+          }, pal, step, sc * 0.95);
+        } else {
+          this._drawForegroundShip25D(ctx, {
+            kind: s.kind,
+            x: s.x,
+            y: s.y,
+            heading: vesselHeading,
+            speed: vesselSpeed
+          }, pal, step, sc);
+        }
         ctx.restore();
         continue;
       }
@@ -5902,10 +5999,9 @@ const WorldGateway = {
       ctx.translate(s.x, s.y);
 
       const wakeLen = s.kind === "container_ship" ? 56 * sc : (s.kind === "recovery_ship" ? 48 * sc : 32 * sc);
-      const courseAng = Math.atan2(s.vy || 0, s.vx || dir);
-      const wakeBackAng = courseAng + Math.PI;
+      const wakeBackAng = dir >= 0 ? Math.PI : 0;
       const halfHull = (s.kind === "container_ship" ? 24 : (s.kind === "recovery_ship" ? 17 : 12)) * sc;
-      // Anchor wake strictly along the vessel's rendered bottom waterline (y = +3.1*sc for container, +2.5*sc otherwise)
+      // Anchor horizon silhouette wakes strictly along the horizontal waterline (y = +3.1*sc / +2.5*sc)
       const wlY = (s.kind === "container_ship" ? 3.1 : 2.5) * sc;
       this._drawDetailedShipWake(
         ctx,
@@ -6074,30 +6170,37 @@ const WorldGateway = {
   },
 
   // True 3D-projected Kelvin V-wake, bow spray & hull waterline foam anchored at bz=0 across every heading angle
-  _drawProjectedShipWake(ctx, proj, ship, cosY, step, pal) {
+  _drawProjectedShipWake(ctx, proj, ship, cosY, step, pal, dims = null) {
     if (!(ship.speed > 0.14)) return;
+    const d = dims || {};
+    const bowX = d.bowX != null ? d.bowX : 27.5;
+    const shldX = d.shldX != null ? d.shldX : 14.5;
+    const sternX = d.sternX != null ? d.sternX : -24;
+    const hbWake = d.hb != null ? d.hb : 6.6;
+    const wakeScale = d.wakeScale != null ? d.wakeScale : 1.0;
+
     const baseCol = pal.isNightLights ? "186, 230, 253" : "255, 255, 255";
     const intensity = Math.min(1.0, 0.45 + ship.speed * 0.55);
-    const wakeLen3D = Math.min(68, 26 + ship.speed * 22.0);
-    const hbWake = 6.6;
-    const prow = proj(27.5, 0, 0);
-    const shldP = proj(14.5, -hbWake * 1.10, 0);
-    const shldS = proj(14.5, hbWake * 1.10, 0);
-    const stL = proj(-24, -hbWake * 0.45, 0);
-    const stR = proj(-24, hbWake * 0.45, 0);
-    const stC = proj(-24, 0, 0);
-    const endC = proj(-24 - wakeLen3D, 0, 0);
-    const armOut = 6.6 + wakeLen3D * 0.25;
-    const endOuterL = proj(-24 - wakeLen3D, -armOut, 0);
-    const endOuterR = proj(-24 - wakeLen3D, armOut, 0);
+    const wakeLen3D = Math.min(68, 26 + ship.speed * 22.0) * wakeScale;
+    const prow = proj(bowX, 0, 0);
+    const shldP = proj(shldX, -hbWake * 1.08, 0);
+    const shldS = proj(shldX, hbWake * 1.08, 0);
+    const stL = proj(sternX, -hbWake * 0.45, 0);
+    const stR = proj(sternX, hbWake * 0.45, 0);
+    const stC = proj(sternX, 0, 0);
+    const endC = proj(sternX - wakeLen3D, 0, 0);
+    const armOut = hbWake + wakeLen3D * 0.25;
+    const endOuterL = proj(sternX - wakeLen3D, -armOut, 0);
+    const endOuterR = proj(sternX - wakeLen3D, armOut, 0);
     const nearSign = cosY >= 0 ? 1 : -1;
 
     ctx.save();
     ctx.lineCap = "round";
-    const bowMidP = proj(22, -hbWake * 0.72, 0);
-    const bowMidS = proj(22, hbWake * 0.72, 0);
+    const bowMidX = (bowX + shldX) * 0.54;
+    const bowMidP = proj(bowMidX, -hbWake * 0.70, 0);
+    const bowMidS = proj(bowMidX, hbWake * 0.70, 0);
     ctx.strokeStyle = `rgba(${baseCol}, ${Math.min(0.75, 0.38 + intensity * 0.28).toFixed(3)})`;
-    ctx.lineWidth = 1.45;
+    ctx.lineWidth = Math.max(1.0, 1.45 * wakeScale);
     ctx.beginPath();
     ctx.moveTo(prow.x, prow.y);
     ctx.quadraticCurveTo(bowMidP.x, bowMidP.y, shldP.x, shldP.y);
@@ -6105,10 +6208,10 @@ const WorldGateway = {
     ctx.quadraticCurveTo(bowMidS.x, bowMidS.y, shldS.x, shldS.y);
     ctx.stroke();
 
-    const wlStern = proj(-24, nearSign * hbWake * 1.03, 0);
-    const wlShld = proj(14, nearSign * hbWake * 1.03, 0);
+    const wlStern = proj(sternX, nearSign * hbWake * 1.03, 0);
+    const wlShld = proj(shldX, nearSign * hbWake * 1.03, 0);
     ctx.strokeStyle = `rgba(${baseCol}, ${(0.34 * intensity).toFixed(3)})`;
-    ctx.lineWidth = 1.0;
+    ctx.lineWidth = Math.max(0.85, 1.0 * wakeScale);
     ctx.beginPath();
     ctx.moveTo(wlStern.x, wlStern.y);
     ctx.lineTo(wlShld.x, wlShld.y);
@@ -6120,8 +6223,8 @@ const WorldGateway = {
     washG.addColorStop(0.55, `rgba(${baseCol}, ${(0.18 * intensity).toFixed(3)})`);
     washG.addColorStop(1, `rgba(${baseCol}, 0)`);
     ctx.fillStyle = washG;
-    const wEndL = proj(-24 - wakeLen3D, -armOut * 0.55, 0);
-    const wEndR = proj(-24 - wakeLen3D, armOut * 0.55, 0);
+    const wEndL = proj(sternX - wakeLen3D, -armOut * 0.55, 0);
+    const wEndR = proj(sternX - wakeLen3D, armOut * 0.55, 0);
     ctx.beginPath();
     ctx.moveTo(stL.x, stL.y);
     ctx.lineTo(wEndL.x, wEndL.y);
@@ -6135,7 +6238,7 @@ const WorldGateway = {
     armG.addColorStop(0.6, `rgba(${baseCol}, ${(0.22 * intensity).toFixed(3)})`);
     armG.addColorStop(1, `rgba(${baseCol}, 0)`);
     ctx.strokeStyle = armG;
-    ctx.lineWidth = 1.25;
+    ctx.lineWidth = Math.max(0.95, 1.25 * wakeScale);
     ctx.beginPath();
     ctx.moveTo(stL.x, stL.y); ctx.lineTo(endOuterL.x, endOuterL.y);
     ctx.moveTo(stR.x, stR.y); ctx.lineTo(endOuterR.x, endOuterR.y);
@@ -6143,10 +6246,10 @@ const WorldGateway = {
 
     for (let ci = 1; ci <= 5; ci++) {
       const cf = ((ci / 5) + (step * 0.14) % 0.2) % 1;
-      const bx = -24 - cf * wakeLen3D * 0.84;
+      const bx = sternX - cf * wakeLen3D * 0.84;
       const halfW = hbWake * (0.45 + cf * 1.15);
       const pL = proj(bx, -halfW, 0);
-      const pMid = proj(bx - 2.6, 0, 0);
+      const pMid = proj(bx - 2.6 * wakeScale, 0, 0);
       const pR = proj(bx, halfW, 0);
       ctx.strokeStyle = `rgba(${baseCol}, ${((1 - cf) * 0.34 * intensity).toFixed(3)})`;
       ctx.lineWidth = 0.85;
@@ -6154,6 +6257,201 @@ const WorldGateway = {
       ctx.moveTo(pL.x, pL.y);
       ctx.quadraticCurveTo(pMid.x, pMid.y, pR.x, pR.y);
       ctx.stroke();
+    }
+    ctx.restore();
+  },
+
+  // True 2.5D Oblique Foreground Vessel Renderer (Recovery Ships & Ferries matching sinE=0.44 marine perspective!)
+  _drawForegroundShip25D(ctx, ship, pal, step, scale) {
+    const isFerry = ship.kind === "ferry";
+    const { perspective, yaw } = this._quantizeShipPerspective(ship.heading);
+    const renderYaw = (perspective === "front_headon" || perspective === "rear_tailon")
+      ? yaw
+      : this._lerpAngle(yaw, ship.heading, 0.35);
+    const cosY = Math.cos(renderYaw);
+    const sinY = Math.sin(renderYaw);
+    const sinE = 0.44;
+    const cosE = 0.90;
+
+    const proj = (bx, by, bz) => {
+      const wx = bx * cosY - by * sinY;
+      const wy = bx * sinY + by * cosY;
+      return { x: wx, y: wy * sinE - bz * cosE, wy };
+    };
+
+    const fillPoly = (pts3, fillCol, strokeCol = null, lw = 0.6) => {
+      if (!pts3 || pts3.length < 3) return;
+      ctx.fillStyle = fillCol;
+      ctx.beginPath();
+      pts3.forEach((p, idx) => {
+        const pr = proj(p[0], p[1], p[2]);
+        if (idx === 0) ctx.moveTo(pr.x, pr.y);
+        else ctx.lineTo(pr.x, pr.y);
+      });
+      ctx.closePath();
+      ctx.fill();
+      if (strokeCol) {
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = lw;
+        ctx.stroke();
+      }
+    };
+
+    const drawBox3D = (bx0, bx1, by0, by1, bz0, bz1, topCol, sideCol, endCol) => {
+      const midX = (bx0 + bx1) * 0.5;
+      const midY = (by0 + by1) * 0.5;
+      const visY = cosY >= 0 ? by1 : by0;
+      const visX = sinY >= 0 ? bx1 : bx0;
+      const wyY = midX * sinY + visY * cosY;
+      const wyX = visX * sinY + midY * cosY;
+      const drawYFace = () => fillPoly([[bx0, visY, bz0], [bx1, visY, bz0], [bx1, visY, bz1], [bx0, visY, bz1]], sideCol);
+      const drawXFace = () => fillPoly([[visX, by0, bz0], [visX, by1, bz0], [visX, by1, bz1], [visX, by0, bz1]], endCol);
+      if (wyY < wyX) { drawYFace(); drawXFace(); } else { drawXFace(); drawYFace(); }
+      fillPoly([[bx0, by0, bz1], [bx1, by0, bz1], [bx1, by1, bz1], [bx0, by1, bz1]], topCol);
+    };
+
+    const sternX = isFerry ? -14 : -18;
+    const shldX = isFerry ? 8 : 11;
+    const bowX = isFerry ? 16 : 21;
+    const hb = isFerry ? 4.3 : 5.2;
+    const hullH = isFerry ? 3.0 : 3.6;
+    const bootH = isFerry ? 0.9 : 1.05;
+    const nearSide = cosY >= 0 ? 1 : -1;
+    const farSide = -nearSide;
+    const hullShade = pal.isNightLights ? "#0A101E" : "#1E293B";
+    const bootCol = isFerry ? pal.liveryAccent : pal.chuteColor;
+
+    ctx.save();
+    ctx.translate(ship.x, ship.y);
+    ctx.scale(scale, scale);
+
+    this._drawProjectedShipWake(ctx, proj, ship, cosY, step, pal, {
+      bowX, shldX, sternX, hb, wakeScale: isFerry ? 0.64 : 0.78
+    });
+
+    // Foreshortened water shadow projected strictly on ocean plane
+    ctx.fillStyle = pal.shadowColor;
+    ctx.globalAlpha = 0.36;
+    ctx.beginPath();
+    const sNose = proj(bowX + 1.5, 0, -0.8);
+    const sStern = proj(sternX - 1.0, 0, -0.8);
+    const sPort = proj(0, -hb * 1.25, -0.8);
+    const sStbd = proj(0, hb * 1.25, -0.8);
+    ctx.moveTo(sNose.x, sNose.y + 1.4);
+    ctx.lineTo(sStbd.x, sStbd.y + 1.4);
+    ctx.lineTo(sStern.x, sStern.y + 1.4);
+    ctx.lineTo(sPort.x, sPort.y + 1.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // 1. Back-to-front depth-sorted 3D Tapered Hull Walls & Transom
+    const hullFaces = [];
+    const addFace = (pts, col, cx, cy) => hullFaces.push({ pts, col, wy: cx * sinY + cy * cosY });
+    [farSide, nearSide].forEach(side => {
+      const yS = side * hb;
+      const sideCol = side === nearSide ? pal.shipHull : hullShade;
+      addFace([[sternX, yS, 0], [shldX, yS, 0], [shldX, yS, bootH], [sternX, yS, bootH]], bootCol, -4, yS);
+      addFace([[sternX, yS, bootH], [shldX, yS, bootH], [shldX, yS, hullH], [sternX, yS, hullH]], sideCol, -4, yS);
+      addFace([[shldX, yS, 0], [bowX, 0, 0.25], [bowX, 0, bootH * 1.15], [shldX, yS, bootH]], bootCol, (shldX + bowX) * 0.5, yS * 0.5);
+      addFace([[shldX, yS, bootH], [bowX, 0, bootH * 1.15], [bowX, 0, hullH * 1.15], [shldX, yS, hullH]], sideCol, (shldX + bowX) * 0.5, yS * 0.5);
+    });
+    addFace([[sternX, -hb, 0], [sternX, hb, 0], [sternX, hb, hullH], [sternX, -hb, hullH]], hullShade, sternX, 0);
+    hullFaces.sort((a, b) => a.wy - b.wy);
+    hullFaces.forEach(f => fillPoly(f.pts, f.col));
+
+    // Main Weather Deck
+    fillPoly([
+      [sternX, -hb, hullH], [shldX, -hb, hullH], [bowX, 0, hullH * 1.15], [shldX, hb, hullH], [sternX, hb, hullH]
+    ], pal.archMid, pal.archDark, 0.55);
+
+    if (isFerry) {
+      // Multi-deck streamlined coastal passenger cabin & upper sun-deck
+      drawBox3D(-9.5, 8.5, -3.5, 3.5, hullH, hullH + 3.4, pal.shipSuper, pal.archLight, pal.archMid);
+      drawBox3D(-6.5, 9.5, -3.7, 3.7, hullH + 1.2, hullH + 2.6, pal.shipSuper, pal.windowGlow, pal.windowGlassDark);
+      drawBox3D(-5.0, 5.5, -2.8, 2.8, hullH + 3.4, hullH + 5.2, pal.archLight, pal.shipSuper, pal.archMid);
+      drawBox3D(2.0, 5.8, -2.9, 2.9, hullH + 3.8, hullH + 4.9, pal.archLight, pal.windowGlassDark, pal.windowGlassDark);
+      const mBot = proj(1.5, 0, hullH + 5.2);
+      const mTop = proj(1.5, 0, hullH + 8.6);
+      ctx.strokeStyle = pal.towerSteel;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(mBot.x, mBot.y);
+      ctx.lineTo(mTop.x, mTop.y);
+      ctx.stroke();
+      if (pal.isNightLights) {
+        ctx.fillStyle = "rgba(254, 240, 168, 0.92)";
+        ctx.beginPath();
+        ctx.arc(mTop.x, mTop.y, 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // Recovery Ship: Flat aft recovery work deck w/ helipad circle + forward 2-tier bridge + aft A-frame crane arch
+      ctx.fillStyle = "rgba(251, 191, 36, 0.42)";
+      ctx.beginPath();
+      const hc = proj(-10.5, 0, hullH + 0.1);
+      ctx.ellipse(hc.x, hc.y, 4.2, 2.1, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(251, 191, 36, 0.72)";
+      ctx.lineWidth = 0.85;
+      ctx.stroke();
+
+      const supItems = [
+        {
+          wy: 7.5 * sinY,
+          draw: () => {
+            drawBox3D(2.5, 11.5, -4.1, 4.1, hullH, hullH + 4.8, pal.archLight, pal.shipSuper, pal.archMid);
+            drawBox3D(4.0, 11.8, -4.4, 4.4, hullH + 3.1, hullH + 4.6, pal.shipSuper, pal.windowGlassDark, pal.windowGlassDark);
+            drawBox3D(0.5, 2.6, -1.2, 1.2, hullH, hullH + 6.4, "#0F172A", pal.liveryAccent, pal.shipHull);
+            const mBot = proj(7.2, 0, hullH + 4.8);
+            const mTop = proj(7.2, 0, hullH + 9.4);
+            ctx.strokeStyle = pal.towerSteel;
+            ctx.lineWidth = 0.85;
+            ctx.beginPath();
+            ctx.moveTo(mBot.x, mBot.y);
+            ctx.lineTo(mTop.x, mTop.y);
+            ctx.stroke();
+            if (pal.isNightLights) {
+              ctx.fillStyle = "rgba(254, 240, 168, 0.94)";
+              ctx.beginPath();
+              ctx.arc(mTop.x, mTop.y, 1.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        },
+        {
+          wy: -16.5 * sinY,
+          draw: () => {
+            // Aft offshore booster-recovery A-frame gantry arch
+            const aP0 = proj(-16.5, -3.8, hullH);
+            const aP1 = proj(-16.5, -2.0, hullH + 5.2);
+            const aS1 = proj(-16.5, 2.0, hullH + 5.2);
+            const aS0 = proj(-16.5, 3.8, hullH);
+            ctx.strokeStyle = pal.liveryAccent;
+            ctx.lineWidth = 1.25;
+            ctx.beginPath();
+            ctx.moveTo(aP0.x, aP0.y);
+            ctx.lineTo(aP1.x, aP1.y);
+            ctx.lineTo(aS1.x, aS1.y);
+            ctx.lineTo(aS0.x, aS0.y);
+            ctx.stroke();
+          }
+        }
+      ];
+      supItems.sort((a, b) => a.wy - b.wy);
+      supItems.forEach(it => it.draw());
+    }
+
+    if (pal.isNightLights) {
+      const pLight = proj(bowX * 0.72, -hb * 0.65, hullH + 0.5);
+      const sLight = proj(bowX * 0.72, hb * 0.65, hullH + 0.5);
+      ctx.fillStyle = "#EF4444";
+      ctx.beginPath();
+      ctx.arc(pLight.x, pLight.y, 0.95, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#22C55E";
+      ctx.beginPath();
+      ctx.arc(sLight.x, sLight.y, 0.95, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   },
@@ -9790,8 +10088,9 @@ const WorldGateway = {
     ml.t += dt;
 
     const gate = L.megaGate || L.gates[2] || L.gates[0];
-    const rwStart = L.rwPt(0.06);
+    const rwStart = L.rwPt(0.14);
     const rwExit = L.rwPt(L.rwExitT);
+    const V_ML_TD = 84.0;
     const baseScale = 0.72 * L.termScale;
     let visible = false;
     let x = ml.x;
@@ -9813,56 +10112,79 @@ const WorldGateway = {
 
     if (ml.phase === "dormant_wait") {
       if (ml.t >= ml.phaseDuration && !this._isRunwayBusy(ml)) {
+        const appPath = this._getMegaLinerApproachPath(L);
+        const p0 = this._sampleArcPath(appPath, 0);
         ml.phase = "approach";
         ml.t = 0;
         ml.dist = 0;
-        ml.phaseDuration = 9.4;
-        ml.smoothPitch = 0.05;
+        ml.speed = 126.0;
+        ml.x = p0.x;
+        ml.y = p0.y;
+        ml.heading = L.rwAng;
+        ml.phaseDuration = 6.5;
+        ml.smoothPitch = 0.045;
         ml.chuteDetached = false;
         ml.detachedChuteAlpha = 0;
       }
       return;
     } else if (ml.phase === "approach") {
       visible = true;
-      const p = Math.min(1, ml.t / ml.phaseDuration);
-      const startX = -110;
-      const startY = Math.max(L.horizonY + 8, rwStart.y - 148);
-      const yEase = 1 - Math.pow(1 - p, 2.35);
-      x = this._lerp(startX, rwStart.x, p);
-      y = this._lerp(startY, rwStart.y, yEase);
+      const appPath = this._getMegaLinerApproachPath(L);
+      const frac = Math.min(1, ml.dist / Math.max(1, appPath.totalLen));
+      const speedEase = smooth5(frac);
+      const flareU = frac > 0.58 ? ((frac - 0.58) / 0.42) : 0;
+      const flareEase = smooth5(flareU);
+      ml.speed = 126.0 - (126.0 - V_ML_TD) * speedEase;
+      ml.dist += ml.speed * dt;
+      const pt = this._sampleArcPath(appPath, ml.dist);
+      x = pt.x;
+      y = pt.y;
       const groundY = Math.max(L.islandTopY + 10, L.rwYAtX(x));
-      altitude = Math.max(0, L.rwYAtX(x) - y);
-      scale = (0.60 + yEase * 0.12) * L.termScale * this._depthScale(L, groundY);
-      const flare = p > 0.55 ? ((p - 0.55) / 0.45) : 0;
-      const flareEase = flare * flare * (3 - 2 * flare);
-      heading = L.rwAng + (1 - yEase) * 0.09 - flareEase * 0.04;
-      const targetMlPitch = 0.05 + flareEase * 0.07;
-      ml.smoothPitch = (ml.smoothPitch || 0) + (targetMlPitch - (ml.smoothPitch || 0)) * (1 - Math.exp(-5.0 * dt));
-      afterburner = 0.22;
-      if (p >= 1) {
+      altitude = Math.max(0, groundY - y);
+      scale = (0.64 + frac * 0.08) * L.termScale * this._depthScale(L, groundY);
+      // Hold constant runway ground-track yaw so 2.5D perspective never snaps during flare!
+      heading = this._lerpAngle(ml.heading, L.rwAng, 1 - Math.exp(-6.0 * dt));
+      const targetMlPitch = 0.045 + flareEase * 0.080;
+      ml.smoothPitch = (ml.smoothPitch || 0.045) + (targetMlPitch - (ml.smoothPitch || 0.045)) * (1 - Math.exp(-5.4 * dt));
+      afterburner = 0.16 * (1 - flareEase * 0.65);
+      if (ml.dist >= appPath.totalLen) {
+        for (let i = 0; i < 6; i++) {
+          this.ventParticles.push({
+            x: rwStart.x - 4 + (Math.random() - 0.5) * 9,
+            y: rwStart.y + 3,
+            vx: (Math.random() - 0.5) * 1.1,
+            vy: -(0.16 + Math.random() * 0.28),
+            r: 2.6 + Math.random() * 2.4,
+            life: 0,
+            maxLife: 38
+          });
+        }
         ml.phase = "rollout";
         ml.t = 0;
         ml.dist = 0;
-        ml.speed = 98.0;
+        ml.speed = V_ML_TD;
         ml.phaseDuration = 5.4;
       }
     } else if (ml.phase === "rollout") {
       visible = true;
-      const rollLen = Math.hypot(rwExit.x - rwStart.x, rwExit.y - rwStart.y);
-      const rwF = Math.min(1, ml.dist / Math.max(1, rollLen));
-      const targetV = 9.5 + (98.0 - 9.5) * Math.pow(Math.max(0, 1 - rwF / 0.85), 1.95);
+      const rollLen = Math.max(60, Math.hypot(rwExit.x - rwStart.x, rwExit.y - rwStart.y));
+      const rwF = Math.min(1, ml.dist / rollLen);
+      const targetV = 9.5 + (V_ML_TD - 9.5) * Math.pow(Math.max(0, 1 - rwF / 0.88), 2.05);
       ml.speed += (targetV - ml.speed) * (1 - Math.exp(-6.5 * dt));
       ml.dist += ml.speed * dt;
-      x = rwStart.x + Math.cos(L.rwAng) * Math.min(ml.dist, rollLen);
-      y = rwStart.y + Math.sin(L.rwAng) * Math.min(ml.dist, rollLen);
+      const u = Math.min(1, ml.dist / rollLen);
+      x = rwStart.x + (rwExit.x - rwStart.x) * u;
+      y = rwStart.y + (rwExit.y - rwStart.y) * u;
       heading = L.rwAng;
-      const targetMlPitch = Math.max(0, 1 - rwF / 0.26) * 0.11;
-      ml.smoothPitch = (ml.smoothPitch || 0) + (targetMlPitch - (ml.smoothPitch || 0)) * (1 - Math.exp(-6.5 * dt));
-      scale = (0.72 + Math.min(1, rwF) * 0.14) * L.termScale * this._depthScale(L, y);
-      if (rwF < 0.80) {
+      // Smooth aerodynamic nose derotation from flare pitch down onto nose gear over first 26% of rollout
+      const derot = 1 - smooth5(this._clamp((u - 0.02) / 0.24, 0, 1));
+      const targetMlPitch = 0.125 * derot;
+      ml.smoothPitch = (ml.smoothPitch || 0) + (targetMlPitch - (ml.smoothPitch || 0)) * (1 - Math.exp(-7.2 * dt));
+      scale = (0.72 + u * 0.12) * L.termScale * this._depthScale(L, y);
+      if (rwF > 0.02 && rwF < 0.82) {
         showChutes = true;
-        chuteInf = rwF < 0.10 ? (rwF / 0.10) : 1.0;
-      } else if (!ml.chuteDetached) {
+        chuteInf = rwF < 0.14 ? smooth5((rwF - 0.02) / 0.12) : 1.0;
+      } else if (rwF >= 0.82 && !ml.chuteDetached) {
         ml.chuteDetached = true;
         ml.detachedChuteX = x - Math.cos(heading) * 58 * scale;
         ml.detachedChuteY = y - Math.sin(heading) * 58 * scale * 0.52;
@@ -10378,7 +10700,7 @@ const WorldGateway = {
           sp._airborne = false;
         }
       } else if (sp.phase === "runway_takeoff") {
-        // Brisk progressive acceleration 0 -> V_VR (148 px/s) down runway, transitioning C1-smoothly into steep climb ABOVE hangar!
+        // Brisk progressive acceleration 0 -> V_VR (148 px/s) down runway, transitioning C1-smoothly along runway yaw into realistic climbout!
         visible = true;
         const liftPt = L.rwPt(0.56);
         const rollLen = Math.hypot(liftPt.x - entryPt.x, liftPt.y - entryPt.y);
@@ -10390,14 +10712,15 @@ const WorldGateway = {
           const frac = Math.min(1, sp.dist / rollLen);
           x = entryPt.x + (liftPt.x - entryPt.x) * frac;
           y = entryPt.y + (liftPt.y - entryPt.y) * frac;
-          groundY = y;
+          groundY = Math.max(L.islandTopY + 10, L.rwYAtX(x));
           afterburner = Math.min(1, 0.35 + frac * 0.75);
           const rotU = Math.max(0, (frac - 0.68) / 0.32);
           const rotEase = rotU * rotU * (3 - 2 * rotU);
-          targetHeading = L.rwAng - rotEase * 0.04;
-          targetPitch = rotEase * 0.22;
-          altitude = rotEase * rotEase * rotEase * 3.0;
+          targetHeading = L.rwAng;
+          targetPitch = rotEase * 0.18;
+          altitude = rotEase * rotEase * rotEase * 1.8;
           scale = (0.50 + frac * 0.10) * L.termScale;
+          sp._flightAngle = L.rwAng;
 
           if (sp.dist >= rollLen) {
             sp._airborne = true;
@@ -10412,21 +10735,22 @@ const WorldGateway = {
           const pt = this._sampleArcPath(climbPath, sp.dist);
           x = pt.x;
           y = pt.y;
-          groundY = liftPt.y + (Math.min(L.islandBotY + 8, L.rwYAtX(x)) - liftPt.y) * 0.28;
-          targetHeading = pt.angle;
-          const climbBlend = Math.min(1, cp / 0.35);
-          const cbEase = climbBlend * climbBlend * (3 - 2 * climbBlend);
-          targetPitch = 0.22 + cbEase * 0.16;
-          altitude = Math.max(3.0, L.rwYAtX(x) - y);
+          groundY = Math.max(L.islandTopY + 10, L.rwYAtX(x));
+          // Keep ground-track yaw locked along runway course so 2.5D projection never twists sideways during climb!
+          targetHeading = L.rwAng;
+          const climbSlope = Math.max(0, L.rwAng - pt.angle);
+          targetPitch = this._clamp(Math.max(0.18, Math.atan2(Math.sin(climbSlope), Math.cos(climbSlope) * 0.91)), 0.16, 0.54);
+          altitude = Math.max(1.8, L.rwYAtX(x) - y);
           afterburner = cp < 0.78 ? 1.0 : Math.max(0, (1 - cp) * 4.5);
           scale = 0.60 * L.termScale;
+          sp._flightAngle = pt.angle;
 
           if (Math.random() < 0.75) {
             this.plumeParticles.push({
-              x: x - Math.cos(sp.heading) * 14 * scale,
-              y: y - Math.sin(sp.heading) * 14 * scale,
-              vx: -Math.cos(sp.heading) * 0.20,
-              vy: 0.06,
+              x: x - Math.cos(sp._flightAngle) * 14 * scale,
+              y: y - Math.sin(sp._flightAngle) * 14 * scale,
+              vx: -Math.cos(sp._flightAngle) * 0.20,
+              vy: -Math.sin(sp._flightAngle) * 0.12 + 0.04,
               r: 1.8 + Math.random() * 1.8,
               grow: 0.08,
               hot: false,
