@@ -463,7 +463,7 @@ const Dashboard = {
       HolidayThemes.setServerHoliday(holidayInfo);
     }
     const activeHoliday = (typeof HolidayThemes !== "undefined" && HolidayThemes.getActiveHoliday)
-      ? (HolidayThemes.getActiveHoliday() || holidayInfo)
+      ? HolidayThemes.getActiveHoliday()
       : holidayInfo;
     this.renderHolidayDecorations(activeHoliday);
 

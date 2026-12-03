@@ -44,6 +44,8 @@ const WaveCanvas = {
   naturePhenomena: [],
   _lastNaturePhenomenon: "",
   _lastBirdSpecies: "",
+  natureGliders: [],
+  _natureGlidersW: 0,
 
   _modeForHour(hour) {
     const h = ((Number(hour) % 24) + 24) % 24;
@@ -399,6 +401,9 @@ const WaveCanvas = {
       ctx.stroke();
     }
 
+    // 3b. Soft Drifting Cloud Shadows over Topographic Contours
+    this._drawNatureCloudShadows(ctx, w, h, mode);
+
     // 4. Distinct Atmospheric Animation by Solar Theme
     if (mode === "dark") {
       // Night: Aurora Borealis undulating curtains
@@ -712,6 +717,9 @@ const WaveCanvas = {
       this.updateAndDrawDayBirds(ctx, w, h);
     }
 
+    // 5a. Distant Soaring Ridge Thermal Gliders (Desktop, Daytime)
+    this._updateAndDrawNatureGliders(ctx, w, h, mode, dt);
+
     // 5b. Diurnal Nature Task-Complete Atmospheric Phenomena
     this._updateAndDrawNaturePhenomena(ctx, w, h, mode, dt);
 
@@ -993,6 +1001,189 @@ const WaveCanvas = {
         alpha: 0.22 + depth * 0.18
       });
     }
+  },
+
+  _drawNatureCloudShadows(ctx, w, h, mode) {
+    if (!ctx || w <= 0 || h <= 0) return;
+    const reducedMotion = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const t = reducedMotion ? 0 : this.step;
+    const specs = [
+      { seed: 0.14, speed: 6.5, yFrac: 0.34, rxFrac: 0.20, ryFrac: 0.085, rot: -0.07, scale: 1.0 },
+      { seed: 0.42, speed: 4.8, yFrac: 0.52, rxFrac: 0.25, ryFrac: 0.105, rot: 0.05, scale: 0.92 },
+      { seed: 0.68, speed: 7.4, yFrac: 0.66, rxFrac: 0.18, ryFrac: 0.078, rot: -0.04, scale: 0.85 },
+      { seed: 0.91, speed: 5.5, yFrac: 0.44, rxFrac: 0.22, ryFrac: 0.090, rot: 0.06, scale: 0.78 }
+    ];
+    let shadowRgb = "32, 62, 54";
+    let baseAlpha = 0.078;
+    if (mode === "morning") {
+      shadowRgb = "36, 74, 68";
+      baseAlpha = 0.068;
+    } else if (mode === "evening") {
+      shadowRgb = "44, 34, 66";
+      baseAlpha = 0.072;
+    } else if (mode === "dark") {
+      shadowRgb = "8, 18, 30";
+      baseAlpha = 0.085;
+    }
+
+    ctx.save();
+    for (let i = 0; i < specs.length; i++) {
+      const sp = specs[i];
+      const rx = Math.max(95, w * sp.rxFrac);
+      const ry = Math.max(36, h * sp.ryFrac);
+      const spanW = w + rx * 2.4;
+      const cx = ((sp.seed * spanW + t * sp.speed) % spanW) - rx * 1.2;
+      const cy = h * sp.yFrac + Math.sin(t * 0.14 + i * 1.7) * (h * 0.014);
+      const a = baseAlpha * sp.scale;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(sp.rot);
+      ctx.scale(1, ry / Math.max(1, rx));
+      const sg = ctx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
+      sg.addColorStop(0, `rgba(${shadowRgb}, ${a.toFixed(3)})`);
+      sg.addColorStop(0.55, `rgba(${shadowRgb}, ${(a * 0.52).toFixed(3)})`);
+      sg.addColorStop(1, `rgba(${shadowRgb}, 0)`);
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  },
+
+  _updateAndDrawNatureGliders(ctx, w, h, mode, dt) {
+    if (!ctx || w < 720 || mode === "dark") return;
+    const reducedMotion = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (reducedMotion) return;
+
+    if (!Array.isArray(this.natureGliders) || this.natureGliders.length === 0 || Math.abs((this._natureGlidersW || 0) - w) > 260) {
+      this._natureGlidersW = w;
+      this.natureGliders = [
+        {
+          x: w * 0.22,
+          y: h * 0.17,
+          dir: 1,
+          speed: 14.5,
+          phase: 0.4,
+          phaseRate: 0.42,
+          span: 17.5,
+          depth: 0.92
+        },
+        {
+          x: w * 0.78,
+          y: h * 0.25,
+          dir: -1,
+          speed: 11.2,
+          phase: 2.3,
+          phaseRate: 0.35,
+          span: 13.8,
+          depth: 0.68
+        }
+      ];
+    }
+
+    const safeDt = Math.min(0.05, Math.max(0.004, Number(dt) || 0.016));
+    const highlightCol = mode === "evening" ? "rgba(255, 214, 170, 0.65)" : "rgba(255, 255, 255, 0.72)";
+    const silhouetteCol = mode === "evening" ? "rgba(58, 48, 72, 0.44)" : "rgba(52, 78, 86, 0.42)";
+    const wispCol = mode === "evening" ? "rgba(254, 215, 170, 0.18)" : "rgba(255, 255, 255, 0.20)";
+
+    ctx.save();
+    for (let i = 0; i < this.natureGliders.length; i++) {
+      const g = this.natureGliders[i];
+      g.phase += safeDt * g.phaseRate;
+      const vx = g.dir * g.speed + Math.cos(g.phase) * 2.4;
+      const vy = Math.sin(g.phase * 1.15) * 3.1;
+      g.x += vx * safeDt;
+      g.y += vy * safeDt;
+      if (g.y < h * 0.10) g.y += 6 * safeDt;
+      if (g.y > h * 0.35) g.y -= 6 * safeDt;
+
+      if (g.dir > 0 && g.x > w + 48) {
+        g.x = -48;
+        g.y = h * (0.14 + ((i * 0.08 + 0.04) % 0.18));
+      } else if (g.dir < 0 && g.x < -48) {
+        g.x = w + 48;
+        g.y = h * (0.14 + ((i * 0.08 + 0.04) % 0.18));
+      }
+
+      const bank = Math.sin(g.phase) * 0.22;
+      const halfSpan = g.span * 0.72;
+      const cosB = Math.cos(bank);
+      const sinB = Math.sin(bank);
+      // Oblique 3/4 ridge-soaring perspective: long slender gull-dihedral wings + compact streamlined nose/tail boom
+      const lwX = -g.dir * 2.2 - halfSpan * cosB * 0.92;
+      const lwY = -halfSpan * (0.28 + sinB * 0.34);
+      const rwX = -g.dir * 1.6 + halfSpan * cosB * 0.92;
+      const rwY = halfSpan * (0.22 - sinB * 0.26);
+      const noseX = g.dir * 5.2 * g.depth;
+      const noseY = 0.8 * g.depth;
+      const tailX = -g.dir * 7.2 * g.depth;
+      const tailY = -1.6 * g.depth;
+
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      ctx.globalAlpha = 0.62 * g.depth + 0.24;
+
+      // Delicate fading wingtip thermal wisps
+      ctx.strokeStyle = wispCol;
+      ctx.lineWidth = 0.75;
+      [[lwX, lwY], [rwX, rwY]].forEach(([wx, wy]) => {
+        ctx.beginPath();
+        ctx.moveTo(wx, wy);
+        ctx.quadraticCurveTo(wx - g.dir * 9, wy - 0.6, wx - g.dir * 19, wy - 1.1);
+        ctx.stroke();
+      });
+
+      // Slender sailplane main wing with gentle upward dihedral arch & tapered tips
+      ctx.strokeStyle = silhouetteCol;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 1.55 * g.depth;
+      ctx.beginPath();
+      ctx.moveTo(lwX, lwY);
+      ctx.quadraticCurveTo(-g.dir * 0.4, 0.5, rwX, rwY);
+      ctx.stroke();
+
+      // Sunlit upper-wing rim highlight
+      ctx.strokeStyle = highlightCol;
+      ctx.lineWidth = 0.75 * g.depth;
+      ctx.beginPath();
+      ctx.moveTo(lwX, lwY - 0.55);
+      ctx.quadraticCurveTo(-g.dir * 0.4, -0.1, rwX, rwY - 0.55);
+      ctx.stroke();
+
+      // Streamlined fuselage pod & aft tail boom
+      ctx.strokeStyle = silhouetteCol;
+      ctx.lineWidth = 1.6 * g.depth;
+      ctx.beginPath();
+      ctx.moveTo(tailX, tailY);
+      ctx.lineTo(noseX, noseY);
+      ctx.stroke();
+      ctx.fillStyle = silhouetteCol;
+      ctx.beginPath();
+      ctx.ellipse(g.dir * 2.1 * g.depth, 0.3 * g.depth, 2.2 * g.depth, 0.85 * g.depth, 0.14 * g.dir, 0, Math.PI * 2);
+      ctx.fill();
+      // Canopy gleam
+      ctx.fillStyle = highlightCol;
+      ctx.beginPath();
+      ctx.ellipse(g.dir * 2.5 * g.depth, 0.0, 1.05 * g.depth, 0.42 * g.depth, 0.14 * g.dir, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Swept vertical fin + T-tail stabilizer
+      ctx.strokeStyle = silhouetteCol;
+      ctx.lineWidth = 1.0 * g.depth;
+      ctx.beginPath();
+      ctx.moveTo(tailX + g.dir * 0.6, tailY);
+      ctx.lineTo(tailX - g.dir * 0.6, tailY - 2.6 * g.depth);
+      ctx.moveTo(tailX - g.dir * 1.9, tailY - 2.5 * g.depth);
+      ctx.lineTo(tailX + g.dir * 0.8, tailY - 2.7 * g.depth);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+    ctx.restore();
   },
 
   updateAndDrawDayBirds(ctx, w, h) {

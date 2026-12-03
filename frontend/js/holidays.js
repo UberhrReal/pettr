@@ -291,6 +291,7 @@ const HolidayThemes = {
     }])
   ],
 
+  STORAGE_ENABLED_KEY: "pettr_holiday_overlays_enabled",
   _previewHolidayId: null,
   _serverHoliday: null,
   _particles: [],
@@ -369,8 +370,69 @@ const HolidayThemes = {
     };
   },
 
+  isOverlaysEnabled() {
+    try {
+      return localStorage.getItem(this.STORAGE_ENABLED_KEY) !== "false";
+    } catch (_) {
+      return true;
+    }
+  },
+
+  setOverlaysEnabled(enabled) {
+    const next = Boolean(enabled);
+    try {
+      localStorage.setItem(this.STORAGE_ENABLED_KEY, next ? "true" : "false");
+    } catch (_) {}
+    if (!next) {
+      this._previewHolidayId = null;
+      this.clearDashboardLayer();
+      this.dismissHolidayFactPopup();
+      this.clearCelebrationCanvas();
+    }
+    const active = this.getActiveHoliday();
+    this.applyHolidayUITheme(active);
+    if (typeof Dashboard !== "undefined" && Dashboard.renderHolidayDecorations) {
+      try { Dashboard.renderHolidayDecorations(active); } catch (_) {}
+    }
+    if (typeof WaveCanvas !== "undefined" && WaveCanvas.ctx) {
+      try { WaveCanvas.draw(0.016); } catch (_) {}
+    } else if (active) {
+      this.renderDashboardLayer(0.016, "light", this._dashStep || 0);
+    }
+    return next;
+  },
+
+  getAllHolidayOptions() {
+    const byId = new Map();
+    Object.values(this.MAJOR_HOLIDAYS).forEach(entry => {
+      if (entry && entry.id && !byId.has(entry.id)) {
+        byId.set(entry.id, {
+          id: entry.id,
+          name: entry.name || entry.id,
+          icon: entry.icon || "🎉",
+          kicker: entry.kicker || "Celebration"
+        });
+      }
+    });
+    for (let i = 0; i < this.MOVABLE_HOLIDAYS.length; i++) {
+      const entry = this.MOVABLE_HOLIDAYS[i][5];
+      if (entry && entry.id && !byId.has(entry.id)) {
+        byId.set(entry.id, {
+          id: entry.id,
+          name: entry.name || entry.id,
+          icon: entry.icon || "🎉",
+          kicker: entry.kicker || "Celebration"
+        });
+      }
+    }
+    return Array.from(byId.values());
+  },
+
   setPreviewHoliday(idOrNull) {
     this._previewHolidayId = idOrNull ? String(idOrNull).trim() : null;
+    if (this._previewHolidayId) {
+      try { localStorage.setItem(this.STORAGE_ENABLED_KEY, "true"); } catch (_) {}
+    }
     this._particles = [];
     this._particleSig = "";
     this._dashParticles = [];
@@ -433,6 +495,7 @@ const HolidayThemes = {
 
   getActiveHoliday() {
     if (this._previewHolidayId) return this._lookupById(this._previewHolidayId);
+    if (!this.isOverlaysEnabled()) return null;
     try {
       const params = new URLSearchParams(window.location.search);
       const q = params.get("holiday");
@@ -1546,7 +1609,8 @@ const HolidayThemes = {
         const p = document.getElementById("holidayFactPopup");
         if (!p || !p.classList.contains("is-visible")) return;
         const badge = document.getElementById("dashboardHolidayBadge");
-        if (p.contains(ev.target) || (badge && badge.contains(ev.target))) return;
+        const settingsBtn = document.getElementById("settingsHolidayFactBtn");
+        if (p.contains(ev.target) || (badge && badge.contains(ev.target)) || (settingsBtn && settingsBtn.contains(ev.target))) return;
         this.dismissHolidayFactPopup();
       };
       document.addEventListener("click", this._boundFactOutsideListener);

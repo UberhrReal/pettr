@@ -8237,12 +8237,6 @@ const WorldGateway = {
           ctx.ellipse(fp.x, fp.y, fp.rx, fp.rx * 0.38, 0, 0, Math.PI * 2);
           ctx.fill();
         });
-        if (L.gates) {
-          L.gates.forEach(gt => {
-            ctx.fillStyle = `rgba(52, 211, 153, ${(0.82 * pal.lightIntensity).toFixed(3)})`;
-            ctx.fillRect(gt.x - 2.5, gt.y - 4 * L.termScale, 5.0, 1.4);
-          });
-        }
 
         // Coastal Viaduct Bridge & Peninsula Road Streetlamps
         if (L.bridgeStart && L.bridgeCp && L.bridgeEnd) {
@@ -8299,23 +8293,6 @@ const WorldGateway = {
           });
           void ti;
         });
-        // Alternating Amber Runway Hold-Short Guard Lights at Entry & Exit intersections
-        const altWig = Math.floor(step * 4.5) % 2 === 0;
-        [
-          { x: entryPt.x - 5, y: entryPt.y - 9, phase: 0 },
-          { x: entryPt.x + 5, y: entryPt.y - 9, phase: 1 },
-          { x: exitPt.x - 5, y: exitPt.y - 14, phase: 0 },
-          { x: exitPt.x + 5, y: exitPt.y - 14, phase: 1 }
-        ].forEach(wl => {
-          const lit = (wl.phase === 0) === altWig;
-          const wg = ctx.createRadialGradient(wl.x, wl.y, 0, wl.x, wl.y, lit ? 5.2 : 2.6);
-          wg.addColorStop(0, `rgba(251, 191, 36, ${((lit ? 0.92 : 0.25) * pal.lightIntensity).toFixed(3)})`);
-          wg.addColorStop(1, "rgba(251, 191, 36, 0)");
-          ctx.fillStyle = wg;
-          ctx.beginPath();
-          ctx.arc(wl.x, wl.y, lit ? 5.2 : 2.6, 0, Math.PI * 2);
-          ctx.fill();
-        });
         // Harbor Entrance Navigation Beacons & Port Mooring Channel Glows at Night
         if (L.portWallA && L.portWallB) {
           const portNavs = [
@@ -8353,6 +8330,179 @@ const WorldGateway = {
           ctx.arc(pt.x, ly, rad, 0, Math.PI * 2);
           ctx.fill();
         });
+      }
+    }
+
+    // Dynamic 24/7 ICAO Runway Guard ("Wig-Wag") Lights & Occupancy Stop-Bar at Hold-Short Intersections
+    const runwayHot = this._isRunwayBusy(null);
+    if (!L.isNarrow && (runwayHot || pal.lightIntensity > 0.28)) {
+      const wgVis = runwayHot ? 1.0 : Math.min(1, pal.lightIntensity * 1.15);
+      const wgFreq = runwayHot ? 9.6 : 4.2;
+      [L.rwEntryT, L.rwExitT].forEach((rt, idx) => {
+        const rp = L.rwPt(rt);
+        const half = L.rwLeftHalf + rt * (L.rwRightHalf - L.rwLeftHalf);
+        const barY = rp.y - half - 2.6;
+        const leftLit = Math.sin(step * wgFreq + idx * Math.PI) >= 0;
+
+        // Twin flanking amber hold-short guard light stanchions
+        [-7.5, 7.5].forEach((ox, wi) => {
+          const lit = (wi === 0) ? leftLit : !leftLit;
+          const lx = rp.x + ox;
+          const ly = barY - 1.5;
+          // Stanchion base
+          ctx.fillStyle = `rgba(30, 41, 59, ${(0.72 * wgVis).toFixed(3)})`;
+          ctx.fillRect(lx - 1.1, ly, 2.2, 2.2);
+          if (lit) {
+            const haloR = runwayHot ? 6.2 : 4.6;
+            const wg = ctx.createRadialGradient(lx, ly, 0, lx, ly, haloR);
+            wg.addColorStop(0, `rgba(253, 224, 71, ${(0.95 * wgVis).toFixed(3)})`);
+            wg.addColorStop(0.45, `rgba(245, 158, 11, ${(0.62 * wgVis).toFixed(3)})`);
+            wg.addColorStop(1, "rgba(245, 158, 11, 0)");
+            ctx.fillStyle = wg;
+            ctx.beginPath();
+            ctx.arc(lx, ly, haloR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = `rgba(254, 249, 195, ${(0.95 * wgVis).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(lx, ly, 1.35, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = `rgba(120, 53, 15, ${(0.55 * wgVis).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(lx, ly, 1.05, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+
+        // Crimson ICAO hold-short stop-bar inset lights when runway is occupied / active
+        if (runwayHot) {
+          [-4.5, -1.5, 1.5, 4.5].forEach(sx => {
+            const rx = rp.x + sx;
+            const sg = ctx.createRadialGradient(rx, barY, 0, rx, barY, 3.2);
+            sg.addColorStop(0, "rgba(248, 113, 113, 0.94)");
+            sg.addColorStop(1, "rgba(239, 68, 68, 0)");
+            ctx.fillStyle = sg;
+            ctx.beginPath();
+            ctx.arc(rx, barY, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#FCA5A5";
+            ctx.beginPath();
+            ctx.arc(rx, barY, 0.9, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+      });
+    }
+
+    // Dynamic Star Terminal Gate VDGS Docking Guidance & Waving Marshalling Wands
+    if (!L.isNarrow && L.gates) {
+      const sc = L.termScale;
+      const ml = this.megaliner;
+      const drawGateGuidance = (gt, state, seedIdx) => {
+        if (!state && pal.lightIntensity <= 0.28) return;
+        const cosH = Math.cos(gt.heading);
+        const sinH = Math.sin(gt.heading);
+        const vx = gt.x + cosH * 17 * sc;
+        const vy = gt.y + sinH * 17 * sc - 4.2 * sc;
+
+        // Compact VDGS mast display unit
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.fillRect(vx - 3.6, vy - 2.3, 7.2, 3.4);
+
+        if (!state) {
+          // Calm night standby green dot
+          ctx.fillStyle = `rgba(52, 211, 153, ${(0.62 * pal.lightIntensity).toFixed(3)})`;
+          ctx.fillRect(vx - 2.0, vy - 1.1, 4.0, 1.1);
+          return;
+        }
+
+        if (state === "taxi_in") {
+          // Animated pulsing green/amber VDGS centerline lead-in bar
+          const chevronPulse = 0.58 + 0.42 * Math.sin(step * 7.2 + seedIdx);
+          ctx.fillStyle = `rgba(250, 204, 21, ${(0.88 * chevronPulse).toFixed(3)})`;
+          ctx.fillRect(vx - 2.6, vy - 1.5, 5.2, 1.0);
+          ctx.fillStyle = "#34D399";
+          ctx.fillRect(vx - 0.9, vy - 0.4, 1.8, 1.1);
+
+          // Live high-vis ground marshaller slightly ahead of nose stop mark waving twin illuminated orange wands!
+          const mx = gt.x + cosH * 12.5 * sc - sinH * 4.5 * sc;
+          const my = gt.y + sinH * 12.5 * sc + cosH * 4.5 * sc;
+          const wave = Math.sin(step * 11.0 + seedIdx * 1.7);
+          // Ground vest torso
+          ctx.fillStyle = "#FACC15";
+          ctx.fillRect(mx - 1.1, my - 3.6, 2.2, 2.8);
+          ctx.fillStyle = "#E2E8F0";
+          ctx.beginPath();
+          ctx.arc(mx, my - 4.5, 0.95, 0, Math.PI * 2);
+          ctx.fill();
+          // Twin illuminated orange marshalling wands sweeping up/inward
+          const lAng = -2.2 + wave * 0.42;
+          const rAng = -0.94 - wave * 0.42;
+          [[mx - 1.2, lAng], [mx + 1.2, rAng]].forEach(([sx, ang]) => {
+            const wx = sx + Math.cos(ang) * 3.1;
+            const wy = my - 2.8 + Math.sin(ang) * 3.1;
+            const wg = ctx.createRadialGradient(wx, wy, 0, wx, wy, 3.0);
+            wg.addColorStop(0, "rgba(251, 146, 60, 0.72)");
+            wg.addColorStop(1, "rgba(251, 146, 60, 0)");
+            ctx.fillStyle = wg;
+            ctx.beginPath();
+            ctx.arc(wx, wy, 3.0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "#FB923C";
+            ctx.lineWidth = 1.15;
+            ctx.beginPath();
+            ctx.moveTo(sx, my - 2.6);
+            ctx.lineTo(wx, wy);
+            ctx.stroke();
+          });
+        } else if (state === "parked") {
+          // Chocks-on / boarding steady cyan-emerald VDGS stop bar
+          const cg = ctx.createRadialGradient(vx, vy - 0.6, 0, vx, vy - 0.6, 5.2);
+          cg.addColorStop(0, "rgba(34, 211, 238, 0.52)");
+          cg.addColorStop(1, "rgba(34, 211, 238, 0)");
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.arc(vx, vy - 0.6, 5.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#22D3EE";
+          ctx.fillRect(vx - 2.5, vy - 1.3, 5.0, 1.3);
+        } else if (state === "pushback") {
+          // Departure / pushback pulsing amber stand clearance beacon
+          const pAlpha = 0.42 + 0.58 * (0.5 + 0.5 * Math.sin(step * 6.4 + seedIdx));
+          const ag = ctx.createRadialGradient(vx, vy - 0.6, 0, vx, vy - 0.6, 5.4);
+          ag.addColorStop(0, `rgba(251, 191, 36, ${(0.65 * pAlpha).toFixed(3)})`);
+          ag.addColorStop(1, "rgba(251, 191, 36, 0)");
+          ctx.fillStyle = ag;
+          ctx.beginPath();
+          ctx.arc(vx, vy - 0.6, 5.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = `rgba(251, 191, 36, ${pAlpha.toFixed(3)})`;
+          ctx.fillRect(vx - 2.4, vy - 1.3, 4.8, 1.2);
+        }
+      };
+
+      L.gates.forEach((gt, gIdx) => {
+        let state = null;
+        for (let si = 0; si < this.spaceplanes.length; si++) {
+          const sp = this.spaceplanes[si];
+          if (!sp) continue;
+          const spGate = (sp.gateIdx || 0) % L.gates.length;
+          if (spGate !== gIdx) continue;
+          if (sp.phase === "taxi_to_gate" || sp.phase === "apron_taxi_out") { state = "taxi_in"; break; }
+          if (sp.phase === "gate_turnaround") { state = "parked"; break; }
+          if (sp.phase === "apron_taxi_return" || (sp.phase === "taxi_to_runway" && sp._fromGate)) { state = "pushback"; break; }
+        }
+        drawGateGuidance(gt, state, gIdx);
+      });
+
+      if (L.megaGate) {
+        let mState = null;
+        if (ml) {
+          if (ml.phase === "taxi_to_gate") mState = "taxi_in";
+          else if (ml.phase === "boarding") mState = "parked";
+          else if (ml.phase === "taxi_to_pad") mState = "pushback";
+        }
+        drawGateGuidance(L.megaGate, mState, 99);
       }
     }
     ctx.restore();

@@ -4711,7 +4711,7 @@ const WorldDeepBlue = {
   },
 
   // 10 Cohesive Theme-Synchronized Submarine Classes (Passenger, Cargo, Experimental, Military & Patrol)
-  _drawSubmarineModel(ctx, style, pal, step, thrusterGlow = 0.3, showBeam = false) {
+  _drawSubmarineModel(ctx, style, pal, step, thrusterGlow = 0.3, showBeam = false, causticStrength = 0) {
     const hullG = ctx.createLinearGradient(0, -18, 0, 18);
     hullG.addColorStop(0, pal.subHullLight);
     hullG.addColorStop(0.52, pal.subHullMid);
@@ -5346,6 +5346,38 @@ const WorldDeepBlue = {
       ctx.fill();
     }
 
+    // Subtle sunlit moving dorsal caustics projected across upper hull crown
+    if (causticStrength > 0.02 && pal.rayAlpha > 0.06) {
+      const hullRx = style === "los_angeles_ssn" ? 74
+        : (style === "heavy_freighter" ? 58
+        : (style === "bathyscaphe" ? 23
+        : (style === "experimental_research" ? 36 : 50)));
+      const hullRy = style === "heavy_freighter" ? 16.5 : (style === "bathyscaphe" ? 12.2 : 14.2);
+      const cAlpha = Math.min(0.30, causticStrength * pal.rayAlpha * 0.62);
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(0, -hullRy * 0.34, hullRx * 0.92, hullRy * 0.68, 0, Math.PI, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.lineCap = "round";
+      for (let band = 0; band < 3; band++) {
+        const flow = (step * 18 + band * 26) % (hullRx * 1.8) - hullRx * 0.9;
+        ctx.strokeStyle = `rgba(190, 248, 255, ${(cAlpha * (0.65 - band * 0.14)).toFixed(3)})`;
+        ctx.lineWidth = 2.4 - band * 0.45;
+        ctx.beginPath();
+        for (let k = -4; k <= 4; k++) {
+          const cx = flow + k * 7.2;
+          const archY = -hullRy * 0.88 + (cx / Math.max(1, hullRx)) * (cx / Math.max(1, hullRx)) * hullRy * 0.48;
+          const cy = archY + Math.sin(k * 0.9 + step * 2.6 + band * 1.9) * 2.1;
+          if (k === -4) ctx.moveTo(cx, cy);
+          else ctx.lineTo(cx, cy);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     const navBlink = 0.55 + 0.45 * Math.sin(step * 4.2);
     const navY = style === "los_angeles_ssn" ? -49.5
       : (style === "bathyscaphe" ? -16.5
@@ -5376,7 +5408,7 @@ const WorldDeepBlue = {
     }
   },
 
-  _renderBuoyantSub(ctx, sub, s, scaleMult, pal, step, thrusterGlow, showBeam, alpha = 1) {
+  _renderBuoyantSub(ctx, sub, s, scaleMult, pal, step, thrusterGlow, showBeam, alpha = 1, causticStrength = 0) {
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(sub.x, sub.y);
@@ -5385,7 +5417,7 @@ const WorldDeepBlue = {
     }
     ctx.rotate(sub.pitch);
     ctx.scale(s * scaleMult, s * scaleMult);
-    this._drawSubmarineModel(ctx, sub.style, pal, step, thrusterGlow, showBeam);
+    this._drawSubmarineModel(ctx, sub.style, pal, step, thrusterGlow, showBeam, causticStrength);
     ctx.restore();
   },
 
@@ -5574,17 +5606,18 @@ const WorldDeepBlue = {
       });
     }
 
+    const causticStr = Math.max(0, Math.min(1, 1.05 - (sub.y / Math.max(1, h * 0.78))));
     const inDockCollar = sub.phase === "docking" || sub.phase === "docked" || sub.phase === "undocking";
     if (inDockCollar) {
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, L.leftDockX + 6 * s, h);
       ctx.clip();
-      this._renderBuoyantSub(ctx, sub, s, scaleMult, pal, step, thrusterGlow, sub.phase !== "docked");
+      this._renderBuoyantSub(ctx, sub, s, scaleMult, pal, step, thrusterGlow, sub.phase !== "docked", 1, causticStr);
       ctx.restore();
       this._drawSubDockingPortFrontLip(ctx, L.leftDockX, L.leftDockY, -1, pal, s, sub.phase === "docked", step);
     } else {
-      this._renderBuoyantSub(ctx, sub, s, scaleMult, pal, step, thrusterGlow, true);
+      this._renderBuoyantSub(ctx, sub, s, scaleMult, pal, step, thrusterGlow, true, 1, causticStr);
     }
   },
 
@@ -5763,17 +5796,18 @@ const WorldDeepBlue = {
       });
     }
 
+    const csCausticStr = Math.max(0, Math.min(1, 1.05 - (cs.y / Math.max(1, h * 0.78))));
     const csInDockCollar = cs.phase === "docking" || cs.phase === "docked" || cs.phase === "undocking";
     if (csInDockCollar) {
       ctx.save();
       ctx.beginPath();
       ctx.rect(L.rightDockX - 6 * s, 0, Math.max(10, w - (L.rightDockX - 6 * s)), h);
       ctx.clip();
-      this._renderBuoyantSub(ctx, cs, s, scaleMult, pal, step, thrusterGlow, cs.phase !== "docked");
+      this._renderBuoyantSub(ctx, cs, s, scaleMult, pal, step, thrusterGlow, cs.phase !== "docked", 1, csCausticStr);
       ctx.restore();
       this._drawSubDockingPortFrontLip(ctx, L.rightDockX, L.rightDockY, 1, pal, s, cs.phase === "docked", step);
     } else {
-      this._renderBuoyantSub(ctx, cs, s, scaleMult, pal, step, thrusterGlow, true);
+      this._renderBuoyantSub(ctx, cs, s, scaleMult, pal, step, thrusterGlow, true, 1, csCausticStr);
     }
   },
 
@@ -5883,7 +5917,8 @@ const WorldDeepBlue = {
         if (vis) {
           const sc = rs.style === "bathyscaphe" ? 0.76 : 0.62;
           const tg = rs.phase === "hover_scan" ? 0.20 : 0.52;
-          this._renderBuoyantSub(ctx, rs, s, sc, pal, step, tg, true, 0.94);
+          const rsCaustic = Math.max(0, Math.min(1, 1.05 - (rs.y / Math.max(1, h * 0.78))));
+          this._renderBuoyantSub(ctx, rs, s, sc, pal, step, tg, true, 0.94, rsCaustic);
         }
       } else {
         if (rs.phase === "cruising") {
@@ -5898,7 +5933,8 @@ const WorldDeepBlue = {
           rs.facingLeft = bt.facingLeft;
           rs.pitch = bt.targetPitch;
 
-          this._renderBuoyantSub(ctx, rs, s, rs.scale, pal, step, 0.30, false, pal.isDark && !pal.isGoldenCoastal ? 0.40 : 0.52);
+          const cruiseCaustic = Math.max(0, Math.min(1, 1.05 - (rs.y / Math.max(1, h * 0.78))));
+          this._renderBuoyantSub(ctx, rs, s, rs.scale, pal, step, 0.30, false, pal.isDark && !pal.isGoldenCoastal ? 0.40 : 0.52, cruiseCaustic);
 
           if (p >= 1) {
             rs.phase = "wait";
@@ -6792,6 +6828,57 @@ const WorldDeepBlue = {
     fillContinuousBand(`rgba(186, 230, 253, ${(hlAlpha * 0.58).toFixed(3)})`, topPts, -0.58);
     fillContinuousLowerBand(`rgba(2, 10, 24, ${(shAlpha * 0.44).toFixed(3)})`, 0.08, botPts);
     fillContinuousLowerBand(`rgba(2, 10, 24, ${(shAlpha * 0.56).toFixed(3)})`, 0.48, botPts);
+
+    // Sunlit Moving Dorsal Caustic Projections across Leviathan back (gated on sunlit rays)
+    if (pal.rayAlpha > 0.06) {
+      const causticBase = Math.min(1, pal.rayAlpha * 1.65) * (1 - depthFog * 0.72) * (1 - Math.abs(Math.sin(baseRoll)) * 0.35);
+      if (causticBase > 0.03) {
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        for (let strand = 0; strand < 2; strand++) {
+          ctx.beginPath();
+          for (let i = 1; i <= segs - 3; i++) {
+            const waveMod = Math.sin(i * 0.58 - step * 2.4 + strand * 2.1) * 0.5 + Math.cos(i * 0.31 + step * 1.5 - strand) * 0.5;
+            const depthFrac = strand === 0 ? (0.14 + 0.14 * waveMod) : (0.28 + 0.12 * waveMod);
+            const cx = topPts[i].x + (midPts[i].x - topPts[i].x) * depthFrac;
+            const cy = topPts[i].y + (midPts[i].y - topPts[i].y) * depthFrac;
+            if (i === 1) ctx.moveTo(cx, cy);
+            else ctx.lineTo(cx, cy);
+          }
+          ctx.strokeStyle = `rgba(186, 246, 255, ${(causticBase * (strand === 0 ? 0.24 : 0.16)).toFixed(3)})`;
+          ctx.lineWidth = (strand === 0 ? 2.6 : 2.1) * Math.max(0.65, dScale);
+          ctx.stroke();
+        }
+        // Dappled sunlit caustic cells sliding along the upper spine
+        const cellCount = 7;
+        for (let ci = 0; ci < cellCount; ci++) {
+          const fPos = ((ci / cellCount + step * 0.048) % 1.0);
+          const idxFloat = 2 + fPos * (segs - 6);
+          const i0 = Math.max(1, Math.min(segs - 2, Math.floor(idxFloat)));
+          const frac = idxFloat - i0;
+          const tx = topPts[i0].x + (topPts[i0 + 1].x - topPts[i0].x) * frac;
+          const ty = topPts[i0].y + (topPts[i0 + 1].y - topPts[i0].y) * frac;
+          const mx = midPts[i0].x + (midPts[i0 + 1].x - midPts[i0].x) * frac;
+          const my = midPts[i0].y + (midPts[i0 + 1].y - midPts[i0].y) * frac;
+          const lat = 0.20 + 0.12 * Math.sin(step * 2.1 + ci * 1.9);
+          const px = tx + (mx - tx) * lat;
+          const py = ty + (my - ty) * lat;
+          const rad = (7 + (ci % 3) * 3) * Math.max(0.65, dScale);
+          const cFade = Math.sin(fPos * Math.PI) * causticBase * 0.22;
+          if (cFade <= 0.008) continue;
+          const cg = ctx.createRadialGradient(px, py, 0, px, py, rad);
+          cg.addColorStop(0, `rgba(204, 251, 255, ${cFade.toFixed(3)})`);
+          cg.addColorStop(1, "rgba(186, 246, 255, 0)");
+          ctx.fillStyle = cg;
+          ctx.beginPath();
+          ctx.ellipse(px, py, rad * 1.35, rad * 0.48, pitch, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
     ctx.restore();
 
     // Crisp pelagic silhouette rim highlight along upper contour

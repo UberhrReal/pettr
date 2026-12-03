@@ -39,6 +39,7 @@ const App = {
     if (typeof HoraceChat !== "undefined") HoraceChat.init();
     PinLock.init();
     this.loadProfileSettings();
+    this.initHolidaySettingsUI();
   },
 
   updateHeaderClockVisibility() {
@@ -1651,6 +1652,7 @@ const App = {
       this.loadPinInfo();
       this.loadLlmStatus();
       this.loadStorageMetrics();
+      this.syncHolidaySettingsUI();
     }
     this.renderIcons();
   },
@@ -2212,6 +2214,94 @@ const App = {
     if (input && typeof Dashboard !== "undefined") {
       input.value = Dashboard.userName || "User";
     }
+  },
+
+  initHolidaySettingsUI() {
+    const sel = document.getElementById("settingsHolidayPreviewSelect");
+    if (sel && typeof HolidayThemes !== "undefined" && HolidayThemes.getAllHolidayOptions) {
+      const options = HolidayThemes.getAllHolidayOptions();
+      sel.innerHTML = '<option value="">Auto (Calendar)</option>';
+      options.forEach(opt => {
+        const o = document.createElement("option");
+        o.value = opt.id;
+        o.textContent = `${opt.icon} ${opt.name}`;
+        sel.appendChild(o);
+      });
+    }
+    this.syncHolidaySettingsUI();
+  },
+
+  syncHolidaySettingsUI() {
+    if (typeof HolidayThemes === "undefined") return;
+    const enabled = HolidayThemes.isOverlaysEnabled ? HolidayThemes.isOverlaysEnabled() : true;
+    const previewId = HolidayThemes._previewHolidayId || "";
+    const active = HolidayThemes.getActiveHoliday ? HolidayThemes.getActiveHoliday() : null;
+
+    const toggleBtn = document.getElementById("settingsHolidayToggleBtn");
+    if (toggleBtn) {
+      toggleBtn.setAttribute("aria-pressed", enabled ? "true" : "false");
+      toggleBtn.classList.toggle("is-off", !enabled);
+      toggleBtn.textContent = enabled ? "On" : "Paused";
+    }
+
+    const sel = document.getElementById("settingsHolidayPreviewSelect");
+    if (sel) {
+      sel.value = previewId;
+    }
+
+    const pill = document.getElementById("settingsHolidayStatusPill");
+    if (pill) {
+      pill.classList.remove("is-active", "is-paused");
+      if (previewId && active) {
+        pill.textContent = `Preview: ${active.name}`;
+        pill.classList.add("is-active");
+      } else if (!enabled) {
+        pill.textContent = "Paused";
+        pill.classList.add("is-paused");
+      } else if (active) {
+        pill.textContent = `Active: ${active.name}`;
+        pill.classList.add("is-active");
+      } else {
+        pill.textContent = "Auto (Idle)";
+      }
+    }
+
+    const factBtn = document.getElementById("settingsHolidayFactBtn");
+    if (factBtn) {
+      factBtn.disabled = !active;
+      factBtn.title = active
+        ? `Open ${active.name} cultural fun fact`
+        : "Select a holiday preview to browse cultural fun facts";
+    }
+
+    const resetBtn = document.getElementById("settingsHolidayResetBtn");
+    if (resetBtn) {
+      resetBtn.style.display = previewId ? "inline-flex" : "none";
+    }
+  },
+
+  toggleHolidayOverlays() {
+    if (typeof HolidayThemes === "undefined" || !HolidayThemes.setOverlaysEnabled) return;
+    const next = !HolidayThemes.isOverlaysEnabled();
+    HolidayThemes.setOverlaysEnabled(next);
+    this.syncHolidaySettingsUI();
+    this.showToast(next ? "Festive overlays enabled." : "Festive overlays paused.");
+  },
+
+  selectHolidayPreview(holidayId) {
+    if (typeof HolidayThemes === "undefined" || !HolidayThemes.setPreviewHoliday) return;
+    HolidayThemes.setPreviewHoliday(holidayId || null);
+    this.syncHolidaySettingsUI();
+  },
+
+  showSettingsHolidayFact() {
+    if (typeof HolidayThemes === "undefined") return;
+    const active = HolidayThemes.getActiveHoliday ? HolidayThemes.getActiveHoliday() : null;
+    if (!active) {
+      this.showToast("Select a holiday preview first to view its fun facts.");
+      return;
+    }
+    HolidayThemes.showHolidayFactPopup(active);
   },
 
   async saveProfileFromSettings() {
