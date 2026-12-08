@@ -7,8 +7,66 @@ const History = {
   currentView: "stats",
 
   async init() {
+    this.initStatsHelpBadge();
     this.switchView(this.currentView, false);
     await this.refresh();
+  },
+
+  initStatsHelpBadge() {
+    const wrap = document.getElementById("yourStatsHelpWrap");
+    const btn = document.getElementById("yourStatsHelpBtn");
+    const tooltip = document.getElementById("yourStatsHelpTooltip");
+    if (!wrap || !btn || btn.dataset.helpBound === "1") return;
+    btn.dataset.helpBound = "1";
+
+    const clampTooltip = () => {
+      if (!tooltip) return;
+      tooltip.style.left = "";
+      const rect = tooltip.getBoundingClientRect();
+      const pad = 12;
+      let shift = 0;
+      if (rect.right > window.innerWidth - pad) {
+        shift = (window.innerWidth - pad) - rect.right;
+      }
+      if (rect.left + shift < pad) {
+        shift = pad - rect.left;
+      }
+      if (shift !== 0) {
+        const computedLeft = parseFloat(window.getComputedStyle(tooltip).left) || 0;
+        tooltip.style.left = `${Math.round(computedLeft + shift)}px`;
+      }
+    };
+
+    const setOpen = (next) => {
+      wrap.classList.toggle("is-open", next);
+      btn.setAttribute("aria-expanded", next ? "true" : "false");
+      if (next) {
+        requestAnimationFrame(clampTooltip);
+      }
+    };
+
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(!wrap.classList.contains("is-open"));
+    });
+
+    wrap.addEventListener("mouseenter", () => requestAnimationFrame(clampTooltip));
+    window.addEventListener("resize", () => {
+      if (wrap.classList.contains("is-open")) clampTooltip();
+    });
+
+    document.addEventListener("click", (e) => {
+      if (wrap.classList.contains("is-open") && !wrap.contains(e.target)) {
+        setOpen(false);
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && wrap.classList.contains("is-open")) {
+        setOpen(false);
+      }
+    });
   },
 
   switchView(view = "stats", renderIcons = true) {

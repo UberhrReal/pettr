@@ -14,8 +14,8 @@ const WorldDeepBlue = {
   cacheCanvas: null,
   stationCacheCanvas: null,
   cacheKey: "",
-  MIN_STAGE_W: 1120,
-  MIN_STAGE_H: 660,
+  MIN_STAGE_W: 1280,
+  MIN_STAGE_H: 760,
   CROP_ANCHOR_X: 0.50,
   CROP_ANCHOR_Y: 0.56,
   _lastViewW: 0,
@@ -781,6 +781,9 @@ const WorldDeepBlue = {
   },
 
   ensureStaticCache(w, h, mode, diurnalHour = null) {
+    if (typeof WaveCanvas !== "undefined" && WaveCanvas._isResizing && this.cacheCanvas && this.stationCacheCanvas) {
+      return;
+    }
     const cel = this.getCelestialLight(w, h, mode, diurnalHour);
     const hSlot = Math.round(cel.hour * 4);
     const key = `${Math.round(w)}x${Math.round(h)}:${mode}:h${hSlot}`;
@@ -1396,34 +1399,50 @@ const WorldDeepBlue = {
         ctx.closePath();
         ctx.fill();
 
-        // Warm minimalist interior glow + vertical biophilic plant strips visible through glass
-        ctx.fillStyle = pal.windowMid;
+        // Warm cohesive interior ambient glazing + vertical structural mullions + subtle mid-floor spandrel bar
+        const wGrad = ctx.createLinearGradient(0, p0.y + winTop, 0, p0.y + winBot);
+        wGrad.addColorStop(0, pal.windowTop);
+        wGrad.addColorStop(0.5, pal.windowMid);
+        wGrad.addColorStop(1, pal.windowBot);
+        ctx.fillStyle = wGrad;
         ctx.beginPath();
-        ctx.moveTo(this._lerp(g0x, g1x, 0.1), this._lerp(g0y, g1y, 0.1) + winTop + 1.5 * s);
-        ctx.lineTo(this._lerp(g0x, g1x, 0.9), this._lerp(g0y, g1y, 0.9) + winTop + 1.5 * s);
-        ctx.lineTo(this._lerp(g0x, g1x, 0.9), this._lerp(g0y, g1y, 0.9) + winBot - 1.5 * s);
-        ctx.lineTo(this._lerp(g0x, g1x, 0.1), this._lerp(g0y, g1y, 0.1) + winBot - 1.5 * s);
+        ctx.moveTo(this._lerp(g0x, g1x, 0.08), this._lerp(g0y, g1y, 0.08) + winTop + 1.4 * s);
+        ctx.lineTo(this._lerp(g0x, g1x, 0.92), this._lerp(g0y, g1y, 0.92) + winTop + 1.4 * s);
+        ctx.lineTo(this._lerp(g0x, g1x, 0.92), this._lerp(g0y, g1y, 0.92) + winBot - 1.4 * s);
+        ctx.lineTo(this._lerp(g0x, g1x, 0.08), this._lerp(g0y, g1y, 0.08) + winBot - 1.4 * s);
         ctx.closePath();
         ctx.fill();
 
-        if (opts.biophilic !== false && wSpec.i0 !== 0) {
-          ctx.fillStyle = pal.cropRow;
-          const b0x = this._lerp(g0x, g1x, 0.18);
-          const b0y = this._lerp(g0y, g1y, 0.18);
-          const b1x = this._lerp(g0x, g1x, 0.42);
-          const b1y = this._lerp(g0y, g1y, 0.42);
-          ctx.beginPath();
-          ctx.moveTo(b0x, b0y + winTop + 2 * s);
-          ctx.lineTo(b1x, b1y + winTop + 2 * s);
-          ctx.lineTo(b1x, b1y + winBot - 1 * s);
-          ctx.lineTo(b0x, b0y + winBot - 1 * s);
-          ctx.closePath();
-          ctx.fill();
-        }
+        // Architectural specular highlight gleam across upper glass pane
+        ctx.fillStyle = pal.glassHighlight;
+        ctx.globalAlpha = 0.16;
+        ctx.beginPath();
+        ctx.moveTo(this._lerp(g0x, g1x, 0.10), this._lerp(g0y, g1y, 0.10) + winTop + 1.5 * s);
+        ctx.lineTo(this._lerp(g0x, g1x, 0.72), this._lerp(g0y, g1y, 0.72) + winTop + 1.5 * s);
+        ctx.lineTo(this._lerp(g0x, g1x, 0.54), this._lerp(g0y, g1y, 0.54) + winTop + (winBot - winTop) * 0.42);
+        ctx.lineTo(this._lerp(g0x, g1x, 0.10), this._lerp(g0y, g1y, 0.10) + winTop + (winBot - winTop) * 0.42);
+        ctx.closePath();
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        // Subtle dark titanium mullion & mid-level deck spandrel bar
+        ctx.strokeStyle = pal.hullDark;
+        ctx.lineWidth = Math.max(0.7, 1.0 * s);
+        ctx.beginPath();
+        const midYOff = (winTop + winBot) * 0.5;
+        ctx.moveTo(this._lerp(g0x, g1x, 0.08), this._lerp(g0y, g1y, 0.08) + midYOff);
+        ctx.lineTo(this._lerp(g0x, g1x, 0.92), this._lerp(g0y, g1y, 0.92) + midYOff);
+        [0.36, 0.64].forEach(mf => {
+          const mx = this._lerp(g0x, g1x, mf);
+          const my = this._lerp(g0y, g1y, mf);
+          ctx.moveTo(mx, my + winTop + 1.0 * s);
+          ctx.lineTo(mx, my + winBot - 1.0 * s);
+        });
+        ctx.stroke();
       }
     });
 
-    // Hard-sci-fi hexagonal flat titanium roof cap + recessed biophilic trim ring
+    // Hard-sci-fi hexagonal flat titanium roof cap + recessed cyan accent trim ring
     const roofG = ctx.createLinearGradient(cx - rx, cy - ry, cx + rx, cy + ry);
     roofG.addColorStop(0, pal.hullLight);
     roofG.addColorStop(0.65, pal.hullMid);
@@ -1437,8 +1456,8 @@ const WorldDeepBlue = {
     ctx.lineWidth = Math.max(0.9, 1.3 * s);
     ctx.stroke();
 
-    // Inner hexagonal parapet & living rooftop garden inset on main decks
-    ctx.strokeStyle = opts.biophilic ? pal.cropRow : pal.subAccent;
+    // Inner hexagonal parapet trim (keep organic botanical green strictly in the Greenhouse Dome)
+    ctx.strokeStyle = pal.subAccent;
     ctx.globalAlpha = 0.52;
     ctx.lineWidth = Math.max(0.8, 1.2 * s);
     ctx.beginPath();
@@ -3038,7 +3057,7 @@ const WorldDeepBlue = {
       const startStyle = "passenger_liner";
       const dockOff = this._getSubDockOffset(startStyle);
       const holdPt = { x: L.leftDockX + dirX * (130 * s), y: L.leftDockY + dirY * (130 * s) };
-      this.sub = {
+      sub = {
         style: startStyle,
         phase: isNarrow ? "docked" : "approaching",
         t: 0,
@@ -3052,10 +3071,13 @@ const WorldDeepBlue = {
         x: isNarrow ? (L.leftDockX + dirX * (dockOff * s)) : -10,
         y: isNarrow ? L.leftDockY : (h * 0.52),
         facingLeft: false,
+        facingScale: 1,
+        dockLockGlow: isNarrow ? 1 : 0,
         pitch: isNarrow ? 0 : 0.04,
         heading: 0.04,
         path: null
       };
+      this.sub = sub;
       this._assignCorridorEndpoints(this.sub, "left", w, h, L);
       if (!isNarrow) {
         this.sub.path = this._buildSubPath(
@@ -3087,6 +3109,8 @@ const WorldDeepBlue = {
         x: L.rightDockX + dirX * (dockOff * s),
         y: L.rightDockY,
         facingLeft: true,
+        facingScale: -1,
+        dockLockGlow: isNarrow ? 0 : 1,
         pitch: 0,
         heading: L.rightAngle + Math.PI,
         path: null
@@ -3434,10 +3458,13 @@ const WorldDeepBlue = {
     this._lastLevStunt = chosenStunt;
 
     const dir = Math.random() < 0.55 ? 1 : -1;
+    const isHunt = chosenStunt === "hunt_shark";
     const length = w < 720 ? 500 : 860;
-    const speed = isNarrow ? 68 : 108;
+    const speed = isHunt ? (isNarrow ? 94 : 142) : (isNarrow ? 68 : 108);
     const startY = h * this._rand(0.18, 0.30);
-    const startX = dir > 0 ? (-length * 0.28) : (w + length * 0.28);
+    const startX = isHunt
+      ? (dir > 0 ? -240 : w + 240)
+      : (dir > 0 ? (-length * 0.28) : (w + length * 0.28));
 
     this.leviathan = {
       phase: "swimming",
@@ -3454,19 +3481,19 @@ const WorldDeepBlue = {
       swimPhase: 0,
       jawOpen: 0,
       rollPhase: 0,
-      huntPhase: "stalk",
+      huntPhase: isHunt ? "chase" : "stalk",
       smoothPitch: 0,
       smoothJaw: 0,
-      smoothSpeedMult: 0.95,
+      smoothSpeedMult: isHunt ? 1.18 : 0.95,
       smoothRoll: 0,
       roarRings: [],
       roarEmitted: 0,
-      preyShark: chosenStunt === "hunt_shark"
+      preyShark: isHunt
         ? {
-            x: dir > 0 ? w * 0.24 : w * 0.76,
-            y: startY - 38,
-            baseY: startY - 38,
-            vx: dir * (isNarrow ? 18 : 26),
+            x: dir > 0 ? -75 : w + 75,
+            y: startY + this._rand(-26, 26),
+            baseY: startY,
+            vx: dir * (isNarrow ? 72 : 112),
             vy: 0,
             evadeTime: 0,
             evadeDir: Math.random() < 0.5 ? -1 : 1,
@@ -3481,9 +3508,9 @@ const WorldDeepBlue = {
             eaten: false,
             chompX: 0,
             chompY: 0,
-            baitfish: Array.from({ length: 7 }, (_, bi) => ({
-              dx: (bi - 3) * 14,
-              dy: ((bi % 3) - 1) * 16,
+            baitfish: Array.from({ length: 8 }, (_, bi) => ({
+              dx: dir * (16 + bi * 12),
+              dy: ((bi % 3) - 1) * 18,
               vx: 0,
               vy: 0,
               scattered: false,
@@ -3663,51 +3690,60 @@ const WorldDeepBlue = {
     ctx.restore();
   },
 
-  // Dynamic 2.5D Projected Cellular Voronoi-Lattice Water Caustics tracked by above-water celestial light focus
+  // Dynamic 2.5D Projected Organic Staggered Cellular Water Caustics tracked by celestial light focus
   _drawSeabedCaustics(ctx, w, h, L, pal, step, mode, cel = null) {
     const cState = cel || pal.celestial || this.getCelestialLight(w, h, mode);
     const isNight = mode === "dark";
     const isGolden = mode === "evening";
-    const baseAlpha = isNight ? 0.075 : (isGolden ? 0.20 : (mode === "morning" ? 0.22 : 0.17));
-    const rgb = isNight ? "148, 224, 255" : (isGolden ? "255, 224, 158" : "205, 250, 255");
+    const baseAlpha = isNight ? 0.08 : (isGolden ? 0.22 : (mode === "morning" ? 0.24 : 0.20));
+    const rgb = isNight ? "148, 224, 255" : (isGolden ? "255, 224, 158" : "202, 248, 255");
     const focusX = cState.primary.x + (L.seabedY * 0.62) * cState.primary.slant;
     ctx.save();
     ctx.globalCompositeOperation = "screen";
     ctx.lineCap = "round";
 
-    // Projected jittered Voronoi-like organic cellular light lattice strictly over sandy valley floor (zero wireframe cliff grid!)
-    const cols = w < 720 ? 10 : 15;
-    const rows = 4;
-    const yStart = L.seabedY + 24;
-    const ySpan = Math.max(40, h - yStart - 10);
+    // Staggered hexagonal Voronoi-like cellular light lattice strictly over sandy valley floor
+    const cols = w < 720 ? 11 : 16;
+    const rows = 5;
+    const yStart = L.seabedY + 18;
+    const ySpan = Math.max(40, h - yStart - 8);
     const grid = [];
 
     for (let r = 0; r < rows; r++) {
       const rf = r / (rows - 1);
-      const yRow = yStart + Math.pow(rf, 1.18) * ySpan;
-      const persp = 0.52 + rf * 0.70;
+      const yRow = yStart + Math.pow(rf, 1.16) * ySpan;
+      const persp = 0.48 + rf * 0.74;
+      const hexOffset = (r % 2 === 1) ? (0.5 / cols) : 0;
       const rowPts = [];
       for (let c = 0; c <= cols; c++) {
         const cf = c / cols;
-        const baseX = (0.14 + cf * 0.72) * w;
-        const jx = Math.sin(step * 1.05 + c * 2.1 + r * 2.7) * 19 * persp + Math.cos(step * 0.72 - c * 1.3 + r * 3.1) * 11 * persp;
-        const jy = Math.cos(step * 1.18 - r * 2.2 + c * 1.7) * 5.2 * persp + Math.sin(step * 0.85 + c * 2.9) * 3.0 * persp;
-        // Improvement #9: Softer attenuation near framing cliffs and deeper perspective falloff
-        const edgeFade = Math.pow(Math.max(0, Math.sin(cf * Math.PI)), 1.55);
-        const depthAtten = 0.48 + 0.52 * Math.sin(rf * Math.PI * 0.85);
-        const dirFocus = Math.max(0.26, 1.18 - (Math.abs(baseX - focusX) / (w * 0.42)) * 0.68);
-        const sunFocus = edgeFade * depthAtten * dirFocus * (0.38 + 0.62 * (0.5 + 0.5 * Math.sin(cf * 6.5 - step * 0.45 + rf * 2.1)));
+        const baseX = (0.10 + (cf + hexOffset) * 0.80) * w;
+        const jx = Math.sin(step * 1.15 + c * 2.25 + r * 2.7) * 21 * persp + Math.cos(step * 0.78 - c * 1.45 + r * 3.1) * 12 * persp;
+        const jy = Math.cos(step * 1.25 - r * 2.3 + c * 1.85) * 6.0 * persp + Math.sin(step * 0.92 + c * 3.1) * 3.2 * persp;
+        const edgeFade = Math.pow(Math.max(0, Math.sin(Math.min(1, cf + hexOffset * 0.5) * Math.PI)), 1.45);
+        const depthAtten = 0.44 + 0.56 * Math.sin(rf * Math.PI * 0.86);
+        const dirFocus = Math.max(0.28, 1.22 - (Math.abs(baseX - focusX) / (w * 0.44)) * 0.68);
+        const shimmerWave = 0.36 + 0.64 * (0.5 + 0.5 * Math.sin(cf * 6.8 - step * 0.55 + rf * 2.4));
+        const sunFocus = edgeFade * depthAtten * dirFocus * shimmerWave;
         rowPts.push({ x: baseX + jx, y: yRow + jy, focus: sunFocus });
       }
       grid.push(rowPts);
     }
 
     const drawCausticRib = (p0, p1, mxOff, myOff, width, alpha) => {
-      if (alpha < 0.015) return;
+      if (alpha < 0.012) return;
       const mx = (p0.x + p1.x) * 0.5 + mxOff;
       const my = (p0.y + p1.y) * 0.5 + myOff;
+      // Dual-pass refraction: soft aqua bloom halo + delicate luminous filament core
+      ctx.strokeStyle = `rgba(${rgb}, ${(alpha * 0.36).toFixed(3)})`;
+      ctx.lineWidth = width * 2.8;
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.quadraticCurveTo(mx, my, p1.x, p1.y);
+      ctx.stroke();
+
       ctx.strokeStyle = `rgba(${rgb}, ${alpha.toFixed(3)})`;
-      ctx.lineWidth = width;
+      ctx.lineWidth = width * 0.85;
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y);
       ctx.quadraticCurveTo(mx, my, p1.x, p1.y);
@@ -3717,50 +3753,63 @@ const WorldDeepBlue = {
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c <= cols; c++) {
         const p = grid[r][c];
-        const aNode = baseAlpha * p.focus * (0.68 + (r / rows) * 0.44);
-        const wEdge = 1.1 + (r / rows) * 0.9;
+        const aNode = baseAlpha * p.focus * (0.66 + (r / rows) * 0.46);
+        const wEdge = 0.95 + (r / rows) * 0.85;
         if (c < cols) {
           const pr = grid[r][c + 1];
-          const wBend = Math.sin(step * 1.35 + c * 1.9 + r) * 6.5;
-          drawCausticRib(p, pr, Math.cos(step + c) * 4, wBend, wEdge, aNode * 0.96);
+          const wBend = Math.sin(step * 1.45 + c * 2.1 + r) * 7.2;
+          drawCausticRib(p, pr, Math.cos(step + c) * 4.5, wBend, wEdge, aNode * 0.92);
         }
         if (r < rows - 1) {
           const pd = grid[r + 1][c];
-          const hBend = Math.cos(step * 1.15 - c + r * 1.7) * 11.0;
-          drawCausticRib(p, pd, hBend, Math.sin(step + r) * 3, wEdge * 0.86, aNode * 0.84);
+          const hBend = Math.cos(step * 1.2 - c + r * 1.8) * 10.5;
+          drawCausticRib(p, pd, hBend, Math.sin(step + r) * 3.5, wEdge * 0.84, aNode * 0.82);
+          // Diagonal Voronoi cell shear link on alternate cells for honeycomb look instead of rectangular mesh
+          const diagIdx = (r % 2 === 0) ? (c - 1) : (c + 1);
+          if (diagIdx >= 0 && diagIdx <= cols) {
+            const pDiag = grid[r + 1][diagIdx];
+            drawCausticRib(p, pDiag, Math.sin(step * 0.9 + c) * 5, Math.cos(step + r) * 3, wEdge * 0.78, aNode * 0.74);
+          }
         }
-        // Bright caustic vertex crest droplets where light waves converge
-        if ((c + r) % 2 === 0 && p.focus > 0.48) {
-          const nr = 12 + p.focus * 9;
+        if ((c + r) % 2 === 0 && p.focus > 0.44) {
+          const nr = 11 + p.focus * 10;
           const cg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, nr);
-          cg.addColorStop(0, `rgba(${rgb}, ${(aNode * 0.85).toFixed(3)})`);
+          cg.addColorStop(0, `rgba(230, 253, 255, ${(aNode * 0.95).toFixed(3)})`);
+          cg.addColorStop(0.5, `rgba(${rgb}, ${(aNode * 0.32).toFixed(3)})`);
           cg.addColorStop(1, `rgba(${rgb}, 0)`);
           ctx.fillStyle = cg;
           ctx.beginPath();
-          ctx.ellipse(p.x, p.y, nr, nr * 0.30, 0, 0, Math.PI * 2);
+          ctx.ellipse(p.x, p.y, nr, nr * 0.32, 0, 0, Math.PI * 2);
           ctx.fill();
         }
       }
     }
 
-    // Dappled cellular caustic shimmer across eye-level flat hex & wing rooftops
+    // Dappled interlaced caustic ribbons across eye-level flat hex & wing rooftops + reef shelves
     const roofTargets = [
-      { x: L.hubX, y: L.hubY - 18 * L.s, rx: 46 * L.s },
-      { x: L.hubX - 62 * L.s, y: L.hubY - 6 * L.s, rx: 28 * L.s },
-      { x: L.hubX + 62 * L.s, y: L.hubY - 4 * L.s, rx: 28 * L.s },
-      { x: L.westWingX, y: L.westWingY - 12 * L.s, rx: 32 * L.s },
-      { x: L.eastWingX, y: L.eastWingY - 16 * L.s, rx: 32 * L.s }
+      { x: L.hubX, y: L.hubY - 18 * L.s, rx: 48 * L.s },
+      { x: L.hubX - 62 * L.s, y: L.hubY - 6 * L.s, rx: 30 * L.s },
+      { x: L.hubX + 62 * L.s, y: L.hubY - 4 * L.s, rx: 30 * L.s },
+      { x: L.westWingX, y: L.westWingY - 12 * L.s, rx: 34 * L.s },
+      { x: L.eastWingX, y: L.eastWingY - 16 * L.s, rx: 34 * L.s }
     ];
-    ctx.strokeStyle = `rgba(${rgb}, ${(baseAlpha * 0.86).toFixed(3)})`;
-    ctx.lineWidth = 1.15;
     roofTargets.forEach((rt, idx) => {
-      const dx = Math.sin(step * 0.95 + idx * 1.7) * 6;
-      const dx2 = Math.cos(step * 1.2 + idx * 2.1) * 4;
+      const dx = Math.sin(step * 1.05 + idx * 1.7) * 7;
+      const dx2 = Math.cos(step * 1.3 + idx * 2.1) * 5;
+      ctx.strokeStyle = `rgba(${rgb}, ${(baseAlpha * 0.42).toFixed(3)})`;
+      ctx.lineWidth = 3.0 * L.s;
+      ctx.beginPath();
+      ctx.moveTo(rt.x - rt.rx * 0.62 + dx, rt.y);
+      ctx.quadraticCurveTo(rt.x + dx * 0.4, rt.y - 3.2 * L.s, rt.x + rt.rx * 0.62 + dx, rt.y);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(${rgb}, ${(baseAlpha * 0.95).toFixed(3)})`;
+      ctx.lineWidth = 1.05 * L.s;
       ctx.beginPath();
       ctx.moveTo(rt.x - rt.rx * 0.58 + dx, rt.y);
-      ctx.quadraticCurveTo(rt.x + dx * 0.5, rt.y - 2.6 * L.s, rt.x + rt.rx * 0.58 + dx, rt.y);
-      ctx.moveTo(rt.x - rt.rx * 0.32 - dx2, rt.y - 1.5 * L.s);
-      ctx.quadraticCurveTo(rt.x, rt.y + 1.4 * L.s, rt.x + rt.rx * 0.38 - dx2, rt.y - 1.2 * L.s);
+      ctx.quadraticCurveTo(rt.x + dx * 0.4, rt.y - 2.6 * L.s, rt.x + rt.rx * 0.58 + dx, rt.y);
+      ctx.moveTo(rt.x - rt.rx * 0.36 - dx2, rt.y - 1.6 * L.s);
+      ctx.quadraticCurveTo(rt.x, rt.y + 1.5 * L.s, rt.x + rt.rx * 0.40 - dx2, rt.y - 1.2 * L.s);
       ctx.stroke();
     });
     ctx.restore();
@@ -5409,15 +5458,31 @@ const WorldDeepBlue = {
   },
 
   _renderBuoyantSub(ctx, sub, s, scaleMult, pal, step, thrusterGlow, showBeam, alpha = 1, causticStrength = 0) {
+    const rawFs = typeof sub.facingScale === "number" ? sub.facingScale : (sub.facingLeft ? -1 : 1);
+    const signX = rawFs >= 0 ? 1 : -1;
+    const turnMag = Math.max(0.18, Math.abs(rawFs));
+    const headOnWeight = Math.max(0, 1 - Math.abs(rawFs) / 0.58);
+
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(sub.x, sub.y);
-    if (sub.facingLeft) {
-      ctx.scale(-1, 1);
-    }
+    ctx.scale(signX * turnMag, 1);
     ctx.rotate(sub.pitch);
     ctx.scale(s * scaleMult, s * scaleMult);
-    this._drawSubmarineModel(ctx, sub.style, pal, step, thrusterGlow, showBeam, causticStrength);
+    this._drawSubmarineModel(ctx, sub.style, pal, step, thrusterGlow, showBeam && headOnWeight < 0.65, causticStrength);
+
+    // 3/4 Underwater turn-around hull foreshortening glint so sweeping yaws look volumetric, never 2D flat!
+    if (headOnWeight > 0.04) {
+      ctx.fillStyle = `rgba(34, 211, 238, ${(0.22 * headOnWeight).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(26, -1, 14, 12.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = pal.subHullDark;
+      ctx.globalAlpha = alpha * headOnWeight * 0.38;
+      ctx.beginPath();
+      ctx.ellipse(-6, 0, 26, 13.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   },
 
@@ -5467,9 +5532,10 @@ const WorldDeepBlue = {
         sub.path = this._buildArcPath([{ type: "line", p0: holdPt, p1: dockedPt }], 10);
       }
     } else if (sub.phase === "docking") {
-      const rem = Math.max(0, sub.path.totalLen - sub.dist);
-      const targetSpd = Math.max(2.6, Math.min(8.5, rem * 0.18));
-      sub.speed = this._lerp(sub.speed, targetSpd, Math.min(1, dt * 2.5));
+      const len = Math.max(1, sub.path.totalLen);
+      const frac = Math.min(1, sub.dist / len);
+      const easeSpd = 7.4 * (1 - 0.72 * frac * frac) + 1.8;
+      sub.speed = this._lerp(sub.speed, easeSpd, Math.min(1, dt * 3.0));
       sub.dist += sub.speed * dt;
 
       const pt = this._sampleArcPath(sub.path, sub.dist);
@@ -5478,20 +5544,22 @@ const WorldDeepBlue = {
       targetFacingLeft = false;
       targetPitch = dockPitch;
       sub.heading = armAng - Math.PI;
+      sub.dockLockGlow = this._clamp((frac - 0.55) / 0.45, 0, 1);
 
       if (sub.dist >= sub.path.totalLen) {
         sub.phase = "docked";
         sub.t = 0;
         sub.speed = 0;
+        sub.dockLockGlow = 1;
         sub.phaseDuration = this._rand(30.0, 55.0);
-        for (let b = 0; b < 6; b++) {
+        for (let b = 0; b < 8; b++) {
           this.bubbles.push({
             x: L.leftDockX - 15 * s + (Math.random() - 0.5) * 6 * s,
             y: L.leftDockY + (Math.random() - 0.5) * 14 * s,
             r: 1.0 + Math.random() * 1.4,
             vy: -(0.45 + Math.random() * 0.35),
             wobble: Math.random() * 6,
-            alpha: 0.42
+            alpha: 0.45
           });
         }
       }
@@ -5501,6 +5569,7 @@ const WorldDeepBlue = {
       targetFacingLeft = false;
       targetPitch = dockPitch;
       sub.speed = 0;
+      sub.dockLockGlow = 1;
       if (Math.random() < 0.035) {
         this.bubbles.push({
           x: L.leftDockX - 8 * s + (Math.random() - 0.5) * 14 * s,
@@ -5521,25 +5590,60 @@ const WorldDeepBlue = {
         sub.path = this._buildArcPath([{ type: "line", p0: dockedPt, p1: holdPt }], 10);
       }
     } else if (sub.phase === "undocking") {
-      const targetSpd = 7.5;
-      sub.speed = this._lerp(sub.speed, targetSpd, Math.min(1, dt * 1.8));
+      const len = Math.max(1, sub.path.totalLen);
+      const frac = Math.min(1, sub.dist / len);
+      const targetSpd = 2.4 + 6.2 * Math.sin(Math.min(1, frac * 1.15) * Math.PI * 0.5);
+      sub.speed = this._lerp(sub.speed, targetSpd, Math.min(1, dt * 2.2));
       sub.dist += sub.speed * dt;
 
       const pt = this._sampleArcPath(sub.path, sub.dist);
       sub.x = pt.x;
       sub.y = pt.y;
       targetFacingLeft = false;
-      targetPitch = dockPitch * (1 - Math.min(1, sub.dist / Math.max(1, sub.path.totalLen)));
+      targetPitch = dockPitch * (1 - frac);
+      sub.dockLockGlow = Math.max(0, 1 - frac * 2.5);
 
       if (sub.dist >= sub.path.totalLen) {
+        sub.phase = "turning";
+        sub.t = 0;
+        sub.dist = 0;
+        sub.turnDur = 1.75;
+        sub.turnStartPt = { x: holdPt.x, y: holdPt.y };
+        sub.turnStartFs = typeof sub.facingScale === "number" ? sub.facingScale : 1;
+        sub.turnTargetLeft = (sub.entryX < holdPt.x);
+      }
+    } else if (sub.phase === "turning") {
+      const dur = sub.turnDur || 1.75;
+      const u = this._clamp(sub.t / dur, 0, 1);
+      const ease = u * u * u * (u * (u * 6 - 15) + 10);
+      const destFs = sub.turnTargetLeft ? -1 : 1;
+      sub.facingScale = this._lerp(sub.turnStartFs != null ? sub.turnStartFs : 1, destFs, ease);
+      targetFacingLeft = sub.facingScale < 0;
+      const arcOut = Math.sin(u * Math.PI) * 14 * s;
+      sub.x = (sub.turnStartPt ? sub.turnStartPt.x : holdPt.x) - Math.sin(u * Math.PI * 0.5) * 12 * s;
+      sub.y = (sub.turnStartPt ? sub.turnStartPt.y : holdPt.y) + arcOut * 0.65;
+      targetPitch = Math.sin(u * Math.PI) * 0.08;
+      sub.speed = 4.2;
+      if (Math.random() < 0.25) {
+        this.bubbles.push({
+          x: sub.x + (Math.random() - 0.5) * 18 * s,
+          y: sub.y + 6 * s,
+          r: 1.0 + Math.random() * 1.4,
+          vy: -(0.4 + Math.random() * 0.35),
+          wobble: Math.random() * 6,
+          alpha: 0.36
+        });
+      }
+      if (u >= 1) {
+        sub.facingScale = destFs;
         sub.phase = "departing";
         sub.t = 0;
         sub.dist = 0;
         sub.path = this._buildSubPath(
-          holdPt,
+          { x: sub.x, y: sub.y },
           { x: sub.entryX, y: sub.entryY },
-          { x: holdPt.x - 65 * s, y: holdPt.y + 18 * s },
-          { x: (holdPt.x + sub.entryX) * 0.45, y: sub.entryY }
+          { x: sub.x - 65 * s, y: sub.y + 18 * s },
+          { x: (sub.x + sub.entryX) * 0.45, y: sub.entryY }
         );
       }
     } else if (sub.phase === "departing") {
@@ -5588,6 +5692,10 @@ const WorldDeepBlue = {
     }
 
     sub.facingLeft = targetFacingLeft;
+    if (sub.phase !== "turning") {
+      const wantFs = sub.facingLeft ? -1 : 1;
+      sub.facingScale = this._lerp(typeof sub.facingScale === "number" ? sub.facingScale : wantFs, wantFs, Math.min(1, dt * 3.8));
+    }
     const subPitchSpeed = (sub.phase === "docked" || sub.phase === "docking") ? 6.0 : 2.8;
     sub.pitch = this._lerp(sub.pitch, targetPitch, Math.min(1, dt * subPitchSpeed));
     if (!visible) return;
@@ -5663,25 +5771,60 @@ const WorldDeepBlue = {
         cs.path = this._buildArcPath([{ type: "line", p0: dockedPt, p1: holdPt }], 10);
       }
     } else if (cs.phase === "undocking") {
-      const targetSpd = 6.2;
-      cs.speed = this._lerp(cs.speed, targetSpd, Math.min(1, dt * 1.5));
+      const len = Math.max(1, cs.path.totalLen);
+      const frac = Math.min(1, cs.dist / len);
+      const targetSpd = 2.2 + 5.4 * Math.sin(Math.min(1, frac * 1.15) * Math.PI * 0.5);
+      cs.speed = this._lerp(cs.speed, targetSpd, Math.min(1, dt * 2.0));
       cs.dist += cs.speed * dt;
 
       const pt = this._sampleArcPath(cs.path, cs.dist);
       cs.x = pt.x;
       cs.y = pt.y;
       targetFacingLeft = true;
-      targetPitch = dockPitch * (1 - Math.min(1, cs.dist / Math.max(1, cs.path.totalLen)));
+      targetPitch = dockPitch * (1 - frac);
+      cs.dockLockGlow = Math.max(0, 1 - frac * 2.5);
 
       if (cs.dist >= cs.path.totalLen) {
+        cs.phase = "turning";
+        cs.t = 0;
+        cs.dist = 0;
+        cs.turnDur = 1.9;
+        cs.turnStartPt = { x: holdPt.x, y: holdPt.y };
+        cs.turnStartFs = typeof cs.facingScale === "number" ? cs.facingScale : -1;
+        cs.turnTargetLeft = (cs.exitX < holdPt.x);
+      }
+    } else if (cs.phase === "turning") {
+      const dur = cs.turnDur || 1.9;
+      const u = this._clamp(cs.t / dur, 0, 1);
+      const ease = u * u * u * (u * (u * 6 - 15) + 10);
+      const destFs = cs.turnTargetLeft ? -1 : 1;
+      cs.facingScale = this._lerp(cs.turnStartFs != null ? cs.turnStartFs : -1, destFs, ease);
+      targetFacingLeft = cs.facingScale < 0;
+      const arcOut = Math.sin(u * Math.PI) * 14 * s;
+      cs.x = (cs.turnStartPt ? cs.turnStartPt.x : holdPt.x) + Math.sin(u * Math.PI * 0.5) * 12 * s;
+      cs.y = (cs.turnStartPt ? cs.turnStartPt.y : holdPt.y) + arcOut * 0.65;
+      targetPitch = Math.sin(u * Math.PI) * 0.08;
+      cs.speed = 4.0;
+      if (Math.random() < 0.25) {
+        this.bubbles.push({
+          x: cs.x + (Math.random() - 0.5) * 18 * s,
+          y: cs.y + 6 * s,
+          r: 1.0 + Math.random() * 1.4,
+          vy: -(0.4 + Math.random() * 0.35),
+          wobble: Math.random() * 6,
+          alpha: 0.36
+        });
+      }
+      if (u >= 1) {
+        cs.facingScale = destFs;
         cs.phase = "departing";
         cs.t = 0;
         cs.dist = 0;
         cs.path = this._buildSubPath(
-          holdPt,
+          { x: cs.x, y: cs.y },
           { x: cs.exitX, y: cs.exitY },
-          { x: holdPt.x + 70 * s, y: holdPt.y + 18 * s },
-          { x: (holdPt.x + cs.exitX) * 0.5, y: cs.exitY }
+          { x: cs.x + 70 * s, y: cs.y + 18 * s },
+          { x: (cs.x + cs.exitX) * 0.5, y: cs.exitY }
         );
       }
     } else if (cs.phase === "departing") {
@@ -5778,6 +5921,10 @@ const WorldDeepBlue = {
     }
 
     cs.facingLeft = targetFacingLeft;
+    if (cs.phase !== "turning") {
+      const wantCsFs = cs.facingLeft ? -1 : 1;
+      cs.facingScale = this._lerp(typeof cs.facingScale === "number" ? cs.facingScale : wantCsFs, wantCsFs, Math.min(1, dt * 3.6));
+    }
     const csPitchSpeed = (cs.phase === "docked" || cs.phase === "docking") ? 6.0 : 2.4;
     cs.pitch = this._lerp(cs.pitch, targetPitch, Math.min(1, dt * csPitchSpeed));
     if (!visible) return;
@@ -5913,6 +6060,8 @@ const WorldDeepBlue = {
         }
 
         rs.facingLeft = targetFacingLeft;
+        const wantRsFs = rs.facingLeft ? -1 : 1;
+        rs.facingScale = this._lerp(typeof rs.facingScale === "number" ? rs.facingScale : wantRsFs, wantRsFs, Math.min(1, dt * 3.6));
         rs.pitch = this._lerp(rs.pitch, targetPitch, Math.min(1, dt * 2.5));
         if (vis) {
           const sc = rs.style === "bathyscaphe" ? 0.76 : 0.62;
@@ -7086,77 +7235,79 @@ const WorldDeepBlue = {
 
       if (prey && lev.huntPhase !== "exit") {
         const distX = (prey.x - lev.x) * lev.dir;
-        const huntIntensity = distX > -35 ? smooth5(this._clamp(1 - Math.max(0, distX) / 480, 0, 1)) : 0;
-        const dampPrey = 1 - Math.exp(-5.0 * dt);
-        const dampLev = 1 - Math.exp(-3.4 * dt);
-        const dampSlow = 1 - Math.exp(-4.5 * dt);
+        const huntIntensity = distX > -35 ? smooth5(this._clamp(1 - Math.max(0, distX) / 380, 0.25, 1)) : 0;
+        const dampPrey = 1 - Math.exp(-5.8 * dt);
+        const dampLev = 1 - Math.exp(-4.4 * dt);
+        const dampSlow = 1 - Math.exp(-5.0 * dt);
 
         if (lev.huntPhase !== "strike") {
           const isNarrowHunt = w < 720;
-          if (huntIntensity > 0.16) {
+          if (huntIntensity > 0.28 || (lev.dir > 0 ? prey.x > w * 0.22 : prey.x < w * 0.78)) {
             lev.huntPhase = "lunge";
-            prey.evadeTime = (prey.evadeTime || 0) + dt * (1.8 + huntIntensity * 1.3);
-            // Extended escape sprint early in chase, then shark tires gradually so Leviathan intercepts cleanly!
-            prey.stamina = Math.max(0.26, (prey.stamina || 1.0) - dt * 0.16);
+          }
+          prey.evadeTime = (prey.evadeTime || 0) + dt * (2.6 + huntIntensity * 2.0);
+          // Aggressive evasive sprint into frame, then gradual fatigue past mid-screen so Leviathan catches up
+          const pastMid = lev.dir > 0 ? prey.x > w * 0.45 : prey.x < w * 0.55;
+          if (pastMid) {
+            prey.stamina = Math.max(0.24, (prey.stamina || 1.0) - dt * 0.28);
           }
 
-          const baseCruise = isNarrowHunt ? 18 : 26;
-          const burstBonus = isNarrowHunt ? 42 : 76;
+          const baseCruise = isNarrowHunt ? 44 : 68;
+          const burstBonus = isNarrowHunt ? 48 : 82;
           const targetPreyVx = lev.dir * (baseCruise + huntIntensity * burstBonus * (prey.stamina || 1));
-          const dodgeWave = Math.sin((prey.evadeTime || 0) * 1.9) + 0.42 * Math.sin((prey.evadeTime || 0) * 3.1);
-          const minYBound = h * 0.14;
-          const maxYBound = h * 0.56;
-          let targetPreyVy = huntIntensity > 0.16
-            ? dodgeWave * (prey.evadeDir || 1) * (24 + huntIntensity * 54)
-            : Math.sin(step * 1.4) * 4.5;
-          if (prey.y < minYBound) targetPreyVy = Math.abs(targetPreyVy) + 24;
-          if (prey.y > maxYBound) targetPreyVy = -Math.abs(targetPreyVy) - 24;
+          const dodgeWave = Math.sin((prey.evadeTime || 0) * 2.3) + 0.55 * Math.sin((prey.evadeTime || 0) * 4.2);
+          const minYBound = h * 0.13;
+          const maxYBound = h * 0.54;
+          let targetPreyVy = dodgeWave * (prey.evadeDir || 1) * (36 + huntIntensity * 68);
+          if (prey.y < minYBound) targetPreyVy = Math.abs(targetPreyVy) + 32;
+          if (prey.y > maxYBound) targetPreyVy = -Math.abs(targetPreyVy) - 32;
 
           prey.vx = this._lerp(prey.vx || targetPreyVx, targetPreyVx, dampPrey);
           prey.vy = this._lerp(prey.vy || 0, targetPreyVy, dampPrey);
           prey.x += prey.vx * dt;
           prey.y += prey.vy * dt;
-          prey.phase = (prey.phase || 0) + dt * (6.0 + huntIntensity * 9.5);
-          const targetPreyPitch = this._clamp(Math.atan2(prey.vy, Math.max(16, Math.abs(prey.vx))), -0.44, 0.44);
+          prey.phase = (prey.phase || 0) + dt * (9.5 + huntIntensity * 9.0);
+          const targetPreyPitch = this._clamp(Math.atan2(prey.vy, Math.max(18, Math.abs(prey.vx))), -0.48, 0.48);
           prey.pitch = this._lerp(prey.pitch || 0, targetPreyPitch, dampPrey);
 
-          // Fluid C2-smooth vertical tracking + banking turn + escalating lunge surge by Leviathan
-          const targetLevVy = this._clamp((prey.y - lev.baseY) * 2.1, -92, 92);
+          // Aggressive predatory chase tracking + thrashing pursuit surge by Leviathan
+          const targetLevVy = this._clamp((prey.y - lev.baseY) * 2.8, -118, 118);
           lev.vy = this._lerp(lev.vy, targetLevVy, dampLev);
           lev.baseY += lev.vy * dt;
 
-          const closeSurge = distX < 180 ? smooth5(1 - Math.max(0, distX) / 180) * 0.45 : 0;
-          const targetSpdMult = 1.02 + huntIntensity * 0.65 + closeSurge;
+          const closeSurge = distX < 210 ? smooth5(1 - Math.max(0, distX) / 210) * 0.58 : 0;
+          const targetSpdMult = 1.15 + huntIntensity * 0.68 + closeSurge;
           lev.smoothSpeedMult = this._lerp(lev.smoothSpeedMult, targetSpdMult, dampSlow);
-          const targetJaw = 0.08 + huntIntensity * 0.55 + closeSurge * 0.65;
-          lev.smoothJaw = this._lerp(lev.smoothJaw, Math.min(0.96, targetJaw), dampSlow);
+          const snapOsc = closeSurge > 0.18 ? Math.sin(step * 14) * 0.12 : 0;
+          const targetJaw = 0.22 + huntIntensity * 0.58 + closeSurge * 0.48 + snapOsc;
+          lev.smoothJaw = this._lerp(lev.smoothJaw, Math.min(0.98, Math.max(0.08, targetJaw)), dampSlow);
           const targetLevPitch = this._clamp(
-            Math.atan2(lev.vy, Math.max(45, lev.speed * lev.smoothSpeedMult)),
-            -0.30, 0.30
+            Math.atan2(lev.vy, Math.max(40, lev.speed * lev.smoothSpeedMult)),
+            -0.34, 0.34
           );
           lev.smoothPitch = this._lerp(lev.smoothPitch, targetLevPitch, dampLev);
-          const targetBankRoll = this._clamp((lev.vy / 110) * lev.dir * 0.24, -0.24, 0.24);
+          const targetBankRoll = this._clamp((lev.vy / 100) * lev.dir * 0.26, -0.26, 0.26);
           lev.smoothRoll = this._lerp(lev.smoothRoll, targetBankRoll, dampLev);
 
           speedMult = lev.smoothSpeedMult;
-          swimPhaseRate = 1.65 + huntIntensity * 2.2 + closeSurge * 1.2;
-          biolumBoost = Math.min(1.25, huntIntensity * 0.85 + closeSurge * 0.65);
+          swimPhaseRate = 2.1 + huntIntensity * 2.3 + closeSurge * 1.4;
+          biolumBoost = Math.min(1.45, 0.25 + huntIntensity * 0.85 + closeSurge * 0.65);
           jawOpen = lev.smoothJaw;
           pursuitPitch = lev.smoothPitch;
           rollAngle = lev.smoothRoll;
 
-          if (huntIntensity > 0.20 && Math.random() < 0.32 + huntIntensity * 0.40) {
+          if (Math.random() < 0.42 + huntIntensity * 0.42) {
             this.bubbles.push({
               x: prey.x - lev.dir * prey.size * 0.48,
               y: prey.y + (Math.random() - 0.5) * 8,
-              r: 1.2 + Math.random() * 1.7,
+              r: 1.2 + Math.random() * 1.8,
               vy: -(0.7 + Math.random() * 0.7),
               wobble: Math.random() * 6,
-              alpha: 0.48
+              alpha: 0.52
             });
           }
 
-          if (Math.hypot(prey.x - lev.x, (prey.y - lev.y) * 0.65) < 52 || (lev.dir > 0 ? lev.x >= prey.x - 10 : lev.x <= prey.x + 10)) {
+          if (Math.hypot(prey.x - lev.x, (prey.y - lev.y) * 0.65) < 54 || (lev.dir > 0 ? lev.x >= prey.x - 10 : lev.x <= prey.x + 10)) {
             lev.huntPhase = "strike";
             lev.chompTimer = 0.75;
             prey.engulfT = 0;

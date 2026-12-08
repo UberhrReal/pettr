@@ -32,6 +32,7 @@ const FocusCockpit = {
   init() {
     this.initBackdropPreference();
     this.initDraggable();
+    window.addEventListener("resize", () => this.syncScenicBarLayering());
     // Dismiss task picker when clicking outside
     document.addEventListener("click", (e) => {
       const picker = document.getElementById("cockpitTaskPicker");
@@ -79,6 +80,41 @@ const FocusCockpit = {
     if (recBtn) {
       recBtn.classList.toggle("is-dragged", Math.hypot(this.dragOffsetX, this.dragOffsetY) > 4);
     }
+    this.syncScenicBarLayering();
+  },
+
+  syncScenicBarLayering() {
+    const bar = document.getElementById("scenicRestoreBar");
+    if (!bar) return;
+    const modal = document.getElementById("focusCockpitModal");
+    const pop = document.getElementById("scenicTimePopover");
+    const isModalVisible = Boolean(
+      modal && modal.style.display !== "none" && !this.isMinimized && document.body.classList.contains("cockpit-active")
+    );
+    const isPopOpen = Boolean(pop && pop.style.display !== "none");
+    if (!isModalVisible || isPopOpen) {
+      bar.classList.remove("scenic-bar-behind-cockpit");
+      return;
+    }
+    const card = modal.querySelector(".cockpit-card");
+    if (!card) {
+      bar.classList.remove("scenic-bar-behind-cockpit");
+      return;
+    }
+    const barRect = bar.getBoundingClientRect();
+    const cardRect = card.getBoundingClientRect();
+    if (!barRect.width || !barRect.height || !cardRect.width || !cardRect.height) {
+      bar.classList.remove("scenic-bar-behind-cockpit");
+      return;
+    }
+    const pad = 6;
+    const overlaps = !(
+      barRect.right + pad < cardRect.left ||
+      barRect.left - pad > cardRect.right ||
+      barRect.bottom + pad < cardRect.top ||
+      barRect.top - pad > cardRect.bottom
+    );
+    bar.classList.toggle("scenic-bar-behind-cockpit", overlaps);
   },
 
   initDraggable() {
@@ -192,6 +228,7 @@ const FocusCockpit = {
       document.body.classList.add("cockpit-active");
       this.initDraggable();
       this.applyDragPosition();
+      requestAnimationFrame(() => this.syncScenicBarLayering());
       const floating = document.getElementById("cockpitFloatingPill");
       if (floating) floating.style.display = "none";
       this.updateTimerDisplay();
@@ -224,6 +261,7 @@ const FocusCockpit = {
     document.body.classList.add("cockpit-active");
     this.initDraggable();
     this.applyDragPosition();
+    requestAnimationFrame(() => this.syncScenicBarLayering());
 
     App.renderIcons();
     App.haptic("medium");
@@ -234,6 +272,7 @@ const FocusCockpit = {
     if (modal) modal.style.display = "none";
     document.body.classList.remove("cockpit-active");
     this.isMinimized = true;
+    this.syncScenicBarLayering();
 
     // Do NOT pause the timer, and do NOT stop ambient sound!
     this.updateMiniDisplays();
@@ -278,6 +317,7 @@ const FocusCockpit = {
 
     this.hasStarted = false;
     this.isMinimized = false;
+    this.syncScenicBarLayering();
 
     document.title = "PETTR - Personal Errands, Task Tracker & Repository";
     this.updatePlayButton();
@@ -1201,6 +1241,7 @@ const FocusCockpit = {
       this.pauseTimer();
       this.hasStarted = false;
       this.isMinimized = false;
+      this.syncScenicBarLayering();
       document.title = "PETTR - Personal Errands, Task Tracker & Repository";
       this.updatePlayButton();
       this.updateSliderVisibility();

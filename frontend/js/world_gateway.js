@@ -17,9 +17,10 @@
 const WorldGateway = {
   cacheCanvas: null,
   fgCacheCanvas: null,
+  southFgCacheCanvas: null,
   cacheKey: "",
-  MIN_STAGE_W: 1160,
-  MIN_STAGE_H: 660,
+  MIN_STAGE_W: 1360,
+  MIN_STAGE_H: 800,
   CROP_ANCHOR_X: 0.50,
   CROP_ANCHOR_Y: 0.52,
   _lastViewW: 0,
@@ -673,8 +674,8 @@ const WorldGateway = {
     const vabH = isNarrow ? 36 : Math.min(74, h * 0.082);
 
     // Horizontal Integration Facility (HIF) along far-northern crawlerway so rocket & tug spawn/despawn INSIDE!
-    const hifX = w * (isNarrow ? 0.65 : 0.618);
-    const hifY = islandTopY + spanY * 0.112;
+    const hifX = w * (isNarrow ? 0.65 : 0.635);
+    const hifY = islandTopY + spanY * 0.088;
     const hifW = isNarrow ? Math.min(68, w * 0.16) : Math.min(126, w * 0.096);
     const hifH = hifW * 0.22;
     const hifDoorX = hifX - hifW * 0.42;
@@ -816,12 +817,14 @@ const WorldGateway = {
       y: abutY + bridgeUy * 18
     };
 
-    // Expanded Ground Station squarely between Hangar and Runway
+    // Expanded Ground Station squarely between Hangar and Runway (clamped strictly north of runway edge across compound width)
     const radarX = w * (isNarrow ? 0.78 : 0.818);
-    const maxRadarY = rwYAtX(radarX) - rwHalfAtX(radarX) - (isNarrow ? 28 : 48);
-    const radarY = Math.min(hangarY + hangarH + (isNarrow ? 34 : 58), maxRadarY);
+    const rwClearL = rwYAtX(radarX - 96) - rwHalfAtX(radarX - 96);
+    const rwClearR = rwYAtX(radarX + 96) - rwHalfAtX(radarX + 96);
+    const maxRadarY = Math.min(rwClearL, rwClearR) - (isNarrow ? 42 : 66);
+    const radarY = Math.min(hangarY + hangarH + (isNarrow ? 26 : 42), maxRadarY);
     const radomeX = radarX - (isNarrow ? 12 : 34);
-    const radomeY = radarY + (isNarrow ? 18 : 28);
+    const radomeY = radarY + (isNarrow ? 14 : 24);
     const radarDishes = isNarrow
       ? [
           { x: radarX - 28, y: radarY - 10, r: 9.5 },
@@ -889,11 +892,14 @@ const WorldGateway = {
   },
 
   ensureStaticCache(w, h, mode, diurnalHour = null) {
+    if (typeof WaveCanvas !== "undefined" && WaveCanvas._isResizing && this.cacheCanvas && this.fgCacheCanvas && this.southFgCacheCanvas) {
+      return;
+    }
     const L = this.getLayout(w, h);
     const cel = this.getCelestialState(w, h, L, mode, diurnalHour);
     const hSlot = Math.round(cel.hour * 4);
     const key = `${Math.round(w)}x${Math.round(h)}:${mode}:h${hSlot}`;
-    if (this.cacheCanvas && this.fgCacheCanvas && this.cacheKey === key) return;
+    if (this.cacheCanvas && this.fgCacheCanvas && this.southFgCacheCanvas && this.cacheKey === key) return;
 
     if (!this.cacheCanvas) {
       this.cacheCanvas = document.createElement("canvas");
@@ -901,14 +907,20 @@ const WorldGateway = {
     if (!this.fgCacheCanvas) {
       this.fgCacheCanvas = document.createElement("canvas");
     }
+    if (!this.southFgCacheCanvas) {
+      this.southFgCacheCanvas = document.createElement("canvas");
+    }
     this.cacheCanvas.width = Math.max(1, Math.round(w));
     this.cacheCanvas.height = Math.max(1, Math.round(h));
     this.fgCacheCanvas.width = this.cacheCanvas.width;
     this.fgCacheCanvas.height = this.cacheCanvas.height;
+    this.southFgCacheCanvas.width = this.cacheCanvas.width;
+    this.southFgCacheCanvas.height = this.cacheCanvas.height;
     this.cacheKey = key;
 
     const ctx = this.cacheCanvas.getContext("2d");
     const fgCtx = this.fgCacheCanvas.getContext("2d");
+    const southFgCtx = this.southFgCacheCanvas.getContext("2d");
     const pal = this.getPalette(mode);
     pal.sunDir = cel.shadowDir;
     pal.celestial = cel;
@@ -1371,9 +1383,11 @@ const WorldGateway = {
       this._draw25DBuilding(fgCtx, w * 0.504, L.islandTopY + L.spanY * 0.136, 42, 15, pal, { style: "terminal_annex", floors: 2, perspSlope: campusSlope });
       this._draw25DBuilding(fgCtx, w * 0.556, L.islandTopY + L.spanY * 0.128, 38, 16, pal, { style: "hangar_small", floors: 1, perspSlope: campusSlope });
       this._draw25DBuilding(fgCtx, w * 0.692, L.islandTopY + L.spanY * 0.118, 40, 14, pal, { style: "ops", floors: 2, perspSlope: 0.03 });
+      // Draw HIF shell BEFORE Star Terminal so Star Terminal & Satellites cleanly sit in front on compact viewports!
+      this._drawHIFOcclusionRoof(fgCtx, L, pal);
     }
 
-    // Perspective-aligned south waterfront & airport operations buildings (Desktop only for zoomed-out clean Mobile)
+    // Perspective-aligned south waterfront & airport operations buildings on southFgCtx (strictly IN FRONT OF runway rollout & Mega-Liner chutes!)
     if (!L.isNarrow) {
       const southBuildings = [
         { xFrac: 0.368, w: 50, h: 12, dyBelowRw: 16, style: "ops", floors: 2 },
@@ -1392,17 +1406,17 @@ const WorldGateway = {
         const by = rwBottom + b.dyBelowRw + bh;
         const shoreMaxY = L.shoreYAtX(bx) - 18;
         if (by <= shoreMaxY && by - bh > rwBottom + 7) {
-          this._draw25DBuilding(fgCtx, bx, by, bw, bh, pal, { style: b.style, floors: b.floors, perspSlope: coastSlope });
+          this._draw25DBuilding(southFgCtx, bx, by, bw, bh, pal, { style: b.style, floors: b.floors, perspSlope: coastSlope });
         }
       });
     }
 
     if (!L.isNarrow) {
-      // East apron hangar ops, Heliport 1 & Heliport 2 support buildings + Expanded East ATC Tower Precinct Infrastructure!
+      // East apron hangar ops, Heliport 1 north of runway & Heliport 2 support buildings south of runway!
       this._draw25DBuilding(fgCtx, L.hangarX - L.hangarW * 0.56, L.hangarY + L.hangarH * 0.24, 36, 14, pal, { style: "ops", floors: 2, perspSlope: 0.025 });
       this._draw25DBuilding(fgCtx, L.heliPad1.x + 26, L.heliPad1.y - 6, 36, 13, pal, { style: "hangar_small", floors: 1, perspSlope: 0.02 });
-      this._draw25DBuilding(fgCtx, L.heliPad2.x - 48, L.heliPad2.y + 4, 34, 13, pal, { style: "hangar_small", floors: 1, perspSlope: 0.04 });
-      this._draw25DBuilding(fgCtx, L.heliPad2.x + 24, L.heliPad2.y + 8, 28, 11, pal, { style: "ops", floors: 2, perspSlope: 0.05 });
+      this._draw25DBuilding(southFgCtx, L.heliPad2.x - 48, L.heliPad2.y + 4, 34, 13, pal, { style: "hangar_small", floors: 1, perspSlope: 0.04 });
+      this._draw25DBuilding(southFgCtx, L.heliPad2.x + 24, L.heliPad2.y + 8, 28, 11, pal, { style: "ops", floors: 2, perspSlope: 0.05 });
 
       // East Tower ARFF Fire & Rescue Station, Flight Ops Crew Annex, Fuel Depot & Weather Radar Radome!
       this._draw25DBuilding(fgCtx, L.atcX - 58, L.atcY + 4, 42, 13, pal, { style: "fire_station", floors: 1, perspSlope: 0.03 });
@@ -1466,8 +1480,8 @@ const WorldGateway = {
       this._drawControlTower(fgCtx, L, pal);
     }
 
-    // 14. Foreground Lower-Left Coastal Hillside Silhouette
-    this._drawForegroundBridgeAndCoast(fgCtx, w, h, L, pal);
+    // 14. Foreground Lower-Left Coastal Hillside Silhouette on southFgCtx
+    this._drawForegroundBridgeAndCoast(southFgCtx, w, h, L, pal);
   },
 
   _drawOffshoreLaunchPlatform(ctx, L, pal) {
@@ -2333,11 +2347,11 @@ const WorldGateway = {
     ctx.closePath();
     ctx.fill();
 
-    // Rooftop Crane Penthouse & Sunlit Crown Trim
+    // Rooftop Crane Penthouse & Sunlit Crown Trim (strictly parallel receding edges!)
     ctx.fillStyle = pal.archMid;
     ctx.beginPath();
     ctx.moveTo(x, y - bh);
-    ctx.lineTo(x + depthX * 0.85, y - bh - 4);
+    ctx.lineTo(x + depthX, y - 3 - bh);
     ctx.lineTo(x + bw, y - 1 - bh);
     ctx.lineTo(x + frontW, y + 2 - bh);
     ctx.closePath();
@@ -2347,6 +2361,7 @@ const WorldGateway = {
     ctx.beginPath();
     ctx.moveTo(x, y - bh);
     ctx.lineTo(x + frontW, y + 2 - bh);
+    ctx.lineTo(x + bw, y - 1 - bh);
     ctx.stroke();
 
     // Giant Segmented High-Bay Vertical Integration Door
@@ -2608,88 +2623,101 @@ const WorldGateway = {
     ctx.restore();
   },
 
-  // True 2-point perspective 2.5D building aligning cleanly with ground perspective slope!
+  // True parallel oblique 2.5D building aligning cleanly with ground perspective slope
   _draw25DBuilding(ctx, x, y, bw, bh, pal, opts = {}) {
     const style = opts.style || "warehouse";
     const floors = opts.floors || 1;
     const persp = opts.perspSlope || 0;
     const frontW = bw * 0.68;
     const depthX = bw * 0.32;
-    const depthY = Math.max(2.5, Math.min(6.5, bh * 0.24));
+    const depthY = Math.max(3.0, Math.min(8.0, depthX * 0.34));
+    const dX = depthX;
+    const dY = -depthY;
     const sy = frontW * persp;
     const sd = pal.sunDir || 1.1;
 
+    const flBot = { x, y };
+    const frBot = { x: x + frontW, y: y + sy };
+    const brBot = { x: frBot.x + dX, y: frBot.y + dY };
+    const flTop = { x, y: y - bh };
+    const frTop = { x: x + frontW, y: y + sy - bh };
+    const blTop = { x: flTop.x + dX, y: flTop.y + dY };
+    const brTop = { x: frTop.x + dX, y: frTop.y + dY };
+
     ctx.save();
-    // 1. Directional cast solar shadow + grounded AO plinth seam (Improvement #1)
+    // 1. Directional cast solar shadow anchored strictly to FL_bot, FR_bot, BR_bot + grounded AO plinth seam
     const eastLit = sd < -0.25;
     ctx.fillStyle = pal.shadowColor;
     ctx.beginPath();
-    ctx.moveTo(x - 1.5, y - 0.5);
-    ctx.lineTo(x + frontW, y + sy);
-    ctx.lineTo(x + bw + 1.5, y + sy - depthY * 0.15 + 3.2);
-    ctx.lineTo(x + frontW - 1, y + sy + 3.2);
-    ctx.lineTo(x - 1.5, y + 2.5);
+    ctx.moveTo(flBot.x - 1.5, flBot.y + 0.5);
+    ctx.lineTo(frBot.x, frBot.y + 0.5);
+    ctx.lineTo(brBot.x + 1.5, brBot.y + 2.5);
+    ctx.lineTo(frBot.x - 0.5, frBot.y + 3.2);
+    ctx.lineTo(flBot.x - 1.5, flBot.y + 2.6);
     ctx.closePath();
     ctx.fill();
 
     ctx.beginPath();
     if (sd >= 0) {
-      ctx.moveTo(x + frontW, y + sy);
-      ctx.lineTo(x + frontW + Math.max(2, bh * 0.44 * sd) + depthX * 0.55, y + sy + 4.0);
-      ctx.lineTo(x + bw + Math.max(2, bh * 0.44 * sd), y + sy + depthY * 0.55 + 3.5);
-      ctx.lineTo(x + frontW, y + sy + depthY * 0.45);
+      const shLen = Math.max(2.5, bh * 0.44 * sd);
+      ctx.moveTo(frBot.x, frBot.y);
+      ctx.lineTo(brBot.x, brBot.y);
+      ctx.lineTo(brBot.x + shLen, brBot.y + shLen * 0.22 + 2.5);
+      ctx.lineTo(frBot.x + shLen + depthX * 0.35, frBot.y + shLen * 0.22 + 3.2);
     } else {
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + depthX * 0.78, y - depthY * 0.45);
-      ctx.lineTo(x + depthX * 0.78 + bh * 0.44 * sd, y + 3.5 - depthY * 0.25);
-      ctx.lineTo(x + bh * 0.44 * sd, y + 4.0);
+      const shLen = Math.min(-2.5, bh * 0.44 * sd);
+      ctx.moveTo(flBot.x, flBot.y);
+      ctx.lineTo(flBot.x + dX, flBot.y + dY);
+      ctx.lineTo(flBot.x + dX + shLen, flBot.y + dY + Math.abs(shLen) * 0.20 + 2.0);
+      ctx.lineTo(flBot.x + shLen, flBot.y + Math.abs(shLen) * 0.20 + 3.2);
     }
     ctx.closePath();
     ctx.fill();
 
     // 2. Perspective-aligned front facade (keeps vertical lines strictly plumb!)
     const frontG = eastLit
-      ? ctx.createLinearGradient(x + frontW, y - bh, x, y + sy)
-      : ctx.createLinearGradient(x, y - bh, x, y + sy);
+      ? ctx.createLinearGradient(frTop.x, frTop.y, flBot.x, flBot.y)
+      : ctx.createLinearGradient(flTop.x, flTop.y, flBot.x, flBot.y);
     frontG.addColorStop(0, pal.archLight);
     frontG.addColorStop(1, pal.archMid);
     ctx.fillStyle = frontG;
     ctx.beginPath();
-    ctx.moveTo(x, y - bh);
-    ctx.lineTo(x + frontW, y + sy - bh);
-    ctx.lineTo(x + frontW, y + sy);
-    ctx.lineTo(x, y);
+    ctx.moveTo(flTop.x, flTop.y);
+    ctx.lineTo(frTop.x, frTop.y);
+    ctx.lineTo(frBot.x, frBot.y);
+    ctx.lineTo(flBot.x, flBot.y);
     ctx.closePath();
     ctx.fill();
 
-    // 3. Isometric right flank wall (catches Eastern Dawn sun when sd < -0.25)
+    // 3. Isometric right flank wall sharing exact receding vector (dX, dY) & height bh
     ctx.fillStyle = eastLit ? pal.archMid : pal.archDark;
     ctx.beginPath();
-    ctx.moveTo(x + frontW, y + sy - bh);
-    ctx.lineTo(x + bw, y + sy - bh - depthY * 0.45 + 1.5);
-    ctx.lineTo(x + bw, y + sy - depthY * 0.2 + 2.5);
-    ctx.lineTo(x + frontW, y + sy);
+    ctx.moveTo(frTop.x, frTop.y);
+    ctx.lineTo(brTop.x, brTop.y);
+    ctx.lineTo(brBot.x, brBot.y);
+    ctx.lineTo(frBot.x, frBot.y);
     ctx.closePath();
     ctx.fill();
 
-    // 4. Perspective rooftop deck + sunlit cornice highlight
+    // 4. Strictly parallel rooftop deck parallelogram + sunlit cornice highlight
     ctx.fillStyle = pal.archMid;
     ctx.beginPath();
-    ctx.moveTo(x, y - bh);
-    ctx.lineTo(x + depthX * 0.78, y - bh - depthY * 0.72);
-    ctx.lineTo(x + bw, y + sy - bh - depthY * 0.45 + 1.5);
-    ctx.lineTo(x + frontW, y + sy - bh);
+    ctx.moveTo(flTop.x, flTop.y);
+    ctx.lineTo(blTop.x, blTop.y);
+    ctx.lineTo(brTop.x, brTop.y);
+    ctx.lineTo(frTop.x, frTop.y);
     ctx.closePath();
     ctx.fill();
 
     ctx.strokeStyle = pal.roofHighlight;
     ctx.lineWidth = 0.85;
     ctx.beginPath();
-    ctx.moveTo(x, y - bh);
-    ctx.lineTo(x + frontW, y + sy - bh);
+    ctx.moveTo(flTop.x, flTop.y);
+    ctx.lineTo(frTop.x, frTop.y);
+    ctx.lineTo(brTop.x, brTop.y);
     ctx.stroke();
 
-    // 5. Restrained architectural superstructures
+    // 5. Restrained architectural superstructures aligned to building slope
     if (style === "vab") {
       ctx.fillStyle = pal.windowGlassDark;
       ctx.beginPath();
@@ -2720,10 +2748,26 @@ const WorldGateway = {
       ctx.fill();
     } else if (style === "fire_station") {
       ctx.fillStyle = pal.chuteColor;
-      ctx.fillRect(x + 2, y - bh + 1, frontW - 4, 2.4);
+      ctx.beginPath();
+      ctx.moveTo(x + 2, y + (2 / frontW) * sy - bh + 1.2);
+      ctx.lineTo(x + frontW - 2, y + ((frontW - 2) / frontW) * sy - bh + 1.2);
+      ctx.lineTo(x + frontW - 2, y + ((frontW - 2) / frontW) * sy - bh + 3.4);
+      ctx.lineTo(x + 2, y + (2 / frontW) * sy - bh + 3.4);
+      ctx.closePath();
+      ctx.fill();
       for (let b = 0; b < 3; b++) {
+        const bx0 = 4 + b * (frontW * 0.28);
+        const bwBay = frontW * 0.20;
+        const bsy0 = (bx0 / frontW) * sy;
+        const bsy1 = ((bx0 + bwBay) / frontW) * sy;
         ctx.fillStyle = pal.windowGlassDark;
-        ctx.fillRect(x + 4 + b * (frontW * 0.28), y + b * 0.6 - bh * 0.48, frontW * 0.20, bh * 0.48);
+        ctx.beginPath();
+        ctx.moveTo(x + bx0, y + bsy0 - bh * 0.48);
+        ctx.lineTo(x + bx0 + bwBay, y + bsy1 - bh * 0.48);
+        ctx.lineTo(x + bx0 + bwBay, y + bsy1);
+        ctx.lineTo(x + bx0, y + bsy0);
+        ctx.closePath();
+        ctx.fill();
       }
     } else if (style === "parking_deck") {
       ctx.strokeStyle = pal.archDark;
@@ -2736,8 +2780,11 @@ const WorldGateway = {
         ctx.stroke();
       }
     } else {
+      // Rooftop mechanical unit shifted onto parallel roof plane
+      const rux = x + frontW * 0.36 + dX * 0.35;
+      const ruy = y + sy * 0.42 - bh + dY * 0.35;
       ctx.fillStyle = pal.archDark;
-      ctx.fillRect(x + frontW * 0.36, y + sy * 0.4 - bh - 2.6, Math.max(4, frontW * 0.22), 2.2);
+      ctx.fillRect(rux, ruy - 2.2, Math.max(4, frontW * 0.22), 2.2);
     }
 
     // 6. Slender perspective-aligned glazing ribbons
@@ -3496,27 +3543,28 @@ const WorldGateway = {
     ctx.fillStyle = pal.windowGlow;
     ctx.fillRect(shellX + shellW * 0.14, y + bh * 0.44, shellW * 0.52, 2.4);
 
-    // Shaded eastern 2.5D hangar gable flank
+    // Shaded eastern 2.5D hangar gable flank aligned to exact parallel roof depth vector (0, dY)
+    const eastGableY = -5.5;
     ctx.fillStyle = pal.archDark;
     ctx.beginPath();
     ctx.moveTo(shellX + shellW * 0.80, y);
-    ctx.lineTo(shellX + shellW, y + 4);
-    ctx.lineTo(shellX + shellW, y + bh + 6);
+    ctx.lineTo(shellX + shellW, y + eastGableY);
+    ctx.lineTo(shellX + shellW, y + bh + 4 + eastGableY);
     ctx.lineTo(shellX + shellW * 0.80, y + bh + 4);
     ctx.closePath();
     ctx.fill();
 
-    // Pitched industrial steel roof + clerestory monitor ridge + rooftop vent housings
+    // Parallel industrial roof plane & clerestory monitor ridge meeting gable corner cleanly
     ctx.fillStyle = pal.archMid;
     ctx.beginPath();
     ctx.moveTo(L.hifDoorX - 4, y);
-    ctx.lineTo(L.hifDoorX + 8, y - 6.5);
-    ctx.lineTo(shellX + shellW, y - 3);
+    ctx.lineTo(L.hifDoorX - 4 + shellW * 0.20, y + eastGableY);
+    ctx.lineTo(shellX + shellW, y + eastGableY);
     ctx.lineTo(shellX + shellW * 0.80, y);
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = pal.archLight;
-    ctx.fillRect(L.hifDoorX + 14, y - 8, shellW * 0.55, 2.5);
+    ctx.fillRect(L.hifDoorX + 14, y - 7.5, shellW * 0.52, 2.5);
 
     // Yellow-black hazard safety lintel framing the western rocket blast-door portal
     ctx.fillStyle = pal.archMid;
@@ -3665,21 +3713,21 @@ const WorldGateway = {
     ctx.save();
     const rx = L.radarX;
     const ry = L.radarY;
-    const cw = L.isNarrow ? 116 : 228;
-    const ch = L.isNarrow ? 58 : 96;
+    const cw = L.isNarrow ? 112 : 216;
+    const ch = L.isNarrow ? 50 : 80;
     const sd = pal.sunDir || 0.9;
     const westLit = sd >= -0.15;
 
     // 1. Foreshortened Trapezoidal Paved Compound with 2.5D Concrete Curb Extrusion & Ground AO Seam
-    const pNW = { x: rx - cw * 0.48, y: ry - ch * 0.42 };
-    const pNE = { x: rx + cw * 0.48, y: ry - ch * 0.34 };
-    const pSE = { x: rx + cw * 0.54, y: ry + ch * 0.54 };
-    const pSW = { x: rx - cw * 0.54, y: ry + ch * 0.48 };
+    const pNW = { x: rx - cw * 0.48, y: ry - ch * 0.40 };
+    const pNE = { x: rx + cw * 0.48, y: ry - ch * 0.32 };
+    const pSE = { x: rx + cw * 0.54, y: ry + ch * 0.52 };
+    const pSW = { x: rx - cw * 0.54, y: ry + ch * 0.46 };
     const padSlabH = 4.5;
 
     ctx.fillStyle = pal.shadowColor;
     ctx.beginPath();
-    ctx.ellipse(rx + 6 * sd, ry + ch * 0.50 + 4, cw * 0.56, 8, 0.03, 0, Math.PI * 2);
+    ctx.ellipse(rx + 6 * sd, ry + ch * 0.48 + 4, cw * 0.56, 8, 0.03, 0, Math.PI * 2);
     ctx.fill();
 
     // Extruded South & East retaining curb faces (true 2.5D plinth relief)
@@ -3706,16 +3754,29 @@ const WorldGateway = {
     ctx.stroke();
     ctx.globalAlpha = 1;
 
+    // Painted compound perimeter telemetry bay markings & security bollards along south curb
+    ctx.strokeStyle = "rgba(250, 204, 21, 0.28)";
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(rx - cw * 0.40, ry - ch * 0.26, cw * 0.80, ch * 0.62);
+    if (!L.isNarrow) {
+      ctx.fillStyle = pal.towerSteel;
+      for (let bi = -3; bi <= 3; bi++) {
+        const bx = rx + bi * 28;
+        const by = ry + ch * 0.49;
+        ctx.fillRect(bx - 0.8, by - 2.6, 1.6, 2.6);
+      }
+    }
+
     // Terraced 2.5D northern dish array platform
-    const padRx = L.isNarrow ? 48 : 98;
-    const padRy = L.isNarrow ? 12 : 19;
+    const padRx = L.isNarrow ? 46 : 94;
+    const padRy = L.isNarrow ? 11 : 17;
     ctx.fillStyle = pal.archDark;
     ctx.beginPath();
-    ctx.ellipse(rx, ry - 12.5, padRx, padRy, 0.04, 0, Math.PI * 2);
+    ctx.ellipse(rx, ry - 11.5, padRx, padRy, 0.04, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = pal.quayFill;
     ctx.beginPath();
-    ctx.ellipse(rx, ry - 15, padRx, padRy, 0.04, 0, Math.PI * 2);
+    ctx.ellipse(rx, ry - 14, padRx, padRy, 0.04, 0, Math.PI * 2);
     ctx.fill();
 
     // 2. True 2.5D Extruded Concrete Pedestal Plinth Foundations for the North Parabolic Dish Array
@@ -3743,25 +3804,30 @@ const WorldGateway = {
     });
 
     // 3. Expanded Telemetry Operations Campus: West Multi-Floor Ops Hall, East Server Vault + 2.5D Chiller Array & Tapered Lattice Telemetry Mast
-    this._draw25DBuilding(ctx, rx - (L.isNarrow ? 42 : 88), ry + (L.isNarrow ? 22 : 34), L.isNarrow ? 34 : 58, L.isNarrow ? 14 : 20, pal, { style: "ops", floors: 3, perspSlope: 0.04 });
+    this._draw25DBuilding(ctx, rx - (L.isNarrow ? 42 : 86), ry + (L.isNarrow ? 16 : 26), L.isNarrow ? 34 : 56, L.isNarrow ? 13 : 19, pal, { style: "ops", floors: 3, perspSlope: 0.04 });
     if (!L.isNarrow) {
-      this._draw25DBuilding(ctx, rx + 26, ry + 36, 44, 14, pal, { style: "hangar_small", floors: 1, perspSlope: 0.04 });
+      this._draw25DBuilding(ctx, rx + 26, ry + 27, 42, 13, pal, { style: "hangar_small", floors: 1, perspSlope: 0.04 });
       // 2.5D Chiller/backup generator housings in southeast corner of Ground Station compound
-      this._draw25DBuilding(ctx, rx + 72, ry + 33, 13, 6.5, pal, { style: "warehouse", floors: 1, perspSlope: 0.03 });
-      this._draw25DBuilding(ctx, rx + 88, ry + 35, 13, 6.5, pal, { style: "warehouse", floors: 1, perspSlope: 0.03 });
-      // Grounded 2.5D Concrete Base Plinth + Tapered Lattice Telemetry Comms Tower beside Ops Hall
+      this._draw25DBuilding(ctx, rx + 70, ry + 25, 13, 6.5, pal, { style: "warehouse", floors: 1, perspSlope: 0.03 });
+      this._draw25DBuilding(ctx, rx + 85, ry + 27, 13, 6.5, pal, { style: "warehouse", floors: 1, perspSlope: 0.03 });
+      // Grounded 2.5D Concrete Base Plinth + Tapered Lattice Telemetry Comms Tower + Microwave Drums beside Ops Hall
       ctx.fillStyle = pal.archDark;
-      ctx.fillRect(rx - 103, ry + 21, 10, 4.5);
-      this._drawLatticeTower(ctx, rx - 98, ry + 22, 6.5, 38, pal.towerSteel, 0.92);
+      ctx.fillRect(rx - 101, ry + 15, 10, 4.5);
+      this._drawLatticeTower(ctx, rx - 96, ry + 16, 6.5, 40, pal.towerSteel, 0.92);
+      ctx.fillStyle = pal.archLight;
+      ctx.beginPath();
+      ctx.ellipse(rx - 91, ry - 4, 2.8, 3.4, 0, 0, Math.PI * 2);
+      ctx.ellipse(rx - 100, ry - 12, 2.3, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // 4. Geodesic Radomes on True 2.5D Octagonal/Cylindrical Drum Pedestals with Sunlit Specular Rim
     const domes = L.isNarrow
-      ? [{ x: rx - 10, y: ry + 24, r: 8.5 }, { x: rx - 28, y: ry + 28, r: 6.2 }]
+      ? [{ x: rx - 10, y: ry + 18, r: 8.0 }, { x: rx - 26, y: ry + 21, r: 5.8 }]
       : [
-          { x: rx - 26, y: ry + 36, r: 12.6 },
-          { x: rx - 50, y: ry + 39, r: 9.0 },
-          { x: rx - 2, y: ry + 40, r: 7.4 }
+          { x: rx - 24, y: ry + 26, r: 12.0 },
+          { x: rx - 48, y: ry + 29, r: 8.6 },
+          { x: rx - 1, y: ry + 30, r: 7.2 }
         ];
 
     domes.forEach(d => {
@@ -4252,7 +4318,7 @@ const WorldGateway = {
     ctx.restore();
   },
 
-  // Synchronized Row of Parabolic Deep-Space Dishes Swinging Periodically Together
+  // Synchronized Sculpted 2.5D Parabolic Deep-Space Dishes w/ Animated Orbital Uplink RF Pulses
   _drawAnimatedRadarDishes(ctx, L, pal, step) {
     if (L.isNarrow) return;
     const dishes = L.radarDishes || [];
@@ -4264,72 +4330,121 @@ const WorldGateway = {
     const smooth = (t) => t * t * (3 - 2 * t);
     let sharedAim;
     if (cycle < 0.34) {
-      sharedAim = -1.14 + (cycle / 0.34) * 0.12;
+      sharedAim = -1.14 + (cycle / 0.34) * 0.14;
     } else if (cycle < 0.50) {
-      sharedAim = -1.02 + smooth((cycle - 0.34) / 0.16) * 0.56;
+      sharedAim = -1.00 + smooth((cycle - 0.34) / 0.16) * 0.54;
     } else if (cycle < 0.84) {
-      sharedAim = -0.46 + ((cycle - 0.50) / 0.34) * 0.10;
+      sharedAim = -0.46 + ((cycle - 0.50) / 0.34) * 0.12;
     } else {
-      sharedAim = -0.36 - smooth((cycle - 0.84) / 0.16) * 0.78;
+      sharedAim = -0.34 - smooth((cycle - 0.84) / 0.16) * 0.80;
     }
     this._lastDishAim = sharedAim;
     const isTracking = cycle < 0.34 || (cycle >= 0.50 && cycle < 0.84);
 
     ctx.save();
-    dishes.forEach(d => {
+    dishes.forEach((d, idx) => {
       // Ground cast shadow
       ctx.fillStyle = pal.shadowColor;
       ctx.beginPath();
       ctx.ellipse(d.x + 4.5 * pal.sunDir, d.y + 2.2, d.r * 0.95, 2.8, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // A-frame steel gimbal pedestal
+      // Azimuth counterweight turret collar & A-frame steel gimbal pedestal anchored onto concrete plinth
       ctx.strokeStyle = pal.towerSteel;
-      ctx.lineWidth = 1.9;
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.moveTo(d.x - 3.2, d.y + 1);
+      ctx.moveTo(d.x - 3.6, d.y + 1);
       ctx.lineTo(d.x, d.y - d.r * 1.15);
-      ctx.lineTo(d.x + 3.2, d.y + 1);
+      ctx.lineTo(d.x + 3.6, d.y + 1);
       ctx.stroke();
+      ctx.fillStyle = pal.archDark;
+      ctx.fillRect(d.x - 2.6, d.y - 4.2, 5.2, 2.2);
 
-      // Synchronized gimbal bowl & sub-reflector tripod feed horn
+      // Animated subtle RF orbital telemetry wave pulses during satellite tracking dwell!
+      if (isTracking) {
+        const aimAngle = sharedAim - Math.PI * 0.5;
+        ctx.save();
+        ctx.translate(d.x, d.y - d.r * 1.24);
+        ctx.rotate(aimAngle);
+        for (let ri = 0; ri < 2; ri++) {
+          const rfProg = (step * 1.15 + ri * 0.5 + idx * 0.12) % 1;
+          const dist = d.r * 0.85 + rfProg * d.r * 2.2;
+          const fade = Math.sin(rfProg * Math.PI) * (pal.isNightLights ? 0.38 : 0.22);
+          ctx.strokeStyle = `rgba(56, 189, 248, ${fade.toFixed(3)})`;
+          ctx.lineWidth = 1.05;
+          ctx.beginPath();
+          ctx.arc(0, 0, dist, -0.32, 0.32);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Synchronized 2.5D sculpted gimbal bowl & sub-reflector tripod feed horn
       ctx.save();
       ctx.translate(d.x, d.y - d.r * 1.24);
       ctx.rotate(sharedAim);
 
       // Backing counterweight yoke
       ctx.fillStyle = pal.archDark;
-      ctx.fillRect(-1.5, -2.5, 4.2, 5.0);
+      ctx.fillRect(-1.8, -3.0, 4.8, 6.0);
 
-      // Parabolic reflector dish bowl
-      const dg = ctx.createLinearGradient(0, -d.r, 0, d.r);
-      dg.addColorStop(0, pal.archLight);
-      dg.addColorStop(1, pal.archMid);
-      ctx.fillStyle = dg;
+      // Shaded outer rear parabola shell
+      ctx.fillStyle = pal.archDark;
       ctx.beginPath();
-      ctx.arc(0, 0, d.r, Math.PI * 0.56, Math.PI * 1.44);
+      ctx.arc(0.8, 0, d.r, Math.PI * 0.55, Math.PI * 1.45);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = pal.archDark;
-      ctx.lineWidth = 0.9;
+
+      // Sunlit concave inner dish face (2.5D foreshortened elliptical aperture!)
+      const dg = ctx.createRadialGradient(-d.r * 0.22, -d.r * 0.25, 1, 0, 0, d.r);
+      dg.addColorStop(0, pal.archLight);
+      dg.addColorStop(0.65, pal.archMid);
+      dg.addColorStop(1, pal.archDark);
+      ctx.fillStyle = dg;
+      ctx.beginPath();
+      ctx.ellipse(-d.r * 0.14, 0, d.r * 0.38, d.r * 0.96, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = pal.roofHighlight;
+      ctx.lineWidth = 0.85;
       ctx.stroke();
 
-      // Feed horn quadripod + uplink status LED
+      // Concentric reflector mesh ring
+      ctx.strokeStyle = pal.archDark;
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.ellipse(-d.r * 0.14, 0, d.r * 0.19, d.r * 0.52, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // Feed horn quadripod + sub-reflector cone & uplink telemetry LED
       ctx.strokeStyle = pal.towerSteel;
       ctx.lineWidth = 0.85;
       ctx.beginPath();
-      ctx.moveTo(0, -d.r * 0.65);
-      ctx.lineTo(-d.r * 0.82, 0);
-      ctx.moveTo(0, d.r * 0.65);
-      ctx.lineTo(-d.r * 0.82, 0);
+      ctx.moveTo(-d.r * 0.14, -d.r * 0.70);
+      ctx.lineTo(-d.r * 0.86, 0);
+      ctx.moveTo(-d.r * 0.14, d.r * 0.70);
+      ctx.lineTo(-d.r * 0.86, 0);
+      ctx.moveTo(-d.r * 0.05, 0);
+      ctx.lineTo(-d.r * 0.86, 0);
       ctx.stroke();
 
-      ctx.fillStyle = isTracking && pal.isNightLights ? pal.liveryAccent : pal.archLight;
+      const ledBlink = isTracking && Math.sin(step * 6 + idx * 0.9) > 0;
+      ctx.fillStyle = ledBlink ? "#38BDF8" : pal.archLight;
       ctx.beginPath();
-      ctx.arc(-d.r * 0.84, 0, 1.35, 0, Math.PI * 2);
+      ctx.arc(-d.r * 0.86, 0, 1.45, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     });
+
+    // Pulsing aviation/telemetry beacon on Lattice Tower tip (rx - 96, ry - 24)
+    const mastX = L.radarX - 96;
+    const mastY = L.radarY - 24;
+    const mastGlow = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(step * 4.8));
+    ctx.fillStyle = `rgba(56, 189, 248, ${(mastGlow * 0.85).toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(mastX, mastY, 1.8, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   },
 
@@ -5584,9 +5699,8 @@ const WorldGateway = {
     // 2. Subtle Animated Sky & Clipped Water Shimmer
     this._drawAnimatedSkyAndWater(ctx, w, h, L, pal, mode, dt, step, diurnalHour);
 
-    // 3. Ships Gliding Across Upper Archipelago Bay & Lower Sea Channel + Live 5-Angle Container Seaport Ops
+    // 3. Ships Gliding Across Upper Archipelago Bay & Lower Sea Channel
     this._updateAndDrawShips(ctx, w, h, L, pal, dt, step);
-    this._updateAndDrawPortOps(ctx, w, h, L, pal, dt, step);
 
     // 4. Offshore Falcon Heavy Launch, Dual Booster Pad Recovery & Crane Re-Mating
     this._updateAndDrawOffshoreRocket(ctx, L, pal, dt, step, w, h);
@@ -5625,11 +5739,10 @@ const WorldGateway = {
       this._updateAndDrawRocket(ctx, L, pal, dt, step, w, h);
     }
 
-    // 6. Blit Foreground 2.5D Architectural Occlusion Layer (VAB, North Campus, Star Terminals, Hangar Base, Radar, Bridge)
+    // 6. Blit North/Center Foreground 2.5D Architecture Layer (VAB, North Campus, HIF behind Terminal, Star Terminals, Hangar Base, Radar)
     ctx.drawImage(this.fgCacheCanvas, 0, 0, w, h);
 
-    // 7. HIF Shell, Dynamic Beacons, ATC Flat Rotating Radar, Runway Lights & Synchronized Parabolic Dishes
-    this._drawHIFOcclusionRoof(ctx, L, pal);
+    // 7. Dynamic Beacons, ATC Flat Rotating Radar, Runway Lights & Synchronized Parabolic Dishes
     this._drawTowerRotatingRadar(ctx, L, pal, step);
     this._drawComplexLights(ctx, L, pal, step);
     this._drawAnimatedRadarDishes(ctx, L, pal, step);
@@ -5640,17 +5753,22 @@ const WorldGateway = {
     }
     this._drawStarTerminalSpireOcclusion(ctx, L, pal);
 
-    // 9. Tiny Apron & Highway Ground Handling Vehicles (clipped safely during underpass transit!)
+    // 9. Apron Vehicles, Ground Spaceplanes & Ground Mega-Liner (with runway drogue chutes rendered behind south buildings & port cranes!)
     this._updateAndDrawGroundVehicles(ctx, w, h, L, pal, dt, step);
-
-    // 10. Ground & Apron Spaceplanes (under hangar roof overhang) + Mega-Liner
     this._updateAndDrawSpaceplane(ctx, L, pal, dt, step, w, h, "ground");
-    this._updateAndDrawMegaLiner(ctx, L, pal, dt, step, w, h);
+    this._updateAndDrawMegaLiner(ctx, L, pal, dt, step, w, h, "ground");
 
-    // 11. Foreground Arched Hangar Roof Occlusion Layer w/ Automated Sliding Capsule Hatch Doors + Airborne Spaceplanes + Heavy Recovery Chopper
+    // 10. Foreground South-of-Runway Buildings & Headland + Live 5-Angle Container Seaport Cranes (occluding runway chutes/rollout!)
+    if (this.southFgCacheCanvas) {
+      ctx.drawImage(this.southFgCacheCanvas, 0, 0, w, h);
+    }
+    this._updateAndDrawPortOps(ctx, w, h, L, pal, dt, step);
+
+    // 11. Foreground Arched Hangar Roof Occlusion Layer w/ Automated Sliding Capsule Hatch Doors + Airborne Spaceplanes & Mega-Liner
     const doorOpenFrac = this.heavyHeli ? (this.heavyHeli.doorOpenFrac || 0) : 0;
     this._drawArchedHangarOcclusionRoof(ctx, L, pal, doorOpenFrac);
     this._updateAndDrawSpaceplane(ctx, L, pal, dt, step, w, h, "airborne");
+    this._updateAndDrawMegaLiner(ctx, L, pal, dt, step, w, h, "airborne");
 
     // 12. Patrol, Transport & Rare Heavy-Lift Capsule Recovery Helicopters Around Base
     this._updateAndDrawHelicopters(ctx, w, h, L, pal, dt, step);
@@ -10232,52 +10350,55 @@ const WorldGateway = {
   },
 
   // Rare Colossal Mega-Liner Loop: Runway Approach -> Terminal Boarding -> Taxi to Tower -> Vertical Launch
-  _updateAndDrawMegaLiner(ctx, L, pal, dt, step, w, h) {
+  _updateAndDrawMegaLiner(ctx, L, pal, dt, step, w, h, pass = "all") {
     const ml = this.megaliner;
     if (!ml) return;
-    ml.t += dt;
-
+    const doUpdate = pass !== "airborne";
     const gate = L.megaGate || L.gates[2] || L.gates[0];
     const rwStart = L.rwPt(0.14);
     const rwExit = L.rwPt(L.rwExitT);
     const V_ML_TD = 84.0;
     const baseScale = 0.72 * L.termScale;
-    let visible = false;
-    let x = ml.x;
-    let y = ml.y;
-    let scale = baseScale;
-    let heading = ml.heading;
-    let altitude = 0;
-    let showChutes = false;
-    let chuteInf = 0;
-    let afterburner = 0;
-    let isVertical = false;
-    let externalBoosters = 0;
-    let erectorFrac = 0;
-    let padPitchRad = 0;
     const smooth5 = t => {
       const c = this._clamp(t, 0, 1);
       return c * c * c * (c * (c * 6 - 15) + 10);
     };
 
-    if (ml.phase === "dormant_wait") {
-      if (ml.t >= ml.phaseDuration && !this._isRunwayBusy(ml)) {
-        const appPath = this._getMegaLinerApproachPath(L);
-        const p0 = this._sampleArcPath(appPath, 0);
-        ml.phase = "approach";
-        ml.t = 0;
-        ml.dist = 0;
-        ml.speed = 126.0;
-        ml.x = p0.x;
-        ml.y = p0.y;
-        ml.heading = L.rwAng;
-        ml.phaseDuration = 6.5;
-        ml.smoothPitch = 0.045;
-        ml.chuteDetached = false;
-        ml.detachedChuteAlpha = 0;
-      }
-      return;
-    } else if (ml.phase === "approach") {
+    if (doUpdate) {
+      ml.t += dt;
+      let visible = false;
+      let x = ml.x;
+      let y = ml.y;
+      let scale = baseScale;
+      let heading = ml.heading;
+      let altitude = 0;
+      let showChutes = false;
+      let chuteInf = 0;
+      let afterburner = 0;
+      let isVertical = false;
+      let externalBoosters = 0;
+      let erectorFrac = 0;
+      let padPitchRad = 0;
+
+      if (ml.phase === "dormant_wait") {
+        if (ml.t >= ml.phaseDuration && !this._isRunwayBusy(ml)) {
+          const appPath = this._getMegaLinerApproachPath(L);
+          const p0 = this._sampleArcPath(appPath, 0);
+          ml.phase = "approach";
+          ml.t = 0;
+          ml.dist = 0;
+          ml.speed = 126.0;
+          ml.x = p0.x;
+          ml.y = p0.y;
+          ml.heading = L.rwAng;
+          ml.phaseDuration = 6.5;
+          ml.smoothPitch = 0.045;
+          ml.chuteDetached = false;
+          ml.detachedChuteAlpha = 0;
+        }
+        ml._visible = false;
+        return;
+      } else if (ml.phase === "approach") {
       visible = true;
       const appPath = this._getMegaLinerApproachPath(L);
       const frac = Math.min(1, ml.dist / Math.max(1, appPath.totalLen));
@@ -10542,6 +10663,7 @@ const WorldGateway = {
         ml.t = 0;
         ml.phaseDuration = this._rand(140.0, 230.0);
         ml.variant = this._pickMegaLinerVariant();
+        ml._visible = false;
         return;
       }
     }
@@ -10550,8 +10672,22 @@ const WorldGateway = {
     ml.y = y;
     ml.heading = ml.phase === "pad_prep" || ml.phase === "vertical_launch" ? heading : this._lerpAngle(ml.heading, heading, Math.min(1, dt * 6));
     ml.altitude = altitude;
+    ml._visible = visible;
+    ml._drawScale = scale;
+    ml._showChutes = showChutes;
+    ml._chuteInf = chuteInf;
+    ml._afterburner = afterburner;
+    ml._isVertical = isVertical;
+    ml._externalBoosters = externalBoosters;
+    ml._erectorFrac = erectorFrac;
+    ml._padPitchRad = padPitchRad;
+    }
 
-    if (ml.chuteDetached && ml.detachedChuteAlpha > 0.01) {
+    const isAirPassPhase = (ml.phase === "approach" && (ml.altitude || 0) > 1.5) || ml.phase === "vertical_launch";
+    if (pass === "ground" && isAirPassPhase) return;
+    if (pass === "airborne" && !isAirPassPhase) return;
+
+    if (pass !== "airborne" && ml.chuteDetached && ml.detachedChuteAlpha > 0.01) {
       ml.detachedChuteAlpha = Math.max(0, ml.detachedChuteAlpha - dt * 0.32);
       const dSc = ml.detachedChuteScale || 0.72;
       const dAng = ml.detachedChuteHeading != null ? ml.detachedChuteHeading : L.rwAng;
@@ -10574,7 +10710,19 @@ const WorldGateway = {
       ctx.fill();
       ctx.restore();
     }
-    if (!visible) return;
+    if (!ml._visible) return;
+
+    const x = ml.x;
+    const y = ml.y;
+    const scale = ml._drawScale || baseScale;
+    const altitude = ml.altitude || 0;
+    const showChutes = Boolean(ml._showChutes);
+    const chuteInf = ml._chuteInf || 0;
+    const afterburner = ml._afterburner || 0;
+    const isVertical = Boolean(ml._isVertical);
+    const externalBoosters = ml._externalBoosters || 0;
+    const erectorFrac = ml._erectorFrac || 0;
+    const padPitchRad = ml._padPitchRad || 0;
 
     if (showChutes && chuteInf > 0.05) {
       // Large 2.5D Triple-Canopy Ring-Sail Heavy Drogue Parachute Array

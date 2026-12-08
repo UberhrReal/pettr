@@ -119,6 +119,8 @@ const WaveCanvas = {
   _boundVisibility: null,
   _lastFrameTs: 0,
   _dpr: 1,
+  _isResizing: false,
+  _resizeSettleTimer: null,
 
   init() {
     this.canvas = document.getElementById("bgWaveCanvas");
@@ -160,28 +162,61 @@ const WaveCanvas = {
     const h = window.innerHeight;
     // Smart DPR cap: 1.0 on mobile (saves ~60-75% GPU fill-rate behind glass), 1.5 max on desktop
     const dpr = Math.min(window.devicePixelRatio || 1, w < 768 ? 1.0 : 1.5);
+    const nextPxW = Math.max(1, Math.round(w * dpr));
+    const nextPxH = Math.max(1, Math.round(h * dpr));
+    const pxChanged = this.canvas.width !== nextPxW || this.canvas.height !== nextPxH;
+
     this._dpr = dpr;
     this.width = w;
     this.height = h;
-    this.canvas.width = Math.max(1, Math.round(w * dpr));
-    this.canvas.height = Math.max(1, Math.round(h * dpr));
+    if (pxChanged) {
+      this.canvas.width = nextPxW;
+      this.canvas.height = nextPxH;
+      this.stars = [];
+    }
     this.canvas.style.width = `${w}px`;
     this.canvas.style.height = `${h}px`;
     if (this.ctx) {
       this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
-    this.stars = [];
-    if (typeof WorldGateway !== "undefined") {
-      const gwVp = WorldGateway._getStageViewport ? WorldGateway._getStageViewport(w, h) : { stageW: w, stageH: h };
-      if (WorldGateway._lastW !== gwVp.stageW || WorldGateway._lastH !== gwVp.stageH) {
-        WorldGateway.cacheKey = "";
-      }
+
+    const hadPriorFrame = Boolean(this._lastFrameTs);
+    if (hadPriorFrame && pxChanged) {
+      this._isResizing = true;
     }
-    if (typeof WorldDeepBlue !== "undefined") {
-      const dbVp = WorldDeepBlue._getStageViewport ? WorldDeepBlue._getStageViewport(w, h) : { stageW: w, stageH: h };
-      if (WorldDeepBlue._lastW !== dbVp.stageW || WorldDeepBlue._lastH !== dbVp.stageH) {
-        WorldDeepBlue.cacheKey = "";
+
+    // Repaint synchronously right after backing buffer allocation so resize never flashes black
+    this.draw(0);
+
+    if (this._resizeSettleTimer) {
+      clearTimeout(this._resizeSettleTimer);
+    }
+    const settleRebuild = () => {
+      this._isResizing = false;
+      this._resizeSettleTimer = null;
+      let needsRedraw = false;
+      if (typeof WorldGateway !== "undefined") {
+        const gwVp = WorldGateway._getStageViewport ? WorldGateway._getStageViewport(this.width, this.height) : { stageW: this.width, stageH: this.height };
+        if (WorldGateway._lastW !== gwVp.stageW || WorldGateway._lastH !== gwVp.stageH) {
+          WorldGateway.cacheKey = "";
+          needsRedraw = true;
+        }
       }
+      if (typeof WorldDeepBlue !== "undefined") {
+        const dbVp = WorldDeepBlue._getStageViewport ? WorldDeepBlue._getStageViewport(this.width, this.height) : { stageW: this.width, stageH: this.height };
+        if (WorldDeepBlue._lastW !== dbVp.stageW || WorldDeepBlue._lastH !== dbVp.stageH) {
+          WorldDeepBlue.cacheKey = "";
+          needsRedraw = true;
+        }
+      }
+      if (needsRedraw) {
+        this.draw(0);
+      }
+    };
+    if (hadPriorFrame && pxChanged) {
+      this._resizeSettleTimer = window.setTimeout(settleRebuild, 150);
+    } else {
+      settleRebuild();
     }
   },
 

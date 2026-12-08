@@ -933,6 +933,47 @@ async def save_daily_order_endpoint(req: DailyOrderRequest):
 
 # --- Backup Route ---
 
+def _resolve_backup_dir(config: Dict[str, Any]) -> Path:
+    raw = Path(config.get("backup_dir", "./backups"))
+    if raw.is_absolute() or raw.exists():
+        return raw
+    return BASE_DIR / raw
+
+@app.get("/api/backups", dependencies=[Depends(auth.require_auth)])
+async def list_backups():
+    """Lists available backup archives and current backup schedule/destination metadata."""
+    config = get_or_create_config()
+    backup_dir = _resolve_backup_dir(config)
+    files: List[Path] = []
+    if backup_dir.exists() and backup_dir.is_dir():
+        candidates = list(backup_dir.glob("PETTR_*.zip")) + list(backup_dir.glob("PETTR_*.tar.gz"))
+        files = sorted([p for p in candidates if p.is_file()], key=lambda p: (p.stat().st_mtime, p.name), reverse=True)
+
+    archives = []
+    for p in files:
+        st = p.stat()
+        size_bytes = st.st_size
+        size_display = (
+            f"{size_bytes / (1024 * 1024):.2f} MB"
+            if size_bytes >= 1024 * 1024
+            else f"{max(1, round(size_bytes / 1024))} KB"
+        )
+        archives.append({
+            "filename": p.name,
+            "size_bytes": size_bytes,
+            "size_display": size_display,
+            "modified_at": datetime.datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M"),
+            "mtime": st.st_mtime,
+        })
+
+    return {
+        "backup_dir": str(backup_dir),
+        "backup_interval_days": int(config.get("backup_interval_days", 7)),
+        "gdrive_remote": config.get("gdrive_remote", "gdrive:PETTR_Backups"),
+        "last_backup_timestamp": config.get("last_backup_timestamp"),
+        "archives": archives,
+    }
+
 @app.post("/api/backup/now", dependencies=[Depends(auth.require_auth)])
 async def manual_backup():
     res = run_backup()
@@ -941,14 +982,16 @@ async def manual_backup():
 @app.get("/api/backup/download/{filename}", dependencies=[Depends(auth.require_auth)])
 async def download_backup(filename: str):
     config = get_or_create_config()
-    backup_dir = Path(config.get("backup_dir", "./backups"))
+    backup_dir = _resolve_backup_dir(config)
     if filename in ("latest", "pettr_backup_latest.tar.gz", "pettr_backup_latest.zip"):
-        backup_files = sorted(backup_dir.glob("PETTR_*"), key=lambda p: p.stat().st_mtime, reverse=True)
+        backup_files = sorted(backup_dir.glob("PETTR_*"), key=lambda p: p.stat().st_mtime, reverse=True) if backup_dir.exists() else []
         if not backup_files:
             raise HTTPException(status_code=404, detail="No backup files exist yet")
         file_path = backup_files[0]
         filename = file_path.name
     else:
+        if ".." in filename or "/" in filename or "\\" in filename:
+            raise HTTPException(status_code=400, detail="Invalid backup filename")
         file_path = backup_dir / filename
     if not file_path.exists() or not file_path.is_file():
         raise HTTPException(status_code=404, detail="Backup file not found")

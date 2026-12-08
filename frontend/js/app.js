@@ -732,6 +732,9 @@ const App = {
     }
     const btn = document.getElementById("scenicTimeToggleBtn");
     if (btn) btn.setAttribute("aria-expanded", "false");
+    if (typeof FocusCockpit !== "undefined" && FocusCockpit.syncScenicBarLayering) {
+      FocusCockpit.syncScenicBarLayering();
+    }
   },
 
   toggleScenicTimePopover() {
@@ -746,6 +749,9 @@ const App = {
       if (pop.querySelector("[data-lucide]")) {
         this.renderIcons();
       }
+    }
+    if (typeof FocusCockpit !== "undefined" && FocusCockpit.syncScenicBarLayering) {
+      FocusCockpit.syncScenicBarLayering();
     }
   },
 
@@ -1651,8 +1657,15 @@ const App = {
       this.loadProfileSettings();
       this.loadPinInfo();
       this.loadLlmStatus();
+      this.loadBackupHistory();
       this.loadStorageMetrics();
       this.syncHolidaySettingsUI();
+    }
+    if (tabName !== "history") {
+      const statsHelp = document.getElementById("yourStatsHelpWrap");
+      const statsBtn = document.getElementById("yourStatsHelpBtn");
+      if (statsHelp) statsHelp.classList.remove("is-open");
+      if (statsBtn) statsBtn.setAttribute("aria-expanded", "false");
     }
     this.renderIcons();
   },
@@ -2188,6 +2201,7 @@ const App = {
         if (downloadBtn) {
           downloadBtn.style.display = "inline-flex";
         }
+        await this.loadBackupHistory();
       } else {
         if (msgEl) msgEl.textContent = "Backup failed: " + (data.detail || "Server error");
         this.showToast("Backup failed", true);
@@ -2198,11 +2212,81 @@ const App = {
     }
   },
 
+  async loadBackupHistory() {
+    const metaEl = document.getElementById("backupArchivesMeta");
+    const listEl = document.getElementById("backupArchivesList");
+    if (!metaEl && !listEl) return;
+
+    try {
+      const res = await fetch("/api/backups");
+      if (!res.ok) {
+        if (metaEl) metaEl.textContent = "Unable to inspect backup archive list.";
+        return;
+      }
+      const data = await res.json();
+      const archives = Array.isArray(data.archives) ? data.archives : [];
+      const intervalDays = data.backup_interval_days || 7;
+      const lastTs = data.last_backup_timestamp;
+      let lastLabel = "No run logged yet";
+      if (lastTs) {
+        const dt = new Date(lastTs);
+        lastLabel = Number.isNaN(dt.getTime()) ? String(lastTs) : dt.toLocaleString();
+      } else if (archives.length > 0 && archives[0].modified_at) {
+        lastLabel = archives[0].modified_at;
+      }
+
+      if (metaEl) {
+        metaEl.textContent = `Auto every ${intervalDays}d · ${archives.length} archive${archives.length === 1 ? "" : "s"} · Last: ${lastLabel}`;
+      }
+
+      if (archives.length > 0) {
+        this.lastBackupFilename = archives[0].filename;
+        const msgEl = document.getElementById("backupStatusMsg");
+        if (msgEl && !msgEl.textContent.trim()) {
+          msgEl.textContent = `Latest archive ready: ${archives[0].filename} (${archives[0].size_display})`;
+        }
+      }
+
+      if (listEl) {
+        if (archives.length === 0) {
+          listEl.innerHTML = `<div class="backup-archive-empty">No local backup archives yet. Click <strong>Backup</strong> to generate a snapshot.</div>`;
+        } else {
+          listEl.innerHTML = archives.map((item, idx) => `
+            <div class="backup-archive-row ${idx === 0 ? "is-latest" : ""}">
+              <div class="backup-archive-info">
+                <div class="backup-archive-name">${this.escapeHtml(item.filename)}${idx === 0 ? '<span class="backup-latest-pill">Latest</span>' : ""}</div>
+                <div class="backup-archive-sub">${this.escapeHtml(item.modified_at)} · ${this.escapeHtml(item.size_display)}</div>
+              </div>
+              <button type="button" class="action-icon-btn backup-archive-dl-btn" onclick="App.downloadBackupFile('${encodeURIComponent(item.filename)}')" title="Download ${this.escapeHtml(item.filename)}">
+                <i data-lucide="download" style="width:13px;height:13px;"></i>
+              </button>
+            </div>
+          `).join("");
+          this.renderIcons();
+        }
+      }
+    } catch (err) {
+      if (metaEl) metaEl.textContent = "Could not load backup archives.";
+    }
+  },
+
+  downloadBackupFile(encodedFilename) {
+    const cleanName = decodeURIComponent(encodedFilename || "");
+    if (!cleanName) return;
+    const downloadLink = document.createElement("a");
+    downloadLink.href = `/api/backup/download/${encodeURIComponent(cleanName)}`;
+    downloadLink.download = cleanName;
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+    downloadLink.remove();
+    this.showToast(`Downloading ${cleanName}...`);
+  },
+
   downloadLatestBackup() {
-    const filename = this.lastBackupFilename || "pettr_backup_latest.tar.gz";
+    const filename = this.lastBackupFilename || "latest";
     const downloadLink = document.createElement("a");
     downloadLink.href = `/api/backup/download/${encodeURIComponent(filename)}`;
-    downloadLink.download = filename;
+    downloadLink.download = filename === "latest" ? "PETTR_backup_latest.zip" : filename;
     document.body.appendChild(downloadLink);
     downloadLink.click();
     downloadLink.remove();
