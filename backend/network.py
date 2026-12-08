@@ -23,7 +23,8 @@ def _get_persistent_cache_path() -> Path:
     return Path(data_dir) / "tailscale_state.json"
 
 def _save_tailscale_persistent_cache(data: Dict[str, Any]) -> None:
-    """Persists confirmed Tailscale status to disk so restarts preserve mesh connectivity."""
+    """Persists confirmed Tailscale status atomically to disk so restarts/power cuts preserve mesh connectivity."""
+    tmp_path = None
     try:
         path = _get_persistent_cache_path()
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -36,9 +37,20 @@ def _save_tailscale_persistent_cache(data: Dict[str, Any]) -> None:
             "tailscale_url": data.get("tailscale_url"),
             "saved_at": time.time()
         }
-        path.write_text(json.dumps(save_obj), encoding="utf-8")
+        tmp_path = path.parent / f".{path.name}.{os.getpid()}.tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            f.write(json.dumps(save_obj))
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, path)
     except Exception:
         pass
+    finally:
+        if tmp_path is not None and tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except Exception:
+                pass
 
 def _load_tailscale_persistent_cache() -> Optional[Dict[str, Any]]:
     """Loads persistent Tailscale connectivity from disk if available."""

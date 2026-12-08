@@ -1537,7 +1537,7 @@ echo "balance_power" | sudo tee /sys/devices/system/cpu/cpu*/cpufreq/energy_perf
                 <span class="guide-step-num">1</span> SQLite WAL &amp; Restore Flow
               </h4>
               <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                <code>./data/pettr.sqlite</code> runs with <code>PRAGMA journal_mode=WAL;</code> and <code>synchronous=NORMAL</code>. Backups in <code>./backups/PETTR_*.zip</code> bundle <code>pettr.sqlite</code>, the digest, and <code>pettr_config.json</code>. To restore: stop the server, replace <code>data/pettr.sqlite</code>, and restart.
+                <code>./data/pettr.sqlite</code> runs with <code>PRAGMA journal_mode=WAL;</code> and <code>synchronous=FULL</code> with startup WAL recovery checks and atomic config/backup writes. Backups in <code>./backups/PETTR_*.zip</code> bundle <code>pettr.sqlite</code>, the digest, and <code>pettr_config.json</code>. To restore: stop the server, replace <code>data/pettr.sqlite</code>, and restart.
               </p>
             </div>
             <div class="guide-step-card">

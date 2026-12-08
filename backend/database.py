@@ -101,13 +101,18 @@ def run_migrations(conn: sqlite3.Connection) -> None:
     _ensure_notes_folder_columns(conn)
 
 def get_connection(db_path: Optional[Path] = None, auto_init: bool = True) -> sqlite3.Connection:
-    """Creates a connection with WAL mode, normal synchronous durability, and row factory enabled."""
+    """Creates a connection with WAL mode, FULL power-loss synchronous durability, busy timeout, and row factory enabled."""
     resolved_path = resolve_db_path(db_path)
     resolved_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(resolved_path), check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    sync_mode = os.environ.get("PETTR_SQLITE_SYNCHRONOUS", "FULL").strip().upper()
+    if sync_mode not in {"FULL", "EXTRA", "NORMAL"}:
+        sync_mode = "FULL"
     conn.execute("PRAGMA journal_mode=WAL;")
-    conn.execute("PRAGMA synchronous=NORMAL;")
+    conn.execute(f"PRAGMA synchronous={sync_mode};")
+    conn.execute("PRAGMA busy_timeout=5000;")
+    conn.execute("PRAGMA wal_autocheckpoint=200;")
     conn.execute("PRAGMA foreign_keys=ON;")
     
     # Auto-initialize tables if not present, and run migrations
@@ -119,6 +124,45 @@ def get_connection(db_path: Optional[Path] = None, auto_init: bool = True) -> sq
             run_migrations(conn)
         
     return conn
+
+
+def checkpoint_db(db_path: Optional[Path] = None, mode: str = "PASSIVE") -> Dict[str, Any]:
+    """Flushes SQLite WAL frames cleanly back into the main database file."""
+    safe_mode = str(mode or "PASSIVE").strip().upper()
+    if safe_mode not in {"PASSIVE", "FULL", "RESTART", "TRUNCATE"}:
+        raise ValueError(f"Unsupported WAL checkpoint mode: {mode}")
+    conn = get_connection(db_path, auto_init=False)
+    try:
+        row = conn.execute(f"PRAGMA wal_checkpoint({safe_mode});").fetchone()
+        return {
+            "mode": safe_mode,
+            "busy": int(row[0]) if row else 0,
+            "log": int(row[1]) if row else 0,
+            "checkpointed": int(row[2]) if row else 0,
+        }
+    finally:
+        conn.close()
+
+
+def check_and_recover_db(db_path: Optional[Path] = None) -> Dict[str, Any]:
+    """Replays and truncates any post-outage WAL frames on boot and runs SQLite integrity quick_check."""
+    conn = get_connection(db_path, auto_init=True)
+    try:
+        cp_row = conn.execute("PRAGMA wal_checkpoint(TRUNCATE);").fetchone()
+        qc_row = conn.execute("PRAGMA quick_check;").fetchone()
+        integrity = str(qc_row[0]) if qc_row else "unknown"
+        return {
+            "ok": integrity.lower() == "ok",
+            "integrity": integrity,
+            "checkpoint": {
+                "mode": "TRUNCATE",
+                "busy": int(cp_row[0]) if cp_row else 0,
+                "log": int(cp_row[1]) if cp_row else 0,
+                "checkpointed": int(cp_row[2]) if cp_row else 0,
+            },
+        }
+    finally:
+        conn.close()
 
 def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
     """Initializes tables and indexes."""

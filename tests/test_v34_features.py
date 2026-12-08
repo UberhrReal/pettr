@@ -60,7 +60,7 @@ def test_static_assets_v34():
         assert res_js.status_code == 200, f"Failed to load /static/js/{script_name}"
 
 def test_sqlite_wal_journal_mode(tmp_path):
-    """Verify SQLite database enforces WAL journal mode and NORMAL synchrony."""
+    """Verify SQLite database enforces WAL journal mode and FULL synchronous durability."""
     db_file = tmp_path / "wal_test.sqlite"
     conn = database.get_connection(db_file)
     cursor = conn.cursor()
@@ -71,8 +71,8 @@ def test_sqlite_wal_journal_mode(tmp_path):
 
     cursor.execute("PRAGMA synchronous;")
     sync_val = cursor.fetchone()[0]
-    # NORMAL is 1 in SQLite
-    assert sync_val in (1, "NORMAL"), f"Expected NORMAL synchronous mode, got {sync_val}"
+    # FULL is 2 in SQLite
+    assert sync_val in (2, "FULL"), f"Expected FULL synchronous mode, got {sync_val}"
     conn.close()
 
 def test_docker_and_deployment_files():

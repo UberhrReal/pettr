@@ -81,37 +81,76 @@ def run_backup(target_dir: Optional[Path] = None, db_path: Path = database.DEFAU
     """
     Creates a weekly/manual backup named PETTR_<dd_mm_yyyy>.zip
     containing SQLite database, JSON export, and Markdown summary.
+    Uses staging temp files + fsync + os.replace so mid-backup power cuts cannot corrupt existing archives.
     """
     config = get_or_create_config()
     if target_dir is None:
         target_dir = Path(config.get("backup_dir", "./backups"))
     
     target_dir.mkdir(parents=True, exist_ok=True)
+
+    # Clean up any leftover staging artifacts from an earlier mid-backup power loss
+    for stale_pattern in ("temp_backup*.sqlite*", "PETTR_*.zip.tmp"):
+        for stale in target_dir.glob(stale_pattern):
+            try:
+                stale.unlink()
+            except Exception:
+                pass
+
     today = datetime.date.today()
     # Format: PETTR_<dd_mm_yyyy>.zip (Windows filename safe)
     filename = f"PETTR_{today.strftime('%d_%m_%Y')}.zip"
     zip_path = target_dir / filename
+    zip_tmp = target_dir / f"{filename}.tmp"
+    temp_db_copy = target_dir / f"temp_backup_{os.getpid()}.sqlite"
 
-    temp_db_copy = target_dir / "temp_backup.sqlite"
-    # Clean SQLite snapshot using online backup
-    src_conn = database.get_connection(db_path)
-    dst_conn = sqlite3.connect(str(temp_db_copy))
-    with dst_conn:
-        src_conn.backup(dst_conn)
-    dst_conn.close()
+    src_conn = None
+    dst_conn = None
+    try:
+        # Clean SQLite snapshot using online backup
+        src_conn = database.get_connection(db_path)
+        dst_conn = sqlite3.connect(str(temp_db_copy))
+        with dst_conn:
+            src_conn.backup(dst_conn)
+        dst_conn.close()
+        dst_conn = None
+        src_conn.close()
+        src_conn = None
 
-    # Markdown summary
-    summary_md = create_markdown_summary(db_path)
-    # JSON data
-    json_dump = json.dumps(export_json_data(db_path), indent=2, default=str)
+        # Markdown summary & JSON export
+        summary_md = create_markdown_summary(db_path)
+        json_dump = json.dumps(export_json_data(db_path), indent=2, default=str)
 
-    with zipfile.ZipFile(zip_path, 'w', compression=zipfile.ZIP_DEFLATED) as zipf:
-        zipf.write(temp_db_copy, arcname="pettr.sqlite")
-        zipf.writestr("PETTR_summary.md", summary_md)
-        zipf.writestr("PETTR_export.json", json_dump)
+        with zipfile.ZipFile(zip_tmp, 'w', compression=zipfile.ZIP_DEFLATED) as zipf:
+            zipf.write(temp_db_copy, arcname="pettr.sqlite")
+            zipf.writestr("PETTR_summary.md", summary_md)
+            zipf.writestr("PETTR_export.json", json_dump)
 
-    if temp_db_copy.exists():
-        temp_db_copy.unlink()
+        with open(zip_tmp, "r+b") as f:
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(zip_tmp, zip_path)
+    finally:
+        if dst_conn is not None:
+            try:
+                dst_conn.close()
+            except Exception:
+                pass
+        if src_conn is not None:
+            try:
+                src_conn.close()
+            except Exception:
+                pass
+        if temp_db_copy.exists():
+            try:
+                temp_db_copy.unlink()
+            except Exception:
+                pass
+        if zip_tmp.exists():
+            try:
+                zip_tmp.unlink()
+            except Exception:
+                pass
 
     gdrive_status = sync_to_gdrive(zip_path)
 

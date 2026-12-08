@@ -5,6 +5,8 @@ services:
       dockerfile: Dockerfile
     container_name: pettr-app
     restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
     ports:
       # Exposes 8000 on all interfaces (host localhost + Tailscale mesh)
       - "8000:8000"
@@ -23,8 +25,8 @@ services:
       - ./backups:/app/backups
       # Optional host rclone config mount for Google Drive cloud sync
       - ~/.config/rclone:/root/.config/rclone:ro
-      # Mount host Tailscale LocalAPI socket for zero-config mesh status & MagicDNS detection
-      - /var/run/tailscale/tailscaled.sock:/var/run/tailscale/tailscaled.sock:ro
+      # Mount parent directory so cold boots before tailscaled starts don't create a stale directory over the socket
+      - /var/run/tailscale:/var/run/tailscale:ro
     extra_hosts:
       # Bridges internal Docker traffic to Ubuntu host native Ollama daemon
       - "host.docker.internal:host-gateway"

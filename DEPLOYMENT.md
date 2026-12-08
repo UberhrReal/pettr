@@ -194,10 +194,11 @@ nano config/pettr_config.json
 
 PETTR employs multiple layers of defense to prevent data loss:
 
-1. **SQLite WAL Mode (Write-Ahead Logging)**:
-   - Configured with `PRAGMA journal_mode=WAL;` and `PRAGMA synchronous=NORMAL;`.
-   - Transactions are flushed immediately to `pettr.sqlite-wal` before committing to the main database file.
-   - Even if the mini PC suffers an abrupt power loss or Docker restarts, SQLite replays the WAL on boot with zero corruption.
+1. **SQLite WAL Mode & FULL Power-Loss Durability**:
+   - Configured with `PRAGMA journal_mode=WAL;`, `PRAGMA synchronous=FULL;`, `PRAGMA busy_timeout=5000;`, and `PRAGMA wal_autocheckpoint=200;`.
+   - Every committed transaction is flushed with `FULL` barrier semantics to `pettr.sqlite-wal`.
+   - On every startup (`lifespan`), PETTR runs `check_and_recover_db()` (`PRAGMA wal_checkpoint(TRUNCATE);` + `PRAGMA quick_check;`) so any WAL frames interrupted by an abrupt power cut are cleanly replayed and verified on boot. On graceful stops, PETTR checkpoints the WAL before exiting.
+   - Config (`config/pettr_config.json`), Tailscale persistent cache (`data/tailscale_state.json`), and backup archives (`backups/PETTR_*.zip`) all write through temporary staging files + `fsync()` + atomic `os.replace()`, with automatic `.bak` fallback recovery for `pettr_config.json`.
 
 2. **Persistent Host Mounts**:
    - SQLite database lives in `./data/pettr.sqlite` on the host SSD.
@@ -396,4 +397,44 @@ Keep package cache lean after security updates:
 sudo apt clean
 sudo apt autoremove -y
 ```
+
+---
+
+## 10. Planned Power Outage & Unattended Overseas Recovery Runbook
+
+If the building will lose AC power for several hours while you are away, run through this checklist once before leaving:
+
+### 10.1 Hardware & Network Prerequisites (Cannot Be Automated in Software)
+1. **Shuttle DH610 Jumper `JP01`**: Confirm jumper `JP01` is on pins **1–2** (hardware Always-On — boots even if BIOS CMOS resets).
+2. **BIOS Power Recovery**: Set *Advanced → Power Management Configuration → Restore AC Power Loss* to **`Power On`**.
+3. **Tailscale Key Expiry**: In the [Tailscale Admin Console](https://login.tailscale.com/admin/machines), click the server → **`...` → Disable key expiry** so your node never needs re-authentication while you are overseas.
+4. **ISP Router / Wall Ethernet**: Confirm the server connects via wired Ethernet (not Wi-Fi) and your ISP router/ONT automatically restores DHCP/internet on power-on.
+
+### 10.2 Run Ubuntu Host Hardening & Audit Scripts
+From inside `~/pettr` after pulling the latest code:
+
+```bash
+# 1. Harden GRUB timeouts, fsck auto-repair, systemd ordering, watchdog & 3-min network/Tailscale recovery timer
+sudo bash scripts/harden_power_recovery.sh
+
+# 2. Rebuild PETTR so docker-compose mounts /var/run/tailscale cleanly with init + stop_grace_period
+docker compose up -d --build
+
+# 3. Create a fresh local + Google Drive pre-trip backup from Settings (or CLI):
+docker compose exec pettr-app python -c "from backend.backup import run_backup; print(run_backup())"
+
+# 4. Run the read-only pre-flight audit and resolve any [FAIL] / [WARN] items
+bash scripts/verify_power_recovery.sh
+```
+
+What `harden_power_recovery.sh` protects against:
+- **GRUB `recordfail` hang**: Sets `GRUB_RECORDFAIL_TIMEOUT=5` so dirty power cuts don't leave the mini PC stuck forever at the boot menu.
+- **Unattended `fsck`**: Appends `fsck.mode=auto fsck.repair=yes` so Linux repairs filesystem journals without waiting for interactive keyboard input.
+- **Router-boots-slower-than-PC race**: Installs `pettr-net-watchdog.timer` (every 3 minutes) to re-run DHCP/netplan if the building router/modem takes several minutes to boot, restarts `tailscaled` once the default route appears, and ensures `pettr-app` is running.
+- **Docker cold-boot socket race**: Orders `docker.service` after `network-online.target tailscaled.service` and mounts `/var/run/tailscale` as a directory rather than binding `tailscaled.sock` directly.
+
+### 10.3 Simulated Outage Drill (Recommended Before Boarding)
+1. Do **not** SSH cleanly to shut down: cleanly test once by unplugging AC power at the wall (or switching off the power strip) while idle, wait 30 seconds, plug both router and server back in, and **walk away**.
+2. Wait 3–5 minutes without touching the server, then verify from your phone over cellular data that `http://<your-tailscale-host>:8000` loads and your tasks/notes are 100% intact.
+
 

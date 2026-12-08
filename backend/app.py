@@ -37,14 +37,22 @@ def get_client_now(request: Request) -> datetime.datetime:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: Initialize database schema & background schedulers
+    # Startup: Initialize database schema, replay/verify WAL after unclean shutdown, & start background schedulers
     database.init_db()
+    recovery = database.check_and_recover_db()
+    print(f"[PETTR] DB recovery check: ok={recovery.get('ok')} integrity={recovery.get('integrity')}")
     backup_task = asyncio.create_task(backup_scheduler_loop())
     midnight_typewriter_task = asyncio.create_task(daily_intel.midnight_typewriter_scheduler_loop())
-    yield
-    # Shutdown
-    backup_task.cancel()
-    midnight_typewriter_task.cancel()
+    try:
+        yield
+    finally:
+        # Graceful shutdown: cancel schedulers and checkpoint WAL cleanly
+        backup_task.cancel()
+        midnight_typewriter_task.cancel()
+        try:
+            database.checkpoint_db(mode="PASSIVE")
+        except Exception as e:
+            print(f"[PETTR] Shutdown WAL checkpoint warning: {e}")
 
 app = FastAPI(title="PETTR", description="Personal Errands, Task Tracker & Repository", version="10.0.0", lifespan=lifespan)
 

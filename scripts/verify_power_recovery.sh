@@ -1,0 +1,183 @@
+#!/usr/bin/env bash
+# PETTR Read-Only Power-Outage Recovery Pre-Flight Audit
+# Run before travelling:
+#   bash scripts/verify_power_recovery.sh
+
+set -u
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+PASS_COUNT=0
+WARN_COUNT=0
+FAIL_COUNT=0
+
+report_pass() { PASS_COUNT=$((PASS_COUNT + 1)); echo "[PASS] $*"; }
+report_warn() { WARN_COUNT=$((WARN_COUNT + 1)); echo "[WARN] $*"; }
+report_fail() { FAIL_COUNT=$((FAIL_COUNT + 1)); echo "[FAIL] $*"; }
+
+echo "=== PETTR Power-Outage Recovery Pre-Flight Audit ==="
+echo "Repo: $REPO_DIR"
+echo ""
+
+# 1. Check for unattended boot blockers: LUKS encrypted root
+if lsblk -o NAME,FSTYPE,MOUNTPOINT 2>/dev/null | grep -qi 'crypto_LUKS'; then
+  report_fail "crypto_LUKS encrypted partition detected — unattended cold boot may hang for passphrase unless Tang/Clevis auto-unlock is configured."
+else
+  report_pass "No blocking crypto_LUKS root partition detected."
+fi
+
+# 2. Check GRUB unattended boot settings
+if [[ -f /etc/default/grub ]]; then
+  if grep -qE '^GRUB_RECORDFAIL_TIMEOUT=([0-9]|10)$' /etc/default/grub; then
+    report_pass "GRUB_RECORDFAIL_TIMEOUT is configured (<= 10s)."
+  else
+    report_fail "GRUB_RECORDFAIL_TIMEOUT is missing or >10s in /etc/default/grub (dirty shutdown can hang GRUB menu indefinitely)."
+  fi
+
+  if grep -q 'fsck.repair=yes' /etc/default/grub; then
+    report_pass "fsck.repair=yes configured in /etc/default/grub."
+  else
+    report_warn "fsck.repair=yes not found in /etc/default/grub."
+  fi
+else
+  report_warn "/etc/default/grub not found (cannot verify GRUB settings)."
+fi
+
+if [[ -f /proc/cmdline ]]; then
+  if grep -q 'fsck.repair=yes' /proc/cmdline; then
+    report_pass "Active kernel cmdline includes fsck.repair=yes."
+  else
+    report_warn "Active /proc/cmdline missing fsck.repair=yes (run harden_power_recovery.sh or reboot after update-grub)."
+  fi
+fi
+
+# 3. Check /etc/fstab non-root mounts have nofail
+if [[ -f /etc/fstab ]]; then
+  bad_fstab="$(awk '$1 !~ /^#/ && NF >= 4 && $2 != "/" && $2 != "none" && $3 != "swap" && $4 !~ /nofail/ {print $2}' /etc/fstab || true)"
+  if [[ -n "$bad_fstab" ]]; then
+    report_warn "Non-root /etc/fstab mount(s) missing 'nofail': $(echo "$bad_fstab" | tr '\n' ' ')"
+  else
+    report_pass "All non-root /etc/fstab mounts include 'nofail' (or none configured)."
+  fi
+fi
+
+# 4. Check core systemd services & watchdog
+for svc in docker.service containerd.service tailscaled.service systemd-timesyncd.service ssh.service pettr-net-watchdog.timer; do
+  if systemctl is-enabled --quiet "$svc" 2>/dev/null; then
+    report_pass "${svc} is enabled on boot."
+  else
+    if [[ "$svc" == "ssh.service" ]] && systemctl is-enabled --quiet sshd.service 2>/dev/null; then
+      report_pass "sshd.service is enabled on boot."
+    else
+      report_fail "${svc} is NOT enabled on boot."
+    fi
+  fi
+done
+
+if systemctl list-unit-files ollama.service --no-legend 2>/dev/null | grep -q 'ollama.service'; then
+  if systemctl is-enabled --quiet ollama.service 2>/dev/null; then
+    report_pass "ollama.service is enabled on boot."
+  else
+    report_warn "ollama.service is installed but NOT enabled on boot."
+  fi
+fi
+
+if [[ -f /etc/systemd/system/docker.service.d/10-wait-network-tailscale.conf ]]; then
+  report_pass "Docker systemd ordering drop-in present (waits for network-online & tailscaled)."
+else
+  report_warn "Docker systemd ordering drop-in missing (/etc/systemd/system/docker.service.d/10-wait-network-tailscale.conf)."
+fi
+
+# 5. Check Docker container restart policy, health, and /var/run/tailscale parent mount
+if command -v docker >/dev/null 2>&1; then
+  if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx 'pettr-app'; then
+    rp="$(docker inspect -f '{{.HostConfig.RestartPolicy.Name}}' pettr-app 2>/dev/null || echo '')"
+    hl="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' pettr-app 2>/dev/null || echo '')"
+    if [[ "$rp" == "unless-stopped" || "$rp" == "always" ]]; then
+      report_pass "pettr-app RestartPolicy=${rp}, status=${hl}."
+    else
+      report_fail "pettr-app RestartPolicy='${rp}' (expected 'unless-stopped')."
+    fi
+
+    mounts="$(docker inspect -f '{{range .Mounts}}{{.Source}}:{{.Destination}} {{end}}' pettr-app 2>/dev/null || echo '')"
+    if echo "$mounts" | grep -q '/var/run/tailscale:/var/run/tailscale'; then
+      report_pass "pettr-app mounts parent /var/run/tailscale directory (cold-boot race safe)."
+    elif echo "$mounts" | grep -q '/var/run/tailscale/tailscaled.sock'; then
+      report_warn "pettr-app still mounts tailscaled.sock directly; recreate container with updated docker-compose.yml (docker compose up -d)."
+    fi
+  else
+    report_warn "Docker container 'pettr-app' not currently created."
+  fi
+fi
+
+# 6. Check Tailscale connectivity & Node Key Expiry
+if command -v tailscale >/dev/null 2>&1; then
+  ts_check="$(tailscale status --json 2>/dev/null | python3 -c "
+import sys, json, datetime
+try:
+    d = json.load(sys.stdin)
+    state = d.get('BackendState', '')
+    ke = (d.get('Self') or {}).get('KeyExpiry', '')
+    print(state + '|' + str(ke or ''))
+except Exception:
+    print('|')
+" 2>/dev/null || echo '|')"
+  ts_state="${ts_check%%|*}"
+  ts_expiry="${ts_check#*|}"
+  if [[ "$ts_state" == "Running" ]]; then
+    report_pass "Tailscale BackendState=Running."
+  else
+    report_fail "Tailscale BackendState='${ts_state}' (expected Running)."
+  fi
+
+  if [[ -z "$ts_expiry" || "$ts_expiry" == "0001-01-01T00:00:00Z" || "$ts_expiry" == "None" ]]; then
+    report_pass "Tailscale node Key Expiry appears disabled."
+  else
+    report_warn "Tailscale Key Expiry is active (${ts_expiry}). Disable key expiry for this machine in the Tailscale Admin Console before travelling!"
+  fi
+else
+  report_warn "tailscale CLI not found."
+fi
+
+# 7. Check SQLite DB integrity & recent backup
+DB_PATH="${REPO_DIR}/data/pettr.sqlite"
+if [[ ! -f "$DB_PATH" && -f "${REPO_DIR}/pettr.sqlite" ]]; then
+  DB_PATH="${REPO_DIR}/pettr.sqlite"
+fi
+if [[ -f "$DB_PATH" ]] && command -v sqlite3 >/dev/null 2>&1; then
+  qc="$(sqlite3 "$DB_PATH" "PRAGMA quick_check;" 2>/dev/null || echo "error")"
+  if [[ "$qc" == "ok" ]]; then
+    report_pass "SQLite integrity quick_check=ok (${DB_PATH})."
+  else
+    report_fail "SQLite integrity check returned '${qc}' (${DB_PATH})."
+  fi
+elif [[ -f "$DB_PATH" ]]; then
+  report_info_msg="sqlite3 CLI not installed on host; check inside container with: docker compose exec pettr-app sqlite3 /app/data/pettr.sqlite 'PRAGMA quick_check;'"
+  report_warn "$report_info_msg"
+else
+  report_warn "No SQLite database found at ${REPO_DIR}/data/pettr.sqlite or ${REPO_DIR}/pettr.sqlite."
+fi
+
+BACKUP_DIR="${REPO_DIR}/backups"
+latest_zip="$(ls -1t "${BACKUP_DIR}"/PETTR_*.zip 2>/dev/null | head -n1 || true)"
+if [[ -n "$latest_zip" ]]; then
+  report_pass "Latest local backup archive found: $(basename "$latest_zip")"
+else
+  report_warn "No PETTR_*.zip backup archive found in ${BACKUP_DIR}. Trigger a pre-trip backup in Settings -> Backups & Sync."
+fi
+
+echo ""
+echo "-------------------------------------------------------------------"
+echo " Hardware Checklist (verify physically — cannot read from OS):"
+echo "  1. Shuttle DH610 Jumper JP01 set to pins 1-2 (Always-On)"
+echo "  2. BIOS: Restore AC Power Loss = Power On"
+echo "  3. Server & router/ONT connected directly to wall/surge protector"
+echo "     (and run one simulated breaker/unplug test before departure!)"
+echo "-------------------------------------------------------------------"
+echo "Summary: PASS=${PASS_COUNT} WARN=${WARN_COUNT} FAIL=${FAIL_COUNT}"
+
+if [[ "$FAIL_COUNT" -gt 0 ]]; then
+  exit 1
+fi
+exit 0

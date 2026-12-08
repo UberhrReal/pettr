@@ -60,11 +60,53 @@ def hash_pin(pin: str, salt: str) -> str:
     """Hashes a 4-digit PIN with a salt using SHA-256."""
     return hashlib.sha256((salt + pin).encode("utf-8")).hexdigest()
 
+def _normalize_config_defaults(data: Dict[str, Any]) -> Tuple[Dict[str, Any], bool]:
+    """Ensures all DEFAULT_CONFIG keys exist and returns (normalized_dict, changed)."""
+    updated = False
+    for k, v in DEFAULT_CONFIG.items():
+        if k not in data:
+            data[k] = v
+            updated = True
+    return data, updated
+
+
+def _atomic_write_json(target_path: Path, payload: Dict[str, Any]) -> None:
+    """Writes JSON via a same-directory temp file + fsync + os.replace so power loss cannot truncate target_path."""
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = target_path.parent / f".{target_path.name}.{os.getpid()}.tmp"
+    try:
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, target_path)
+    finally:
+        if tmp_path.exists():
+            try:
+                tmp_path.unlink()
+            except Exception:
+                pass
+
+
 def get_or_create_config(config_path: Optional[Path] = None) -> Dict[str, Any]:
-    """Loads configuration or creates default if missing."""
+    """Loads configuration atomically, recovering from .bak if primary config was damaged by power loss."""
     if config_path is None:
         config_path = DEFAULT_CONFIG_PATH
+    bak_path = config_path.with_suffix(config_path.suffix + ".bak")
+
     if not config_path.exists():
+        # If primary vanished but .bak exists, restore from .bak before generating fresh defaults
+        if bak_path.exists():
+            try:
+                with open(bak_path, "r", encoding="utf-8") as f:
+                    bak_data = json.load(f)
+                if isinstance(bak_data, dict):
+                    bak_data, _ = _normalize_config_defaults(bak_data)
+                    save_config(bak_data, config_path)
+                    return bak_data
+            except Exception:
+                pass
+
         salt = secrets.token_hex(16)
         secret = secrets.token_hex(32)
         # Default PIN is 1234
@@ -80,25 +122,36 @@ def get_or_create_config(config_path: Optional[Path] = None) -> Dict[str, Any]:
     try:
         with open(config_path, "r", encoding="utf-8") as f:
             data = json.load(f)
-        # Ensure all default keys exist
-        updated = False
-        for k, v in DEFAULT_CONFIG.items():
-            if k not in data:
-                data[k] = v
-                updated = True
+        if not isinstance(data, dict):
+            raise ValueError("Invalid JSON root object in config")
+        data, updated = _normalize_config_defaults(data)
         if updated:
             save_config(data, config_path)
         return data
     except Exception:
+        # Attempt automatic recovery from .bak if primary file is truncated/corrupted
+        if bak_path.exists():
+            try:
+                with open(bak_path, "r", encoding="utf-8") as f:
+                    bak_data = json.load(f)
+                if isinstance(bak_data, dict):
+                    bak_data, _ = _normalize_config_defaults(bak_data)
+                    _atomic_write_json(config_path, bak_data)
+                    return bak_data
+            except Exception:
+                pass
         return dict(DEFAULT_CONFIG)
 
+
 def save_config(config_data: Dict[str, Any], config_path: Optional[Path] = None) -> None:
-    """Saves configuration safely."""
+    """Saves configuration atomically via temp file + fsync + os.replace, then syncs the redundant .bak mirror."""
     if config_path is None:
         config_path = DEFAULT_CONFIG_PATH
     config_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(config_path, "w", encoding="utf-8") as f:
-        json.dump(config_data, f, indent=2)
+    bak_path = config_path.with_suffix(config_path.suffix + ".bak")
+
+    _atomic_write_json(config_path, config_data)
+    _atomic_write_json(bak_path, config_data)
 
 def verify_pin(pin: str, config_path: Optional[Path] = None) -> bool:
     """Verifies a 4-digit PIN against stored hash."""
