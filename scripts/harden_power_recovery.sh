@@ -192,6 +192,17 @@ gateway_reachable() {
   [[ -n "$gw" ]] && ping -c 1 -W 3 "$gw" >/dev/null 2>&1
 }
 
+https_reachable() {
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSI --max-time 4 https://controlplane.tailscale.com >/dev/null 2>&1 && return 0
+  fi
+  python3 -c "import socket; s=socket.create_connection(('controlplane.tailscale.com', 443), timeout=4); s.close()" >/dev/null 2>&1
+}
+
+network_is_online() {
+  gateway_reachable || https_reachable
+}
+
 tailscale_is_running() {
   local st=""
   if command -v tailscale >/dev/null 2>&1; then
@@ -207,8 +218,8 @@ if command -v iw >/dev/null 2>&1; then
   done
 fi
 
-# Verify LAN / Wi-Fi gateway reachability (detects silent/stale Wi-Fi dropouts too)
-if has_default_route && { gateway_reachable || tailscale_is_running; }; then
+# Verify LAN / Wi-Fi / Internet reachability (dorm routers often block ICMP ping to gateway)
+if has_default_route && { network_is_online || tailscale_is_running; }; then
   echo "0" > "$FAIL_FILE" 2>/dev/null || true
 else
   prev_fails=0
@@ -281,10 +292,10 @@ else
   sleep 5
 fi
 
-# Once network/gateway is back, verify Tailscale mesh daemon is Running
-if has_default_route && gateway_reachable && command -v tailscale >/dev/null 2>&1; then
+# Once network/internet is back, verify Tailscale mesh daemon is Running
+if has_default_route && network_is_online && command -v tailscale >/dev/null 2>&1; then
   if ! tailscale_is_running; then
-    log_wd "Gateway reachable but tailscaled is not Running; restarting tailscaled.service."
+    log_wd "Network online but tailscaled is not Running; restarting tailscaled.service."
     systemctl restart tailscaled || true
     sleep 4
   fi

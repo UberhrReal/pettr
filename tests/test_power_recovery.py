@@ -185,6 +185,8 @@ def test_docker_compose_and_host_recovery_scripts():
         "power_save off",
         "pettr-net-watchdog.fails",
         "gateway_reachable",
+        "https_reachable",
+        "network_is_online",
     ]:
         assert tok in harden_txt, f"Missing token in harden_power_recovery.sh: {tok}"
     for tok in [
@@ -200,6 +202,9 @@ def test_docker_compose_and_host_recovery_scripts():
         "power_save",
         "optional: true",
         "captive portal",
+        "controlplane.tailscale.com",
+        "/boot/efi",
+        "docker exec pettr-app sqlite3",
     ]:
         assert tok in verify_txt, f"Missing token in verify_power_recovery.sh: {tok}"
 

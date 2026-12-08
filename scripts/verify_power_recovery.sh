@@ -52,13 +52,13 @@ if [[ -f /proc/cmdline ]]; then
   fi
 fi
 
-# 3. Check /etc/fstab non-root mounts have nofail
+# 3. Check /etc/fstab secondary (non-OS) mounts have nofail
 if [[ -f /etc/fstab ]]; then
-  bad_fstab="$(awk '$1 !~ /^#/ && NF >= 4 && $2 != "/" && $2 != "none" && $3 != "swap" && $4 !~ /nofail/ {print $2}' /etc/fstab || true)"
+  bad_fstab="$(awk '$1 !~ /^#/ && NF >= 4 && $2 != "/" && $2 != "/boot" && $2 != "/boot/efi" && $2 != "none" && $3 != "swap" && $4 !~ /nofail/ {print $2}' /etc/fstab || true)"
   if [[ -n "$bad_fstab" ]]; then
-    report_warn "Non-root /etc/fstab mount(s) missing 'nofail': $(echo "$bad_fstab" | tr '\n' ' ')"
+    report_warn "Secondary /etc/fstab mount(s) missing 'nofail': $(echo "$bad_fstab" | tr '\n' ' ')"
   else
-    report_pass "All non-root /etc/fstab mounts include 'nofail' (or none configured)."
+    report_pass "All secondary /etc/fstab mounts include 'nofail' (or none configured)."
   fi
 fi
 
@@ -239,8 +239,11 @@ if [[ "${#WIFI_IFACES[@]}" -gt 0 ]]; then
   gw_ip="$(ip -4 route show default 2>/dev/null | awk '/^default/ {print $3; exit}')"
   if [[ -n "$gw_ip" ]] && ping -c 1 -W 3 "$gw_ip" >/dev/null 2>&1; then
     report_pass "Default gateway reachable (${gw_ip})."
+  elif { command -v curl >/dev/null 2>&1 && curl -fsSI --max-time 4 https://controlplane.tailscale.com >/dev/null 2>&1; } || \
+       python3 -c "import socket; s=socket.create_connection(('controlplane.tailscale.com', 443), timeout=4); s.close()" >/dev/null 2>&1; then
+    report_pass "Outbound HTTPS reachable (controlplane.tailscale.com:443; gateway ${gw_ip:-none} blocks ICMP ping, normal on dorm Wi-Fi)."
   else
-    report_warn "Default gateway unreachable right now (${gw_ip:-none})."
+    report_warn "Neither gateway (${gw_ip:-none}) nor outbound HTTPS reachable right now."
   fi
   report_warn "Dorm Wi-Fi check (cannot automate): verify this SSID has NO browser captive portal (use dorm/campus IoT SSID if required, or ensure campus 802.1X password won't expire during trip)."
 fi
@@ -257,9 +260,15 @@ if [[ -f "$DB_PATH" ]] && command -v sqlite3 >/dev/null 2>&1; then
   else
     report_fail "SQLite integrity check returned '${qc}' (${DB_PATH})."
   fi
+elif [[ -f "$DB_PATH" ]] && command -v docker >/dev/null 2>&1 && docker inspect -f '{{.State.Running}}' pettr-app 2>/dev/null | grep -qx 'true'; then
+  qc="$(docker exec pettr-app sqlite3 /app/data/pettr.sqlite "PRAGMA quick_check;" 2>/dev/null || echo "error")"
+  if [[ "$qc" == "ok" ]]; then
+    report_pass "SQLite integrity quick_check=ok via pettr-app container (/app/data/pettr.sqlite)."
+  else
+    report_fail "SQLite integrity check via container returned '${qc}'."
+  fi
 elif [[ -f "$DB_PATH" ]]; then
-  report_info_msg="sqlite3 CLI not installed on host; check inside container with: docker compose exec pettr-app sqlite3 /app/data/pettr.sqlite 'PRAGMA quick_check;'"
-  report_warn "$report_info_msg"
+  report_warn "sqlite3 CLI not installed on host and pettr-app not running; install sqlite3 or start container to check DB integrity."
 else
   report_warn "No SQLite database found at ${REPO_DIR}/data/pettr.sqlite or ${REPO_DIR}/pettr.sqlite."
 fi
