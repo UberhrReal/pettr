@@ -140,6 +140,95 @@ else
   report_warn "tailscale CLI not found."
 fi
 
+# 6b. Check Dorm / Headless Wi-Fi Readiness
+WIFI_IFACES=()
+for wdir in /sys/class/net/*/wireless; do
+  [[ -e "$wdir" ]] || continue
+  WIFI_IFACES+=("$(basename "$(dirname "$wdir")")")
+done
+
+if [[ "${#WIFI_IFACES[@]}" -gt 0 ]]; then
+  if command -v rfkill >/dev/null 2>&1; then
+    if rfkill list wifi 2>/dev/null | grep -qiE 'Soft blocked: yes|Hard blocked: yes'; then
+      report_fail "Wi-Fi radio is blocked by rfkill (run: sudo rfkill unblock wifi)."
+    else
+      report_pass "Wi-Fi radio is unblocked in rfkill."
+    fi
+  fi
+
+  if command -v iw >/dev/null 2>&1; then
+    for wiface in "${WIFI_IFACES[@]}"; do
+      ps_state="$(iw dev "$wiface" get power_save 2>/dev/null | awk -F': ' '{print tolower($2)}' || true)"
+      if [[ "$ps_state" == "off" ]]; then
+        report_pass "Wi-Fi power_save is off on ${wiface}."
+      elif [[ -n "$ps_state" ]]; then
+        report_warn "Wi-Fi power_save is '${ps_state}' on ${wiface} (expected 'off'; run sudo bash scripts/harden_power_recovery.sh)."
+      fi
+    done
+  fi
+
+  if command -v nmcli >/dev/null 2>&1 && systemctl is-active --quiet NetworkManager 2>/dev/null; then
+    if [[ -f /etc/NetworkManager/conf.d/10-pettr-wifi-resilience.conf ]]; then
+      report_pass "NetworkManager Wi-Fi resilience config present (/etc/NetworkManager/conf.d/10-pettr-wifi-resilience.conf)."
+    else
+      report_warn "NetworkManager Wi-Fi resilience config missing (run sudo bash scripts/harden_power_recovery.sh)."
+    fi
+
+    wifi_profiles=0
+    while IFS=: read -r cname ctype; do
+      [[ -n "$cname" && "$ctype" == "802-11-wireless" ]] || continue
+      wifi_profiles=$((wifi_profiles + 1))
+      ac="$(nmcli -g connection.autoconnect connection show "$cname" 2>/dev/null || echo '')"
+      retries="$(nmcli -g connection.autoconnect-retries connection show "$cname" 2>/dev/null || echo '')"
+      perms="$(nmcli -g connection.permissions connection show "$cname" 2>/dev/null || echo '')"
+      psk_flags="$(nmcli -g 802-11-wireless-security.psk-flags connection show "$cname" 2>/dev/null || echo '0')"
+      eap_flags="$(nmcli -g 802-1x.password-flags connection show "$cname" 2>/dev/null || echo '0')"
+
+      if [[ "$ac" == "yes" ]]; then
+        report_pass "Wi-Fi profile '${cname}' connection.autoconnect=yes."
+      else
+        report_fail "Wi-Fi profile '${cname}' connection.autoconnect='${ac}' (expected 'yes')."
+      fi
+
+      if [[ "$retries" == "0" ]]; then
+        report_pass "Wi-Fi profile '${cname}' connection.autoconnect-retries=0 (retries indefinitely for slow dorm APs)."
+      else
+        report_fail "Wi-Fi profile '${cname}' connection.autoconnect-retries='${retries}' (expected '0' so NM doesn't stop after ~4 attempts!)."
+      fi
+
+      if [[ -z "$perms" ]]; then
+        report_pass "Wi-Fi profile '${cname}' is system-wide (empty connection.permissions)."
+      else
+        report_fail "Wi-Fi profile '${cname}' is user-scoped (permissions='${perms}'); headless boot has no desktop session!"
+      fi
+
+      if [[ "${psk_flags:-0}" == "0" && "${eap_flags:-0}" == "0" ]]; then
+        report_pass "Wi-Fi profile '${cname}' credentials stored system-wide (flags=0)."
+      else
+        report_fail "Wi-Fi profile '${cname}' stores password in user keyring (psk-flags=${psk_flags}, 802-1x=${eap_flags}); headless boot cannot unlock it!"
+      fi
+    done < <(nmcli -t -f NAME,TYPE connection show 2>/dev/null || true)
+
+    if [[ "$wifi_profiles" -eq 0 ]]; then
+      report_warn "NetworkManager is active but no saved 802-11-wireless profile was found."
+    fi
+  elif ls /etc/netplan/*.yaml >/dev/null 2>&1 && grep -q 'wifis:' /etc/netplan/*.yaml 2>/dev/null; then
+    if grep -q 'optional: true' /etc/netplan/*.yaml 2>/dev/null; then
+      report_pass "Netplan wifis config sets optional: true."
+    else
+      report_warn "Netplan wifis config missing 'optional: true' (systemd-networkd-wait-online may delay boot)."
+    fi
+  fi
+
+  gw_ip="$(ip -4 route show default 2>/dev/null | awk '/^default/ {print $3; exit}')"
+  if [[ -n "$gw_ip" ]] && ping -c 1 -W 3 "$gw_ip" >/dev/null 2>&1; then
+    report_pass "Default gateway reachable (${gw_ip})."
+  else
+    report_warn "Default gateway unreachable right now (${gw_ip:-none})."
+  fi
+  report_warn "Dorm Wi-Fi check (cannot automate): verify this SSID has NO browser captive portal (use dorm/campus IoT SSID if required, or ensure campus 802.1X password won't expire during trip)."
+fi
+
 # 7. Check SQLite DB integrity & recent backup
 DB_PATH="${REPO_DIR}/data/pettr.sqlite"
 if [[ ! -f "$DB_PATH" && -f "${REPO_DIR}/pettr.sqlite" ]]; then
@@ -172,8 +261,8 @@ echo "-------------------------------------------------------------------"
 echo " Hardware Checklist (verify physically — cannot read from OS):"
 echo "  1. Shuttle DH610 Jumper JP01 set to pins 1-2 (Always-On)"
 echo "  2. BIOS: Restore AC Power Loss = Power On"
-echo "  3. Server & router/ONT connected directly to wall/surge protector"
-echo "     (and run one simulated breaker/unplug test before departure!)"
+echo "  3. Server plugged directly into wall/surge protector & dorm Wi-Fi SSID"
+echo "     has no captive portal (run one simulated unplug test before leaving!)"
 echo "-------------------------------------------------------------------"
 echo "Summary: PASS=${PASS_COUNT} WARN=${WARN_COUNT} FAIL=${FAIL_COUNT}"
 

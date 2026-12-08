@@ -408,13 +408,16 @@ If the building will lose AC power for several hours while you are away, run thr
 1. **Shuttle DH610 Jumper `JP01`**: Confirm jumper `JP01` is on pins **1–2** (hardware Always-On — boots even if BIOS CMOS resets).
 2. **BIOS Power Recovery**: Set *Advanced → Power Management Configuration → Restore AC Power Loss* to **`Power On`**.
 3. **Tailscale Key Expiry**: In the [Tailscale Admin Console](https://login.tailscale.com/admin/machines), click the server → **`...` → Disable key expiry** so your node never needs re-authentication while you are overseas.
-4. **ISP Router / Wall Ethernet**: Confirm the server connects via wired Ethernet (not Wi-Fi) and your ISP router/ONT automatically restores DHCP/internet on power-on.
+4. **Dorm Wi-Fi (Headless Unattended Setup)**:
+   - **No Captive Portal**: Headless servers cannot click browser login portals. If your dorm's main SSID requires a web login page, register the Shuttle DH610's Wi-Fi MAC on your campus/dorm **IoT / Headless Device SSID** instead (`harden_power_recovery.sh` sets `wifi.scan-rand-mac-address = no` so your MAC address never changes).
+   - **WPA2-Enterprise (`eduroam` / 802.1X)**: Works headlessly as long as `connection.permissions` is blank, credentials are stored system-wide (`psk-flags=0` / `password-flags=0`, not a desktop keyring), and your campus account password won't expire while you are overseas.
+   - **Slow-Booting Building APs**: `harden_power_recovery.sh` configures `connection.autoconnect-retries 0` (infinite retries), disables Wi-Fi power-saving (`wifi.powersave = 2` / `power_save off`), and installs the 2-minute radio-cycling `pettr-net-watchdog.timer` so Ubuntu keeps reconnecting even if dorm APs take 5–10+ minutes to recover.
 
 ### 10.2 Run Ubuntu Host Hardening & Audit Scripts
 From inside `~/pettr` after pulling the latest code:
 
 ```bash
-# 1. Harden GRUB timeouts, fsck auto-repair, systemd ordering, watchdog & 3-min network/Tailscale recovery timer
+# 1. Harden GRUB timeouts, fsck auto-repair, Wi-Fi resilience, systemd ordering, watchdog & 2-min Wi-Fi/Tailscale recovery timer
 sudo bash scripts/harden_power_recovery.sh
 
 # 2. Rebuild PETTR so docker-compose mounts /var/run/tailscale cleanly with init + stop_grace_period
@@ -430,11 +433,11 @@ bash scripts/verify_power_recovery.sh
 What `harden_power_recovery.sh` protects against:
 - **GRUB `recordfail` hang**: Sets `GRUB_RECORDFAIL_TIMEOUT=5` so dirty power cuts don't leave the mini PC stuck forever at the boot menu.
 - **Unattended `fsck`**: Appends `fsck.mode=auto fsck.repair=yes` so Linux repairs filesystem journals without waiting for interactive keyboard input.
-- **Router-boots-slower-than-PC race**: Installs `pettr-net-watchdog.timer` (every 3 minutes) to re-run DHCP/netplan if the building router/modem takes several minutes to boot, restarts `tailscaled` once the default route appears, and ensures `pettr-app` is running.
+- **Dorm AP / Wi-Fi slower-than-PC boot race**: Disables Wi-Fi power saving, sets NetworkManager `autoconnect-retries 0` (infinite retries), locks the hardware MAC, and runs `pettr-net-watchdog.timer` every 2 minutes to reconnect Wi-Fi (or cycle the Wi-Fi radio after repeated failures), restart `tailscaled`, and ensure `pettr-app` is up.
 - **Docker cold-boot socket race**: Orders `docker.service` after `network-online.target tailscaled.service` and mounts `/var/run/tailscale` as a directory rather than binding `tailscaled.sock` directly.
 
 ### 10.3 Simulated Outage Drill (Recommended Before Boarding)
-1. Do **not** SSH cleanly to shut down: cleanly test once by unplugging AC power at the wall (or switching off the power strip) while idle, wait 30 seconds, plug both router and server back in, and **walk away**.
+1. Do **not** SSH cleanly to shut down: test once by unplugging AC power at the wall (or switching off the power strip) while idle, wait 30 seconds, restore power, and **walk away** (optionally verify Wi-Fi recovers cleanly without desktop login!).
 2. Wait 3–5 minutes without touching the server, then verify from your phone over cellular data that `http://<your-tailscale-host>:8000` loads and your tasks/notes are 100% intact.
 
 

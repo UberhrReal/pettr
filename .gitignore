@@ -20,6 +20,7 @@ scratch/
 data/
 backups/*.zip
 config/pettr_config.json
+config/pettr_config.json.bak
 
 # OS & Editor artifacts
 .DS_Store

@@ -85,19 +85,95 @@ EOF
 log_pass "Configured systemd hardware watchdog (/etc/systemd/system.conf.d/10-watchdog.conf)"
 
 # ---------------------------------------------------------------------------
-# 5. Install Network, Tailscale & PETTR Auto-Recovery Watchdog (every 3 min)
-#    Handles routers/modems that take 2-5 min longer than the PC to recover.
+# 4b. Dorm / Headless Wi-Fi Resilience (power-save off, infinite retries, stable MAC)
+# ---------------------------------------------------------------------------
+WIFI_IFACES=()
+for wdir in /sys/class/net/*/wireless; do
+  [[ -e "$wdir" ]] || continue
+  WIFI_IFACES+=("$(basename "$(dirname "$wdir")")")
+done
+
+if [[ "${#WIFI_IFACES[@]}" -gt 0 ]]; then
+  log_info "Detected Wi-Fi interface(s): ${WIFI_IFACES[*]}"
+  if command -v rfkill >/dev/null 2>&1; then
+    rfkill unblock wifi >/dev/null 2>&1 || true
+    log_pass "Ensured Wi-Fi radio is unblocked (rfkill unblock wifi)."
+  fi
+
+  if command -v iw >/dev/null 2>&1; then
+    for wiface in "${WIFI_IFACES[@]}"; do
+      iw dev "$wiface" set power_save off >/dev/null 2>&1 || true
+      log_pass "Disabled Wi-Fi power_save on ${wiface}."
+    done
+  fi
+
+  if command -v nmcli >/dev/null 2>&1 && systemctl is-active --quiet NetworkManager 2>/dev/null; then
+    mkdir -p /etc/NetworkManager/conf.d
+    cat > /etc/NetworkManager/conf.d/10-pettr-wifi-resilience.conf << 'EOF'
+[connection]
+wifi.powersave = 2
+
+[device]
+wifi.scan-rand-mac-address = no
+EOF
+    log_pass "Configured /etc/NetworkManager/conf.d/10-pettr-wifi-resilience.conf (wifi.powersave=2, fixed MAC)."
+
+    while IFS=: read -r cname ctype; do
+      [[ -n "$cname" && "$ctype" == "802-11-wireless" ]] || continue
+      nmcli connection modify "$cname" connection.autoconnect yes connection.autoconnect-retries 0 >/dev/null 2>&1 || true
+      log_pass "Enabled infinite auto-reconnect on Wi-Fi profile: ${cname} (connection.autoconnect-retries 0)"
+      perms="$(nmcli -g connection.permissions connection show "$cname" 2>/dev/null || true)"
+      if [[ -n "$perms" ]]; then
+        log_warn "Wi-Fi profile '${cname}' has connection.permissions='${perms}' (user-scoped). Clear permissions so it connects before user login!"
+      fi
+    done < <(nmcli -t -f NAME,TYPE connection show 2>/dev/null || true)
+
+    systemctl reload NetworkManager >/dev/null 2>&1 || nmcli general reload >/dev/null 2>&1 || true
+  fi
+
+  if ls /etc/netplan/*.yaml >/dev/null 2>&1; then
+    if grep -q 'wifis:' /etc/netplan/*.yaml 2>/dev/null; then
+      if ! grep -q 'optional: true' /etc/netplan/*.yaml 2>/dev/null; then
+        log_warn "Netplan wifis: found without 'optional: true' — add 'optional: true' under your Wi-Fi interface so slow dorm APs don't stall boot."
+      else
+        log_pass "Netplan wifis config includes 'optional: true'."
+      fi
+    fi
+  fi
+else
+  log_info "No wireless interface detected under /sys/class/net/*/wireless; skipping Wi-Fi tuning."
+fi
+
+# ---------------------------------------------------------------------------
+# 5. Install Network, Dorm Wi-Fi, Tailscale & PETTR Auto-Recovery Watchdog (every 2 min)
+#    Handles dorm APs/routers taking 5-10+ min longer than the PC to recover.
 # ---------------------------------------------------------------------------
 cat > /usr/local/sbin/pettr-net-watchdog.sh << 'EOF'
 #!/usr/bin/env bash
 set -u
 
+FAIL_FILE="/run/pettr-net-watchdog.fails"
+
 log_wd() {
   logger -t pettr-net-watchdog "$*" || true
 }
 
+get_wifi_ifaces() {
+  local d
+  for d in /sys/class/net/*/wireless; do
+    [[ -e "$d" ]] || continue
+    basename "$(dirname "$d")"
+  done
+}
+
 has_default_route() {
   ip -4 route show default 2>/dev/null | grep -q '^default '
+}
+
+gateway_reachable() {
+  local gw=""
+  gw="$(ip -4 route show default 2>/dev/null | awk '/^default/ {print $3; exit}')"
+  [[ -n "$gw" ]] && ping -c 1 -W 3 "$gw" >/dev/null 2>&1
 }
 
 tailscale_is_running() {
@@ -108,23 +184,91 @@ tailscale_is_running() {
   [[ "$st" == "Running" ]]
 }
 
-# Recover LAN link / DHCP lease if building router came up after PC booted
-if ! has_default_route; then
-  log_wd "No IPv4 default route detected; attempting network recovery."
-  if command -v netplan >/dev/null 2>&1; then
-    netplan apply >/dev/null 2>&1 || true
-  elif command -v networkctl >/dev/null 2>&1; then
-    networkctl reconfigure --all >/dev/null 2>&1 || true
-  elif command -v dhclient >/dev/null 2>&1; then
-    dhclient >/dev/null 2>&1 || true
+# Keep Wi-Fi power-save disabled after driver resets or wakes
+if command -v iw >/dev/null 2>&1; then
+  for wiface in $(get_wifi_ifaces); do
+    iw dev "$wiface" set power_save off >/dev/null 2>&1 || true
+  done
+fi
+
+# Verify LAN / Wi-Fi gateway reachability (detects silent/stale Wi-Fi dropouts too)
+if has_default_route && { gateway_reachable || tailscale_is_running; }; then
+  echo "0" > "$FAIL_FILE" 2>/dev/null || true
+else
+  prev_fails=0
+  if [[ -f "$FAIL_FILE" ]]; then
+    prev_fails="$(cat "$FAIL_FILE" 2>/dev/null || echo 0)"
+    [[ "$prev_fails" =~ ^[0-9]+$ ]] || prev_fails=0
+  fi
+  fails=$((prev_fails + 1))
+  echo "$fails" > "$FAIL_FILE" 2>/dev/null || true
+
+  if command -v rfkill >/dev/null 2>&1; then
+    rfkill unblock wifi >/dev/null 2>&1 || true
+  fi
+
+  if [[ "$fails" -lt 3 ]]; then
+    log_wd "Network unreachable (attempt ${fails}); attempting gentle Wi-Fi/DHCP reconnect."
+    if command -v nmcli >/dev/null 2>&1 && systemctl is-active --quiet NetworkManager 2>/dev/null; then
+      nmcli networking on >/dev/null 2>&1 || true
+      nmcli radio wifi on >/dev/null 2>&1 || true
+      for wiface in $(get_wifi_ifaces); do
+        nmcli device connect "$wiface" >/dev/null 2>&1 || true
+      done
+    else
+      for wiface in $(get_wifi_ifaces); do
+        if command -v wpa_cli >/dev/null 2>&1; then
+          wpa_cli -i "$wiface" reconfigure >/dev/null 2>&1 || true
+          wpa_cli -i "$wiface" reconnect >/dev/null 2>&1 || true
+        fi
+      done
+      if command -v systemctl >/dev/null 2>&1; then
+        for u in $(systemctl list-units --all --no-legend 'netplan-wpa-*.service' 2>/dev/null | awk '{print $1}'); do
+          systemctl restart "$u" >/dev/null 2>&1 || true
+        done
+      fi
+      if command -v netplan >/dev/null 2>&1; then
+        netplan apply >/dev/null 2>&1 || true
+      elif command -v networkctl >/dev/null 2>&1; then
+        networkctl reconfigure --all >/dev/null 2>&1 || true
+      elif command -v dhclient >/dev/null 2>&1; then
+        dhclient >/dev/null 2>&1 || true
+      fi
+    fi
+  else
+    log_wd "Network still unreachable (attempt ${fails}); cycling Wi-Fi radio / stack."
+    if command -v nmcli >/dev/null 2>&1 && systemctl is-active --quiet NetworkManager 2>/dev/null; then
+      nmcli radio wifi off >/dev/null 2>&1 || true
+      sleep 2
+      nmcli radio wifi on >/dev/null 2>&1 || true
+      sleep 4
+      for wiface in $(get_wifi_ifaces); do
+        nmcli device connect "$wiface" >/dev/null 2>&1 || true
+      done
+      if (( fails % 5 == 0 )); then
+        log_wd "Restarting NetworkManager.service after ${fails} failed checks."
+        systemctl restart NetworkManager >/dev/null 2>&1 || true
+      fi
+    else
+      for wiface in $(get_wifi_ifaces); do
+        ip link set "$wiface" down >/dev/null 2>&1 || true
+        sleep 2
+        ip link set "$wiface" up >/dev/null 2>&1 || true
+      done
+      systemctl restart wpa_supplicant systemd-networkd >/dev/null 2>&1 || true
+      sleep 2
+      if command -v netplan >/dev/null 2>&1; then
+        netplan apply >/dev/null 2>&1 || true
+      fi
+    fi
   fi
   sleep 5
 fi
 
-# Once default route exists, verify Tailscale mesh daemon is Running
-if has_default_route && command -v tailscale >/dev/null 2>&1; then
+# Once network/gateway is back, verify Tailscale mesh daemon is Running
+if has_default_route && gateway_reachable && command -v tailscale >/dev/null 2>&1; then
   if ! tailscale_is_running; then
-    log_wd "Default route is up but tailscaled is not Running; restarting tailscaled.service."
+    log_wd "Gateway reachable but tailscaled is not Running; restarting tailscaled.service."
     systemctl restart tailscaled || true
     sleep 4
   fi
@@ -145,7 +289,7 @@ chmod 0755 /usr/local/sbin/pettr-net-watchdog.sh
 
 cat > /etc/systemd/system/pettr-net-watchdog.service << 'EOF'
 [Unit]
-Description=PETTR Network, Tailscale & Container Auto-Recovery Watchdog
+Description=PETTR Network, Dorm Wi-Fi, Tailscale & Container Auto-Recovery Watchdog
 After=network.target
 
 [Service]
@@ -155,11 +299,11 @@ EOF
 
 cat > /etc/systemd/system/pettr-net-watchdog.timer << 'EOF'
 [Unit]
-Description=Run PETTR Network & Tailscale Recovery Watchdog every 3 minutes
+Description=Run PETTR Network, Wi-Fi & Tailscale Recovery Watchdog every 2 minutes
 
 [Timer]
-OnBootSec=90s
-OnUnitActiveSec=3min
+OnBootSec=60s
+OnUnitActiveSec=2min
 AccuracySec=15s
 Unit=pettr-net-watchdog.service
 
@@ -169,7 +313,7 @@ EOF
 
 systemctl daemon-reload
 systemctl enable --now pettr-net-watchdog.timer
-log_pass "Installed & started pettr-net-watchdog.timer (checks every 3 min after 90s boot delay)"
+log_pass "Installed & started pettr-net-watchdog.timer (checks every 2 min after 60s boot delay)"
 
 echo ""
 echo "==================================================================="

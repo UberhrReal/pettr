@@ -173,7 +173,30 @@ def test_docker_compose_and_host_recovery_scripts():
 
     harden_txt = harden_bytes.decode("utf-8")
     verify_txt = verify_bytes.decode("utf-8")
-    for tok in ["GRUB_RECORDFAIL_TIMEOUT=5", "fsck.repair=yes", "10-wait-network-tailscale.conf", "pettr-net-watchdog.timer"]:
-        assert tok in harden_txt
-    for tok in ["GRUB_RECORDFAIL_TIMEOUT", "fsck.repair=yes", "KeyExpiry", "pettr-net-watchdog.timer", "crypto_LUKS"]:
-        assert tok in verify_txt
+    for tok in [
+        "GRUB_RECORDFAIL_TIMEOUT=5",
+        "fsck.repair=yes",
+        "10-wait-network-tailscale.conf",
+        "pettr-net-watchdog.timer",
+        "wifi.powersave = 2",
+        "wifi.scan-rand-mac-address = no",
+        "autoconnect-retries 0",
+        "rfkill unblock wifi",
+        "power_save off",
+        "pettr-net-watchdog.fails",
+        "gateway_reachable",
+    ]:
+        assert tok in harden_txt, f"Missing token in harden_power_recovery.sh: {tok}"
+    for tok in [
+        "GRUB_RECORDFAIL_TIMEOUT",
+        "fsck.repair=yes",
+        "KeyExpiry",
+        "pettr-net-watchdog.timer",
+        "crypto_LUKS",
+        "autoconnect-retries",
+        "connection.permissions",
+        "power_save",
+        "optional: true",
+        "captive portal",
+    ]:
+        assert tok in verify_txt, f"Missing token in verify_power_recovery.sh: {tok}"
