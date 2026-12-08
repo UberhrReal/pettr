@@ -101,7 +101,7 @@ Update your PIN from the terminal without desktop access:
 
 ```bash
 # Docker:
-docker compose exec pettr python -m backend.cli set-pin <NEW_PIN>
+docker compose exec pettr-app python -m backend.cli set-pin <NEW_PIN>
 
 # Native Python:
 python -m backend.cli set-pin <NEW_PIN>

@@ -63,7 +63,7 @@ if [[ -f /etc/fstab ]]; then
 fi
 
 # 4. Check core systemd services & watchdog
-for svc in docker.service containerd.service tailscaled.service systemd-timesyncd.service ssh.service pettr-net-watchdog.timer; do
+for svc in docker.service containerd.service tailscaled.service ssh.service pettr-net-watchdog.timer; do
   if systemctl is-enabled --quiet "$svc" 2>/dev/null; then
     report_pass "${svc} is enabled on boot."
   else
@@ -74,6 +74,22 @@ for svc in docker.service containerd.service tailscaled.service systemd-timesync
     fi
   fi
 done
+
+ntp_ok=0
+for ntpsvc in systemd-timesyncd.service chrony.service ntpsec.service ntp.service ntpd.service; do
+  if systemctl is-enabled --quiet "$ntpsvc" 2>/dev/null; then
+    report_pass "Time sync daemon enabled on boot: ${ntpsvc}."
+    ntp_ok=1
+    break
+  fi
+done
+if [[ "$ntp_ok" -eq 0 ]]; then
+  if command -v timedatectl >/dev/null 2>&1 && [[ "$(timedatectl show -p NTP --value 2>/dev/null || echo 'no')" == "yes" ]]; then
+    report_pass "NTP time synchronization enabled via timedatectl."
+  else
+    report_fail "No NTP time-sync service enabled on boot (install & enable: sudo apt install -y systemd-timesyncd && sudo systemctl enable --now systemd-timesyncd)."
+  fi
+fi
 
 if systemctl list-unit-files ollama.service --no-legend 2>/dev/null | grep -q 'ollama.service'; then
   if systemctl is-enabled --quiet ollama.service 2>/dev/null; then

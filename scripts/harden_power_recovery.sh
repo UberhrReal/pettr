@@ -51,9 +51,9 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 2. Ensure core daemons are enabled on cold boot
+# 2. Ensure core daemons are enabled on cold boot (+ NTP time sync)
 # ---------------------------------------------------------------------------
-for svc in docker containerd tailscaled ollama systemd-timesyncd ssh; do
+for svc in docker containerd tailscaled ollama ssh; do
   if systemctl list-unit-files "${svc}.service" --no-legend 2>/dev/null | grep -q "${svc}.service"; then
     systemctl enable "$svc" >/dev/null 2>&1 || true
     log_pass "Enabled boot service: ${svc}.service"
@@ -61,6 +61,22 @@ for svc in docker containerd tailscaled ollama systemd-timesyncd ssh; do
     log_info "Optional service not installed, skipping: ${svc}.service"
   fi
 done
+
+ntp_found=""
+for ntpsvc in systemd-timesyncd chrony ntpsec ntp ntpd; do
+  if systemctl list-unit-files "${ntpsvc}.service" --no-legend 2>/dev/null | grep -q "${ntpsvc}.service"; then
+    systemctl enable --now "${ntpsvc}.service" >/dev/null 2>&1 || systemctl enable "${ntpsvc}.service" >/dev/null 2>&1 || true
+    log_pass "Enabled & started NTP time sync service: ${ntpsvc}.service"
+    ntp_found="$ntpsvc"
+    break
+  fi
+done
+if command -v timedatectl >/dev/null 2>&1; then
+  timedatectl set-ntp true >/dev/null 2>&1 || true
+fi
+if [[ -z "$ntp_found" ]]; then
+  log_warn "No NTP time-sync service installed (chrony/systemd-timesyncd). Install one so clock stays accurate after outages: sudo apt update && sudo apt install -y systemd-timesyncd && sudo systemctl enable --now systemd-timesyncd"
+fi
 
 # ---------------------------------------------------------------------------
 # 3. Order Docker start after network-online.target & tailscaled.service

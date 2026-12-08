@@ -193,6 +193,8 @@ def test_docker_compose_and_host_recovery_scripts():
         "KeyExpiry",
         "pettr-net-watchdog.timer",
         "crypto_LUKS",
+        "chrony.service",
+        "systemd-timesyncd.service",
         "autoconnect-retries",
         "connection.permissions",
         "power_save",
@@ -200,3 +202,10 @@ def test_docker_compose_and_host_recovery_scripts():
         "captive portal",
     ]:
         assert tok in verify_txt, f"Missing token in verify_power_recovery.sh: {tok}"
+
+    deployment_md = (base_dir / "DEPLOYMENT.md").read_text(encoding="utf-8")
+    readme_md = (base_dir / "README.md").read_text(encoding="utf-8")
+    assert "docker compose exec pettr " not in deployment_md
+    assert "docker compose exec pettr " not in readme_md
+    assert "docker compose exec pettr-app python -m backend.cli set-pin" in deployment_md
+    assert "docker compose exec pettr-app python -m backend.cli set-pin" in readme_md

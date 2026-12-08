@@ -178,14 +178,12 @@ PETTR is now live! Open your browser:
 - Default PIN: `1234`
 
 ### Changing Your PIN Headless
-To change or reset your PIN on a headless server without a browser GUI:
+To change or reset your PIN on a headless server without a browser GUI (PINs are stored salted and SHA-256 hashed via the CLI):
 ```bash
-# Update PIN via Docker container
-docker compose exec pettr python -m backend.cli set-pin <NEW_PIN>
+# Update PIN via running Docker container (service name is pettr-app)
+docker compose exec pettr-app python -m backend.cli set-pin <NEW_PIN>
 
-# Or directly edit the configuration file on the host
-nano config/pettr_config.json
-# Edit "pin": "<NEW_PIN>"
+# Or update it anytime from the Settings tab when accessing PETTR on localhost
 ```
 
 ---
@@ -248,7 +246,7 @@ PETTR uses a 3-2-1 backup strategy:
   - `PETTR_export.json`: Full structured JSON export
 - **Manual Trigger**: Go to **Settings** -> Click **`[Create Backup Now]`**, or run via terminal:
   ```bash
-  docker compose exec pettr python -c "from backend.backup import run_backup; print(run_backup())"
+  docker compose exec pettr-app python -c "from backend.backup import run_backup; print(run_backup())"
   ```
 
 ---
