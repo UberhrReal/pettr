@@ -4318,126 +4318,141 @@ const WorldGateway = {
     ctx.restore();
   },
 
-  // Synchronized Sculpted 2.5D Parabolic Deep-Space Dishes w/ Animated Orbital Uplink RF Pulses
+  // Synchronized 3D Azimuth-Elevation Sculpted Parabolic Deep-Space Dishes
   _drawAnimatedRadarDishes(ctx, L, pal, step) {
     if (L.isNarrow) return;
     const dishes = L.radarDishes || [];
     if (dishes.length === 0) return;
 
-    // Periodic dwell-and-slew sweep (1 period per ~7.2 step units):
-    // Track slow East pass -> smooth slew West -> Track slow West pass -> smooth return slew East
-    const cycle = (step * 0.14) % 1;
+    // Periodic smooth Azimuth-Elevation orbital tracking pass:
+    // Smoothly pans across upper-left sky -> meridian elevation -> upper-right sky -> return slew
+    const cycle = (step * 0.11) % 1;
     const smooth = (t) => t * t * (3 - 2 * t);
-    let sharedAim;
-    if (cycle < 0.34) {
-      sharedAim = -1.14 + (cycle / 0.34) * 0.14;
-    } else if (cycle < 0.50) {
-      sharedAim = -1.00 + smooth((cycle - 0.34) / 0.16) * 0.54;
-    } else if (cycle < 0.84) {
-      sharedAim = -0.46 + ((cycle - 0.50) / 0.34) * 0.12;
+    let az;
+    if (cycle < 0.36) {
+      az = -0.84 + (cycle / 0.36) * 0.28;
+    } else if (cycle < 0.52) {
+      az = -0.56 + smooth((cycle - 0.36) / 0.16) * 1.12;
+    } else if (cycle < 0.86) {
+      az = 0.56 + ((cycle - 0.52) / 0.34) * 0.24;
     } else {
-      sharedAim = -0.34 - smooth((cycle - 0.84) / 0.16) * 0.80;
+      az = 0.80 - smooth((cycle - 0.86) / 0.14) * 1.64;
     }
-    this._lastDishAim = sharedAim;
-    const isTracking = cycle < 0.34 || (cycle >= 0.50 && cycle < 0.84);
+    // Elevation strictly angled skyward (~36 deg to ~62 deg), peaking cleanly near meridian transit
+    const el = 0.64 + 0.44 * Math.cos(az * 1.05);
+    this._lastDishAim = az;
+
+    // True 3D boresight unit vector projected onto canvas (sky is upward -> ny < 0)
+    const cosEl = Math.cos(el);
+    const nx = Math.sin(az) * cosEl;
+    const ny = -Math.sin(el) * 0.90 - Math.cos(az) * cosEl * 0.14;
+    const nz = Math.cos(az) * cosEl;
+    const aim2D = Math.atan2(ny, nx);
+    const len2D = Math.hypot(nx, ny);
+    const minorRFrac = 0.28 + 0.56 * Math.abs(nz);
 
     ctx.save();
     dishes.forEach((d, idx) => {
-      // Ground cast shadow
+      const px = d.x;
+      const py = d.y - d.r * 1.05;
+
+      // Ground cast shadow shifted with sun direction
       ctx.fillStyle = pal.shadowColor;
       ctx.beginPath();
-      ctx.ellipse(d.x + 4.5 * pal.sunDir, d.y + 2.2, d.r * 0.95, 2.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(d.x + 4.8 * pal.sunDir, d.y + 2.2, d.r * 0.95, 2.8, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Azimuth counterweight turret collar & A-frame steel gimbal pedestal anchored onto concrete plinth
+      // Concrete pier pad + cylindrical azimuth rotary turret anchored onto pad
+      ctx.fillStyle = pal.archDark;
+      ctx.fillRect(d.x - 4.0, d.y - 2.4, 8.0, 3.0);
+      ctx.fillStyle = pal.archMid;
+      ctx.fillRect(d.x - 2.8, d.y - 5.2, 5.6, 3.0);
+
+      // Twin elevation A-frame trunnion pedestal rising cleanly up into dish pivot
       ctx.strokeStyle = pal.towerSteel;
       ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.moveTo(d.x - 3.6, d.y + 1);
-      ctx.lineTo(d.x, d.y - d.r * 1.15);
-      ctx.lineTo(d.x + 3.6, d.y + 1);
+      ctx.moveTo(d.x - 3.6, d.y - 2.0);
+      ctx.lineTo(px, py);
+      ctx.lineTo(d.x + 3.6, d.y - 2.0);
       ctx.stroke();
-      ctx.fillStyle = pal.archDark;
-      ctx.fillRect(d.x - 2.6, d.y - 4.2, 5.2, 2.2);
 
-      // Animated subtle RF orbital telemetry wave pulses during satellite tracking dwell!
-      if (isTracking) {
-        const aimAngle = sharedAim - Math.PI * 0.5;
-        ctx.save();
-        ctx.translate(d.x, d.y - d.r * 1.24);
-        ctx.rotate(aimAngle);
-        for (let ri = 0; ri < 2; ri++) {
-          const rfProg = (step * 1.15 + ri * 0.5 + idx * 0.12) % 1;
-          const dist = d.r * 0.85 + rfProg * d.r * 2.2;
-          const fade = Math.sin(rfProg * Math.PI) * (pal.isNightLights ? 0.38 : 0.22);
-          ctx.strokeStyle = `rgba(56, 189, 248, ${fade.toFixed(3)})`;
-          ctx.lineWidth = 1.05;
-          ctx.beginPath();
-          ctx.arc(0, 0, dist, -0.32, 0.32);
-          ctx.stroke();
-        }
-        ctx.restore();
-      }
-
-      // Synchronized 2.5D sculpted gimbal bowl & sub-reflector tripod feed horn
+      // Rotate into skyward boresight frame (+X points upward along projected 3D dish normal!)
       ctx.save();
-      ctx.translate(d.x, d.y - d.r * 1.24);
-      ctx.rotate(sharedAim);
+      ctx.translate(px, py);
+      ctx.rotate(aim2D);
 
-      // Backing counterweight yoke
-      ctx.fillStyle = pal.archDark;
-      ctx.fillRect(-1.8, -3.0, 4.8, 6.0);
-
-      // Shaded outer rear parabola shell
+      // Rear trunnion counterweight cradle extending behind parabolic backing (-X)
       ctx.fillStyle = pal.archDark;
       ctx.beginPath();
-      ctx.arc(0.8, 0, d.r, Math.PI * 0.55, Math.PI * 1.45);
+      ctx.roundRect(-d.r * 0.56, -2.6, d.r * 0.58, 5.2, 1.5);
+      ctx.fill();
+
+      // Convex shaded rear parabolic dish shell curving cleanly behind the aperture rim
+      const apX = d.r * 0.18;
+      const minorR = d.r * minorRFrac;
+      const majorR = d.r * 0.96;
+      const rearG = ctx.createLinearGradient(-d.r * 0.55, -majorR, apX, majorR);
+      rearG.addColorStop(0, pal.archDark);
+      rearG.addColorStop(0.55, pal.archMid);
+      rearG.addColorStop(1, pal.archDark);
+      ctx.fillStyle = rearG;
+      ctx.beginPath();
+      ctx.moveTo(apX, -majorR);
+      ctx.quadraticCurveTo(-d.r * 0.62, 0, apX, majorR);
       ctx.closePath();
       ctx.fill();
 
-      // Sunlit concave inner dish face (2.5D foreshortened elliptical aperture!)
-      const dg = ctx.createRadialGradient(-d.r * 0.22, -d.r * 0.25, 1, 0, 0, d.r);
+      // Sunlit concave inner parabolic dish aperture facing upward into the sky
+      const dg = ctx.createRadialGradient(apX + minorR * 0.25, -majorR * 0.22, 1, apX, 0, majorR);
       dg.addColorStop(0, pal.archLight);
-      dg.addColorStop(0.65, pal.archMid);
+      dg.addColorStop(0.62, pal.archMid);
       dg.addColorStop(1, pal.archDark);
       ctx.fillStyle = dg;
       ctx.beginPath();
-      ctx.ellipse(-d.r * 0.14, 0, d.r * 0.38, d.r * 0.96, 0, 0, Math.PI * 2);
+      ctx.ellipse(apX, 0, minorR, majorR, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = pal.roofHighlight;
-      ctx.lineWidth = 0.85;
+      ctx.lineWidth = 0.9;
       ctx.stroke();
 
-      // Concentric reflector mesh ring
+      // Concentric reflector rib rings inside dish bowl
       ctx.strokeStyle = pal.archDark;
-      ctx.globalAlpha = 0.35;
+      ctx.globalAlpha = 0.34;
       ctx.lineWidth = 0.7;
       ctx.beginPath();
-      ctx.ellipse(-d.r * 0.14, 0, d.r * 0.19, d.r * 0.52, 0, 0, Math.PI * 2);
+      ctx.ellipse(apX, 0, minorR * 0.54, majorR * 0.54, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = 1;
 
-      // Feed horn quadripod + sub-reflector cone & uplink telemetry LED
+      // Skyward quadripod feed struts meeting at projected 3D focal point (+X along boresight)
+      const focalX = apX + d.r * (0.42 + 0.52 * len2D);
       ctx.strokeStyle = pal.towerSteel;
       ctx.lineWidth = 0.85;
       ctx.beginPath();
-      ctx.moveTo(-d.r * 0.14, -d.r * 0.70);
-      ctx.lineTo(-d.r * 0.86, 0);
-      ctx.moveTo(-d.r * 0.14, d.r * 0.70);
-      ctx.lineTo(-d.r * 0.86, 0);
-      ctx.moveTo(-d.r * 0.05, 0);
-      ctx.lineTo(-d.r * 0.86, 0);
+      ctx.moveTo(apX, -majorR * 0.72);
+      ctx.lineTo(focalX, 0);
+      ctx.moveTo(apX, majorR * 0.72);
+      ctx.lineTo(focalX, 0);
+      ctx.moveTo(apX - minorR * 0.68, 0);
+      ctx.lineTo(focalX, 0);
+      ctx.moveTo(apX + minorR * 0.68, 0);
+      ctx.lineTo(focalX, 0);
       ctx.stroke();
 
-      const ledBlink = isTracking && Math.sin(step * 6 + idx * 0.9) > 0;
-      ctx.fillStyle = ledBlink ? "#38BDF8" : pal.archLight;
+      // Sub-reflector cap & subtle status pin at focal apex (zero distracting wave pulses)
+      ctx.fillStyle = pal.archMid;
       ctx.beginPath();
-      ctx.arc(-d.r * 0.86, 0, 1.45, 0, Math.PI * 2);
+      ctx.ellipse(focalX, 0, 1.8, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = (Math.sin(step * 2.2 + idx * 0.8) > 0 && pal.isNightLights) ? "#38BDF8" : pal.archLight;
+      ctx.beginPath();
+      ctx.arc(focalX + 0.6, 0, 1.15, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     });
 
-    // Pulsing aviation/telemetry beacon on Lattice Tower tip (rx - 96, ry - 24)
+    // Aviation/telemetry beacon on Lattice Tower tip (rx - 96, ry - 24)
     const mastX = L.radarX - 96;
     const mastY = L.radarY - 24;
     const mastGlow = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(step * 4.8));

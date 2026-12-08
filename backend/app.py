@@ -417,6 +417,12 @@ async def update_task(task_id: int, req: UpdateTaskRequest, request: Request):
             new_day = str(req.due_date).split("T")[0].split(" ")[0] if req.due_date else None
             if old_day and new_day and old_day != new_day:
                 database.remove_from_daily_order_for_date(task_id, "task", old_day)
+                will_be_completed = (req.status == "completed") or (req.status is None and existing_task.get("status") == "completed")
+                if not will_be_completed:
+                    if new_day > old_day:
+                        database.record_task_rollover(task_id, old_day, new_day)
+                    elif new_day < old_day:
+                        database.clear_task_rollovers_from(task_id, new_day)
         updates.append("due_date = ?")
         values.append(req.due_date)
     if req.status is not None:

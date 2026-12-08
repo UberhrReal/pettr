@@ -1622,15 +1622,19 @@ const WorldDeepBlue = {
   // Boxy Angular Hard-Sci-Fi Supplementary Building with Brushed Panelling & Modern Glass Curtain Windows
   _drawArchitecturalModule(ctx, x, y, bw, bh, pal, s, opts = {}) {
     const frontW = bw * 0.68;
-    const depthX = bw * 0.32;
-    const bevel = Math.min(7.5 * s, bh * 0.24);
+    const dX = bw * 0.32;
+    const dY = Math.min(7.0 * s, dX * 0.48, bh * 0.24);
 
     ctx.save();
-    // Deeper grounded sill & contact shadow
+    // Parallel 2.5D seabed contact shadow matching exact (+dX, -dY) footprint
     ctx.fillStyle = pal.hullShadow;
-    ctx.fillRect(x + 2 * s, y + bh - 2 * s, bw + 2 * s, 6 * s);
-    ctx.fillStyle = pal.isDark ? "rgba(1, 6, 15, 0.55)" : "rgba(12, 34, 52, 0.32)";
-    ctx.fillRect(x - 1 * s, y + bh - 1 * s, frontW + 2 * s, 2.5 * s);
+    ctx.beginPath();
+    ctx.moveTo(x - 1 * s, y + bh);
+    ctx.lineTo(x + frontW + 2 * s, y + bh);
+    ctx.lineTo(x + bw + 4 * s, y + bh - dY + 2 * s);
+    ctx.lineTo(x + dX + 2 * s, y + bh - dY + 2 * s);
+    ctx.closePath();
+    ctx.fill();
 
     const mg = ctx.createLinearGradient(x, y, x, y + bh);
     mg.addColorStop(0, pal.hullLight);
@@ -1638,37 +1642,55 @@ const WorldDeepBlue = {
     mg.addColorStop(1, pal.hullDark);
     ctx.fillStyle = mg;
 
-    // Crisp boxy 90-degree front volume (modern minimalist slab)
+    // Crisp boxy 90-degree front elevation
     ctx.fillRect(x, y, frontW, bh);
 
-    // Isometric shaded angular right elevation
-    const sideG = ctx.createLinearGradient(x + frontW, y, x + bw, y + bh);
+    // Parallel 2.5D right elevation receding consistently UP-and-RIGHT (+dX, -dY)
+    const sideG = ctx.createLinearGradient(x + frontW, y, x + bw, y + bh - dY);
     sideG.addColorStop(0, pal.hullDark);
     sideG.addColorStop(1, pal.hullDeep);
     ctx.fillStyle = sideG;
     ctx.beginPath();
     ctx.moveTo(x + frontW, y);
-    ctx.lineTo(x + bw, y + bevel * 0.55);
-    ctx.lineTo(x + bw, y + bh + bevel * 0.32);
+    ctx.lineTo(x + bw, y - dY);
+    ctx.lineTo(x + bw, y + bh - dY);
     ctx.lineTo(x + frontW, y + bh);
     ctx.closePath();
     ctx.fill();
 
-    // Flat angular cantilevered roof slab + crisp metallic drip edge
-    ctx.fillStyle = pal.hullMid;
+    // Parallel 2.5D roof slab sitting flush on front & right elevations with clean eaves overhang
+    const ov = 1.2 * s;
+    const roofG = ctx.createLinearGradient(x, y, x + bw, y - dY);
+    roofG.addColorStop(0, pal.hullLight);
+    roofG.addColorStop(1, pal.hullMid);
+    ctx.fillStyle = roofG;
     ctx.beginPath();
-    ctx.moveTo(x - 1.5 * s, y);
-    ctx.lineTo(x + depthX * 0.65, y - bevel);
-    ctx.lineTo(x + bw + 1.5 * s, y - bevel + bevel * 0.55);
-    ctx.lineTo(x + frontW + 1.5 * s, y);
+    ctx.moveTo(x - ov, y);
+    ctx.lineTo(x + dX - ov, y - dY);
+    ctx.lineTo(x + bw + ov, y - dY);
+    ctx.lineTo(x + frontW + ov, y);
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = pal.waterBounce;
-    ctx.lineWidth = 1.2 * s;
+    // Recessed inner roof parapet outline & crisp water-bounce drip edge
+    ctx.strokeStyle = pal.hullDark;
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 0.85 * s;
     ctx.beginPath();
-    ctx.moveTo(x - 1.5 * s, y);
-    ctx.lineTo(x + frontW + 1.5 * s, y);
+    ctx.moveTo(x + 2 * s, y - 0.8 * s);
+    ctx.lineTo(x + dX + 2 * s, y - dY + 0.8 * s);
+    ctx.lineTo(x + bw - 2 * s, y - dY + 0.8 * s);
+    ctx.lineTo(x + frontW - 2 * s, y - 0.8 * s);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    ctx.strokeStyle = pal.waterBounce;
+    ctx.lineWidth = 1.15 * s;
+    ctx.beginPath();
+    ctx.moveTo(x - ov, y);
+    ctx.lineTo(x + frontW + ov, y);
+    ctx.lineTo(x + bw + ov, y - dY);
     ctx.stroke();
 
     // Boxy Angular Structural Panel Seams
@@ -1687,7 +1709,7 @@ const WorldDeepBlue = {
     ctx.stroke();
     ctx.globalAlpha = 1;
 
-    // Modern Large Floor-to-Ceiling Mullioned Glass Windows (+ dusk/night window spill wash!)
+    // Modern Floor-to-Ceiling Mullioned Glass Windows + Skewed 2.5D Right-Wall Glazing
     const rows = opts.rows || 1;
     for (let r = 0; r < rows; r++) {
       const wy = y + bh * (rows === 1 ? 0.24 : (0.18 + r * 0.38));
@@ -1702,15 +1724,64 @@ const WorldDeepBlue = {
         ctx.fill();
       }
       this._drawWindowBand(ctx, x + 5 * s, wy, frontW - 10 * s, wh, 4, pal, s);
-      this._drawWindowBand(ctx, x + frontW + 3 * s, wy + 1.2 * s, Math.max(4 * s, depthX * 0.50), wh * 0.86, 1, pal, s, 0.72);
+
+      // Perspective-skewed side window sloping upward with (+dX, -dY)
+      const s0 = 0.18;
+      const s1 = 0.82;
+      const sw0x = x + frontW + dX * s0;
+      const sw0y = wy - dY * s0;
+      const sw1x = x + frontW + dX * s1;
+      const sw1y = wy - dY * s1;
+      const swh = wh * 0.88;
+      ctx.fillStyle = pal.windowRecess;
+      ctx.beginPath();
+      ctx.moveTo(sw0x, sw0y);
+      ctx.lineTo(sw1x, sw1y);
+      ctx.lineTo(sw1x, sw1y + swh);
+      ctx.lineTo(sw0x, sw0y + swh);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = pal.windowMid;
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath();
+      ctx.moveTo(sw0x + 1 * s, sw0y + 1 * s);
+      ctx.lineTo(sw1x - 1 * s, sw1y + 1 * s);
+      ctx.lineTo(sw1x - 1 * s, sw1y + swh - 1 * s);
+      ctx.lineTo(sw0x + 1 * s, sw0y + swh - 1 * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
     }
 
     if (opts.hasTanks) {
-      // Minimalist angular rooftop climate-handling unit (boxy, never curved!)
+      // Matching 2.5D rooftop climate-handling unit seated flush on roof plane
+      const ux = x + frontW * 0.18 + dX * 0.36;
+      const uy = y - dY * 0.36;
+      const uw = frontW * 0.44;
+      const udX = uw * 0.24;
+      const udY = Math.min(3.0 * s, dY * 0.45);
+      const uh = 4.6 * s;
+
+      ctx.fillStyle = pal.hullMid;
+      ctx.fillRect(ux, uy - uh, uw, uh);
       ctx.fillStyle = pal.hullDark;
-      ctx.fillRect(x + frontW * 0.20, y - bevel - 4.5 * s, frontW * 0.52, 4.8 * s);
+      ctx.beginPath();
+      ctx.moveTo(ux + uw, uy - uh);
+      ctx.lineTo(ux + uw + udX, uy - uh - udY);
+      ctx.lineTo(ux + uw + udX, uy - udY);
+      ctx.lineTo(ux + uw, uy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = pal.hullLight;
+      ctx.beginPath();
+      ctx.moveTo(ux, uy - uh);
+      ctx.lineTo(ux + udX, uy - uh - udY);
+      ctx.lineTo(ux + uw + udX, uy - uh - udY);
+      ctx.lineTo(ux + uw, uy - uh);
+      ctx.closePath();
+      ctx.fill();
       ctx.fillStyle = pal.subAccent;
-      ctx.fillRect(x + frontW * 0.24, y - bevel - 3.6 * s, 3.0 * s, 2.8 * s);
+      ctx.fillRect(ux + 2.4 * s, uy - uh + 1.2 * s, 2.8 * s, 2.2 * s);
     }
     ctx.restore();
   },
@@ -2485,103 +2556,160 @@ const WorldDeepBlue = {
     ctx.restore();
   },
 
-  // Horizontal Armored Titanium Submarine Airlock Docking Sleeve: Back Interior Aperture & Far Guide Fins
+  // True 2.5D Horizontal Armored Titanium Submarine Airlock Docking Sleeve (Back Layer)
   _drawSubDockingPort(ctx, x, y, dir, pal, s) {
     ctx.save();
     ctx.translate(x, y);
     if (dir < 0) ctx.scale(-1, 1); // dir = +1 opens East (+x), dir = -1 opens West (-x)
 
-    // Far-side splayed mechanical guide fins welcoming approaching hull
+    // 3D beveled far-side guide fins with inner chamfer highlight & gusset
+    [-1, 1].forEach(side => {
+      ctx.fillStyle = pal.hullDark;
+      ctx.beginPath();
+      ctx.moveTo(2 * s, side * 15 * s);
+      ctx.lineTo(25 * s, side * 24 * s);
+      ctx.lineTo(27 * s, side * 19 * s);
+      ctx.lineTo(8 * s, side * 11 * s);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = pal.hullMid;
+      ctx.beginPath();
+      ctx.moveTo(6 * s, side * 13.5 * s);
+      ctx.lineTo(25.5 * s, side * 21.5 * s);
+      ctx.lineTo(26.5 * s, side * 19 * s);
+      ctx.lineTo(8 * s, side * 11 * s);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    // Pier-side elliptical weld collar anchoring sleeve into pressurized tunnel
     ctx.fillStyle = pal.hullDark;
     ctx.beginPath();
-    ctx.moveTo(0, -16 * s);
-    ctx.lineTo(24 * s, -24 * s);
-    ctx.lineTo(26 * s, -19 * s);
-    ctx.lineTo(6 * s, -12 * s);
-    ctx.closePath();
+    ctx.ellipse(-9 * s, 0, 5.2 * s, 18.8 * s, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.beginPath();
-    ctx.moveTo(0, 16 * s);
-    ctx.lineTo(24 * s, 24 * s);
-    ctx.lineTo(26 * s, 19 * s);
-    ctx.lineTo(6 * s, 12 * s);
-    ctx.closePath();
-    ctx.fill();
-
-    // Outer titanium sleeve housing (back layer) & deep pressurized interior chamber bore
+    // Outer titanium cylindrical sleeve housing (3D volumetric gradient)
     const cg = ctx.createLinearGradient(0, -19 * s, 0, 19 * s);
     cg.addColorStop(0, pal.hullLight);
-    cg.addColorStop(0.5, pal.hullMid);
-    cg.addColorStop(1, pal.hullDark);
+    cg.addColorStop(0.35, pal.hullMid);
+    cg.addColorStop(0.85, pal.hullDark);
+    cg.addColorStop(1, pal.hullDeep);
     ctx.fillStyle = cg;
     ctx.beginPath();
-    ctx.roundRect(-10 * s, -18 * s, 25 * s, 36 * s, 3 * s);
+    ctx.moveTo(-9 * s, -18.2 * s);
+    ctx.lineTo(15 * s, -18.2 * s);
+    ctx.ellipse(15 * s, 0, 6.8 * s, 18.2 * s, 0, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.lineTo(-9 * s, 18.2 * s);
+    ctx.ellipse(-9 * s, 0, 4.5 * s, 18.2 * s, 0, Math.PI * 0.5, Math.PI * 1.5);
+    ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = pal.hullDeep;
     ctx.lineWidth = Math.max(0.9, 1.2 * s);
     ctx.stroke();
 
-    // Dark recessed circular chamber throat opening at local x = +15*s where submarine nose inserts INSIDE!
+    // Deep 3D recessed interior chamber throat + receding bulkhead pressure rings & rails
+    const throatG = ctx.createLinearGradient(6 * s, 0, 18 * s, 0);
+    throatG.addColorStop(0, pal.hullDeep);
+    throatG.addColorStop(1, pal.hullDark);
+    ctx.fillStyle = throatG;
+    ctx.beginPath();
+    ctx.ellipse(15 * s, 0, 6.4 * s, 16.2 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Inner recessed bore shifted inward along sleeve axis so cylinder thickness is unmistakable
     ctx.fillStyle = pal.hullDeep;
     ctx.beginPath();
-    ctx.ellipse(15 * s, 0, 5.4 * s, 16.2 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(11.6 * s, 0, 4.6 * s, 13.6 * s, 0, 0, Math.PI * 2);
     ctx.fill();
-    // Far-right edge of glowing docking ring (drawn behind entering submarine hull)
+
+    ctx.strokeStyle = "rgba(103, 232, 249, 0.24)";
+    ctx.lineWidth = Math.max(0.7, 0.9 * s);
+    [13.4 * s, 10.6 * s].forEach((bx, bi) => {
+      ctx.beginPath();
+      ctx.ellipse(bx, 0, (4.8 - bi * 1.1) * s, (14.4 - bi * 2.0) * s, 0, -Math.PI * 0.45, Math.PI * 0.45);
+      ctx.stroke();
+    });
+
+    // Far-side outer glowing docking ring (drawn behind entering submarine hull)
     ctx.strokeStyle = pal.subAccent;
-    ctx.lineWidth = Math.max(1.2, 1.7 * s);
+    ctx.lineWidth = Math.max(1.2, 1.8 * s);
     ctx.beginPath();
-    ctx.ellipse(15 * s, 0, 4.8 * s, 14.8 * s, 0, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.ellipse(15 * s, 0, 5.4 * s, 15.2 * s, 0, -Math.PI * 0.5, Math.PI * 0.5);
     ctx.stroke();
 
     [-15 * s, 15 * s].forEach(cy => {
       ctx.fillStyle = pal.trimGold;
-      ctx.fillRect(10 * s, cy - 1.6 * s, 6.5 * s, 3.2 * s);
+      ctx.fillRect(9.5 * s, cy - 1.6 * s, 6.5 * s, 3.2 * s);
     });
     ctx.restore();
   },
 
-  // Foreground Collar Half & Locking Clamps rendered OVER Submarine Bow so Nose Seats Visibly INSIDE Ring!
+  // True 2.5D Foreground Collar Half, Bolt Flange & Hydraulic Clamps rendered OVER Submarine Bow!
   _drawSubDockingPortFrontLip(ctx, x, y, dir, pal, s, isDocked, step) {
     ctx.save();
     ctx.translate(x, y);
     if (dir < 0) ctx.scale(-1, 1);
 
-    // Opaque Titanium Collar Barrel wrapping cleanly around & occluding inserted submarine bow (local x = -9..+15*s)
+    // Cylindrical Titanium Collar Barrel wrapping cleanly around & occluding inserted submarine bow
     const fg = ctx.createLinearGradient(0, -19 * s, 0, 19 * s);
     fg.addColorStop(0, pal.hullLight);
-    fg.addColorStop(0.45, pal.hullMid);
-    fg.addColorStop(1, pal.hullDark);
+    fg.addColorStop(0.32, pal.hullMid);
+    fg.addColorStop(0.82, pal.hullDark);
+    fg.addColorStop(1, pal.hullDeep);
     ctx.fillStyle = fg;
     ctx.beginPath();
-    ctx.moveTo(-9 * s, -18 * s);
-    ctx.lineTo(15 * s, -18 * s);
-    ctx.ellipse(15 * s, 0, 5.4 * s, 18 * s, 0, -Math.PI * 0.5, Math.PI * 0.5, true);
-    ctx.lineTo(-9 * s, 18 * s);
+    ctx.moveTo(-9 * s, -18.2 * s);
+    ctx.lineTo(15 * s, -18.2 * s);
+    ctx.ellipse(15 * s, 0, 6.8 * s, 18.2 * s, 0, -Math.PI * 0.5, Math.PI * 0.5, true);
+    ctx.lineTo(-9 * s, 18.2 * s);
+    ctx.ellipse(-9 * s, 0, 4.4 * s, 18.2 * s, 0, Math.PI * 0.5, Math.PI * 1.5);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = pal.hullDeep;
     ctx.lineWidth = Math.max(0.9, 1.2 * s);
     ctx.stroke();
 
-    // Soft volumetric top specular rim & rib bands on sleeve barrel
+    // Soft volumetric top specular rim & curved elliptical barrel ribs (true cylindrical curvature!)
     ctx.strokeStyle = pal.waterBounce;
     ctx.lineWidth = Math.max(0.9, 1.1 * s);
     ctx.beginPath();
-    ctx.moveTo(-7 * s, -17.2 * s);
-    ctx.lineTo(14 * s, -17.2 * s);
+    ctx.moveTo(-8 * s, -17.3 * s);
+    ctx.lineTo(14.2 * s, -17.3 * s);
     ctx.stroke();
-    [-2 * s, 6 * s].forEach(rx => {
-      ctx.fillStyle = pal.hullDark;
-      ctx.fillRect(rx, -18 * s, 2.2 * s, 36 * s);
+
+    [-3 * s, 5 * s].forEach(rx => {
+      ctx.strokeStyle = pal.hullDark;
+      ctx.lineWidth = Math.max(1.5, 2.2 * s);
+      ctx.beginPath();
+      ctx.ellipse(rx, 0, 4.5 * s, 18.3 * s, 0, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.stroke();
+      ctx.strokeStyle = pal.hullLight;
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = Math.max(0.7, 0.9 * s);
+      ctx.beginPath();
+      ctx.ellipse(rx + 1.0 * s, 0, 4.4 * s, 18.0 * s, 0, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
     });
 
-    // Near-side concave titanium lip + glowing airtight pressurized seal hugging the submarine hull!
+    // 3D chamfered near-side armored flange wall + bolt ring around submarine entry
     ctx.strokeStyle = pal.hullLight;
-    ctx.lineWidth = Math.max(1.8, 2.5 * s);
+    ctx.lineWidth = Math.max(2.4, 3.3 * s);
     ctx.beginPath();
-    ctx.ellipse(15 * s, 0, 5.4 * s, 16.2 * s, 0, Math.PI * 0.5, Math.PI * 1.5);
+    ctx.ellipse(15 * s, 0, 6.4 * s, 16.8 * s, 0, Math.PI * 0.5, Math.PI * 1.5);
     ctx.stroke();
+
+    // Perspective-spaced flange bolts along near-side armored rim
+    ctx.fillStyle = pal.hullDeep;
+    for (let bi = -3; bi <= 3; bi++) {
+      const ba = Math.PI + (bi / 3.4) * (Math.PI * 0.44);
+      const bx = 15 * s + Math.cos(ba) * 6.4 * s;
+      const by = Math.sin(ba) * 16.8 * s;
+      ctx.beginPath();
+      ctx.arc(bx, by, 1.15 * s, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     const sealAlpha = isDocked ? (0.62 + 0.34 * Math.sin(step * 2.8)) : 0.42;
     ctx.strokeStyle = isDocked
@@ -2589,21 +2717,33 @@ const WorldDeepBlue = {
       : `rgba(56, 189, 248, ${sealAlpha.toFixed(3)})`;
     ctx.lineWidth = Math.max(1.4, 2.0 * s);
     ctx.beginPath();
-    ctx.ellipse(15 * s, 0, 4.7 * s, 14.8 * s, 0, Math.PI * 0.5, Math.PI * 1.5);
+    ctx.ellipse(15 * s, 0, 5.2 * s, 15.0 * s, 0, Math.PI * 0.5, Math.PI * 1.5);
     ctx.stroke();
 
-    // Hydraulic latching dog-clamps biting cleanly onto the docked hull when locked!
+    // Articulated 3D Hydraulic Locking Dog-Clamps + Piston Struts gripping docked hull!
     const clampIn = isDocked ? 3.2 * s : 0.4 * s;
     [-1, 1].forEach(side => {
       const fy = side * (16.5 * s - clampIn * 0.65);
+      // Hydraulic actuator cylinder body
+      ctx.strokeStyle = pal.hullLight;
+      ctx.lineWidth = Math.max(1.2, 1.7 * s);
+      ctx.beginPath();
+      ctx.moveTo(4 * s, side * 14.5 * s);
+      ctx.lineTo(13 * s, fy - side * 1.5 * s);
+      ctx.stroke();
+
       ctx.fillStyle = pal.hullMid;
       ctx.beginPath();
       ctx.moveTo(8 * s, side * 17.5 * s);
       ctx.lineTo(22 * s, fy);
-      ctx.lineTo(23 * s, fy - side * 3.2 * s);
+      ctx.lineTo(23.5 * s, fy - side * 3.4 * s);
       ctx.lineTo(11 * s, side * 13 * s);
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = pal.hullDeep;
+      ctx.lineWidth = Math.max(0.7, 0.9 * s);
+      ctx.stroke();
+
       ctx.fillStyle = isDocked ? "#34D399" : pal.trimGold;
       ctx.beginPath();
       ctx.arc(19.5 * s, fy - side * 1.4 * s, 1.8 * s, 0, Math.PI * 2);
@@ -2783,10 +2923,25 @@ const WorldDeepBlue = {
       ctx.fill();
     }
 
+    // Matching 2.5D Faceted Comms Roof Base + Mast on Central Hex Roof
     ctx.fillStyle = pal.hullMid;
-    ctx.fillRect(-9 * s, -36 * s, 18 * s, 28 * s);
+    ctx.fillRect(-10 * s, -36 * s, 16 * s, 26 * s);
+    ctx.fillStyle = pal.hullDark;
+    ctx.beginPath();
+    ctx.moveTo(6 * s, -36 * s);
+    ctx.lineTo(12 * s, -39 * s);
+    ctx.lineTo(12 * s, -13 * s);
+    ctx.lineTo(6 * s, -10 * s);
+    ctx.closePath();
+    ctx.fill();
     ctx.fillStyle = pal.hullLight;
-    ctx.fillRect(-13 * s, -41 * s, 26 * s, 5 * s);
+    ctx.beginPath();
+    ctx.moveTo(-12 * s, -36 * s);
+    ctx.lineTo(-6 * s, -40 * s);
+    ctx.lineTo(13 * s, -40 * s);
+    ctx.lineTo(7 * s, -36 * s);
+    ctx.closePath();
+    ctx.fill();
     ctx.strokeStyle = pal.hullLight;
     ctx.lineWidth = 2.0 * s;
     ctx.beginPath();
@@ -3072,6 +3227,8 @@ const WorldDeepBlue = {
         y: isNarrow ? L.leftDockY : (h * 0.52),
         facingLeft: false,
         facingScale: 1,
+        yaw: 0,
+        bank: 0,
         dockLockGlow: isNarrow ? 1 : 0,
         pitch: isNarrow ? 0 : 0.04,
         heading: 0.04,
@@ -3110,6 +3267,8 @@ const WorldDeepBlue = {
         y: L.rightDockY,
         facingLeft: true,
         facingScale: -1,
+        yaw: Math.PI,
+        bank: 0,
         dockLockGlow: isNarrow ? 0 : 1,
         pitch: 0,
         heading: L.rightAngle + Math.PI,
@@ -3146,6 +3305,9 @@ const WorldDeepBlue = {
           x: fromPt.x,
           y: fromPt.y,
           facingLeft: true,
+          facingScale: -1,
+          yaw: Math.PI,
+          bank: 0,
           pitch: 0.04,
           heading: Math.PI
         },
@@ -3166,6 +3328,9 @@ const WorldDeepBlue = {
           x: -130,
           y: h * 0.32,
           facingLeft: false,
+          facingScale: 1,
+          yaw: 0,
+          bank: 0,
           pitch: -0.02,
           heading: 0
         }
@@ -5457,32 +5622,318 @@ const WorldDeepBlue = {
     }
   },
 
-  _renderBuoyantSub(ctx, sub, s, scaleMult, pal, step, thrusterGlow, showBeam, alpha = 1, causticStrength = 0) {
-    const rawFs = typeof sub.facingScale === "number" ? sub.facingScale : (sub.facingLeft ? -1 : 1);
-    const signX = rawFs >= 0 ? 1 : -1;
-    const turnMag = Math.max(0.18, Math.abs(rawFs));
-    const headOnWeight = Math.max(0, 1 - Math.abs(rawFs) / 0.58);
+  _getVolumetricSubSpec(style) {
+    const specs = {
+      los_angeles_ssn: { halfLen: 88, hullR: 13.0, beamW: 13.5, towerH: 15, towerL: 16, towerU: 0.20, noseGlass: false, isDarkHull: true },
+      heavy_freighter: { halfLen: 66, hullR: 14.5, beamW: 15.2, towerH: 11, towerL: 18, towerU: -0.24, noseGlass: false, isCargo: true },
+      military_stealth: { halfLen: 64, hullR: 11.2, beamW: 13.8, towerH: 13, towerL: 17, towerU: 0.14, noseGlass: false, isDarkHull: true },
+      experimental_research: { halfLen: 52, hullR: 12.2, beamW: 13.4, towerH: 10, towerL: 13, towerU: 0.06, noseGlass: true },
+      industrial_tug: { halfLen: 48, hullR: 13.2, beamW: 14.6, towerH: 12, towerL: 14, towerU: 0.10, noseGlass: true },
+      bathyscaphe: { halfLen: 34, hullR: 13.4, beamW: 14.2, towerH: 9, towerL: 10, towerU: 0.05, noseGlass: true },
+      manta_glider: { halfLen: 46, hullR: 9.2, beamW: 19.5, towerH: 7, towerL: 12, towerU: 0.02, noseGlass: true },
+      passenger_liner: { halfLen: 56, hullR: 12.0, beamW: 12.8, towerH: 10, towerL: 15, towerU: -0.02, noseGlass: true },
+      crew_shuttle: { halfLen: 54, hullR: 11.8, beamW: 12.6, towerH: 10, towerL: 14, towerU: 0.0, noseGlass: true }
+    };
+    return specs[style] || specs.passenger_liner;
+  },
 
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.translate(sub.x, sub.y);
-    ctx.scale(signX * turnMag, 1);
-    ctx.rotate(sub.pitch);
-    ctx.scale(s * scaleMult, s * scaleMult);
-    this._drawSubmarineModel(ctx, sub.style, pal, step, thrusterGlow, showBeam && headOnWeight < 0.65, causticStrength);
+  // True 3D Projected Volumetric Turning Submarine (Lofted Elliptical Hull + 3D Sail/Hydroplanes + Bow Viewport)
+  _drawVolumetricTurningSub(ctx, style, yaw, pitch, bank, pal, step, thrusterGlow, showBeam, causticStrength) {
+    const spec = this._getVolumetricSubSpec(style);
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    const cosP = Math.cos(pitch || 0);
+    const sinP = Math.sin(pitch || 0);
+    const cosB = Math.cos(bank || 0);
+    const sinB = Math.sin(bank || 0);
 
-    // 3/4 Underwater turn-around hull foreshortening glint so sweeping yaws look volumetric, never 2D flat!
-    if (headOnWeight > 0.04) {
-      ctx.fillStyle = `rgba(34, 211, 238, ${(0.22 * headOnWeight).toFixed(3)})`;
+    const hullLight = spec.isDarkHull ? pal.hullMid : (spec.isCargo ? pal.hullLight : pal.subHullLight);
+    const hullMid = spec.isDarkHull ? pal.hullDark : (spec.isCargo ? pal.subHullMid : pal.subHullMid);
+    const hullDark = spec.isDarkHull ? pal.hullDeep : (spec.isCargo ? pal.hullDark : pal.subHullDark);
+
+    const proj = (lx, ly, lz) => {
+      const by = ly * cosB - lz * sinB;
+      const bz = ly * sinB + lz * cosB;
+      const px = lx * cosP - by * sinP;
+      const py = lx * sinP + by * cosP;
+      const wx = px * cosY - bz * sinY;
+      const wz = px * sinY + bz * cosY;
+      const pSc = 1 / (1 - Math.max(-95, Math.min(95, wz)) * 0.0022);
+      return { x: wx * pSc, y: py * pSc, z: wz, sc: pSc };
+    };
+
+    const profileAt = (u) => {
+      if (u > 0.42) {
+        const t = (u - 0.42) / 0.58;
+        return Math.sqrt(Math.max(0.06, 1 - Math.pow(t, 2.05)));
+      }
+      if (u < -0.25) {
+        const t = (-0.25 - u) / 0.75;
+        return Math.sqrt(Math.max(0.16, 1 - Math.pow(t, 1.85)));
+      }
+      return 1.0;
+    };
+
+    // Draw order along Z: negative Z -> positive Z (so when sinY >= 0, stern=-1 -> bow=+1; flip if sinY < 0)
+    const dirStep = sinY >= 0 ? 1 : -1;
+
+    // 1. Stern shrouded propeller & thruster glow (rendered first when sinY >= 0)
+    const drawSternProp = () => {
+      const st = proj(-spec.halfLen * 0.96, 0, 0);
+      const propR = spec.hullR * 0.56 * st.sc;
+      if (thrusterGlow > 0.15) {
+        const tg = ctx.createRadialGradient(st.x, st.y, 1, st.x, st.y, propR * 1.9);
+        tg.addColorStop(0, `rgba(${pal.elevatorGlow || "103, 232, 249"}, ${(thrusterGlow * 0.45).toFixed(3)})`);
+        tg.addColorStop(1, `rgba(${pal.elevatorGlow || "103, 232, 249"}, 0)`);
+        ctx.fillStyle = tg;
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, propR * 1.9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = hullDark;
+      ctx.lineWidth = Math.max(1.4, 2.2 * st.sc);
       ctx.beginPath();
-      ctx.ellipse(26, -1, 14, 12.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = pal.subHullDark;
-      ctx.globalAlpha = alpha * headOnWeight * 0.38;
+      ctx.ellipse(st.x, st.y, Math.max(2.2, propR * (0.28 + 0.72 * Math.abs(sinY))), propR, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Spinning blades
+      ctx.strokeStyle = pal.waterBounce;
+      ctx.lineWidth = 1.2 * st.sc;
+      for (let bi = 0; bi < 4; bi++) {
+        const ba = step * 8 + (bi * Math.PI) / 2;
+        ctx.beginPath();
+        ctx.moveTo(st.x, st.y);
+        ctx.lineTo(
+          st.x + Math.cos(ba) * propR * 0.85 * (0.28 + 0.72 * Math.abs(sinY)),
+          st.y + Math.sin(ba) * propR * 0.85
+        );
+        ctx.stroke();
+      }
+    };
+
+    // 2. Side hydroplanes / dive fins helper
+    const drawDiveFins = (uPos, spanMult, chord) => {
+      [-1, 1].forEach(side => {
+        const rootF = proj(uPos * spec.halfLen + chord * 0.5, 1.5, side * spec.beamW * 0.72);
+        const rootB = proj(uPos * spec.halfLen - chord * 0.5, 1.5, side * spec.beamW * 0.72);
+        const tipF = proj(uPos * spec.halfLen + chord * 0.25, 2.5, side * spec.beamW * spanMult);
+        const tipB = proj(uPos * spec.halfLen - chord * 0.55, 2.5, side * spec.beamW * spanMult);
+        ctx.fillStyle = (tipF.z > rootF.z) ? hullLight : hullDark;
+        ctx.beginPath();
+        ctx.moveTo(rootF.x, rootF.y);
+        ctx.lineTo(tipF.x, tipF.y);
+        ctx.lineTo(tipB.x, tipB.y);
+        ctx.lineTo(rootB.x, rootB.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = hullDark;
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      });
+    };
+
+    if (dirStep > 0) drawSternProp();
+    drawDiveFins(-0.76, 1.48, 12);
+
+    // 3. Lofted Volumetric Cylindrical Hull Segments back-to-front!
+    const N = 12;
+    const stations = [];
+    for (let i = 0; i <= N; i++) {
+      const idx = dirStep > 0 ? i : (N - i);
+      const u = -0.96 + (idx / N) * 1.92;
+      const pf = profileAt(u);
+      const c = proj(u * spec.halfLen, 0, 0);
+      const rx = Math.max(2.0, (spec.beamW * Math.abs(sinY) + (spec.halfLen / N) * 1.15 * Math.abs(cosY)) * pf * c.sc);
+      const ry = Math.max(2.2, spec.hullR * pf * c.sc);
+      stations.push({ u, pf, c, rx, ry });
+    }
+
+    for (let i = 0; i < stations.length; i++) {
+      const s0 = stations[i];
+      if (i > 0) {
+        const sp = stations[i - 1];
+        const ang = Math.atan2(s0.c.y - sp.c.y, s0.c.x - sp.c.x);
+        const nx = -Math.sin(ang);
+        const ny = Math.cos(ang);
+        const cg = ctx.createLinearGradient(s0.c.x, s0.c.y - s0.ry, s0.c.x, s0.c.y + s0.ry);
+        cg.addColorStop(0, hullLight);
+        cg.addColorStop(0.45, hullMid);
+        cg.addColorStop(1, hullDark);
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.moveTo(sp.c.x + nx * sp.ry, sp.c.y + ny * sp.ry);
+        ctx.lineTo(s0.c.x + nx * s0.ry, s0.c.y + ny * s0.ry);
+        ctx.lineTo(s0.c.x - nx * s0.ry, s0.c.y - ny * s0.ry);
+        ctx.lineTo(sp.c.x - nx * sp.ry, sp.c.y - ny * sp.ry);
+        ctx.closePath();
+        ctx.fill();
+      }
+      const rg = ctx.createLinearGradient(s0.c.x, s0.c.y - s0.ry, s0.c.x, s0.c.y + s0.ry);
+      rg.addColorStop(0, hullLight);
+      rg.addColorStop(0.52, hullMid);
+      rg.addColorStop(1, hullDark);
+      ctx.fillStyle = rg;
       ctx.beginPath();
-      ctx.ellipse(-6, 0, 26, 13.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(s0.c.x, s0.c.y, s0.rx, s0.ry, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    // Subtle sunlit dorsal hull ridge highlight & caustic glint sweeping along top spine
+    ctx.strokeStyle = pal.waterBounce;
+    ctx.lineWidth = Math.max(1.0, 1.5);
+    ctx.globalAlpha = 0.55 + causticStrength * 0.25;
+    ctx.beginPath();
+    stations.forEach((st, idx) => {
+      const topY = st.c.y - st.ry * 0.86;
+      if (idx === 0) ctx.moveTo(st.c.x, topY);
+      else ctx.lineTo(st.c.x, topY);
+    });
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // 4. Conning Tower / Sail + Periscope & Nav Beacon positioned on 3D Spine
+    const sailBase = proj(spec.towerU * spec.halfLen, -spec.hullR * 0.72, 0);
+    const sailTop = proj(spec.towerU * spec.halfLen, -spec.hullR * 0.72 - spec.towerH, 0);
+    const sailRx = Math.max(3.6, (spec.towerL * 0.5 * Math.abs(cosY) + 4.4 * Math.abs(sinY)) * sailBase.sc);
+    const sailH = Math.max(5.0, sailBase.y - sailTop.y);
+    const sg = ctx.createLinearGradient(sailTop.x - sailRx, sailTop.y, sailTop.x + sailRx, sailBase.y);
+    sg.addColorStop(0, hullLight);
+    sg.addColorStop(0.6, hullMid);
+    sg.addColorStop(1, hullDark);
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.roundRect(sailTop.x - sailRx, sailTop.y, sailRx * 2, sailH + 3, 3.5 * sailBase.sc);
+    ctx.fill();
+    ctx.strokeStyle = hullDark;
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+
+    // Mast & nav beacon atop sail
+    ctx.strokeStyle = pal.waterBounce;
+    ctx.lineWidth = 1.2 * sailTop.sc;
+    ctx.beginPath();
+    ctx.moveTo(sailTop.x, sailTop.y);
+    ctx.lineTo(sailTop.x, sailTop.y - 9 * sailTop.sc);
+    ctx.stroke();
+    ctx.fillStyle = spec.isDarkHull ? "#F87171" : "#38E0B4";
+    ctx.beginPath();
+    ctx.arc(sailTop.x, sailTop.y - 9.5 * sailTop.sc, 1.5 * sailTop.sc, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Mid-body hydroplanes
+    drawDiveFins(0.18, 1.65, 11);
+
+    // 5. Rounded Armored Bow Cap & Acrylic Observation Viewport Dome
+    const bowTip = proj(spec.halfLen * 0.88, 0, 0);
+    const bowR = spec.hullR * 0.68 * bowTip.sc;
+    const bowW = Math.max(bowR * 0.52, spec.beamW * 0.64 * Math.abs(sinY) * bowTip.sc + bowR * 0.48 * Math.abs(cosY));
+    if (spec.noseGlass) {
+      const domeG = ctx.createRadialGradient(
+        bowTip.x + bowW * 0.25 * cosY,
+        bowTip.y - bowR * 0.25,
+        1,
+        bowTip.x,
+        bowTip.y,
+        Math.max(bowW, bowR)
+      );
+      domeG.addColorStop(0, "rgba(186, 246, 255, 0.94)");
+      domeG.addColorStop(0.45, "rgba(56, 189, 248, 0.84)");
+      domeG.addColorStop(1, hullDark);
+      ctx.fillStyle = domeG;
+      ctx.beginPath();
+      ctx.ellipse(bowTip.x, bowTip.y, bowW, bowR, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = hullLight;
+      ctx.lineWidth = 1.5 * bowTip.sc;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = hullMid;
+      ctx.beginPath();
+      ctx.ellipse(bowTip.x, bowTip.y, bowW, bowR, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (dirStep < 0) drawSternProp();
+
+    // 6. 3D Projected Headlight Beam sweeping cleanly across underwater turn!
+    if (showBeam) {
+      const beamStart = proj(spec.halfLen * 0.92, 3.5, 0);
+      const beamEnd = proj(spec.halfLen * 0.92 + 125, 12, 0);
+      const spreadY = 26 + 22 * Math.abs(sinY);
+      const beamAlpha = Number(pal.beamAlpha || 0.22);
+      const beamRgb = pal.beamRgb || "254, 249, 205";
+      const beamG = ctx.createRadialGradient(beamStart.x, beamStart.y, 1, beamStart.x, beamStart.y, Math.max(24, Math.hypot(beamEnd.x - beamStart.x, beamEnd.y - beamStart.y)));
+      beamG.addColorStop(0, `rgba(${beamRgb}, ${(beamAlpha * 0.95).toFixed(3)})`);
+      beamG.addColorStop(1, `rgba(${beamRgb}, 0)`);
+      ctx.fillStyle = beamG;
+      ctx.beginPath();
+      ctx.moveTo(beamStart.x, beamStart.y);
+      ctx.lineTo(beamEnd.x, beamEnd.y - spreadY);
+      ctx.lineTo(beamEnd.x, beamEnd.y + spreadY);
+      ctx.closePath();
+      ctx.fill();
+    }
+  },
+
+  _advanceSubYaw(sObj, targetFacingLeft, dt, turnRate = 2.6) {
+    const targetYaw = targetFacingLeft ? Math.PI : 0;
+    if (typeof sObj.yaw !== "number") {
+      sObj.yaw = (typeof sObj.facingScale === "number")
+        ? Math.acos(this._clamp(sObj.facingScale, -1, 1))
+        : targetYaw;
+    }
+    const diff = targetYaw - sObj.yaw;
+    if (Math.abs(diff) > 0.01) {
+      const stepYaw = Math.sign(diff) * Math.min(Math.abs(diff), dt * turnRate);
+      sObj.yaw = this._clamp(sObj.yaw + stepYaw, 0, Math.PI);
+    } else {
+      sObj.yaw = targetYaw;
+    }
+    sObj.facingScale = Math.cos(sObj.yaw);
+    sObj.bank = Math.sin(sObj.yaw) * 0.14;
+  },
+
+  _renderBuoyantSub(ctx, sub, s, scaleMult, pal, step, thrusterGlow, showBeam, alpha = 1, causticStrength = 0) {
+    const rawFs = typeof sub.facingScale === "number" ? sub.facingScale : (sub.facingLeft ? -1 : 1);
+    const yaw = typeof sub.yaw === "number" ? sub.yaw : Math.acos(this._clamp(rawFs, -1, 1));
+    const sinY = Math.sin(yaw);
+    const cosY = Math.cos(yaw);
+    const turnAbs = Math.abs(sinY);
+
+    // Broadside view: full detailed 2D side silhouette with gentle lateral squeeze cleanly below turn threshold
+    if (turnAbs <= 0.14) {
+      const signX = cosY >= 0 ? 1 : -1;
+      const squeeze = Math.max(0.86, Math.abs(cosY));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(sub.x, sub.y);
+      ctx.scale(signX * squeeze, 1);
+      ctx.rotate(sub.pitch);
+      ctx.scale(s * scaleMult, s * scaleMult);
+      this._drawSubmarineModel(ctx, sub.style, pal, step, thrusterGlow, showBeam, causticStrength);
+      ctx.restore();
+      return;
+    }
+
+    // Smooth cross-blend into true 3D volumetric projected hull during yaw sweep (never a 2D paper flip!)
+    const vBlend = this._clamp((turnAbs - 0.14) / 0.22, 0, 1);
+    if (vBlend < 1) {
+      const signX = cosY >= 0 ? 1 : -1;
+      ctx.save();
+      ctx.globalAlpha = alpha * (1 - vBlend);
+      ctx.translate(sub.x, sub.y);
+      ctx.scale(signX * Math.max(0.32, Math.abs(cosY)), 1);
+      ctx.rotate(sub.pitch);
+      ctx.scale(s * scaleMult, s * scaleMult);
+      this._drawSubmarineModel(ctx, sub.style, pal, step, thrusterGlow, showBeam, causticStrength);
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.globalAlpha = alpha * vBlend;
+    ctx.translate(sub.x, sub.y);
+    ctx.scale(s * scaleMult, s * scaleMult);
+    this._drawVolumetricTurningSub(ctx, sub.style, yaw, sub.pitch || 0, sub.bank || 0, pal, step, thrusterGlow, showBeam, causticStrength);
     ctx.restore();
   },
 
@@ -5607,26 +6058,29 @@ const WorldDeepBlue = {
         sub.phase = "turning";
         sub.t = 0;
         sub.dist = 0;
-        sub.turnDur = 1.75;
+        sub.turnDur = 2.6;
         sub.turnStartPt = { x: holdPt.x, y: holdPt.y };
-        sub.turnStartFs = typeof sub.facingScale === "number" ? sub.facingScale : 1;
+        sub.turnStartYaw = typeof sub.yaw === "number" ? sub.yaw : 0;
         sub.turnTargetLeft = (sub.entryX < holdPt.x);
       }
     } else if (sub.phase === "turning") {
-      const dur = sub.turnDur || 1.75;
+      const dur = sub.turnDur || 2.6;
       const u = this._clamp(sub.t / dur, 0, 1);
       const ease = u * u * u * (u * (u * 6 - 15) + 10);
-      const destFs = sub.turnTargetLeft ? -1 : 1;
-      sub.facingScale = this._lerp(sub.turnStartFs != null ? sub.turnStartFs : 1, destFs, ease);
+      const destYaw = sub.turnTargetLeft ? Math.PI : 0;
+      sub.yaw = this._lerp(sub.turnStartYaw != null ? sub.turnStartYaw : 0, destYaw, ease);
+      sub.facingScale = Math.cos(sub.yaw);
+      sub.bank = Math.sin(sub.yaw) * 0.16;
       targetFacingLeft = sub.facingScale < 0;
-      const arcOut = Math.sin(u * Math.PI) * 14 * s;
-      sub.x = (sub.turnStartPt ? sub.turnStartPt.x : holdPt.x) - Math.sin(u * Math.PI * 0.5) * 12 * s;
-      sub.y = (sub.turnStartPt ? sub.turnStartPt.y : holdPt.y) + arcOut * 0.65;
+      const swingOut = Math.sin(u * Math.PI) * 18 * s;
+      const startPt = sub.turnStartPt || holdPt;
+      sub.x = startPt.x - Math.sin(u * Math.PI * 0.5) * 16 * s;
+      sub.y = startPt.y + swingOut;
       targetPitch = Math.sin(u * Math.PI) * 0.08;
-      sub.speed = 4.2;
-      if (Math.random() < 0.25) {
+      sub.speed = 4.6;
+      if (Math.random() < 0.28) {
         this.bubbles.push({
-          x: sub.x + (Math.random() - 0.5) * 18 * s,
+          x: sub.x - Math.cos(sub.yaw) * 26 * s + (Math.random() - 0.5) * 12 * s,
           y: sub.y + 6 * s,
           r: 1.0 + Math.random() * 1.4,
           vy: -(0.4 + Math.random() * 0.35),
@@ -5635,7 +6089,9 @@ const WorldDeepBlue = {
         });
       }
       if (u >= 1) {
-        sub.facingScale = destFs;
+        sub.yaw = destYaw;
+        sub.facingScale = Math.cos(destYaw);
+        sub.bank = 0;
         sub.phase = "departing";
         sub.t = 0;
         sub.dist = 0;
@@ -5682,6 +6138,9 @@ const WorldDeepBlue = {
           sub.dist = 0;
           sub.speed = sub.cruiseSpeed;
           sub.facingLeft = false;
+          sub.facingScale = 1;
+          sub.yaw = 0;
+          sub.bank = 0;
           sub.pitch = 0;
           sub.phase = "approaching";
           sub.t = 0;
@@ -5693,8 +6152,7 @@ const WorldDeepBlue = {
 
     sub.facingLeft = targetFacingLeft;
     if (sub.phase !== "turning") {
-      const wantFs = sub.facingLeft ? -1 : 1;
-      sub.facingScale = this._lerp(typeof sub.facingScale === "number" ? sub.facingScale : wantFs, wantFs, Math.min(1, dt * 3.8));
+      this._advanceSubYaw(sub, sub.facingLeft, dt, 2.8);
     }
     const subPitchSpeed = (sub.phase === "docked" || sub.phase === "docking") ? 6.0 : 2.8;
     sub.pitch = this._lerp(sub.pitch, targetPitch, Math.min(1, dt * subPitchSpeed));
@@ -5788,26 +6246,29 @@ const WorldDeepBlue = {
         cs.phase = "turning";
         cs.t = 0;
         cs.dist = 0;
-        cs.turnDur = 1.9;
+        cs.turnDur = 2.7;
         cs.turnStartPt = { x: holdPt.x, y: holdPt.y };
-        cs.turnStartFs = typeof cs.facingScale === "number" ? cs.facingScale : -1;
+        cs.turnStartYaw = typeof cs.yaw === "number" ? cs.yaw : Math.PI;
         cs.turnTargetLeft = (cs.exitX < holdPt.x);
       }
     } else if (cs.phase === "turning") {
-      const dur = cs.turnDur || 1.9;
+      const dur = cs.turnDur || 2.7;
       const u = this._clamp(cs.t / dur, 0, 1);
       const ease = u * u * u * (u * (u * 6 - 15) + 10);
-      const destFs = cs.turnTargetLeft ? -1 : 1;
-      cs.facingScale = this._lerp(cs.turnStartFs != null ? cs.turnStartFs : -1, destFs, ease);
+      const destYaw = cs.turnTargetLeft ? Math.PI : 0;
+      cs.yaw = this._lerp(cs.turnStartYaw != null ? cs.turnStartYaw : Math.PI, destYaw, ease);
+      cs.facingScale = Math.cos(cs.yaw);
+      cs.bank = Math.sin(cs.yaw) * 0.16;
       targetFacingLeft = cs.facingScale < 0;
-      const arcOut = Math.sin(u * Math.PI) * 14 * s;
-      cs.x = (cs.turnStartPt ? cs.turnStartPt.x : holdPt.x) + Math.sin(u * Math.PI * 0.5) * 12 * s;
-      cs.y = (cs.turnStartPt ? cs.turnStartPt.y : holdPt.y) + arcOut * 0.65;
+      const swingOut = Math.sin(u * Math.PI) * 18 * s;
+      const startPt = cs.turnStartPt || holdPt;
+      cs.x = startPt.x + Math.sin(u * Math.PI * 0.5) * 16 * s;
+      cs.y = startPt.y + swingOut;
       targetPitch = Math.sin(u * Math.PI) * 0.08;
-      cs.speed = 4.0;
-      if (Math.random() < 0.25) {
+      cs.speed = 4.4;
+      if (Math.random() < 0.28) {
         this.bubbles.push({
-          x: cs.x + (Math.random() - 0.5) * 18 * s,
+          x: cs.x - Math.cos(cs.yaw) * 26 * s + (Math.random() - 0.5) * 12 * s,
           y: cs.y + 6 * s,
           r: 1.0 + Math.random() * 1.4,
           vy: -(0.4 + Math.random() * 0.35),
@@ -5816,7 +6277,9 @@ const WorldDeepBlue = {
         });
       }
       if (u >= 1) {
-        cs.facingScale = destFs;
+        cs.yaw = destYaw;
+        cs.facingScale = Math.cos(destYaw);
+        cs.bank = 0;
         cs.phase = "departing";
         cs.t = 0;
         cs.dist = 0;
@@ -5922,8 +6385,7 @@ const WorldDeepBlue = {
 
     cs.facingLeft = targetFacingLeft;
     if (cs.phase !== "turning") {
-      const wantCsFs = cs.facingLeft ? -1 : 1;
-      cs.facingScale = this._lerp(typeof cs.facingScale === "number" ? cs.facingScale : wantCsFs, wantCsFs, Math.min(1, dt * 3.6));
+      this._advanceSubYaw(cs, cs.facingLeft, dt, 2.8);
     }
     const csPitchSpeed = (cs.phase === "docked" || cs.phase === "docking") ? 6.0 : 2.4;
     cs.pitch = this._lerp(cs.pitch, targetPitch, Math.min(1, dt * csPitchSpeed));
@@ -6050,6 +6512,9 @@ const WorldDeepBlue = {
               rs.dist = 0;
               rs.speed = rs.cruiseSpeed;
               rs.facingLeft = !fromLeft;
+              rs.facingScale = rs.facingLeft ? -1 : 1;
+              rs.yaw = rs.facingLeft ? Math.PI : 0;
+              rs.bank = 0;
               rs.pitch = 0;
               rs.phase = "patrol_in";
               rs.t = 0;
@@ -6060,8 +6525,7 @@ const WorldDeepBlue = {
         }
 
         rs.facingLeft = targetFacingLeft;
-        const wantRsFs = rs.facingLeft ? -1 : 1;
-        rs.facingScale = this._lerp(typeof rs.facingScale === "number" ? rs.facingScale : wantRsFs, wantRsFs, Math.min(1, dt * 3.6));
+        this._advanceSubYaw(rs, rs.facingLeft, dt, 2.6);
         rs.pitch = this._lerp(rs.pitch, targetPitch, Math.min(1, dt * 2.5));
         if (vis) {
           const sc = rs.style === "bathyscaphe" ? 0.76 : 0.62;
@@ -6080,6 +6544,9 @@ const WorldDeepBlue = {
           rs.y = rs.startPt.y + dy * p;
           const bt = this._computeBuoyantTransform(dx, dy, rs.facingLeft);
           rs.facingLeft = bt.facingLeft;
+          rs.yaw = rs.facingLeft ? Math.PI : 0;
+          rs.facingScale = Math.cos(rs.yaw);
+          rs.bank = 0;
           rs.pitch = bt.targetPitch;
 
           const cruiseCaustic = Math.max(0, Math.min(1, 1.05 - (rs.y / Math.max(1, h * 0.78))));

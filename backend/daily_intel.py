@@ -1105,6 +1105,10 @@ async def midnight_typewriter_scheduler_loop():
             await asyncio.sleep(sleep_seconds)
 
             today = datetime.date.today()
+            try:
+                database.capture_eod_snapshots(reference_date=today)
+            except Exception as snap_err:
+                logger.warning(f"Pre-rollover EOD snapshot capture warning: {snap_err}")
             profile = get_user_profile()
             user_name = profile.get("user_name", "User")
 

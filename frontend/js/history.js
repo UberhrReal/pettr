@@ -462,6 +462,16 @@ const History = {
     }
   },
 
+  focusDailyCompletionBreakdown() {
+    const card = document.getElementById("taskCompletionDailyCard");
+    if (!card) return;
+    card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    card.classList.remove("is-highlighted");
+    void card.offsetWidth;
+    card.classList.add("is-highlighted");
+    window.setTimeout(() => card.classList.remove("is-highlighted"), 1300);
+  },
+
   async renderFocusTelemetry() {
     try {
       const [res, prodRes] = await Promise.all([
@@ -576,6 +586,51 @@ const History = {
             `;
           }).join("")}
         `;
+      }
+
+      // Render 7-day pre-rollover Daily Task Completion breakdown (Mon–Sun)
+      const compBarsEl = document.getElementById("taskCompletionDailyBars");
+      const compSummaryEl = document.getElementById("taskCompletionSummaryPill");
+      const compDays = prodData?.week?.days;
+      if (compBarsEl && Array.isArray(compDays)) {
+        const totalRolled = Number(prodData?.week?.total_rolled_over || 0);
+        const totalDue = Number(prodData?.week?.total_tasks || 0);
+        const weekAvg = Number(prodData?.week?.week_average || 0);
+        if (compSummaryEl) {
+          if (totalDue > 0) {
+            compSummaryEl.textContent = totalRolled > 0
+              ? `Avg ${weekAvg}% · ${totalRolled} rolled`
+              : `Week avg ${weekAvg}%`;
+          } else {
+            compSummaryEl.textContent = "No tasks scheduled Mon–Today";
+          }
+        }
+
+        compBarsEl.innerHTML = compDays.map(d => {
+          const total = Number(d.total || 0);
+          const done = Number(d.completed || 0);
+          const rolled = Number(d.rolled_over || 0);
+          const hasTasks = total > 0 && !d.is_future && d.rate !== null && d.rate !== undefined;
+          const pct = hasTasks ? Math.max(0, Math.min(100, Number(d.rate))) : 0;
+          const fillH = hasTasks ? (pct > 0 ? Math.max(8, pct) : 4) : 0;
+          const toneCls = !hasTasks ? "is-zero" : (pct >= 80 ? "is-high" : (pct >= 40 ? "is-mid" : "is-low"));
+          const statusLabel = d.is_sealed ? "Sealed" : (d.is_eod_snapshot ? "Pre-rollover snapshot" : (d.is_future ? "Upcoming" : "Live"));
+          const rolledNote = rolled > 0 ? `, ${rolled} rolled over` : "";
+          const tip = hasTasks
+            ? `${d.short_label}: ${pct}% (${done}/${total} tasks${rolledNote}) · ${statusLabel}`
+            : `${d.short_label}: ${d.is_future ? "Upcoming day" : "No tasks scheduled"}`;
+
+          return `
+            <div class="focus-bar-col task-comp-col ${d.is_today ? 'is-today' : ''} ${toneCls}" title="${this.escapeHtml(tip)}">
+              <span class="focus-bar-val">${hasTasks ? pct + '%' : '—'}</span>
+              <div class="focus-bar-track">
+                <div class="focus-bar-fill task-comp-fill ${toneCls}" style="height: ${fillH}%;"></div>
+              </div>
+              <span class="focus-bar-day">${d.day_name}</span>
+              <span class="task-comp-meta">${hasTasks ? `${done}/${total}` : '·'}${rolled > 0 ? `<span class="task-comp-rolled-tag" title="${rolled} rolled over">${rolled}↻</span>` : ''}</span>
+            </div>
+          `;
+        }).join("");
       }
 
       // Render weekly history comparison rows with proportional volume bars

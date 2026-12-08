@@ -14157,7 +14157,7 @@ body.scenic-hidden-mode .toast-container {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
-  align-items: stretch;
+  align-items: start;
 }
 
 .settings-grid .settings-span-full {
@@ -14368,8 +14368,12 @@ body.scenic-hidden-mode .toast-container {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 196px;
+  max-height: 240px;
   overflow-y: auto;
+}
+
+#backupStatusMsg:empty {
+  display: none;
 }
 
 .backup-archive-row {
@@ -14556,4 +14560,83 @@ body.scenic-hidden-mode .toast-container {
   .focus-weekly-table-card {
     overflow-x: auto;
   }
+}
+
+/* --- Side-by-Side Weekly Charts & Daily Task Completion Breakdown --- */
+.stats-charts-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+  align-items: stretch;
+}
+
+.stats-charts-row .focus-weekly-chart-card {
+  margin-top: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.stats-charts-row .focus-bars-container {
+  flex: 1;
+}
+
+@media (max-width: 1020px) {
+  .stats-charts-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.task-completion-chart-card.is-highlighted {
+  border-color: rgba(16, 185, 129, 0.72);
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.task-completion-bars {
+  height: 158px;
+}
+
+.task-completion-bars .focus-bar-track {
+  flex-shrink: 0;
+}
+
+.task-comp-col .focus-bar-val {
+  color: var(--normal-green);
+}
+
+.task-comp-col.is-mid .focus-bar-val {
+  color: var(--warning-amber, #f59e0b);
+}
+
+.task-comp-col.is-low .focus-bar-val {
+  color: var(--urgent-orange);
+}
+
+.task-comp-fill.is-high {
+  background: linear-gradient(180deg, #34d399, var(--normal-green));
+}
+
+.task-comp-fill.is-mid {
+  background: linear-gradient(180deg, #fbbf24, #f59e0b);
+}
+
+.task-comp-fill.is-low {
+  background: linear-gradient(180deg, #fb923c, var(--urgent-orange));
+}
+
+.task-comp-meta {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--text-dim);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 14px;
+  white-space: nowrap;
+}
+
+.task-comp-rolled-tag {
+  color: var(--warning-amber, #f59e0b);
+  font-weight: 700;
 }

@@ -282,7 +282,18 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
             total_tasks INTEGER,
             completed_tasks INTEGER,
             retro_notes TEXT,
-            is_sealed INTEGER DEFAULT 0
+            is_sealed INTEGER DEFAULT 0,
+            is_eod_snapshot INTEGER DEFAULT 0,
+            rolled_over_tasks INTEGER DEFAULT 0
+        );
+
+        CREATE TABLE IF NOT EXISTS task_rollovers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            task_id INTEGER NOT NULL,
+            from_date TEXT NOT NULL,
+            to_date TEXT NOT NULL,
+            rolled_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(task_id, from_date)
         );
 
         CREATE TABLE IF NOT EXISTS llm_chat_messages (
@@ -333,6 +344,18 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
             pass
         try:
             conn.execute("ALTER TABLE day_seals ADD COLUMN is_sealed INTEGER DEFAULT 0")
+        except Exception:
+            pass
+        try:
+            conn.execute("ALTER TABLE day_seals ADD COLUMN is_eod_snapshot INTEGER DEFAULT 0")
+        except Exception:
+            pass
+        try:
+            conn.execute("ALTER TABLE day_seals ADD COLUMN rolled_over_tasks INTEGER DEFAULT 0")
+        except Exception:
+            pass
+        try:
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_rollovers_from_date ON task_rollovers(from_date)")
         except Exception:
             pass
         _ensure_notes_folder_columns(conn)
@@ -655,10 +678,11 @@ def create_task(title: str,
             # "lowest" or "normal"
             target_order = max_order
 
+        now_created_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         cursor = conn.execute("""
-            INSERT INTO tasks (title, description, project_id, tier, due_date, due_date_raw, recurrence, priority_order, is_time_sensitive)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (title, description, project_id, tier, due_date, due_date_raw, recurrence, target_order, time_sensitive_val))
+            INSERT INTO tasks (title, description, project_id, tier, due_date, due_date_raw, recurrence, priority_order, is_time_sensitive, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (title, description, project_id, tier, due_date, due_date_raw, recurrence, target_order, time_sensitive_val, now_created_str))
         task_id = cursor.lastrowid
     return get_task_by_id(task_id, db_path)
 
@@ -3485,7 +3509,9 @@ def get_rich_text_briefing(target_date: Optional[datetime.date] = None, db_path:
 
 def get_productivity_stats(target_date: Optional[datetime.date] = None, db_path: Optional[Path] = None) -> Dict[str, Any]:
     """
-    Computes weekly and monthly task productivity metrics (completion percentages by day).
+    Computes weekly and monthly task productivity metrics (completion percentages by day),
+    preserving pre-rollover EOD snapshots and task rollover records so rolled-over tasks
+    remain counted in the day they originated on.
     """
     if target_date is None:
         target_date = datetime.date.today()
@@ -3493,6 +3519,7 @@ def get_productivity_stats(target_date: Optional[datetime.date] = None, db_path:
         target_date = datetime.date.fromisoformat(target_date)
 
     conn = get_connection(db_path)
+    capture_eod_snapshots(reference_date=target_date, conn=conn)
     sync_daily_metrics(conn=conn, db_path=db_path)
 
     # 1. Weekly view: Monday through Sunday for current week
@@ -3500,36 +3527,31 @@ def get_productivity_stats(target_date: Optional[datetime.date] = None, db_path:
     week_days = []
     total_week_completed = 0
     total_week_due = 0
+    total_week_rolled_over = 0
 
     for i in range(7):
         curr_d = start_of_week + datetime.timedelta(days=i)
         curr_str = curr_d.strftime("%Y-%m-%d")
-
-        # Check if day was finalized/sealed by Evening Debrief
-        seal_row = conn.execute("SELECT completion_rate, total_tasks, completed_tasks, is_sealed FROM day_seals WHERE date = ?", (curr_str,)).fetchone()
-        if seal_row and seal_row["is_sealed"]:
-            completed_cnt = seal_row["completed_tasks"]
-            total_cnt = seal_row["total_tasks"]
-            rate = seal_row["completion_rate"]
-        else:
-            completed_cnt = conn.execute("""
-                SELECT COUNT(*) FROM tasks 
-                WHERE status = 'completed' AND date(completed_at) = date(?)
-            """, (curr_str,)).fetchone()[0]
-
-            total_cnt = conn.execute("""
-                SELECT COUNT(DISTINCT id) FROM tasks 
-                WHERE (date(due_date) = date(?) OR (status = 'completed' AND date(completed_at) = date(?)))
-                  AND status != 'cancelled'
-            """, (curr_str, curr_str)).fetchone()[0]
-
-            if total_cnt > 0:
-                rate = min(100, round((completed_cnt / total_cnt) * 100))
-            else:
-                rate = None # No tasks scheduled or done
-
         is_today = (curr_d == target_date)
         is_future = (curr_d > target_date)
+
+        # Check if day was finalized/sealed by Evening Debrief or frozen via automatic EOD snapshot
+        seal_row = conn.execute("""
+            SELECT completion_rate, total_tasks, completed_tasks, is_sealed,
+                   COALESCE(is_eod_snapshot, 0) as is_eod_snapshot,
+                   COALESCE(rolled_over_tasks, 0) as rolled_over_tasks
+            FROM day_seals
+            WHERE date = ?
+        """, (curr_str,)).fetchone()
+        if seal_row and (seal_row["is_sealed"] or (seal_row["is_eod_snapshot"] and curr_d < target_date)):
+            completed_cnt = int(seal_row["completed_tasks"] or 0)
+            total_cnt = int(seal_row["total_tasks"] or 0)
+            rolled_over_cnt = int(seal_row["rolled_over_tasks"] or 0)
+            rate = seal_row["completion_rate"] if total_cnt > 0 else None
+            snapshot_status = "sealed" if seal_row["is_sealed"] else "snapshot"
+        else:
+            completed_cnt, total_cnt, rolled_over_cnt, rate = _compute_day_completion_metrics(conn, curr_str)
+            snapshot_status = "future" if is_future else "live"
 
         # Query focus telemetry for curr_str
         focus_day_row = conn.execute("""
@@ -3550,6 +3572,10 @@ def get_productivity_stats(target_date: Optional[datetime.date] = None, db_path:
             "is_future": is_future,
             "completed": completed_cnt,
             "total": total_cnt,
+            "rolled_over": rolled_over_cnt,
+            "is_sealed": bool(seal_row and seal_row["is_sealed"]),
+            "is_eod_snapshot": bool(seal_row and seal_row["is_eod_snapshot"]),
+            "snapshot_status": snapshot_status,
             "rate": rate,
             "completion_rate": rate,
             "focus_seconds": day_focus_secs,
@@ -3560,6 +3586,7 @@ def get_productivity_stats(target_date: Optional[datetime.date] = None, db_path:
         if not is_future:
             total_week_completed += completed_cnt
             total_week_due += total_cnt
+            total_week_rolled_over += rolled_over_cnt
 
     week_avg = round((total_week_completed / total_week_due) * 100) if total_week_due > 0 else 0
     total_week_focus_secs = sum(d["focus_seconds"] for d in week_days)
@@ -3620,6 +3647,7 @@ def get_productivity_stats(target_date: Optional[datetime.date] = None, db_path:
         "total_completed": total_week_completed,
         "total_tasks": total_week_due,
         "total_scheduled": total_week_due,
+        "total_rolled_over": total_week_rolled_over,
         "total_focus_seconds": total_week_focus_secs,
         "total_focus_hours": total_week_focus_hours,
         "total_focus_sessions": total_week_focus_sessions
@@ -3710,22 +3738,152 @@ def is_day_sealed(date_str: str, db_path: Optional[Path] = None) -> bool:
         return False
     return bool(row["is_sealed"] == 1 or row["is_sealed"] == "1" or row["is_sealed"] is True)
 
+def record_task_rollover(task_id: int, from_date: str, to_date: str, db_path: Optional[Path] = None) -> None:
+    """Records that an incomplete task originally scheduled on from_date rolled over to to_date."""
+    if not task_id or not from_date or not to_date or to_date <= from_date:
+        return
+    conn = get_connection(db_path)
+    with conn:
+        conn.execute("""
+            INSERT INTO task_rollovers (task_id, from_date, to_date)
+            VALUES (?, date(?), date(?))
+            ON CONFLICT(task_id, from_date) DO UPDATE SET
+                to_date = excluded.to_date,
+                rolled_at = CURRENT_TIMESTAMP
+        """, (task_id, from_date, to_date))
+
+def clear_task_rollovers_from(task_id: int, new_date: str, db_path: Optional[Path] = None) -> None:
+    """Clears recorded rollovers on or after new_date if a task is pulled back earlier."""
+    if not task_id or not new_date:
+        return
+    conn = get_connection(db_path)
+    with conn:
+        conn.execute("""
+            DELETE FROM task_rollovers
+            WHERE task_id = ? AND from_date >= date(?)
+        """, (task_id, new_date))
+
+def _compute_day_completion_metrics(conn: sqlite3.Connection, d_str: str):
+    """
+    Computes (completed_cnt, total_cnt, rolled_over_cnt, rate) for date d_str.
+    Tasks completed on a later date remain counted in total_cnt/rolled_over_cnt
+    without retroactively inflating d_str's completion rate, while still honoring
+    explicitly backdated synthetic completions created after d_str with completed_at on test day.
+    """
+    completed_cnt = conn.execute("""
+        SELECT COUNT(DISTINCT id) FROM tasks
+        WHERE status = 'completed'
+          AND (
+              date(completed_at) = date(?)
+              OR (completed_at IS NULL AND date(due_date) = date(?))
+              OR (date(due_date) = date(?) AND date(created_at) > date(?))
+          )
+    """, (d_str, d_str, d_str, d_str)).fetchone()[0]
+
+    total_cnt = conn.execute("""
+        SELECT COUNT(DISTINCT id) FROM tasks
+        WHERE status != 'cancelled'
+          AND (
+              date(due_date) = date(?)
+              OR (status = 'completed' AND date(completed_at) = date(?))
+              OR id IN (SELECT task_id FROM task_rollovers WHERE from_date = date(?))
+          )
+    """, (d_str, d_str, d_str)).fetchone()[0]
+
+    rolled_over_cnt = conn.execute("""
+        SELECT COUNT(DISTINCT id) FROM tasks
+        WHERE status != 'cancelled'
+          AND (
+              id IN (SELECT task_id FROM task_rollovers WHERE from_date = date(?))
+              OR (
+                  date(due_date) = date(?)
+                  AND (
+                      status != 'completed'
+                      OR (completed_at IS NOT NULL AND date(completed_at) > date(?) AND date(created_at) <= date(?))
+                  )
+              )
+          )
+    """, (d_str, d_str, d_str, d_str)).fetchone()[0]
+
+    rate = min(100, round((completed_cnt / total_cnt) * 100)) if total_cnt > 0 else None
+    return completed_cnt, total_cnt, rolled_over_cnt, rate
+
+def capture_eod_snapshots(
+    reference_date: Optional[datetime.date] = None,
+    conn: Optional[sqlite3.Connection] = None,
+    db_path: Optional[Path] = None
+) -> int:
+    """
+    Automatically freezes pre-rollover completion snapshots in day_seals
+    (is_eod_snapshot = 1) for past dates (< reference_date) within the last 45 days
+    that have task/rollover activity and are not yet sealed or snapshotted.
+    """
+    today = reference_date or datetime.date.today()
+    today_iso = today.strftime("%Y-%m-%d")
+    cutoff_iso = (today - datetime.timedelta(days=45)).strftime("%Y-%m-%d")
+    target_conn = conn or get_connection(db_path)
+
+    date_rows = target_conn.execute("""
+        SELECT DISTINCT d FROM (
+            SELECT date(due_date) as d FROM tasks WHERE due_date IS NOT NULL
+            UNION
+            SELECT date(completed_at) as d FROM tasks WHERE completed_at IS NOT NULL
+            UNION
+            SELECT from_date as d FROM task_rollovers
+        )
+        WHERE d IS NOT NULL AND d < ? AND d >= ?
+    """, (today_iso, cutoff_iso)).fetchall()
+
+    captured = 0
+    with target_conn:
+        for row in date_rows:
+            d_str = row["d"]
+            existing = target_conn.execute(
+                "SELECT is_sealed, COALESCE(is_eod_snapshot, 0) as is_eod_snapshot FROM day_seals WHERE date = ?",
+                (d_str,)
+            ).fetchone()
+            if existing and (existing["is_sealed"] or existing["is_eod_snapshot"]):
+                continue
+
+            completed_cnt, total_cnt, rolled_over_cnt, rate = _compute_day_completion_metrics(target_conn, d_str)
+            if total_cnt == 0 and completed_cnt == 0:
+                continue
+
+            target_conn.execute("""
+                INSERT INTO day_seals (
+                    date, completion_rate, total_tasks, completed_tasks,
+                    retro_notes, is_sealed, is_eod_snapshot, rolled_over_tasks
+                )
+                VALUES (?, ?, ?, ?, 'Auto-captured pre-rollover snapshot', 0, 1, ?)
+                ON CONFLICT(date) DO UPDATE SET
+                    completion_rate = excluded.completion_rate,
+                    total_tasks = excluded.total_tasks,
+                    completed_tasks = excluded.completed_tasks,
+                    rolled_over_tasks = excluded.rolled_over_tasks,
+                    is_eod_snapshot = 1
+                WHERE day_seals.is_sealed = 0
+            """, (d_str, rate if rate is not None else 0, total_cnt, completed_cnt, rolled_over_cnt))
+            captured += 1
+    return captured
+
 def sync_daily_metrics(db_path: Optional[Path] = None, conn: Optional[sqlite3.Connection] = None) -> int:
     """
-    Ensures daily productivity metrics (total scheduled, completed, and completion rate)
-    are tracked and stored in day_seals for all dates that have task activity,
-    regardless of whether the user manually hit debrief to seal the day or not.
-    Days that have been manually sealed (is_sealed = 1) retain their sealed metrics.
+    Ensures daily productivity metrics (total scheduled, completed, rolled over, and completion rate)
+    are tracked and stored in day_seals for all dates that have task or rollover activity.
+    Days manually sealed (is_sealed = 1) or auto-snapshotted at EOD (is_eod_snapshot = 1)
+    retain their frozen metrics.
     """
     target_conn = conn or get_connection(db_path)
 
-    # 1. Identify all distinct calendar dates where tasks were scheduled, completed, or created
+    # 1. Identify all distinct calendar dates where tasks were scheduled, completed, created, or rolled over
     date_rows = target_conn.execute("""
         SELECT DISTINCT date(due_date) as d FROM tasks WHERE due_date IS NOT NULL
         UNION
         SELECT DISTINCT date(completed_at) as d FROM tasks WHERE completed_at IS NOT NULL
         UNION
         SELECT DISTINCT date(created_at) as d FROM tasks WHERE created_at IS NOT NULL
+        UNION
+        SELECT DISTINCT from_date as d FROM task_rollovers
     """).fetchall()
 
     dates = [r["d"] for r in date_rows if r["d"]]
@@ -3733,49 +3891,46 @@ def sync_daily_metrics(db_path: Optional[Path] = None, conn: Optional[sqlite3.Co
 
     with target_conn:
         for d_str in dates:
-            # Check if this date has already been sealed manually
-            existing = target_conn.execute("SELECT is_sealed FROM day_seals WHERE date = ?", (d_str,)).fetchone()
-            if existing and existing["is_sealed"]:
+            # Preserve manually sealed days and frozen pre-rollover EOD snapshots
+            existing = target_conn.execute(
+                "SELECT is_sealed, COALESCE(is_eod_snapshot, 0) as is_eod_snapshot FROM day_seals WHERE date = ?",
+                (d_str,)
+            ).fetchone()
+            if existing and (existing["is_sealed"] or existing["is_eod_snapshot"]):
                 continue
 
-            # Calculate total tasks and completed tasks for this date
-            completed_cnt = target_conn.execute("""
-                SELECT COUNT(DISTINCT id) FROM tasks
-                WHERE status = 'completed' AND (date(due_date) = ? OR date(completed_at) = ?)
-            """, (d_str, d_str)).fetchone()[0]
-
-            total_cnt = target_conn.execute("""
-                SELECT COUNT(DISTINCT id) FROM tasks
-                WHERE (date(due_date) = ? OR date(completed_at) = ?)
-                  AND status != 'cancelled'
-            """, (d_str, d_str)).fetchone()[0]
-
+            completed_cnt, total_cnt, rolled_over_cnt, rate = _compute_day_completion_metrics(target_conn, d_str)
             if total_cnt == 0 and completed_cnt == 0:
                 continue
 
-            rate = min(100, round((completed_cnt / total_cnt) * 100)) if total_cnt > 0 else 0
-
             target_conn.execute("""
-                INSERT INTO day_seals (date, completion_rate, total_tasks, completed_tasks, retro_notes, is_sealed)
-                VALUES (?, ?, ?, ?, 'Auto-tracked daily metrics', 0)
+                INSERT INTO day_seals (
+                    date, completion_rate, total_tasks, completed_tasks,
+                    retro_notes, is_sealed, is_eod_snapshot, rolled_over_tasks
+                )
+                VALUES (?, ?, ?, ?, 'Auto-tracked daily metrics', 0, 0, ?)
                 ON CONFLICT(date) DO UPDATE SET
                     completion_rate = excluded.completion_rate,
                     total_tasks = excluded.total_tasks,
-                    completed_tasks = excluded.completed_tasks
-                WHERE day_seals.is_sealed = 0
-            """, (d_str, rate, total_cnt, completed_cnt))
+                    completed_tasks = excluded.completed_tasks,
+                    rolled_over_tasks = excluded.rolled_over_tasks
+                WHERE day_seals.is_sealed = 0 AND COALESCE(day_seals.is_eod_snapshot, 0) = 0
+            """, (d_str, rate if rate is not None else 0, total_cnt, completed_cnt, rolled_over_cnt))
             synced_count += 1
 
-        # Clean up any unsealed rows where all tasks were removed
+        # Clean up any unsealed/non-snapshot rows where all tasks and rollovers were removed
         target_conn.execute("""
             DELETE FROM day_seals
             WHERE is_sealed = 0
+              AND COALESCE(is_eod_snapshot, 0) = 0
               AND date NOT IN (
                   SELECT DISTINCT date(due_date) FROM tasks WHERE due_date IS NOT NULL
                   UNION
                   SELECT DISTINCT date(completed_at) FROM tasks WHERE completed_at IS NOT NULL
                   UNION
                   SELECT DISTINCT date(created_at) FROM tasks WHERE created_at IS NOT NULL
+                  UNION
+                  SELECT DISTINCT from_date FROM task_rollovers
               )
         """)
 
