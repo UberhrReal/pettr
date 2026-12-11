@@ -2,6 +2,7 @@ import sqlite3
 import json
 import random
 import re
+import secrets
 import datetime
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple
@@ -99,6 +100,64 @@ def run_migrations(conn: sqlite3.Connection) -> None:
     except Exception:
         pass
     _ensure_notes_folder_columns(conn)
+    _ensure_edimension_tables(conn)
+
+def _ensure_edimension_tables(conn: sqlite3.Connection) -> None:
+    """Ensures external_feeds, external_item_map, and edimension_announcements exist cleanly."""
+    conn.executescript("""
+    CREATE TABLE IF NOT EXISTS external_feeds (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        provider TEXT UNIQUE NOT NULL,
+        label TEXT NOT NULL DEFAULT 'SUTD eDimension',
+        feed_url TEXT DEFAULT '',
+        ingest_token TEXT NOT NULL DEFAULT '',
+        enabled INTEGER DEFAULT 0,
+        auto_create_projects INTEGER DEFAULT 1,
+        auto_reminders INTEGER DEFAULT 1,
+        sync_interval_minutes INTEGER DEFAULT 30,
+        etag TEXT DEFAULT '',
+        last_modified TEXT DEFAULT '',
+        last_synced_at TIMESTAMP,
+        last_status TEXT DEFAULT 'idle',
+        last_error TEXT DEFAULT '',
+        items_synced_count INTEGER DEFAULT 0,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS external_item_map (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        provider TEXT NOT NULL,
+        external_uid TEXT NOT NULL,
+        entity_type TEXT NOT NULL,
+        entity_id INTEGER NOT NULL,
+        course_code TEXT DEFAULT '',
+        source_url TEXT DEFAULT '',
+        last_seen_due TEXT DEFAULT '',
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(provider, external_uid, entity_type)
+    );
+
+    CREATE TABLE IF NOT EXISTS edimension_announcements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        external_uid TEXT UNIQUE NOT NULL,
+        course_code TEXT DEFAULT '',
+        course_name TEXT DEFAULT '',
+        title TEXT NOT NULL,
+        body TEXT DEFAULT '',
+        summary TEXT DEFAULT '',
+        source_url TEXT DEFAULT '',
+        posted_at TIMESTAMP,
+        extracted_due_date TEXT,
+        is_read INTEGER DEFAULT 0,
+        promoted_entity_type TEXT,
+        promoted_entity_id INTEGER,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_ext_map_lookup ON external_item_map(provider, external_uid, entity_type);
+    CREATE INDEX IF NOT EXISTS idx_ext_map_entity ON external_item_map(entity_type, entity_id);
+    CREATE INDEX IF NOT EXISTS idx_edim_ann_read ON edimension_announcements(is_read, posted_at);
+    """)
 
 def get_connection(db_path: Optional[Path] = None, auto_init: bool = True) -> sqlite3.Connection:
     """Creates a connection with WAL mode, FULL power-loss synchronous durability, busy timeout, and row factory enabled."""
@@ -326,6 +385,7 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
         CREATE INDEX IF NOT EXISTS idx_focus_completed_at ON focus_sessions(completed_at);
         CREATE INDEX IF NOT EXISTS idx_focus_task_id ON focus_sessions(task_id);
         """)
+        _ensure_edimension_tables(conn)
         try:
             conn.execute("ALTER TABLE projects ADD COLUMN completed_at TIMESTAMP")
         except Exception:
@@ -359,6 +419,7 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
         except Exception:
             pass
         _ensure_notes_folder_columns(conn)
+        _ensure_edimension_tables(conn)
         try:
             conn.execute("UPDATE events SET status = 'scheduled' WHERE status = 'pending'")
         except Exception:
@@ -4320,3 +4381,528 @@ def get_focus_sessions_history(limit: int = 50, offset: int = 0, db_path: Option
             d["completed_task"] = bool(d.get("completed_task"))
             res_list.append(d)
         return res_list
+
+
+# --- SUTD eDimension & Linked Apps Integration Helpers ---
+
+EDIMENSION_PROVIDER = "edimension_ics"
+
+
+def _normalize_feed_dict(row: sqlite3.Row) -> Dict[str, Any]:
+    d = dict(row)
+    for k in ("enabled", "auto_create_projects", "auto_reminders"):
+        d[k] = bool(d.get(k))
+    return d
+
+
+def get_or_init_edimension_feed(db_path: Optional[Path] = None) -> Dict[str, Any]:
+    """Fetches or initializes the singleton external_feeds config row for SUTD eDimension."""
+    conn = get_connection(db_path)
+    with conn:
+        row = conn.execute(
+            "SELECT * FROM external_feeds WHERE provider = ?",
+            (EDIMENSION_PROVIDER,)
+        ).fetchone()
+        if row:
+            if not row["ingest_token"]:
+                tok = secrets.token_urlsafe(24)
+                conn.execute(
+                    "UPDATE external_feeds SET ingest_token = ?, updated_at = CURRENT_TIMESTAMP WHERE provider = ?",
+                    (tok, EDIMENSION_PROVIDER)
+                )
+                row = conn.execute("SELECT * FROM external_feeds WHERE provider = ?", (EDIMENSION_PROVIDER,)).fetchone()
+            return _normalize_feed_dict(row)
+
+        token = secrets.token_urlsafe(24)
+        conn.execute("""
+            INSERT INTO external_feeds (provider, label, feed_url, ingest_token, enabled, auto_create_projects, auto_reminders, sync_interval_minutes)
+            VALUES (?, 'SUTD eDimension', '', ?, 0, 1, 1, 30)
+        """, (EDIMENSION_PROVIDER, token))
+        row = conn.execute("SELECT * FROM external_feeds WHERE provider = ?", (EDIMENSION_PROVIDER,)).fetchone()
+        return _normalize_feed_dict(row)
+
+
+def save_edimension_feed_config(
+    feed_url: Optional[str] = None,
+    enabled: Optional[bool] = None,
+    sync_interval_minutes: Optional[int] = None,
+    auto_create_projects: Optional[bool] = None,
+    auto_reminders: Optional[bool] = None,
+    rotate_token: bool = False,
+    db_path: Optional[Path] = None
+) -> Dict[str, Any]:
+    """Updates SUTD eDimension feed URL, polling interval, toggles, or scoped ingest bearer token."""
+    current = get_or_init_edimension_feed(db_path=db_path)
+    new_url = current["feed_url"] if feed_url is None else str(feed_url).strip()
+    new_enabled = current["enabled"] if enabled is None else bool(enabled)
+    if new_url == "" and enabled is None:
+        new_enabled = False
+    interval = current.get("sync_interval_minutes") or 30
+    if sync_interval_minutes is not None:
+        interval = max(5, min(1440, int(sync_interval_minutes)))
+    new_auto_proj = current["auto_create_projects"] if auto_create_projects is None else bool(auto_create_projects)
+    new_auto_rem = current["auto_reminders"] if auto_reminders is None else bool(auto_reminders)
+    new_token = secrets.token_urlsafe(24) if rotate_token else current["ingest_token"]
+
+    reset_cache = feed_url is not None and new_url != current["feed_url"]
+    conn = get_connection(db_path)
+    with conn:
+        conn.execute("""
+            UPDATE external_feeds
+            SET feed_url = ?, enabled = ?, sync_interval_minutes = ?,
+                auto_create_projects = ?, auto_reminders = ?, ingest_token = ?,
+                etag = CASE WHEN ? THEN '' ELSE etag END,
+                last_modified = CASE WHEN ? THEN '' ELSE last_modified END,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE provider = ?
+        """, (
+            new_url,
+            1 if new_enabled else 0,
+            interval,
+            1 if new_auto_proj else 0,
+            1 if new_auto_rem else 0,
+            new_token,
+            1 if reset_cache else 0,
+            1 if reset_cache else 0,
+            EDIMENSION_PROVIDER,
+        ))
+        row = conn.execute("SELECT * FROM external_feeds WHERE provider = ?", (EDIMENSION_PROVIDER,)).fetchone()
+        return _normalize_feed_dict(row)
+
+
+def update_edimension_sync_state(
+    status: str,
+    error: str = "",
+    etag: Optional[str] = None,
+    last_modified: Optional[str] = None,
+    items_synced_count: Optional[int] = None,
+    db_path: Optional[Path] = None
+) -> Dict[str, Any]:
+    """Updates last sync status, error string, HTTP cache headers, and item counter."""
+    get_or_init_edimension_feed(db_path=db_path)
+    conn = get_connection(db_path)
+    now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with conn:
+        conn.execute("""
+            UPDATE external_feeds
+            SET last_status = ?,
+                last_error = ?,
+                etag = COALESCE(?, etag),
+                last_modified = COALESCE(?, last_modified),
+                items_synced_count = COALESCE(?, items_synced_count),
+                last_synced_at = ?,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE provider = ?
+        """, (
+            str(status or "ok"),
+            str(error or ""),
+            etag,
+            last_modified,
+            items_synced_count,
+            now_str,
+            EDIMENSION_PROVIDER,
+        ))
+        row = conn.execute("SELECT * FROM external_feeds WHERE provider = ?", (EDIMENSION_PROVIDER,)).fetchone()
+        return _normalize_feed_dict(row)
+
+
+def verify_edimension_ingest_token(token: str, db_path: Optional[Path] = None) -> bool:
+    """Verifies a scoped browser companion/bookmarklet bearer token via constant-time comparison."""
+    candidate = (token or "").strip()
+    if not candidate:
+        return False
+    feed = get_or_init_edimension_feed(db_path=db_path)
+    expected = (feed.get("ingest_token") or "").strip()
+    if not expected:
+        return False
+    return secrets.compare_digest(candidate, expected)
+
+
+def upsert_edimension_mapped_item(
+    provider: str,
+    external_uid: str,
+    entity_type: str,
+    title: str,
+    due_or_start: str,
+    end_time: Optional[str] = None,
+    description: str = "",
+    course_code: str = "",
+    project_name: Optional[str] = None,
+    source_url: str = "",
+    auto_create_projects: bool = True,
+    auto_reminders: bool = True,
+    db_path: Optional[Path] = None
+) -> Dict[str, Any]:
+    """Idempotently creates or updates an imported eDimension task/event (and optional 24h pre-deadline reminder)."""
+    uid = (external_uid or "").strip()
+    if not uid:
+        raise ValueError("external_uid is required")
+    etype = "event" if entity_type == "event" else "task"
+    clean_title = (title or "Untitled eDimension Item").strip()
+    clean_desc = (description or "").strip()
+    if source_url and source_url not in clean_desc:
+        clean_desc = f"{clean_desc}\n\nSource: {source_url}".strip()
+
+    project_id = None
+    if auto_create_projects and project_name and str(project_name).strip():
+        proj = get_or_create_project(str(project_name).strip(), category="School", db_path=db_path)
+        project_id = proj["id"]
+
+    conn = get_connection(db_path)
+    with conn:
+        existing = conn.execute("""
+            SELECT * FROM external_item_map
+            WHERE provider = ? AND external_uid = ? AND entity_type = ?
+        """, (provider, uid, etype)).fetchone()
+
+        action = "created"
+        entity_id = None
+
+        if existing:
+            candidate_id = int(existing["entity_id"])
+            if etype == "task":
+                row = conn.execute("SELECT id, title, due_date, project_id FROM tasks WHERE id = ?", (candidate_id,)).fetchone()
+                if row:
+                    entity_id = int(row["id"])
+                    changed = (
+                        row["title"] != clean_title
+                        or (row["due_date"] or "") != (due_or_start or "")
+                        or (project_id is not None and row["project_id"] is None)
+                    )
+                    if changed:
+                        conn.execute("""
+                            UPDATE tasks
+                            SET title = ?, due_date = ?, project_id = COALESCE(project_id, ?), description = CASE WHEN description = '' THEN ? ELSE description END
+                            WHERE id = ?
+                        """, (clean_title, due_or_start, project_id, clean_desc, entity_id))
+                        action = "updated"
+                    else:
+                        action = "unchanged"
+            else:
+                row = conn.execute("SELECT id, title, start_time, end_time, project_id FROM events WHERE id = ?", (candidate_id,)).fetchone()
+                if row:
+                    entity_id = int(row["id"])
+                    changed = (
+                        row["title"] != clean_title
+                        or (row["start_time"] or "") != (due_or_start or "")
+                        or (row["end_time"] or "") != (end_time or "")
+                        or (project_id is not None and row["project_id"] is None)
+                    )
+                    if changed:
+                        conn.execute("""
+                            UPDATE events
+                            SET title = ?, start_time = ?, end_time = ?, project_id = COALESCE(project_id, ?)
+                            WHERE id = ?
+                        """, (clean_title, due_or_start, end_time, project_id, entity_id))
+                        action = "updated"
+                    else:
+                        action = "unchanged"
+
+            if entity_id is None:
+                conn.execute("DELETE FROM external_item_map WHERE id = ?", (existing["id"],))
+
+        if entity_id is None:
+            if etype == "task":
+                cur = conn.execute("""
+                    INSERT INTO tasks (title, description, project_id, tier, due_date, due_date_raw, is_time_sensitive)
+                    VALUES (?, ?, ?, 'focus', ?, ?, 1)
+                """, (clean_title, clean_desc, project_id, due_or_start, due_or_start))
+                entity_id = int(cur.lastrowid)
+            else:
+                cur = conn.execute("""
+                    INSERT INTO events (title, description, project_id, start_time, end_time)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (clean_title, clean_desc, project_id, due_or_start, end_time))
+                entity_id = int(cur.lastrowid)
+
+            conn.execute("""
+                INSERT OR REPLACE INTO external_item_map (provider, external_uid, entity_type, entity_id, course_code, source_url, last_seen_due, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            """, (provider, uid, etype, entity_id, course_code or "", source_url or "", due_or_start or ""))
+        else:
+            conn.execute("""
+                UPDATE external_item_map
+                SET course_code = ?, source_url = ?, last_seen_due = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE provider = ? AND external_uid = ? AND entity_type = ?
+            """, (course_code or "", source_url or "", due_or_start or "", provider, uid, etype))
+
+        # Auto-create/update a 24h pre-deadline reminder for future deadlines
+        if etype == "task" and auto_reminders and due_or_start:
+            try:
+                due_date_part = str(due_or_start).split(" ")[0].split("T")[0]
+                due_d = datetime.date.fromisoformat(due_date_part)
+                rem_d = due_d - datetime.timedelta(days=1)
+                today_d = datetime.date.today()
+                if rem_d >= today_d:
+                    rem_date_str = rem_d.isoformat()
+                    rem_title = f"Due tomorrow: {clean_title}"
+                    rem_map = conn.execute("""
+                        SELECT entity_id FROM external_item_map
+                        WHERE provider = ? AND external_uid = ? AND entity_type = 'reminder'
+                    """, (provider, uid)).fetchone()
+                    rem_exists = None
+                    if rem_map:
+                        rem_exists = conn.execute("SELECT id FROM reminders WHERE id = ?", (int(rem_map["entity_id"]),)).fetchone()
+                    if rem_exists:
+                        conn.execute(
+                            "UPDATE reminders SET title = ?, reminder_date = ?, task_id = ? WHERE id = ?",
+                            (rem_title, rem_date_str, entity_id, int(rem_exists["id"]))
+                        )
+                    else:
+                        rcur = conn.execute("""
+                            INSERT INTO reminders (title, details, task_id, reminder_date)
+                            VALUES (?, ?, ?, ?)
+                        """, (rem_title, f"24h eDimension deadline reminder ({due_or_start})", entity_id, rem_date_str))
+                        conn.execute("""
+                            INSERT OR REPLACE INTO external_item_map (provider, external_uid, entity_type, entity_id, course_code, source_url, last_seen_due, updated_at)
+                            VALUES (?, ?, 'reminder', ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                        """, (provider, uid, int(rcur.lastrowid), course_code or "", source_url or "", rem_date_str))
+            except Exception:
+                pass
+
+        return {"action": action, "entity_type": etype, "entity_id": entity_id, "project_id": project_id}
+
+
+def upsert_edimension_announcement(
+    external_uid: str,
+    title: str,
+    body: str = "",
+    course_code: str = "",
+    course_name: str = "",
+    posted_at: Optional[str] = None,
+    source_url: str = "",
+    summary: str = "",
+    extracted_due_date: Optional[str] = None,
+    db_path: Optional[Path] = None
+) -> Dict[str, Any]:
+    """Inserts or updates a Blackboard/eDimension course announcement while preserving read & promoted status."""
+    uid = (external_uid or "").strip()
+    if not uid:
+        raise ValueError("external_uid is required")
+    posted_str = posted_at or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    conn = get_connection(db_path)
+    with conn:
+        existing = conn.execute("SELECT * FROM edimension_announcements WHERE external_uid = ?", (uid,)).fetchone()
+        if existing:
+            conn.execute("""
+                UPDATE edimension_announcements
+                SET course_code = ?, course_name = ?, title = ?, body = ?, summary = ?,
+                    source_url = ?, posted_at = COALESCE(?, posted_at),
+                    extracted_due_date = COALESCE(?, extracted_due_date)
+                WHERE external_uid = ?
+            """, (course_code, course_name, title, body, summary, source_url, posted_at, extracted_due_date, uid))
+            row = conn.execute("SELECT * FROM edimension_announcements WHERE external_uid = ?", (uid,)).fetchone()
+            d = dict(row)
+            d["is_read"] = bool(d.get("is_read"))
+            return {"action": "updated", "announcement": d}
+
+        cur = conn.execute("""
+            INSERT INTO edimension_announcements (
+                external_uid, course_code, course_name, title, body, summary,
+                source_url, posted_at, extracted_due_date, is_read
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+        """, (uid, course_code, course_name, title, body, summary, source_url, posted_str, extracted_due_date))
+        row = conn.execute("SELECT * FROM edimension_announcements WHERE id = ?", (cur.lastrowid,)).fetchone()
+        d = dict(row)
+        d["is_read"] = bool(d.get("is_read"))
+        return {"action": "created", "announcement": d}
+
+
+def get_edimension_announcements(include_read: bool = True, limit: int = 40, db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
+    """Lists stored eDimension announcements ordered unread-first, then newest posted_at."""
+    conn = get_connection(db_path)
+    where = "" if include_read else "WHERE is_read = 0"
+    rows = conn.execute(f"""
+        SELECT * FROM edimension_announcements
+        {where}
+        ORDER BY is_read ASC, COALESCE(posted_at, created_at) DESC, id DESC
+        LIMIT ?
+    """, (max(1, int(limit)),)).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["is_read"] = bool(d.get("is_read"))
+        out.append(d)
+    return out
+
+
+def mark_edimension_announcement_read(ann_id: int, is_read: bool = True, db_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    conn = get_connection(db_path)
+    with conn:
+        conn.execute("UPDATE edimension_announcements SET is_read = ? WHERE id = ?", (1 if is_read else 0, ann_id))
+        row = conn.execute("SELECT * FROM edimension_announcements WHERE id = ?", (ann_id,)).fetchone()
+        if not row:
+            return None
+        d = dict(row)
+        d["is_read"] = bool(d.get("is_read"))
+        return d
+
+
+def promote_edimension_announcement(ann_id: int, target_type: str = "task", db_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    """Promotes an eDimension announcement into a PETTR Focus task or Reminder linked to the course's School project."""
+    conn = get_connection(db_path)
+    row = conn.execute("SELECT * FROM edimension_announcements WHERE id = ?", (ann_id,)).fetchone()
+    if not row:
+        return None
+    ann = dict(row)
+    proj_name = (ann.get("course_name") or ann.get("course_code") or "").strip() or None
+    if proj_name and ann.get("course_code") and ann["course_code"] not in proj_name:
+        proj_name = f"{ann['course_code']} {proj_name}".strip()
+    if proj_name:
+        get_or_create_project(proj_name, category="School", db_path=db_path)
+
+    prefix = f"[{ann['course_code']}] " if ann.get("course_code") and ann["course_code"] not in ann["title"] else ""
+    clean_title = f"{prefix}{ann['title']}".strip()
+    due_val = ann.get("extracted_due_date") or datetime.datetime.now().strftime("%Y-%m-%d 23:59:00")
+
+    ttype = "reminder" if target_type == "reminder" else "task"
+    if ttype == "reminder":
+        created = create_reminder(
+            title=clean_title,
+            details=(ann.get("summary") or ann.get("body") or "")[:500],
+            reminder_date=str(due_val).split(" ")[0].split("T")[0],
+            db_path=db_path
+        )
+    else:
+        created = create_task(
+            title=clean_title,
+            description=(ann.get("summary") or ann.get("body") or "")[:1200],
+            project_name=proj_name,
+            tier="focus",
+            due_date=due_val,
+            is_time_sensitive=True,
+            db_path=db_path
+        )
+
+    with conn:
+        conn.execute("""
+            UPDATE edimension_announcements
+            SET promoted_entity_type = ?, promoted_entity_id = ?, is_read = 1
+            WHERE id = ?
+        """, (ttype, int(created["id"]), ann_id))
+        updated_ann = dict(conn.execute("SELECT * FROM edimension_announcements WHERE id = ?", (ann_id,)).fetchone())
+        updated_ann["is_read"] = bool(updated_ann.get("is_read"))
+    return {"announcement": updated_ann, "created": created, "target_type": ttype}
+
+
+def get_edimension_overview(db_path: Optional[Path] = None) -> Dict[str, Any]:
+    """Aggregates SUTD eDimension feed config, upcoming School/eDimension deadlines & classes, announcements, and School courses."""
+    feed = get_or_init_edimension_feed(db_path=db_path)
+    conn = get_connection(db_path)
+    today = datetime.date.today()
+    today_str = today.isoformat()
+    horizon_str = (today + datetime.timedelta(days=14)).isoformat()
+
+    deadline_rows = conn.execute("""
+        SELECT t.id, t.title, t.tier, t.due_date, t.status, t.description,
+               p.name as project_name, p.color as project_color, p.category as project_category,
+               m.external_uid, m.course_code, m.source_url
+        FROM tasks t
+        LEFT JOIN projects p ON t.project_id = p.id
+        LEFT JOIN external_item_map m ON m.entity_type = 'task' AND m.entity_id = t.id AND m.provider = ?
+        WHERE t.status = 'pending'
+          AND (m.id IS NOT NULL OR p.category = 'School')
+          AND (t.due_date IS NULL OR DATE(t.due_date) <= DATE(?))
+        ORDER BY CASE WHEN t.due_date IS NULL THEN 1 ELSE 0 END ASC, t.due_date ASC
+        LIMIT 30
+    """, (EDIMENSION_PROVIDER, horizon_str)).fetchall()
+
+    upcoming_deadlines = []
+    for r in deadline_rows:
+        d = dict(r)
+        d["due_time_military"] = format_military_time(d.get("due_date"))
+        d["is_synced"] = bool(d.get("external_uid"))
+        upcoming_deadlines.append(d)
+
+    class_rows = conn.execute("""
+        SELECT e.id, e.title, e.start_time, e.end_time, e.status, e.description,
+               p.name as project_name, p.color as project_color, p.category as project_category,
+               m.external_uid, m.course_code, m.source_url
+        FROM events e
+        LEFT JOIN projects p ON e.project_id = p.id
+        LEFT JOIN external_item_map m ON m.entity_type = 'event' AND m.entity_id = e.id AND m.provider = ?
+        WHERE e.status IN ('scheduled', 'pending')
+          AND (m.id IS NOT NULL OR p.category = 'School')
+          AND DATE(e.start_time) >= DATE(?)
+          AND DATE(e.start_time) <= DATE(?)
+        ORDER BY e.start_time ASC
+        LIMIT 30
+    """, (EDIMENSION_PROVIDER, today_str, horizon_str)).fetchall()
+
+    upcoming_classes = []
+    for r in class_rows:
+        d = dict(r)
+        d["start_time_military"] = format_military_time(d.get("start_time"))
+        d["end_time_military"] = format_military_time(d.get("end_time"))
+        d["is_synced"] = bool(d.get("external_uid"))
+        upcoming_classes.append(d)
+
+    announcements = get_edimension_announcements(include_read=True, limit=40, db_path=db_path)
+    unread_count = sum(1 for a in announcements if not a.get("is_read"))
+
+    course_rows = conn.execute("""
+        SELECT p.id, p.name, p.color, p.category,
+               SUM(CASE WHEN t.status = 'pending' THEN 1 ELSE 0 END) as pending_tasks
+        FROM projects p
+        LEFT JOIN tasks t ON t.project_id = p.id
+        WHERE p.status = 'active' AND p.category = 'School'
+        GROUP BY p.id
+        ORDER BY p.name ASC
+    """).fetchall()
+    courses = [dict(r) for r in course_rows]
+
+    return {
+        "feed": feed,
+        "counts": {
+            "deadlines": len(upcoming_deadlines),
+            "classes": len(upcoming_classes),
+            "unread_announcements": unread_count,
+            "total_announcements": len(announcements),
+            "courses": len(courses),
+        },
+        "upcoming_deadlines": upcoming_deadlines,
+        "upcoming_classes": upcoming_classes,
+        "announcements": announcements,
+        "courses": courses,
+    }
+
+
+def purge_edimension_data(include_entities: bool = False, db_path: Optional[Path] = None) -> Dict[str, Any]:
+    """Disables eDimension polling and optionally purges imported mapped tasks, events, reminders, and announcements."""
+    conn = get_connection(db_path)
+    deleted_tasks = 0
+    deleted_events = 0
+    deleted_announcements = 0
+    with conn:
+        if include_entities:
+            maps = conn.execute("SELECT entity_type, entity_id FROM external_item_map WHERE provider = ?", (EDIMENSION_PROVIDER,)).fetchall()
+            task_ids = [int(m["entity_id"]) for m in maps if m["entity_type"] == "task"]
+            event_ids = [int(m["entity_id"]) for m in maps if m["entity_type"] == "event"]
+            rem_ids = [int(m["entity_id"]) for m in maps if m["entity_type"] == "reminder"]
+            if rem_ids:
+                conn.execute(f"DELETE FROM reminders WHERE id IN ({','.join('?' * len(rem_ids))})", rem_ids)
+            if task_ids:
+                cur = conn.execute(f"DELETE FROM tasks WHERE id IN ({','.join('?' * len(task_ids))})", task_ids)
+                deleted_tasks = cur.rowcount
+            if event_ids:
+                cur = conn.execute(f"DELETE FROM events WHERE id IN ({','.join('?' * len(event_ids))})", event_ids)
+                deleted_events = cur.rowcount
+            conn.execute("DELETE FROM external_item_map WHERE provider = ?", (EDIMENSION_PROVIDER,))
+            deleted_announcements = conn.execute("DELETE FROM edimension_announcements").rowcount
+
+        conn.execute("""
+            UPDATE external_feeds
+            SET feed_url = '', enabled = 0, etag = '', last_modified = '', last_status = 'idle',
+                last_error = '', items_synced_count = CASE WHEN ? THEN 0 ELSE items_synced_count END,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE provider = ?
+        """, (1 if include_entities else 0, EDIMENSION_PROVIDER))
+
+    return {
+        "ok": True,
+        "purged_entities": bool(include_entities),
+        "deleted_tasks": deleted_tasks,
+        "deleted_events": deleted_events,
+        "deleted_announcements": deleted_announcements,
+    }

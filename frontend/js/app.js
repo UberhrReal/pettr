@@ -1541,6 +1541,7 @@ const App = {
     Exploded.init();
     Notes.init();
     History.init();
+    if (typeof LinkedApps !== "undefined") LinkedApps.init();
     if (typeof CommandPalette !== "undefined") CommandPalette.init();
     if (typeof FocusCockpit !== "undefined") FocusCockpit.init();
     if (typeof EveningDebrief !== "undefined") EveningDebrief.init();
@@ -1653,6 +1654,7 @@ const App = {
       }
     }
     else if (tabName === "history") History.refresh();
+    else if (tabName === "linked" && typeof LinkedApps !== "undefined") LinkedApps.refresh();
     else if (tabName === "settings") {
       this.loadProfileSettings();
       this.loadPinInfo();

@@ -15,7 +15,7 @@ from pydantic import BaseModel
 
 import httpx
 from config.config import get_or_create_config, update_pin, verify_pin, get_user_profile, update_user_name, get_current_pin, save_config, get_ollama_candidate_urls
-from backend import database, auth, network, daily_intel
+from backend import database, auth, network, daily_intel, edimension_sync
 from backend.parser.pipeline import process_user_input
 from backend.backup import run_backup, backup_scheduler_loop
 
@@ -43,12 +43,14 @@ async def lifespan(app: FastAPI):
     print(f"[PETTR] DB recovery check: ok={recovery.get('ok')} integrity={recovery.get('integrity')}")
     backup_task = asyncio.create_task(backup_scheduler_loop())
     midnight_typewriter_task = asyncio.create_task(daily_intel.midnight_typewriter_scheduler_loop())
+    edimension_sync_task = asyncio.create_task(edimension_sync.edimension_sync_scheduler_loop())
     try:
         yield
     finally:
         # Graceful shutdown: cancel schedulers and checkpoint WAL cleanly
         backup_task.cancel()
         midnight_typewriter_task.cancel()
+        edimension_sync_task.cancel()
         try:
             database.checkpoint_db(mode="PASSIVE")
         except Exception as e:
@@ -1327,6 +1329,114 @@ async def clear_horace_chat_history():
     """Wipes Horace persistent chat history."""
     database.clear_chat_history()
     return {"status": "success", "message": "Horace chat history wiped"}
+
+# --- Linked Apps: SUTD eDimension (Blackboard Learn) Integration ---
+
+class EdimensionConfigRequest(BaseModel):
+    feed_url: Optional[str] = None
+    enabled: Optional[bool] = None
+    sync_interval_minutes: Optional[int] = None
+    auto_create_projects: Optional[bool] = None
+    auto_reminders: Optional[bool] = None
+    rotate_token: bool = False
+
+class EdimensionSyncRequest(BaseModel):
+    ics_content: Optional[str] = None
+
+class EdimensionAnnReadRequest(BaseModel):
+    is_read: bool = True
+
+class EdimensionAnnPromoteRequest(BaseModel):
+    target_type: str = "task"
+
+def _edimension_cors_headers(request: Request) -> Dict[str, str]:
+    origin = (request.headers.get("origin") or "").strip()
+    allowed_origin = origin if origin else "https://edimension.sutd.edu.sg"
+    return {
+        "Access-Control-Allow-Origin": allowed_origin,
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type, Authorization, X-PETTR-Ingest-Token",
+        "Vary": "Origin",
+    }
+
+@app.get("/api/integrations/edimension", dependencies=[Depends(auth.require_auth)])
+async def get_edimension_integration():
+    """Returns SUTD eDimension feed config, upcoming synced school activities, announcements, and School courses."""
+    return {"status": "success", **database.get_edimension_overview()}
+
+@app.put("/api/integrations/edimension", dependencies=[Depends(auth.require_auth)])
+async def update_edimension_integration(req: EdimensionConfigRequest):
+    """Saves SUTD eDimension `.ics` feed configuration, sync cadence, toggles, or rotates the ingest bearer token."""
+    if req.feed_url is not None:
+        cleaned_url = req.feed_url.strip()
+        if cleaned_url and not (cleaned_url.startswith("https://") or cleaned_url.startswith("http://")):
+            raise HTTPException(status_code=400, detail="Feed URL must begin with https:// or http://")
+    database.save_edimension_feed_config(
+        feed_url=req.feed_url,
+        enabled=req.enabled,
+        sync_interval_minutes=req.sync_interval_minutes,
+        auto_create_projects=req.auto_create_projects,
+        auto_reminders=req.auto_reminders,
+        rotate_token=req.rotate_token,
+    )
+    return {"status": "success", **database.get_edimension_overview()}
+
+@app.post("/api/integrations/edimension/sync", dependencies=[Depends(auth.require_auth)])
+async def trigger_edimension_sync(req: Optional[EdimensionSyncRequest] = None):
+    """Triggers immediate `.ics` feed sync from eDimension URL or parses pasted/uploaded `ics_content`."""
+    if req and req.ics_content:
+        result = edimension_sync.sync_edimension_ics_text(req.ics_content)
+    else:
+        result = await edimension_sync.sync_edimension_feed(force=True)
+    return {"sync": result, **database.get_edimension_overview()}
+
+@app.options("/api/integrations/edimension/ingest")
+async def options_edimension_ingest(request: Request):
+    return Response(status_code=204, headers=_edimension_cors_headers(request))
+
+@app.post("/api/integrations/edimension/ingest")
+async def ingest_edimension_companion_payload(request: Request):
+    """Receives announcements/courses/deadlines from eDimension browser bookmarklet or manual dialog."""
+    has_session = auth.validate_session(request)
+    token = (request.headers.get("x-pettr-ingest-token") or "").strip()
+    if not token:
+        auth_hdr = (request.headers.get("authorization") or "").strip()
+        if auth_hdr.lower().startswith("bearer "):
+            token = auth_hdr[7:].strip()
+    has_token = database.verify_edimension_ingest_token(token) if token else False
+    if not (has_session or has_token):
+        raise HTTPException(status_code=401, detail="Authentication or valid eDimension ingest token required.")
+
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Payload must be a JSON object.")
+
+    ingest_res = edimension_sync.ingest_edimension_payload(payload)
+    body = {"status": "success", "ingest": ingest_res, **database.get_edimension_overview()}
+    return JSONResponse(content=body, headers=_edimension_cors_headers(request))
+
+@app.post("/api/integrations/edimension/announcements/{ann_id}/read", dependencies=[Depends(auth.require_auth)])
+async def mark_edimension_announcement(ann_id: int, req: EdimensionAnnReadRequest):
+    updated = database.mark_edimension_announcement_read(ann_id, is_read=req.is_read)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Announcement not found")
+    return {"status": "success", "announcement": updated, **database.get_edimension_overview()}
+
+@app.post("/api/integrations/edimension/announcements/{ann_id}/promote", dependencies=[Depends(auth.require_auth)])
+async def promote_edimension_announcement_endpoint(ann_id: int, req: EdimensionAnnPromoteRequest):
+    res = database.promote_edimension_announcement(ann_id, target_type=req.target_type)
+    if not res:
+        raise HTTPException(status_code=404, detail="Announcement not found")
+    return {"status": "success", **res, **database.get_edimension_overview()}
+
+@app.delete("/api/integrations/edimension", dependencies=[Depends(auth.require_auth)])
+async def disconnect_edimension_integration(purge_items: bool = False):
+    """Pauses and clears the SUTD eDimension link (optionally purging synced entities)."""
+    res = database.purge_edimension_data(include_entities=purge_items)
+    return {"status": "success", **res, **database.get_edimension_overview()}
 
 # --- Static Frontend Serving ---
 

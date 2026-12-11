@@ -1,0 +1,577 @@
+/**
+ * PETTR Linked Apps Controller — SUTD eDimension (Blackboard Learn) Integration
+ *
+ * Manages Phase 1 (.ics Calendar feed sync), Phase 2 (Browser companion announcements ingest +
+ * promote to PETTR Focus Task / Reminder), mapped School courses, and Horace school-briefing bridge.
+ */
+const LinkedApps = {
+  subView: "upcoming", // "upcoming" | "announcements" | "courses"
+  overview: null,
+  tokenRevealed: false,
+
+  init() {
+    this.refresh(false);
+  },
+
+  escapeHtml(str) {
+    if (str === null || str === undefined) return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  },
+
+  formatDueShort(dtStr) {
+    if (!dtStr) return "No due date";
+    const s = String(dtStr).trim();
+    const parts = s.split(" ");
+    const datePart = parts[0];
+    const timePart = parts[1] ? parts[1].slice(0, 5) : "";
+    try {
+      const [y, m, d] = datePart.split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      const dayLabel = dt.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+      return timePart ? `${dayLabel} · ${timePart}` : dayLabel;
+    } catch (_) {
+      return s;
+    }
+  },
+
+  async refresh(showFeedback = false) {
+    try {
+      const res = await fetch("/api/integrations/edimension");
+      if (!res.ok) return;
+      const data = await res.json();
+      this.overview = data;
+      this.renderOverview(data);
+      if (showFeedback && typeof App !== "undefined" && App.showToast) {
+        App.showToast("Linked Apps telemetry refreshed");
+      }
+    } catch (e) {
+      console.warn("Failed to refresh Linked Apps overview:", e);
+    }
+  },
+
+  switchSubView(view = "upcoming") {
+    this.subView = view;
+    document.querySelectorAll(".linked-subview-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.subview === view);
+    });
+    this.renderFeedList();
+    if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+  },
+
+  updateNavBadge(unreadCount) {
+    const navBadge = document.getElementById("linkedAppsNavBadge");
+    if (navBadge) {
+      const n = Number(unreadCount || 0);
+      navBadge.textContent = String(n);
+      navBadge.style.display = n > 0 ? "inline-flex" : "none";
+    }
+    const annTabBadge = document.getElementById("linkedAnnSubBadge");
+    if (annTabBadge) {
+      const n = Number(unreadCount || 0);
+      annTabBadge.textContent = String(n);
+      annTabBadge.style.display = n > 0 ? "inline-flex" : "none";
+    }
+  },
+
+  renderOverview(data) {
+    const feed = data?.feed || {};
+    const counts = data?.counts || {};
+    this.updateNavBadge(counts.unread_announcements || 0);
+
+    // Hero status card
+    const statusPill = document.getElementById("edimStatusPill");
+    const statusLabel = document.getElementById("edimStatusLabel");
+    const lastSyncEl = document.getElementById("edimLastSyncMeta");
+    const hasUrl = Boolean((feed.feed_url || "").trim());
+    const hasData = (counts.deadlines || 0) + (counts.classes || 0) + (counts.total_announcements || 0) > 0;
+    const isErr = feed.last_status === "error";
+
+    if (statusPill) {
+      statusPill.className = `linked-status-pill ${isErr ? "is-error" : (hasUrl || hasData ? "is-connected" : "is-idle")}`;
+    }
+    if (statusLabel) {
+      statusLabel.textContent = isErr
+        ? "Sync Issue"
+        : (hasUrl ? (feed.enabled ? "Auto-Sync On" : "URL Saved") : (hasData ? "Companion Active" : "Ready to Link"));
+    }
+    if (lastSyncEl) {
+      if (isErr && feed.last_error) {
+        lastSyncEl.textContent = `Error: ${feed.last_error}`;
+      } else if (feed.last_synced_at) {
+        lastSyncEl.textContent = `Last sync: ${feed.last_synced_at} (${feed.items_synced_count || 0} calendar items)`;
+      } else {
+        lastSyncEl.textContent = "Zero passwords stored · Private SQLite sync";
+      }
+    }
+
+    // Mini counters
+    const cDead = document.getElementById("edimCountDeadlines");
+    const cClass = document.getElementById("edimCountClasses");
+    const cAnn = document.getElementById("edimCountUnread");
+    const cProj = document.getElementById("edimCountCourses");
+    if (cDead) cDead.textContent = String(counts.deadlines || 0);
+    if (cClass) cClass.textContent = String(counts.classes || 0);
+    if (cAnn) cAnn.textContent = String(counts.unread_announcements || 0);
+    if (cProj) cProj.textContent = String(counts.courses || 0);
+
+    // Populate Config form fields safely if user isn't mid-edit
+    const urlInput = document.getElementById("edimFeedUrlInput");
+    if (urlInput && document.activeElement !== urlInput) {
+      urlInput.value = feed.feed_url || "";
+    }
+    const enabledChk = document.getElementById("edimEnabledToggle");
+    if (enabledChk) enabledChk.checked = Boolean(feed.enabled);
+    const intervalSel = document.getElementById("edimIntervalSelect");
+    if (intervalSel) intervalSel.value = String(feed.sync_interval_minutes || 30);
+    const autoProjChk = document.getElementById("edimAutoProjToggle");
+    if (autoProjChk) autoProjChk.checked = feed.auto_create_projects !== false;
+    const autoRemChk = document.getElementById("edimAutoRemToggle");
+    if (autoRemChk) autoRemChk.checked = feed.auto_reminders !== false;
+
+    const disconnectBtn = document.getElementById("edimDisconnectBtn");
+    if (disconnectBtn) {
+      disconnectBtn.style.display = (hasUrl || hasData) ? "inline-flex" : "none";
+    }
+
+    // Masked bearer token preview
+    this.renderTokenPreview();
+
+    // Feed items list
+    this.renderFeedList();
+
+    if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+  },
+
+  renderTokenPreview() {
+    const tokenEl = document.getElementById("edimIngestTokenDisplay");
+    const eyeBtn = document.getElementById("edimTokenEyeBtn");
+    if (!tokenEl) return;
+    const raw = this.overview?.feed?.ingest_token || "";
+    if (!raw) {
+      tokenEl.textContent = "Generating token...";
+      return;
+    }
+    if (this.tokenRevealed) {
+      tokenEl.textContent = raw;
+      if (eyeBtn) eyeBtn.textContent = "Hide";
+    } else {
+      tokenEl.textContent = `${raw.slice(0, 6)}••••••••••••${raw.slice(-4)}`;
+      if (eyeBtn) eyeBtn.textContent = "Show";
+    }
+  },
+
+  toggleTokenVisible() {
+    this.tokenRevealed = !this.tokenRevealed;
+    this.renderTokenPreview();
+  },
+
+  renderFeedList() {
+    const container = document.getElementById("linkedFeedContainer");
+    if (!container) return;
+    const data = this.overview || {};
+
+    if (this.subView === "announcements") {
+      const anns = Array.isArray(data.announcements) ? data.announcements : [];
+      if (anns.length === 0) {
+        container.innerHTML = `
+          <div class="linked-empty-state">
+            <i data-lucide="megaphone" style="width:22px;height:22px;color:var(--accent-cyan);"></i>
+            <div class="linked-empty-title">No eDimension announcements yet</div>
+            <p class="linked-empty-sub">
+              Use the <strong>eDimension Bookmarklet</strong> in your signed-in Blackboard tab (or paste an announcement manually on the right) to surface digests and extract hidden deadlines here.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = anns.map(a => {
+        const isUnread = !a.is_read;
+        const courseBadge = a.course_code || a.course_name || "eDimension";
+        const digest = a.summary || a.body || "";
+        const dueChip = a.extracted_due_date
+          ? `<span class="linked-due-chip font-mono"><i data-lucide="clock" style="width:11px;height:11px;"></i> Due ${this.escapeHtml(this.formatDueShort(a.extracted_due_date))}</span>`
+          : "";
+        const promotedChip = a.promoted_entity_id
+          ? `<span class="linked-promoted-chip"><i data-lucide="check-circle-2" style="width:11px;height:11px;"></i> Added as ${this.escapeHtml(a.promoted_entity_type || "task")}</span>`
+          : "";
+
+        return `
+          <article class="linked-item-card ${isUnread ? "is-unread" : ""}">
+            <div class="linked-item-top">
+              <div class="linked-item-badges">
+                ${isUnread ? `<span class="linked-unread-dot" title="Unread"></span>` : ""}
+                <span class="linked-course-pill">${this.escapeHtml(courseBadge)}</span>
+                ${dueChip}
+                ${promotedChip}
+              </div>
+              <span class="linked-item-time font-mono">${this.escapeHtml(this.formatDueShort(a.posted_at || a.created_at))}</span>
+            </div>
+            <div class="linked-item-title">${this.escapeHtml(a.title)}</div>
+            ${digest ? `<p class="linked-item-summary">${this.escapeHtml(digest)}</p>` : ""}
+            <div class="linked-item-actions">
+              <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.toggleRead(${a.id}, ${isUnread ? "true" : "false"})">
+                <i data-lucide="${isUnread ? "check" : "rotate-ccw"}" style="width:12px;height:12px;"></i>
+                ${isUnread ? "Mark Read" : "Mark Unread"}
+              </button>
+              <button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.promoteAnnouncement(${a.id}, 'task')">
+                <i data-lucide="plus-circle" style="width:12px;height:12px;"></i> + Focus Task
+              </button>
+              <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.promoteAnnouncement(${a.id}, 'reminder')">
+                <i data-lucide="bell-plus" style="width:12px;height:12px;"></i> + Reminder
+              </button>
+              ${a.source_url ? `<a class="action-icon-btn linked-mini-btn" href="${this.escapeHtml(a.source_url)}" target="_blank" rel="noopener">Open ↗</a>` : ""}
+            </div>
+          </article>
+        `;
+      }).join("");
+      return;
+    }
+
+    if (this.subView === "courses") {
+      const courses = Array.isArray(data.courses) ? data.courses : [];
+      if (courses.length === 0) {
+        container.innerHTML = `
+          <div class="linked-empty-state">
+            <i data-lucide="book-open" style="width:22px;height:22px;color:var(--focus-indigo);"></i>
+            <div class="linked-empty-title">No School courses mapped yet</div>
+            <p class="linked-empty-sub">
+              Sync an eDimension <code>.ics</code> calendar containing SUTD module codes (like <code>50.005</code> or <code>10.014</code>) and PETTR automatically creates color-coded <strong>School</strong> projects.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="linked-course-grid">
+          ${courses.map(c => `
+            <div class="linked-course-card" onclick="App.navigateToGlobalProjects()" role="button" tabindex="0" title="Open in Exploded View">
+              <div class="linked-course-card-head">
+                <span class="linked-course-dot" style="background:${this.escapeHtml(c.color || "var(--accent-cyan)")};"></span>
+                <span class="linked-course-name">${this.escapeHtml(c.name)}</span>
+              </div>
+              <div class="linked-course-meta font-mono">
+                <span>${Number(c.pending_tasks || 0)} pending tasks</span>
+                <span>School Project →</span>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+      return;
+    }
+
+    // Default: "upcoming" (deadlines + classes next 14 days)
+    const deadlines = Array.isArray(data.upcoming_deadlines) ? data.upcoming_deadlines : [];
+    const classes = Array.isArray(data.upcoming_classes) ? data.upcoming_classes : [];
+    if (deadlines.length === 0 && classes.length === 0) {
+      container.innerHTML = `
+        <div class="linked-empty-state">
+          <i data-lucide="calendar-clock" style="width:22px;height:22px;color:var(--accent-cyan);"></i>
+          <div class="linked-empty-title">No upcoming school deadlines or classes</div>
+          <p class="linked-empty-sub">
+            Paste your eDimension personal calendar <code>.ics</code> link on the right (or import a <code>.ics</code> file) to sync assignments, quizzes, and lectures into PETTR &amp; Horace.
+          </p>
+        </div>
+      `;
+      return;
+    }
+
+    let html = "";
+    if (deadlines.length > 0) {
+      html += `
+        <div class="linked-section-label">
+          <span><i data-lucide="target" style="width:12px;height:12px;"></i> Upcoming Deadlines (${deadlines.length})</span>
+          <span class="font-mono">Next 14 days</span>
+        </div>
+        <div class="linked-list-stack">
+          ${deadlines.map(dl => `
+            <div class="linked-item-card is-compact">
+              <div class="linked-item-top">
+                <div class="linked-item-badges">
+                  ${dl.project_name ? `<span class="linked-course-pill" style="border-color:color-mix(in srgb, ${this.escapeHtml(dl.project_color || "var(--accent-cyan)")} 45%, transparent);">${this.escapeHtml(dl.project_name)}</span>` : ""}
+                  ${dl.is_synced ? `<span class="linked-source-pill">eDimension</span>` : `<span class="linked-source-pill">School</span>`}
+                </div>
+                <span class="linked-item-time font-mono">${this.escapeHtml(this.formatDueShort(dl.due_date))}</span>
+              </div>
+              <div class="linked-item-title">${this.escapeHtml(dl.title)}</div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    if (classes.length > 0) {
+      html += `
+        <div class="linked-section-label" style="${deadlines.length > 0 ? "margin-top: 16px;" : ""}">
+          <span><i data-lucide="calendar-days" style="width:12px;height:12px;"></i> Classes &amp; Exams (${classes.length})</span>
+          <span class="font-mono">Schedule</span>
+        </div>
+        <div class="linked-list-stack">
+          ${classes.map(cl => {
+            const endTime = cl.end_time_military ? ` – ${cl.end_time_military}` : "";
+            return `
+              <div class="linked-item-card is-compact">
+                <div class="linked-item-top">
+                  <div class="linked-item-badges">
+                    ${cl.project_name ? `<span class="linked-course-pill">${this.escapeHtml(cl.project_name)}</span>` : ""}
+                    <span class="linked-source-pill">Event</span>
+                  </div>
+                  <span class="linked-item-time font-mono">${this.escapeHtml(this.formatDueShort(cl.start_time))}${this.escapeHtml(endTime)}</span>
+                </div>
+                <div class="linked-item-title">${this.escapeHtml(cl.title)}</div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+    container.innerHTML = html;
+  },
+
+  async saveConfig(event) {
+    if (event && event.preventDefault) event.preventDefault();
+    const feedUrl = (document.getElementById("edimFeedUrlInput")?.value || "").trim();
+    const enabled = Boolean(document.getElementById("edimEnabledToggle")?.checked);
+    const syncInterval = Number(document.getElementById("edimIntervalSelect")?.value || 30);
+    const autoProjects = Boolean(document.getElementById("edimAutoProjToggle")?.checked);
+    const autoReminders = Boolean(document.getElementById("edimAutoRemToggle")?.checked);
+
+    try {
+      const res = await fetch("/api/integrations/edimension", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          feed_url: feedUrl,
+          enabled,
+          sync_interval_minutes: syncInterval,
+          auto_create_projects: autoProjects,
+          auto_reminders: autoReminders,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        if (typeof App !== "undefined" && App.showToast) App.showToast(err.detail || "Could not save settings", true);
+        return;
+      }
+      const data = await res.json();
+      this.overview = data;
+      this.renderOverview(data);
+      if (typeof App !== "undefined" && App.showToast) App.showToast("eDimension sync settings saved");
+    } catch (e) {
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Failed to save eDimension config", true);
+    }
+  },
+
+  async syncNow() {
+    const btns = document.querySelectorAll("#edimSyncNowTopBtn, #edimSyncNowCardBtn");
+    btns.forEach(b => { b.disabled = true; });
+    try {
+      const urlInput = (document.getElementById("edimFeedUrlInput")?.value || "").trim();
+      if (urlInput && urlInput !== (this.overview?.feed?.feed_url || "").trim()) {
+        await this.saveConfig();
+      }
+      const res = await fetch("/api/integrations/edimension/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      this.overview = data;
+      this.renderOverview(data);
+
+      const syncInfo = data.sync || {};
+      if (syncInfo.ok) {
+        const msg = syncInfo.status === "not_modified"
+          ? "eDimension up to date (no changes)"
+          : `Synced eDimension: ${syncInfo.created || 0} new, ${syncInfo.updated || 0} updated`;
+        if (typeof App !== "undefined" && App.showToast) App.showToast(msg);
+        if (typeof Dashboard !== "undefined" && Dashboard.refresh) Dashboard.refresh();
+        if (typeof Timeline !== "undefined" && Timeline.refresh) Timeline.refresh();
+      } else {
+        if (typeof App !== "undefined" && App.showToast) App.showToast(syncInfo.error || "Sync failed", true);
+      }
+    } catch (e) {
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Error triggering eDimension sync", true);
+    } finally {
+      btns.forEach(b => { b.disabled = false; });
+    }
+  },
+
+  async importIcsFile(inputEl) {
+    const file = inputEl?.files?.[0];
+    if (!file) return;
+    try {
+      const icsText = await file.text();
+      const res = await fetch("/api/integrations/edimension/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ics_content: icsText }),
+      });
+      const data = await res.json();
+      this.overview = data;
+      this.renderOverview(data);
+      const s = data.sync || {};
+      if (s.ok) {
+        if (typeof App !== "undefined" && App.showToast) {
+          App.showToast(`Imported ${s.total_parsed || 0} calendar items (${s.created || 0} new)`);
+        }
+        if (typeof Dashboard !== "undefined" && Dashboard.refresh) Dashboard.refresh();
+      } else if (typeof App !== "undefined" && App.showToast) {
+        App.showToast(s.error || "Invalid ICS file", true);
+      }
+    } catch (e) {
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Failed to read ICS file", true);
+    } finally {
+      inputEl.value = "";
+    }
+  },
+
+  async toggleRead(annId, markAsRead) {
+    try {
+      const res = await fetch(`/api/integrations/edimension/announcements/${annId}/read`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_read: Boolean(markAsRead) }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      this.overview = data;
+      this.renderOverview(data);
+    } catch (e) {
+      console.warn("Failed to toggle announcement read state:", e);
+    }
+  },
+
+  async promoteAnnouncement(annId, targetType = "task") {
+    try {
+      const res = await fetch(`/api/integrations/edimension/announcements/${annId}/promote`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target_type: targetType }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      this.overview = data;
+      this.renderOverview(data);
+      if (typeof App !== "undefined" && App.showToast) {
+        App.showToast(`Added announcement to PETTR as ${targetType === "reminder" ? "Reminder" : "Focus Task"}`);
+      }
+      if (typeof Dashboard !== "undefined" && Dashboard.refresh) Dashboard.refresh();
+    } catch (e) {
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Could not promote announcement", true);
+    }
+  },
+
+  async submitManualAnnouncement(event) {
+    if (event && event.preventDefault) event.preventDefault();
+    const courseEl = document.getElementById("edimManualCourseInput");
+    const titleEl = document.getElementById("edimManualTitleInput");
+    const bodyEl = document.getElementById("edimManualBodyInput");
+    const title = (titleEl?.value || "").trim();
+    if (!title) return;
+
+    try {
+      const res = await fetch("/api/integrations/edimension/ingest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          announcements: [{
+            course_code: (courseEl?.value || "").trim(),
+            title,
+            body: (bodyEl?.value || "").trim(),
+            posted_at: new Date().toISOString().slice(0, 19).replace("T", " "),
+          }],
+        }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      this.overview = data;
+      if (courseEl) courseEl.value = "";
+      if (titleEl) titleEl.value = "";
+      if (bodyEl) bodyEl.value = "";
+      this.subView = "announcements";
+      this.renderOverview(data);
+      this.switchSubView("announcements");
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Announcement added to eDimension feed");
+    } catch (e) {
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Failed to save announcement", true);
+    }
+  },
+
+  copyIngestToken() {
+    const token = this.overview?.feed?.ingest_token || "";
+    if (!token || !navigator.clipboard) return;
+    navigator.clipboard.writeText(token).then(() => {
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Ingest bearer token copied");
+    });
+  },
+
+  async rotateIngestToken() {
+    try {
+      const res = await fetch("/api/integrations/edimension", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rotate_token: true }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      this.overview = data;
+      this.renderOverview(data);
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Rotated scoped ingest token");
+    } catch (e) {
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Could not rotate token", true);
+    }
+  },
+
+  copyBookmarklet() {
+    const token = this.overview?.feed?.ingest_token || "";
+    const endpoint = `${window.location.origin}/api/integrations/edimension/ingest`;
+    if (!token || !navigator.clipboard) return;
+    const script = `javascript:(()=>{const E=${JSON.stringify(endpoint)},T=${JSON.stringify(token)};const n=(m)=>{const b=document.createElement('div');b.textContent=m;b.style.cssText='position:fixed;bottom:20px;right:20px;z-index:999999;padding:10px 16px;border-radius:12px;background:#0f172a;color:#f8fafc;font:600 13px system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35);border:1px solid rgba(56,189,248,.45)';document.body.appendChild(b);setTimeout(()=>b.remove(),4200);};(async()=>{try{const r=await fetch('/learn/api/public/v1/users/me/courses?fields=courseId,course.courseId,course.name',{credentials:'include'});const d=await r.json();const rows=(d.results||[]).slice(0,12);const courses=[];const announcements=[];for(const it of rows){const cid=it.courseId||(it.course&&it.course.id);const name=(it.course&&it.course.name)||cid;const code=((it.course&&it.course.courseId)||name).match(/\\d{2}\\.\\d{3}[A-Z]?/i)?.[0]||'';if(cid){courses.push({course_code:code,course_name:name});try{const ar=await fetch('/learn/api/public/v1/courses/'+encodeURIComponent(cid)+'/announcements?limit=8',{credentials:'include'});if(ar.ok){const ad=await ar.json();for(const a of (ad.results||[])){announcements.push({id:a.id,course_code:code,course_name:name,title:a.title||'Announcement',body_html:a.body||'',posted_at:(a.created||'').slice(0,19).replace('T',' '),url:location.origin+'/ultra/courses/'+cid+'/announcements'});}}}catch(_){}}}const pr=await fetch(E,{method:'POST',headers:{'Content-Type':'application/json','X-PETTR-Ingest-Token':T},body:JSON.stringify({courses,announcements})});n(pr.ok?'Synced '+announcements.length+' announcements to PETTR!':'PETTR ingest returned '+pr.status);}catch(e){n('Run this on signed-in edimension.sutd.edu.sg: '+e);}})();})();`;
+    navigator.clipboard.writeText(script).then(() => {
+      if (typeof App !== "undefined" && App.showToast) {
+        App.showToast("Bookmarklet copied! Save as a browser bookmark & click while signed into eDimension.");
+      }
+    });
+  },
+
+  async disconnectFeed() {
+    if (typeof App !== "undefined" && App.confirmAction) {
+      const ok = await App.confirmAction({
+        title: "Disconnect eDimension feed?",
+        confirmLabel: "Disconnect & Purge Synced Items",
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    try {
+      const res = await fetch("/api/integrations/edimension?purge_items=true", { method: "DELETE" });
+      if (!res.ok) return;
+      const data = await res.json();
+      this.overview = data;
+      this.renderOverview(data);
+      if (typeof Dashboard !== "undefined" && Dashboard.refresh) Dashboard.refresh();
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Disconnected eDimension & cleared synced items");
+    } catch (e) {
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Failed to disconnect feed", true);
+    }
+  },
+
+  askHoraceAboutSchool() {
+    if (typeof HoraceChat !== "undefined" && HoraceChat.askAboutSchool) {
+      HoraceChat.askAboutSchool();
+    } else if (typeof HoraceChat !== "undefined") {
+      HoraceChat.open(false);
+      HoraceChat.sendPresetPrompt("What school activities, deadlines, or eDimension announcements are coming up, Horace?");
+    }
+  },
+};
+
+window.LinkedApps = LinkedApps;

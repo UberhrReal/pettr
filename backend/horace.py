@@ -79,6 +79,8 @@ CRITICAL RELIABILITY, LOGIC & ANTI-HALLUCINATION RULES:
    - NEVER confuse the database file size with available free space! The database is ~0.17 MB in size; your actual free disk storage is hundreds of gigabytes.
 7. British English Spelling:
    - Always strictly use British English spelling conventions (e.g. prioritise, organise, recognise, customise, categorise, behaviour, colour, etc.). Never use American English spellings like 'prioritize' or 'customized'.
+  * Linked Apps & SUTD eDimension (Blackboard Learn): PETTR can sync your university `.ics` deadlines/classes/exams and ingested course announcements into the **Linked Apps** tab, automatically mapping course codes (like `50.005`, `10.014`) onto 'School' projects.
+  * When {name} asks about upcoming school activities, assignments, deadlines, classes, exams, or eDimension announcements, cite ONLY the exact entries in `[LINKED APPS — SUTD eDIMENSION / SCHOOL ACTIVITIES]` below. Never fabricate grades, deadlines, or announcements. If eDimension isn't linked yet, mention casually that they can paste their eDimension `.ics` link in the **Linked Apps** tab.
 - Keep responses articulate and engaging. Use formatting like bullet points, bold text, or backticks where helpful."""
 
 HORACE_BASE_SYSTEM_PROMPT = get_horace_system_prompt("User")
@@ -390,6 +392,57 @@ def build_live_telemetry_context(db_path: Optional[Path] = None, user_name: Opti
                 context_lines.append(f"  ... and {remaining} more active project containers.")
         else:
             context_lines.append("  - None active.")
+
+        # SUTD eDimension & School Activities Section (Linked Apps)
+        try:
+            edim = database.get_edimension_overview(db_path=db_path)
+            ed_feed = edim.get("feed") or {}
+            ed_counts = edim.get("counts") or {}
+            ed_deadlines = edim.get("upcoming_deadlines") or []
+            ed_classes = edim.get("upcoming_classes") or []
+            ed_anns = edim.get("announcements") or []
+            ed_courses = edim.get("courses") or []
+
+            is_linked = bool((ed_feed.get("feed_url") or "").strip()) or bool(ed_deadlines or ed_classes or ed_anns or ed_courses)
+            context_lines.append("\n[LINKED APPS — SUTD eDIMENSION / SCHOOL ACTIVITIES]:")
+            if not is_linked:
+                context_lines.append("  - eDimension Link: Not linked yet (user can add their eDimension .ics URL under the 'Linked Apps' tab).")
+            else:
+                sync_state = ed_feed.get("last_status") or "idle"
+                last_sync = ed_feed.get("last_synced_at") or "Never"
+                has_url = "Configured" if (ed_feed.get("feed_url") or "").strip() else "Companion/Manual Only"
+                context_lines.append(
+                    f"  - eDimension Link: {has_url} (Status: {sync_state}, Last sync: {last_sync} | "
+                    f"Deadlines: {ed_counts.get('deadlines', 0)}, Classes: {ed_counts.get('classes', 0)}, "
+                    f"Unread announcements: {ed_counts.get('unread_announcements', 0)})"
+                )
+                if ed_courses:
+                    c_summary = ", ".join(f"{c['name']} ({c.get('pending_tasks') or 0} pending)" for c in ed_courses[:8])
+                    context_lines.append(f"  - School Courses Mapped: {c_summary}")
+                if ed_deadlines:
+                    context_lines.append("  - Upcoming School / eDimension Deadlines (Next 14 Days):")
+                    for dl in ed_deadlines[:8]:
+                        due_s = dl.get("due_date") or "No fixed date"
+                        c_tag = f"[{dl['course_code']}] " if dl.get("course_code") else (f"[{dl['project_name']}] " if dl.get("project_name") else "")
+                        context_lines.append(f"    * {c_tag}\"{dl['title']}\" (Due: {due_s})")
+                else:
+                    context_lines.append("  - Upcoming School / eDimension Deadlines: None queued in the next 14 days.")
+                if ed_classes:
+                    context_lines.append("  - Upcoming School Classes / Exams (Next 14 Days):")
+                    for cl in ed_classes[:6]:
+                        c_tag = f"[{cl['course_code']}] " if cl.get("course_code") else (f"[{cl['project_name']}] " if cl.get("project_name") else "")
+                        end_part = f" - {cl['end_time_military']}" if cl.get("end_time_military") else ""
+                        context_lines.append(f"    * {c_tag}\"{cl['title']}\" (Starts: {cl.get('start_time')}{end_part})")
+                if ed_anns:
+                    context_lines.append("  - Recent eDimension Course Announcements:")
+                    for an in ed_anns[:5]:
+                        read_tag = "UNREAD" if not an.get("is_read") else "READ"
+                        c_tag = an.get("course_code") or an.get("course_name") or "eDimension"
+                        due_hint = f" [Detected deadline: {an['extracted_due_date']}]" if an.get("extracted_due_date") else ""
+                        digest = an.get("summary") or ""
+                        context_lines.append(f"    * [{read_tag}] [{c_tag}] \"{an['title']}\"{due_hint}: {digest}")
+        except Exception:
+            pass
 
         return "\n".join(context_lines)
     except Exception as e:

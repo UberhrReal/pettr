@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=14.11">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=15.0">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -203,6 +203,10 @@
         </button>
         <button class="tab-btn" data-tab="history">
           <i data-lucide="archive"></i> <span>History</span>
+        </button>
+        <button class="tab-btn" data-tab="linked">
+          <i data-lucide="blocks"></i> <span>Linked Apps</span>
+          <span class="nav-tab-badge" id="linkedAppsNavBadge" style="display:none;">0</span>
         </button>
       </nav>
     </div>
@@ -1045,7 +1049,7 @@
           </div>
         </div>
 
-        <!-- Panel 4: Ingestion Audit Log (Collapsible) -->
+          <!-- Panel 4: Ingestion Audit Log (Collapsible) -->
         <div class="column-card history-panel">
           <div class="column-header" style="cursor: pointer;" onclick="History.toggleAuditLog()">
             <h3 class="column-title"><i data-lucide="file-text" style="width:15px;height:15px;color:var(--text-muted);display:inline-block;vertical-align:-1px;"></i> Audit Log</h3>
@@ -1061,7 +1065,198 @@
       </div>
     </section>
 
-    <!-- Tab 6: Settings -->
+    <!-- Tab 6: Linked Apps (SUTD eDimension Integration) -->
+    <section id="tabLinked" class="tab-pane">
+      <div class="history-header-row">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <h2 style="font-size: 20px; font-weight: 800; letter-spacing: -0.02em; margin: 0;">Linked Apps</h2>
+          <span class="linked-header-subpill">Zero-Password Campus &amp; Tool Bridges</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="action-icon-btn linked-horace-btn" onclick="LinkedApps.askHoraceAboutSchool()" title="Ask Horace about upcoming school deadlines, classes, or announcements">
+            <i data-lucide="graduation-cap" style="width:13px;height:13px;"></i> Ask Horace
+          </button>
+          <button type="button" class="quick-submit-btn linked-primary-sync-btn" id="edimSyncNowTopBtn" onclick="LinkedApps.syncNow()" style="position:static; transform:none;">
+            <i data-lucide="refresh-cw" style="width:13px;height:13px;"></i> Sync Now
+          </button>
+        </div>
+      </div>
+
+      <!-- Compact Integration App Directory Strip -->
+      <div class="linked-app-strip">
+        <div class="column-card linked-app-card is-active">
+          <div class="linked-app-card-main">
+            <div class="linked-app-icon-wrap" aria-hidden="true">
+              <i data-lucide="graduation-cap" style="width:20px;height:20px;"></i>
+            </div>
+            <div class="linked-app-copy">
+              <div class="linked-app-title-row">
+                <span class="linked-app-name">SUTD eDimension</span>
+                <span class="linked-provider-tag font-mono">Blackboard Learn</span>
+                <span class="linked-status-pill is-idle" id="edimStatusPill">
+                  <span class="linked-status-dot"></span>
+                  <span id="edimStatusLabel">Ready to Link</span>
+                </span>
+              </div>
+              <div class="linked-app-meta font-mono" id="edimLastSyncMeta">Zero passwords stored · Private SQLite sync</div>
+            </div>
+          </div>
+          <div class="linked-app-metrics">
+            <div class="linked-metric-box">
+              <span class="linked-metric-num font-mono" id="edimCountDeadlines">0</span>
+              <span class="linked-metric-lbl">Deadlines</span>
+            </div>
+            <div class="linked-metric-box">
+              <span class="linked-metric-num font-mono" id="edimCountClasses">0</span>
+              <span class="linked-metric-lbl">Classes</span>
+            </div>
+            <div class="linked-metric-box">
+              <span class="linked-metric-num font-mono" id="edimCountUnread">0</span>
+              <span class="linked-metric-lbl">Unread</span>
+            </div>
+            <div class="linked-metric-box">
+              <span class="linked-metric-num font-mono" id="edimCountCourses">0</span>
+              <span class="linked-metric-lbl">Courses</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="linked-more-card" title="Additional bridges planned next">
+          <i data-lucide="plug-zap" style="width:15px;height:15px;color:var(--accent-cyan);"></i>
+          <div>
+            <div class="linked-more-title">More Apps Planned</div>
+            <div class="linked-more-sub font-mono">Google Calendar · GitHub · Canvas</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Streamlined 2-Column Linked Apps Workspace -->
+      <div class="linked-workspace-grid">
+        <!-- Left Column: School Deadlines, Classes, Announcements & Courses -->
+        <div class="column-card history-panel linked-feed-card">
+          <div class="linked-feed-header">
+            <div class="exploded-view-switcher" style="margin: 0;">
+              <button type="button" class="exploded-view-toggle-btn linked-subview-btn active" data-subview="upcoming" onclick="LinkedApps.switchSubView('upcoming')">
+                <i data-lucide="calendar-clock" style="width:13px;height:13px;"></i> Upcoming
+              </button>
+              <button type="button" class="exploded-view-toggle-btn linked-subview-btn" data-subview="announcements" onclick="LinkedApps.switchSubView('announcements')">
+                <i data-lucide="megaphone" style="width:13px;height:13px;"></i> Announcements
+                <span class="linked-sub-badge font-mono" id="linkedAnnSubBadge" style="display:none;">0</span>
+              </button>
+              <button type="button" class="exploded-view-toggle-btn linked-subview-btn" data-subview="courses" onclick="LinkedApps.switchSubView('courses')">
+                <i data-lucide="book-open" style="width:13px;height:13px;"></i> Courses
+              </button>
+            </div>
+            <button type="button" class="action-icon-btn" onclick="LinkedApps.refresh(true)" title="Refresh school feed" style="padding: 5px 9px; font-size: 11px;">
+              <i data-lucide="rotate-cw" style="width:12px;height:12px;"></i>
+            </button>
+          </div>
+          <div id="linkedFeedContainer" class="linked-feed-body">
+            <!-- Rendered by LinkedApps.renderFeedList() -->
+          </div>
+        </div>
+
+        <!-- Right Column: ICS Calendar Feed Config & Announcements Companion Bridge -->
+        <div class="linked-config-col">
+          <!-- Phase 1: Personal ICS Calendar Feed -->
+          <div class="column-card history-panel">
+            <div class="column-header">
+              <h3 class="column-title"><i data-lucide="calendar-sync" style="width:15px;height:15px;color:var(--accent-cyan);display:inline-block;vertical-align:-1px;"></i> eDimension Calendar Sync (.ics)</h3>
+              <span class="panel-count-badge font-mono">Phase 1</span>
+            </div>
+            <form onsubmit="LinkedApps.saveConfig(event)" class="linked-config-form">
+              <label class="linked-field-label" for="edimFeedUrlInput">Personal Blackboard Calendar URL</label>
+              <input type="url" id="edimFeedUrlInput" class="modal-input linked-url-input font-mono" placeholder="https://edimension.sutd.edu.sg/webapps/calendar/calendarFeed/.../learn.ics">
+
+              <details class="linked-howto-details">
+                <summary>How to get your private eDimension .ics URL (no password needed)</summary>
+                <ol>
+                  <li>Sign in to <strong>eDimension</strong> via SUTD Microsoft SSO and open <strong>Calendar</strong>.</li>
+                  <li>Click <strong>Calendar Settings (⚙)</strong> or <strong>Get External Calendar Link</strong> and copy the personal <code>.ics</code> URL.</li>
+                  <li>Paste it above, save, and PETTR polls safely in the background without storing campus credentials.</li>
+                </ol>
+              </details>
+
+              <div class="linked-toggles-grid">
+                <label class="linked-toggle-row">
+                  <input type="checkbox" id="edimEnabledToggle">
+                  <span>Auto-sync in background</span>
+                </label>
+                <div class="linked-interval-row">
+                  <label for="edimIntervalSelect">Interval</label>
+                  <select id="edimIntervalSelect" class="modal-input linked-select font-mono">
+                    <option value="15">Every 15m</option>
+                    <option value="30" selected>Every 30m</option>
+                    <option value="60">Every 1h</option>
+                    <option value="120">Every 2h</option>
+                  </select>
+                </div>
+                <label class="linked-toggle-row">
+                  <input type="checkbox" id="edimAutoProjToggle" checked>
+                  <span>Auto-map SUTD codes to School projects</span>
+                </label>
+                <label class="linked-toggle-row">
+                  <input type="checkbox" id="edimAutoRemToggle" checked>
+                  <span>Auto 24h pre-deadline reminders</span>
+                </label>
+              </div>
+
+              <div class="linked-btn-row">
+                <button type="submit" class="action-icon-btn linked-save-btn">Save</button>
+                <button type="button" class="action-icon-btn is-accent" id="edimSyncNowCardBtn" onclick="LinkedApps.syncNow()">
+                  <i data-lucide="refresh-cw" style="width:12px;height:12px;"></i> Sync URL
+                </button>
+                <label class="action-icon-btn" style="cursor:pointer; display:inline-flex; align-items:center; gap:5px;" title="Import an exported .ics calendar file">
+                  <i data-lucide="upload" style="width:12px;height:12px;"></i> Import .ics
+                  <input type="file" id="edimIcsFileInput" accept=".ics,text/calendar" style="display:none;" onchange="LinkedApps.importIcsFile(this)">
+                </label>
+                <button type="button" class="action-icon-btn" id="edimDisconnectBtn" onclick="LinkedApps.disconnectFeed()" style="display:none; color:var(--urgent-orange); margin-left:auto;" title="Disconnect & purge synced items">
+                  <i data-lucide="unlink" style="width:12px;height:12px;"></i>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Phase 2: Browser Companion Bridge for Course Announcements -->
+          <div class="column-card history-panel">
+            <div class="column-header">
+              <h3 class="column-title"><i data-lucide="megaphone" style="width:15px;height:15px;color:var(--focus-indigo);display:inline-block;vertical-align:-1px;"></i> Announcements Bridge</h3>
+              <span class="panel-count-badge font-mono">Phase 2</span>
+            </div>
+            <p class="linked-bridge-desc">
+              Blackboard omits course announcements from <code>.ics</code> feeds. Use the 1-click bookmarklet on a signed-in <code>edimension.sutd.edu.sg</code> tab to stream announcements privately over Tailscale.
+            </p>
+            <div class="linked-token-box">
+              <code id="edimIngestTokenDisplay" class="font-mono">••••••••••••</code>
+              <div style="display:flex; gap:4px; align-items:center;">
+                <button type="button" class="action-icon-btn linked-tiny-btn" id="edimTokenEyeBtn" onclick="LinkedApps.toggleTokenVisible()">Show</button>
+                <button type="button" class="action-icon-btn linked-tiny-btn" onclick="LinkedApps.copyIngestToken()">Copy</button>
+                <button type="button" class="action-icon-btn linked-tiny-btn" onclick="LinkedApps.rotateIngestToken()" title="Rotate token">Rotate</button>
+              </div>
+            </div>
+            <div class="linked-btn-row" style="margin-top: 10px;">
+              <button type="button" class="action-icon-btn is-accent" onclick="LinkedApps.copyBookmarklet()">
+                <i data-lucide="bookmark-plus" style="width:12px;height:12px;"></i> Copy eDimension Bookmarklet
+              </button>
+            </div>
+
+            <details class="linked-howto-details" style="margin-top: 10px;">
+              <summary>Or paste a course announcement manually</summary>
+              <form onsubmit="LinkedApps.submitManualAnnouncement(event)" class="linked-manual-form">
+                <div style="display:flex; gap:8px;">
+                  <input type="text" id="edimManualCourseInput" class="modal-input font-mono" placeholder="50.005" style="width: 96px; font-size:12px;">
+                  <input type="text" id="edimManualTitleInput" class="modal-input" placeholder="Announcement title..." style="flex:1; font-size:12px;" required>
+                </div>
+                <textarea id="edimManualBodyInput" class="modal-input" rows="2" placeholder="Paste announcement text (PETTR extracts deadlines automatically)..." style="font-size:12px;"></textarea>
+                <button type="submit" class="action-icon-btn is-accent" style="align-self:flex-end;">Add Announcement</button>
+              </form>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 7: Settings -->
     <section id="tabSettings" class="tab-pane">
       <div style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
         <h2 style="font-size: 20px; font-weight: 800; letter-spacing: -0.02em; margin: 0;">Settings</h2>
@@ -2303,6 +2498,9 @@ WS   /ws                  Real-time multi-device dashboard sync
           </button>
         </div>
         <div class="horace-quick-prompts-tray" id="horaceQuickPromptsTray">
+          <button type="button" class="horace-quick-pill" onclick="HoraceChat.sendPresetPrompt('What school activities, deadlines, or eDimension announcements are coming up, Horace?')">
+            🎓 School & eDimension
+          </button>
           <button type="button" class="horace-quick-pill" onclick="HoraceChat.sendPresetPrompt('How\'s the server doing, Horace?')">
             🖥️ Server Status
           </button>
@@ -2437,24 +2635,25 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=14.11"></script>
-  <script src="/static/js/app.js?v=14.11"></script>
-  <script src="/static/js/drag_drop.js?v=14.11"></script>
-  <script src="/static/js/holidays.js?v=14.11"></script>
-  <script src="/static/js/world_gateway.js?v=14.11"></script>
-  <script src="/static/js/world_deepblue.js?v=14.11"></script>
-  <script src="/static/js/wave_canvas.js?v=14.11"></script>
-  <script src="/static/js/tactile.js?v=14.11"></script>
-  <script src="/static/js/entity_modal.js?v=14.11"></script>
-  <script src="/static/js/timeline.js?v=14.11"></script>
-  <script src="/static/js/mindmap.js?v=14.11"></script>
-  <script src="/static/js/dashboard.js?v=14.11"></script>
-  <script src="/static/js/exploded.js?v=14.11"></script>
-  <script src="/static/js/notes.js?v=14.11"></script>
-  <script src="/static/js/history.js?v=14.11"></script>
-  <script src="/static/js/command_palette.js?v=14.11"></script>
-  <script src="/static/js/focus_cockpit.js?v=14.11"></script>
-  <script src="/static/js/evening_debrief.js?v=14.11"></script>
-  <script src="/static/js/horace_chat.js?v=14.11"></script>
+  <script src="/static/js/pin_lock.js?v=15.0"></script>
+  <script src="/static/js/app.js?v=15.0"></script>
+  <script src="/static/js/drag_drop.js?v=15.0"></script>
+  <script src="/static/js/holidays.js?v=15.0"></script>
+  <script src="/static/js/world_gateway.js?v=15.0"></script>
+  <script src="/static/js/world_deepblue.js?v=15.0"></script>
+  <script src="/static/js/wave_canvas.js?v=15.0"></script>
+  <script src="/static/js/tactile.js?v=15.0"></script>
+  <script src="/static/js/entity_modal.js?v=15.0"></script>
+  <script src="/static/js/timeline.js?v=15.0"></script>
+  <script src="/static/js/mindmap.js?v=15.0"></script>
+  <script src="/static/js/dashboard.js?v=15.0"></script>
+  <script src="/static/js/exploded.js?v=15.0"></script>
+  <script src="/static/js/notes.js?v=15.0"></script>
+  <script src="/static/js/history.js?v=15.0"></script>
+  <script src="/static/js/linked_apps.js?v=15.0"></script>
+  <script src="/static/js/command_palette.js?v=15.0"></script>
+  <script src="/static/js/focus_cockpit.js?v=15.0"></script>
+  <script src="/static/js/evening_debrief.js?v=15.0"></script>
+  <script src="/static/js/horace_chat.js?v=15.0"></script>
 </body>
 </html>

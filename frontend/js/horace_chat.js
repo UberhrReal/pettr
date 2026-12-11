@@ -147,6 +147,11 @@ const HoraceChat = {
     }
   },
 
+  askAboutSchool() {
+    if (!this.isOpen) this.open(false);
+    this.sendPresetPrompt("What school activities, deadlines, or eDimension announcements are coming up, Horace?");
+  },
+
   async loadHistory() {
     try {
       const res = await fetch("/api/llm/chat/history");
