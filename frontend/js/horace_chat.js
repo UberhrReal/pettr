@@ -11,6 +11,71 @@ const HoraceChat = {
   isSending: false,
   activeModel: "Local LLM",
   isOnline: false,
+  mood: "idle",
+  _moodTimer: null,
+  _thinkingLabelTimer: null,
+  _quipIndex: 0,
+
+  IDLE_QUIPS: [
+    "Because everything needs an AI agent now",
+    "Keeping PETTR's SQLite tidy & caffeinated",
+    "Local silicon purring · zero cloud snooping",
+    "Watching your backlog so you don't have to",
+    "Bare-metal host · 100% unsolicited opinions"
+  ],
+
+  THINKING_QUIPS: [
+    "Spinning up local neurons...",
+    "Judging your backlog...",
+    "Consulting bare-metal silicon...",
+    "Warming up the cooling fans...",
+    "Parsing your chaotic schedule..."
+  ],
+
+  renderBotSvg(size = 24) {
+    return `
+      <svg class="horace-bot-svg" viewBox="0 0 36 36" width="${size}" height="${size}" fill="none" aria-hidden="true">
+        <line class="horace-antenna-stem" x1="18" y1="8.5" x2="18" y2="4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        <circle class="horace-antenna-tip" cx="18" cy="3.2" r="2.1" fill="currentColor"/>
+        <rect x="6.5" y="9" width="23" height="19" rx="7" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.9"/>
+        <rect x="9.8" y="12.6" width="16.4" height="8.6" rx="4.2" fill="currentColor" fill-opacity="0.18"/>
+        <circle class="horace-eye-l" cx="14.2" cy="16.9" r="1.85" fill="currentColor"/>
+        <circle class="horace-eye-r" cx="21.8" cy="16.9" r="1.85" fill="currentColor"/>
+        <path class="horace-mouth" d="M14.2 23.6 Q18 25.8 21.8 23.6" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+        <text class="horace-sleep-z" x="26.5" y="10.2" font-size="6.5" font-weight="800" fill="currentColor">z</text>
+      </svg>
+    `;
+  },
+
+  setMood(mood, revertAfterMs = 0) {
+    this.mood = mood;
+    if (this._moodTimer) {
+      clearTimeout(this._moodTimer);
+      this._moodTimer = null;
+    }
+    const panel = document.getElementById("horacePanel");
+    if (panel) panel.dataset.mood = mood;
+
+    if (revertAfterMs > 0) {
+      this._moodTimer = setTimeout(() => {
+        if (!this.isSending) {
+          this.setMood(this.isOnline ? "idle" : "offline");
+        }
+      }, revertAfterMs);
+    }
+  },
+
+  boopAvatar() {
+    this.setMood("booped", 1100);
+    this._quipIndex = (this._quipIndex + 1) % this.IDLE_QUIPS.length;
+    const sub = document.getElementById("horaceStatusSubtitle");
+    if (sub) {
+      sub.classList.remove("horace-sub-swap");
+      void sub.offsetWidth;
+      sub.textContent = this.IDLE_QUIPS[this._quipIndex];
+      sub.classList.add("horace-sub-swap");
+    }
+  },
 
   init() {
     this.bindEvents();
@@ -72,10 +137,13 @@ const HoraceChat = {
     if (footerModel) {
       footerModel.textContent = this.isOnline ? `Local ${this.activeModel}` : "Bare-metal fallback";
     }
-    if (sub) {
+    if (sub && this.mood !== "booped") {
       sub.textContent = this.isOnline
-        ? "Because everything needs an AI agent now"
-        : "Ollama offline · Fallback mode";
+        ? this.IDLE_QUIPS[this._quipIndex % this.IDLE_QUIPS.length]
+        : "Ollama offline · Standby fallback";
+    }
+    if (!this.isSending && (this.mood === "idle" || this.mood === "offline")) {
+      this.setMood(this.isOnline ? "idle" : "offline");
     }
   },
 
@@ -118,6 +186,7 @@ const HoraceChat = {
     } catch (e) {}
 
     this.checkStatus();
+    this.setMood(this.isOnline ? "happy" : "offline", 1400);
     this.scrollToBottom();
 
     if (window.lucide) window.lucide.createIcons();
@@ -166,28 +235,34 @@ const HoraceChat = {
 
     if (!this.messages || this.messages.length === 0) {
       const userName = (typeof Dashboard !== "undefined" && Dashboard.userName) || localStorage.getItem("pettr_user_name") || "there";
+      const statusPillText = this.isOnline ? `${this.escapeHtml(this.activeModel)} ready` : "Fallback standby";
       container.innerHTML = `
         <div class="horace-welcome-card">
-          <div class="horace-welcome-avatar">
-            <i data-lucide="bot"></i>
+          <div class="horace-welcome-avatar" onclick="HoraceChat.boopAvatar()" title="Tap Horace">
+            <span class="horace-avatar-orbit" aria-hidden="true"></span>
+            ${this.renderBotSvg(34)}
           </div>
           <div class="horace-welcome-title">Yo ${this.escapeHtml(userName)}! I'm Horace.</div>
+          <div class="horace-welcome-pills">
+            <span class="horace-mini-stat ${this.isOnline ? 'is-online' : 'is-offline'}">${statusPillText}</span>
+            <span class="horace-mini-stat">Local &amp; Private</span>
+          </div>
           <p class="horace-welcome-text">
             I'm the home server machine keeping this entire PETTR rig running. 
             PETTR is my little brother, so I keep his SQLite database tidy and his queues moving. 
             Ask me anything about today's tasks, let me roast your backlog, or chat server telemetry.
           </p>
           <div class="horace-suggestion-chips">
-            <button class="horace-chip" onclick="HoraceChat.sendPresetPrompt('How\\'s the server doing, Horace?')">
+            <button class="horace-chip" style="--chip-idx: 0" onclick="HoraceChat.sendPresetPrompt('How\\'s the server doing, Horace?')">
               🖥️ How's the server doing?
             </button>
-            <button class="horace-chip" onclick="HoraceChat.sendPresetPrompt('What\\'s on my plate today, Horace?')">
+            <button class="horace-chip" style="--chip-idx: 1" onclick="HoraceChat.sendPresetPrompt('What\\'s on my plate today, Horace?')">
               📋 What's on my plate today?
             </button>
-            <button class="horace-chip" onclick="HoraceChat.sendPresetPrompt('Help me pick and conquer my #1 Focus task.')">
+            <button class="horace-chip" style="--chip-idx: 2" onclick="HoraceChat.sendPresetPrompt('Help me pick and conquer my #1 Focus task.')">
               🎯 Help me pick my Focus task
             </button>
-            <button class="horace-chip" onclick="HoraceChat.sendPresetPrompt('Roast my task list and tell me what I\\'m putting off.')">
+            <button class="horace-chip" style="--chip-idx: 3" onclick="HoraceChat.sendPresetPrompt('Roast my task list and tell me what I\\'m putting off.')">
               🔥 Roast my task list
             </button>
           </div>
@@ -217,7 +292,7 @@ const HoraceChat = {
         html += `
           <div class="horace-msg-row assistant">
             <div class="horace-msg-avatar" title="Horace (${msg.model || 'Local'})">
-              <i data-lucide="bot"></i>
+              ${this.renderBotSvg(18)}
             </div>
             <div class="horace-msg-bubble assistant${isNew}">
               <div class="horace-msg-sender">
@@ -381,11 +456,20 @@ const HoraceChat = {
     });
     this.renderMessages();
 
-    // Show typing indicator & trigger thinking animation
+    // Show typing indicator & trigger animated thinking state
     const panel = document.getElementById("horacePanel");
     if (panel) panel.classList.add("thinking");
+    this.setMood("thinking");
 
     const typing = document.getElementById("horaceTypingIndicator");
+    const typingLabel = document.getElementById("horaceTypingLabel");
+    let tQuipIdx = 0;
+    if (typingLabel) typingLabel.textContent = this.THINKING_QUIPS[0];
+    if (this._thinkingLabelTimer) clearInterval(this._thinkingLabelTimer);
+    this._thinkingLabelTimer = setInterval(() => {
+      tQuipIdx = (tQuipIdx + 1) % this.THINKING_QUIPS.length;
+      if (typingLabel) typingLabel.textContent = this.THINKING_QUIPS[tQuipIdx];
+    }, 2200);
     if (typing) {
       typing.style.display = "flex";
       this.scrollToBottom();
@@ -397,6 +481,7 @@ const HoraceChat = {
       sendBtn.classList.add("sending");
     }
 
+    let gotReply = false;
     try {
       const res = await fetch("/api/llm/chat", {
         method: "POST",
@@ -406,6 +491,7 @@ const HoraceChat = {
 
       if (res.ok) {
         const data = await res.json();
+        gotReply = true;
         this.messages.push({
           role: "assistant",
           content: data.reply,
@@ -439,12 +525,17 @@ const HoraceChat = {
       this.updateStatusUI();
     } finally {
       this.isSending = false;
+      if (this._thinkingLabelTimer) {
+        clearInterval(this._thinkingLabelTimer);
+        this._thinkingLabelTimer = null;
+      }
       if (panel) panel.classList.remove("thinking");
       if (typing) typing.style.display = "none";
       if (sendBtn) {
         sendBtn.disabled = false;
         sendBtn.classList.remove("sending");
       }
+      this.setMood(gotReply ? "happy" : (this.isOnline ? "idle" : "offline"), gotReply ? 2400 : 0);
       this.renderMessages();
       this.scrollToBottom();
     }

@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=14.10">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=14.11">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -380,7 +380,7 @@
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <i data-lucide="alert-triangle" style="width:15px;height:15px;color:var(--urgent-orange);"></i>
             <span style="font-weight: 700; font-size: 14px; color: var(--text-main);">Unorganised</span>
-            <span class="stat-pill" style="padding: 2px 8px; font-size: 11px; background: var(--urgent-orange-bg); color: var(--urgent-orange); border-color: #fed7aa;">
+            <span class="stat-pill unorg-pending-pill">
               <span id="unorgPermanentCount">0</span> pending
             </span>
           </div>
@@ -2225,7 +2225,7 @@ WS   /ws                  Real-time multi-device dashboard sync
 
       <div class="debrief-footer">
         <button class="action-icon-btn" onclick="EveningDebrief.close()" style="padding: 8px 16px;">Close</button>
-        <button class="quick-submit-btn" style="position: static; transform: none; background: #6366f1; display: inline-flex; align-items: center; gap: 6px;" onclick="EveningDebrief.sealDayAndWrapUp()">
+        <button class="quick-submit-btn" style="position: static; transform: none; background: var(--focus-indigo); display: inline-flex; align-items: center; gap: 6px;" onclick="EveningDebrief.sealDayAndWrapUp()">
           <i data-lucide="moon" style="width:13px;height:13px;"></i> Seal Day
         </button>
       </div>
@@ -2233,14 +2233,24 @@ WS   /ws                  Real-time multi-device dashboard sync
   </div>
 
   <!-- Horace Local LLM Collapsible Chat Side Panel -->
-  <aside class="horace-panel" id="horacePanel" aria-label="Horace Local LLM Chat" style="display:none;">
+  <aside class="horace-panel" id="horacePanel" data-mood="idle" aria-label="Horace Local LLM Chat" style="display:none;">
     <!-- Panel Header -->
     <div class="horace-panel-header">
       <div class="horace-header-info">
-        <div class="horace-avatar">
-          <i data-lucide="bot"></i>
+        <button type="button" class="horace-avatar" id="horaceAvatarBtn" onclick="HoraceChat.boopAvatar()" title="Boop Horace" aria-label="Boop Horace avatar">
+          <span class="horace-avatar-orbit" aria-hidden="true"></span>
+          <svg class="horace-bot-svg" viewBox="0 0 36 36" width="24" height="24" fill="none" aria-hidden="true">
+            <line class="horace-antenna-stem" x1="18" y1="8.5" x2="18" y2="4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle class="horace-antenna-tip" cx="18" cy="3.2" r="2.1" fill="currentColor"/>
+            <rect x="6.5" y="9" width="23" height="19" rx="7" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.9"/>
+            <rect x="9.8" y="12.6" width="16.4" height="8.6" rx="4.2" fill="currentColor" fill-opacity="0.18"/>
+            <circle class="horace-eye-l" cx="14.2" cy="16.9" r="1.85" fill="currentColor"/>
+            <circle class="horace-eye-r" cx="21.8" cy="16.9" r="1.85" fill="currentColor"/>
+            <path class="horace-mouth" d="M14.2 23.6 Q18 25.8 21.8 23.6" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+            <text class="horace-sleep-z" x="26.5" y="10.2" font-size="6.5" font-weight="800" fill="currentColor">z</text>
+          </svg>
           <span class="horace-avatar-pulse"></span>
-        </div>
+        </button>
         <div class="horace-header-text">
           <div class="horace-header-title">
             <span>Horace</span>
@@ -2269,10 +2279,13 @@ WS   /ws                  Real-time multi-device dashboard sync
         <!-- Message bubbles or intro card rendered here -->
       </div>
       <div class="horace-typing-indicator" id="horaceTypingIndicator" style="display:none;">
-        <span class="typing-dot"></span>
-        <span class="typing-dot"></span>
-        <span class="typing-dot"></span>
-        <span class="typing-label">Thinking...</span>
+        <span class="horace-eq-bars" aria-hidden="true">
+          <span class="horace-eq-bar"></span>
+          <span class="horace-eq-bar"></span>
+          <span class="horace-eq-bar"></span>
+          <span class="horace-eq-bar"></span>
+        </span>
+        <span class="typing-label" id="horaceTypingLabel">Spinning up local neurons...</span>
       </div>
     </div>
 
@@ -2330,7 +2343,7 @@ WS   /ws                  Real-time multi-device dashboard sync
         </div>
       </form>
       <div class="horace-footer-caption">
-        <span id="horaceFooterModel">Local node</span> · Private
+        <span id="horaceFooterModel">Local node</span> · Private · <kbd class="horace-kbd">Alt+H</kbd>
       </div>
     </div>
   </aside>
@@ -2424,24 +2437,24 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=14.10"></script>
-  <script src="/static/js/app.js?v=14.10"></script>
-  <script src="/static/js/drag_drop.js?v=14.10"></script>
-  <script src="/static/js/holidays.js?v=14.10"></script>
-  <script src="/static/js/world_gateway.js?v=14.10"></script>
-  <script src="/static/js/world_deepblue.js?v=14.10"></script>
-  <script src="/static/js/wave_canvas.js?v=14.10"></script>
-  <script src="/static/js/tactile.js?v=14.10"></script>
-  <script src="/static/js/entity_modal.js?v=14.10"></script>
-  <script src="/static/js/timeline.js?v=14.10"></script>
-  <script src="/static/js/mindmap.js?v=14.10"></script>
-  <script src="/static/js/dashboard.js?v=14.10"></script>
-  <script src="/static/js/exploded.js?v=14.10"></script>
-  <script src="/static/js/notes.js?v=14.10"></script>
-  <script src="/static/js/history.js?v=14.10"></script>
-  <script src="/static/js/command_palette.js?v=14.10"></script>
-  <script src="/static/js/focus_cockpit.js?v=14.10"></script>
-  <script src="/static/js/evening_debrief.js?v=14.10"></script>
-  <script src="/static/js/horace_chat.js?v=14.10"></script>
+  <script src="/static/js/pin_lock.js?v=14.11"></script>
+  <script src="/static/js/app.js?v=14.11"></script>
+  <script src="/static/js/drag_drop.js?v=14.11"></script>
+  <script src="/static/js/holidays.js?v=14.11"></script>
+  <script src="/static/js/world_gateway.js?v=14.11"></script>
+  <script src="/static/js/world_deepblue.js?v=14.11"></script>
+  <script src="/static/js/wave_canvas.js?v=14.11"></script>
+  <script src="/static/js/tactile.js?v=14.11"></script>
+  <script src="/static/js/entity_modal.js?v=14.11"></script>
+  <script src="/static/js/timeline.js?v=14.11"></script>
+  <script src="/static/js/mindmap.js?v=14.11"></script>
+  <script src="/static/js/dashboard.js?v=14.11"></script>
+  <script src="/static/js/exploded.js?v=14.11"></script>
+  <script src="/static/js/notes.js?v=14.11"></script>
+  <script src="/static/js/history.js?v=14.11"></script>
+  <script src="/static/js/command_palette.js?v=14.11"></script>
+  <script src="/static/js/focus_cockpit.js?v=14.11"></script>
+  <script src="/static/js/evening_debrief.js?v=14.11"></script>
+  <script src="/static/js/horace_chat.js?v=14.11"></script>
 </body>
 </html>
