@@ -276,24 +276,47 @@ def extract_announcement_digest_and_due(title: str, body_text: str) -> Tuple[str
     return summary, due_iso
 
 
+def _effective_ics_date(dtstart: str, dtend: Optional[str] = None) -> Optional[datetime.date]:
+    """Extracts the effective end date (or start date if no end) for filtering out historical events."""
+    candidates: List[datetime.date] = []
+    for raw in (dtstart, dtend):
+        if not raw:
+            continue
+        day_part = str(raw).strip().split(" ")[0].split("T")[0]
+        try:
+            candidates.append(datetime.date.fromisoformat(day_part))
+        except Exception:
+            continue
+    return max(candidates) if candidates else None
+
+
 def sync_edimension_ics_text(ics_text: str, db_path: Optional[Path] = None) -> Dict[str, Any]:
-    """Parses raw `.ics` calendar text and upserts mapped deadlines, events, School projects, and reminders."""
-    feed = database.get_or_init_edimension_feed(db_path=db_path)
-    auto_proj = bool(feed.get("auto_create_projects", True))
-    auto_rem = bool(feed.get("auto_reminders", True))
+    """
+    Parses raw `.ics` calendar text, skips historical events earlier than today,
+    prunes stale unimported past entries, and stores upcoming items strictly in `edimension_items`.
+    """
+    database.get_or_init_edimension_feed(db_path=db_path)
 
     if "BEGIN:VEVENT" not in (ics_text or "") and "BEGIN:VCALENDAR" not in (ics_text or ""):
         database.update_edimension_sync_state("error", error="Invalid or empty ICS calendar payload", db_path=db_path)
         return {"ok": False, "status": "error", "error": "Invalid or empty ICS calendar payload"}
 
+    today_d = datetime.date.today()
     events = parse_ics_events(ics_text)
     created = 0
     updated = 0
     unchanged = 0
+    skipped_past = 0
     courses = set()
 
     for ev in events:
-        etype = classify_ics_vevent(ev)
+        eff_date = _effective_ics_date(ev.get("dtstart", ""), ev.get("dtend"))
+        if eff_date is not None and eff_date < today_d:
+            skipped_past += 1
+            continue
+
+        classified = classify_ics_vevent(ev)
+        item_type = "event" if classified == "event" else "deadline"
         code, proj_name = extract_course_info(ev.get("summary", ""), ev.get("categories", ""), ev.get("description", ""))
         if proj_name:
             courses.add(proj_name)
@@ -302,10 +325,10 @@ def sync_edimension_ics_text(ics_text: str, db_path: Optional[Path] = None) -> D
             desc_parts.append(f"Location: {ev['location']}")
         desc = "\n".join(p for p in desc_parts if p)
 
-        res = database.upsert_edimension_mapped_item(
+        res = database.upsert_edimension_isolated_item(
             provider=database.EDIMENSION_PROVIDER,
             external_uid=ev["uid"],
-            entity_type=etype,
+            item_type=item_type,
             title=ev["summary"],
             due_or_start=ev["dtstart"],
             end_time=ev.get("dtend"),
@@ -313,8 +336,6 @@ def sync_edimension_ics_text(ics_text: str, db_path: Optional[Path] = None) -> D
             course_code=code,
             project_name=proj_name,
             source_url=ev.get("url", ""),
-            auto_create_projects=auto_proj,
-            auto_reminders=auto_rem,
             db_path=db_path,
         )
         if res["action"] == "created":
@@ -324,11 +345,15 @@ def sync_edimension_ics_text(ics_text: str, db_path: Optional[Path] = None) -> D
         else:
             unchanged += 1
 
-    database.update_edimension_sync_state("ok", error="", items_synced_count=len(events), db_path=db_path)
+    database.prune_past_edimension_items(cutoff_date_str=today_d.isoformat(), db_path=db_path)
+    active_synced = created + updated + unchanged
+    database.update_edimension_sync_state("ok", error="", items_synced_count=active_synced, db_path=db_path)
     return {
         "ok": True,
         "status": "ok",
         "total_parsed": len(events),
+        "active_synced": active_synced,
+        "skipped_past": skipped_past,
         "created": created,
         "updated": updated,
         "unchanged": unchanged,
@@ -372,7 +397,7 @@ async def sync_edimension_feed(db_path: Optional[Path] = None, force: bool = Fal
                 error="",
                 etag=resp.headers.get("etag"),
                 last_modified=resp.headers.get("last-modified"),
-                items_synced_count=result.get("total_parsed", 0),
+                items_synced_count=result.get("active_synced", result.get("total_parsed", 0)),
                 db_path=db_path,
             )
         return result
@@ -383,25 +408,23 @@ async def sync_edimension_feed(db_path: Optional[Path] = None, force: bool = Fal
 
 
 def ingest_edimension_payload(payload: Dict[str, Any], db_path: Optional[Path] = None) -> Dict[str, Any]:
-    """Ingests structured courses, announcements, and gradebook deadlines pushed from a browser companion."""
-    feed = database.get_or_init_edimension_feed(db_path=db_path)
-    auto_proj = bool(feed.get("auto_create_projects", True))
-    auto_rem = bool(feed.get("auto_reminders", True))
+    """Ingests structured courses, announcements, and deadlines strictly into isolated eDimension tables."""
+    database.get_or_init_edimension_feed(db_path=db_path)
+    today_d = datetime.date.today()
 
     courses_in = payload.get("courses") or []
     announcements_in = payload.get("announcements") or []
     deadlines_in = payload.get("deadlines") or []
 
-    courses_synced = 0
+    seen_courses = set()
     for c in courses_in:
         if not isinstance(c, dict):
             continue
         code = str(c.get("course_code") or "").strip()
         name = str(c.get("course_name") or c.get("name") or "").strip()
         proj_title = f"{code} {name}".strip() if code and code not in name else (name or code)
-        if proj_title and auto_proj:
-            database.get_or_create_project(proj_title, category="School", db_path=db_path)
-            courses_synced += 1
+        if proj_title:
+            seen_courses.add(proj_title)
 
     ann_created = 0
     ann_updated = 0
@@ -420,9 +443,8 @@ def ingest_edimension_payload(payload: Dict[str, Any], db_path: Optional[Path] =
             code = c_code
             if not cname:
                 cname = c_proj
-        elif auto_proj:
-            proj_title = f"{code} {cname}".strip() if cname and code not in cname else (cname or code)
-            database.get_or_create_project(proj_title, category="School", db_path=db_path)
+        if cname or code:
+            seen_courses.add(f"{code} {cname}".strip() if code and code not in cname else (cname or code))
 
         uid = str(ann.get("uid") or ann.get("id") or "").strip()
         if not uid:
@@ -448,6 +470,7 @@ def ingest_edimension_payload(payload: Dict[str, Any], db_path: Optional[Path] =
 
     dl_created = 0
     dl_updated = 0
+    dl_skipped_past = 0
     for dl in deadlines_in:
         if not isinstance(dl, dict):
             continue
@@ -455,24 +478,26 @@ def ingest_edimension_payload(payload: Dict[str, Any], db_path: Optional[Path] =
         due = str(dl.get("due_date") or "").strip()
         if not title or not due:
             continue
+        eff_date = _effective_ics_date(due)
+        if eff_date is not None and eff_date < today_d:
+            dl_skipped_past += 1
+            continue
         code = str(dl.get("course_code") or "").strip()
         cname = str(dl.get("course_name") or "").strip()
         proj_name = f"{code} {cname}".strip() if code and code not in cname else (cname or code)
         if not proj_name:
             code, proj_name = extract_course_info(title)
         uid = str(dl.get("uid") or dl.get("id") or hashlib.sha256(f"{proj_name}|{title}|{due}".encode("utf-8")).hexdigest()[:24])
-        res = database.upsert_edimension_mapped_item(
+        res = database.upsert_edimension_isolated_item(
             provider=database.EDIMENSION_PROVIDER,
             external_uid=uid,
-            entity_type="task",
+            item_type="deadline",
             title=title,
             due_or_start=due,
             description=str(dl.get("description") or ""),
             course_code=code,
             project_name=proj_name,
             source_url=str(dl.get("url") or ""),
-            auto_create_projects=auto_proj,
-            auto_reminders=auto_rem,
             db_path=db_path,
         )
         if res["action"] == "created":
@@ -482,11 +507,12 @@ def ingest_edimension_payload(payload: Dict[str, Any], db_path: Optional[Path] =
 
     return {
         "ok": True,
-        "courses_synced": courses_synced,
+        "courses_synced": len(seen_courses),
         "announcements_created": ann_created,
         "announcements_updated": ann_updated,
         "deadlines_created": dl_created,
         "deadlines_updated": dl_updated,
+        "deadlines_skipped_past": dl_skipped_past,
     }
 
 

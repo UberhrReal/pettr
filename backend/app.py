@@ -1349,6 +1349,11 @@ class EdimensionAnnReadRequest(BaseModel):
 class EdimensionAnnPromoteRequest(BaseModel):
     target_type: str = "task"
 
+class EdimensionPullItemRequest(BaseModel):
+    target_tier: str = "focus"
+    target_date: Optional[str] = None
+    pin_to_daily_order: bool = False
+
 def _edimension_cors_headers(request: Request) -> Dict[str, str]:
     origin = (request.headers.get("origin") or "").strip()
     allowed_origin = origin if origin else "https://edimension.sutd.edu.sg"
@@ -1431,6 +1436,22 @@ async def promote_edimension_announcement_endpoint(ann_id: int, req: EdimensionA
     res = database.promote_edimension_announcement(ann_id, target_type=req.target_type)
     if not res:
         raise HTTPException(status_code=404, detail="Announcement not found")
+    return {"status": "success", **res, **database.get_edimension_overview()}
+
+@app.post("/api/integrations/edimension/items/{item_id}/pull", dependencies=[Depends(auth.require_auth)])
+async def pull_edimension_item_endpoint(item_id: int, req: EdimensionPullItemRequest):
+    """Explicitly pulls an isolated eDimension item onto the PETTR Dashboard (Focus Task, Trivial Task, Event, or Daily Priority)."""
+    tier = (req.target_tier or "focus").strip().lower()
+    if tier not in {"focus", "trivial", "event"}:
+        raise HTTPException(status_code=400, detail="target_tier must be focus, trivial, or event")
+    res = database.pull_edimension_item_to_dashboard(
+        item_id=item_id,
+        target_tier=tier,
+        target_date=req.target_date,
+        pin_to_daily_order=bool(req.pin_to_daily_order),
+    )
+    if not res:
+        raise HTTPException(status_code=404, detail="eDimension item not found")
     return {"status": "success", **res, **database.get_edimension_overview()}
 
 @app.delete("/api/integrations/edimension", dependencies=[Depends(auth.require_auth)])

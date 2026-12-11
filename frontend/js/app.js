@@ -1663,6 +1663,9 @@ const App = {
       this.loadStorageMetrics();
       this.syncHolidaySettingsUI();
     }
+    if (tabName !== "dashboard" && typeof LinkedApps !== "undefined" && LinkedApps.pickerOpen) {
+      LinkedApps.toggleDashboardPicker(false);
+    }
     if (tabName !== "history") {
       const statsHelp = document.getElementById("yourStatsHelpWrap");
       const statsBtn = document.getElementById("yourStatsHelpBtn");

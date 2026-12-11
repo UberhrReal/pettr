@@ -79,7 +79,7 @@ CRITICAL RELIABILITY, LOGIC & ANTI-HALLUCINATION RULES:
    - NEVER confuse the database file size with available free space! The database is ~0.17 MB in size; your actual free disk storage is hundreds of gigabytes.
 7. British English Spelling:
    - Always strictly use British English spelling conventions (e.g. prioritise, organise, recognise, customise, categorise, behaviour, colour, etc.). Never use American English spellings like 'prioritize' or 'customized'.
-  * Linked Apps & SUTD eDimension (Blackboard Learn): PETTR can sync your university `.ics` deadlines/classes/exams and ingested course announcements into the **Linked Apps** tab, automatically mapping course codes (like `50.005`, `10.014`) onto 'School' projects.
+  * Linked Apps & SUTD eDimension (Blackboard Learn): PETTR syncs upcoming university `.ics` deadlines/classes/exams and ingested course announcements strictly into the isolated **Linked Apps** tab so they never clutter your main Dashboard until you explicitly drag or pull them in via the Dashboard's **eDimension** drawer. Course codes (like `50.005`, `10.014`) map onto 'School' projects when pulled in.
   * When {name} asks about upcoming school activities, assignments, deadlines, classes, exams, or eDimension announcements, cite ONLY the exact entries in `[LINKED APPS — SUTD eDIMENSION / SCHOOL ACTIVITIES]` below. Never fabricate grades, deadlines, or announcements. If eDimension isn't linked yet, mention casually that they can paste their eDimension `.ics` link in the **Linked Apps** tab.
 - Keep responses articulate and engaging. Use formatting like bullet points, bold text, or backticks where helpful."""
 
@@ -417,14 +417,15 @@ def build_live_telemetry_context(db_path: Optional[Path] = None, user_name: Opti
                     f"Unread announcements: {ed_counts.get('unread_announcements', 0)})"
                 )
                 if ed_courses:
-                    c_summary = ", ".join(f"{c['name']} ({c.get('pending_tasks') or 0} pending)" for c in ed_courses[:8])
-                    context_lines.append(f"  - School Courses Mapped: {c_summary}")
+                    c_summary = ", ".join(f"{c['name']} ({c.get('upcoming_items', c.get('pending_tasks', 0))} upcoming)" for c in ed_courses[:8])
+                    context_lines.append(f"  - School Courses Detected: {c_summary}")
                 if ed_deadlines:
                     context_lines.append("  - Upcoming School / eDimension Deadlines (Next 14 Days):")
                     for dl in ed_deadlines[:8]:
                         due_s = dl.get("due_date") or "No fixed date"
                         c_tag = f"[{dl['course_code']}] " if dl.get("course_code") else (f"[{dl['project_name']}] " if dl.get("project_name") else "")
-                        context_lines.append(f"    * {c_tag}\"{dl['title']}\" (Due: {due_s})")
+                        status_tag = "[In Dashboard] " if dl.get("is_imported") else "[eDimension] "
+                        context_lines.append(f"    * {status_tag}{c_tag}\"{dl['title']}\" (Due: {due_s})")
                 else:
                     context_lines.append("  - Upcoming School / eDimension Deadlines: None queued in the next 14 days.")
                 if ed_classes:
@@ -432,7 +433,10 @@ def build_live_telemetry_context(db_path: Optional[Path] = None, user_name: Opti
                     for cl in ed_classes[:6]:
                         c_tag = f"[{cl['course_code']}] " if cl.get("course_code") else (f"[{cl['project_name']}] " if cl.get("project_name") else "")
                         end_part = f" - {cl['end_time_military']}" if cl.get("end_time_military") else ""
-                        context_lines.append(f"    * {c_tag}\"{cl['title']}\" (Starts: {cl.get('start_time')}{end_part})")
+                        status_tag = "[In Dashboard] " if cl.get("is_imported") else "[eDimension] "
+                        context_lines.append(f"    * {status_tag}{c_tag}\"{cl['title']}\" (Starts: {cl.get('start_time')}{end_part})")
+                if ed_counts.get("later", 0) > 0:
+                    context_lines.append(f"  - Future eDimension Items Beyond 14 Days: {ed_counts.get('later')} additional upcoming items stored in Linked Apps.")
                 if ed_anns:
                     context_lines.append("  - Recent eDimension Course Announcements:")
                     for an in ed_anns[:5]:

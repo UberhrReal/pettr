@@ -294,6 +294,9 @@ const Dashboard = {
     DragDrop.initContainer(document.getElementById("focusTasksList"));
     DragDrop.initContainer(document.getElementById("trivialTasksList"));
     this.ensureDailyOrderDropHandlers();
+    if (typeof LinkedApps !== "undefined" && LinkedApps.initDashboardDropZones) {
+      LinkedApps.initDashboardDropZones();
+    }
     this.bindSummaryPills();
     this.initTaglineRotation();
     this.initUnorgPanelState();
@@ -1663,8 +1666,9 @@ const Dashboard = {
     containerEl.addEventListener("dragover", (e) => {
       if (this.isPastDay() || this.isDaySealed(this.selectedDate)) return;
       const isInternalSlot = this.draggedSlotIdx !== null && this.draggedSlotIdx !== undefined;
+      const isEdimDrag = typeof LinkedApps !== "undefined" && LinkedApps.isDraggingEdimensionItem && LinkedApps.isDraggingEdimensionItem(e);
       const types = e.dataTransfer && e.dataTransfer.types ? Array.from(e.dataTransfer.types) : [];
-      const hasExternal = Boolean(this._activeBriefingDragPayload) || types.includes("application/json") || types.includes("text/plain");
+      const hasExternal = isEdimDrag || Boolean(this._activeBriefingDragPayload) || types.includes("application/json") || types.includes("text/plain");
       if (!isInternalSlot && !hasExternal) return;
 
       e.preventDefault();
@@ -1673,22 +1677,41 @@ const Dashboard = {
       }
       if (listEl) listEl.classList.add("drag-over-active");
       containerEl.classList.add("drag-over-active");
+      if (isEdimDrag) containerEl.classList.add("edim-drop-hover");
     }, true);
 
     containerEl.addEventListener("dragleave", (e) => {
       if (!containerEl.contains(e.relatedTarget)) {
         containerEl.classList.remove("drag-over-active");
+        containerEl.classList.remove("edim-drop-hover");
         if (listEl) listEl.classList.remove("drag-over-active");
       }
     });
 
     containerEl.addEventListener("drop", async (e) => {
       containerEl.classList.remove("drag-over-active");
+      containerEl.classList.remove("edim-drop-hover");
       if (listEl) listEl.classList.remove("drag-over-active");
 
       const isInternalSlot = this.draggedSlotIdx !== null && this.draggedSlotIdx !== undefined;
       const rawText = e.dataTransfer ? (e.dataTransfer.getData("text/plain") || "") : "";
       if (isInternalSlot || rawText.startsWith("daily-order:")) return;
+
+      const edimPayload = (typeof LinkedApps !== "undefined" && LinkedApps.extractDragPayload)
+        ? LinkedApps.extractDragPayload(e)
+        : null;
+      if (edimPayload && edimPayload.id) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (LinkedApps.handleItemDragEnd) LinkedApps.handleItemDragEnd();
+        if (this.isPastDay() || this.isDaySealed(this.selectedDate)) {
+          App.showToast("Cannot add items to locked past days.", true);
+          return;
+        }
+        const pullTier = edimPayload.item_type === "event" ? "event" : "focus";
+        await LinkedApps.pullItem(edimPayload.id, pullTier, true);
+        return;
+      }
 
       const droppedItem = this.extractBriefingDropItem(e);
       if (!droppedItem || droppedItem.id === undefined) return;
