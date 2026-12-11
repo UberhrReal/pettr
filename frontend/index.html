@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=14.7">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=14.8">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -897,7 +897,7 @@
                 <button type="button" class="stats-help-badge" id="yourStatsHelpBtn" aria-label="How Stat Tracking Works" aria-expanded="false" aria-describedby="yourStatsHelpTooltip" title="How Stat Tracking Works">?</button>
                 <div class="stats-help-tooltip" id="yourStatsHelpTooltip" role="tooltip">
                   <div class="stats-help-title">How Stat Tracking Works</div>
-                  <p><strong>Task Completion:</strong> PETTR captures each day’s pre-rollover snapshot automatically at midnight (or when finalised in Evening Debrief). Tasks rolled over to a later day stay counted in the day they originated on so uncompleted tasks don’t inflate past days to 100%, with Mon–Sun broken down daily below.</p>
+                  <p><strong>Task Completion:</strong> Measures planned work from Monday to Today: tasks scheduled for each day, undated tasks pinned into that day’s Daily Order, and any tasks completed on that day. Midnight pre-rollover snapshots (and Evening Debrief seals) preserve rolled-over items on their original day; unpinned undated tasks and prior-week overdue backlog appear separately below the count.</p>
                   <p><strong>This Week &amp; Delta:</strong> Total Focus Cockpit hours logged Monday 00:00–Sunday 23:59 compared against last week.</p>
                   <p><strong>Daily Avg &amp; Sprints:</strong> Weekly hours divided by active focus days this week. Only Focus Cockpit runs lasting at least 30 seconds are counted as sprints.</p>
                   <p><strong>By Project &amp; All-Time:</strong> Cumulative sprint hours across all time and this week’s share grouped by project.</p>
@@ -930,7 +930,8 @@
                   <circle class="focus-task-ring-fill" id="focusTaskRingProgress" cx="19" cy="19" r="15" stroke-dasharray="94.25" stroke-dashoffset="94.25" />
                 </svg>
               </div>
-              <span class="focus-kpi-sub" id="focusKpiTaskSummary">0 of 0 tasks</span>
+              <span class="focus-kpi-sub" id="focusKpiTaskSummary">0 of 0 committed</span>
+              <span class="focus-kpi-backlog-note" id="focusKpiBacklogNote"></span>
             </div>
             <div class="focus-kpi-card focus-kpi-accent-cyan">
               <span class="focus-kpi-label">Weekly Sprints</span>
@@ -969,6 +970,7 @@
               <div class="focus-bars-container task-completion-bars" id="taskCompletionDailyBars">
                 <!-- Rendered 7 daily pre-rollover task completion bars -->
               </div>
+              <div class="task-comp-day-drawer" id="taskCompDayDrawer" style="display: none;"></div>
             </div>
           </div>
 
@@ -989,6 +991,7 @@
                   <tr style="border-bottom: 1px solid var(--card-border); font-size: 11px; color: var(--text-muted); text-transform: uppercase;">
                     <th style="padding: 8px 12px;">Week</th>
                     <th style="padding: 8px 12px;">Focus Volume</th>
+                    <th style="padding: 8px 12px;">Task Completion</th>
                     <th style="padding: 8px 12px;">Sprints</th>
                     <th style="padding: 8px 12px;">Status</th>
                   </tr>
@@ -2417,24 +2420,24 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=14.7"></script>
-  <script src="/static/js/app.js?v=14.7"></script>
-  <script src="/static/js/drag_drop.js?v=14.7"></script>
-  <script src="/static/js/holidays.js?v=14.7"></script>
-  <script src="/static/js/world_gateway.js?v=14.7"></script>
-  <script src="/static/js/world_deepblue.js?v=14.7"></script>
-  <script src="/static/js/wave_canvas.js?v=14.7"></script>
-  <script src="/static/js/tactile.js?v=14.7"></script>
-  <script src="/static/js/entity_modal.js?v=14.7"></script>
-  <script src="/static/js/timeline.js?v=14.7"></script>
-  <script src="/static/js/mindmap.js?v=14.7"></script>
-  <script src="/static/js/dashboard.js?v=14.7"></script>
-  <script src="/static/js/exploded.js?v=14.7"></script>
-  <script src="/static/js/notes.js?v=14.7"></script>
-  <script src="/static/js/history.js?v=14.7"></script>
-  <script src="/static/js/command_palette.js?v=14.7"></script>
-  <script src="/static/js/focus_cockpit.js?v=14.7"></script>
-  <script src="/static/js/evening_debrief.js?v=14.7"></script>
-  <script src="/static/js/horace_chat.js?v=14.7"></script>
+  <script src="/static/js/pin_lock.js?v=14.8"></script>
+  <script src="/static/js/app.js?v=14.8"></script>
+  <script src="/static/js/drag_drop.js?v=14.8"></script>
+  <script src="/static/js/holidays.js?v=14.8"></script>
+  <script src="/static/js/world_gateway.js?v=14.8"></script>
+  <script src="/static/js/world_deepblue.js?v=14.8"></script>
+  <script src="/static/js/wave_canvas.js?v=14.8"></script>
+  <script src="/static/js/tactile.js?v=14.8"></script>
+  <script src="/static/js/entity_modal.js?v=14.8"></script>
+  <script src="/static/js/timeline.js?v=14.8"></script>
+  <script src="/static/js/mindmap.js?v=14.8"></script>
+  <script src="/static/js/dashboard.js?v=14.8"></script>
+  <script src="/static/js/exploded.js?v=14.8"></script>
+  <script src="/static/js/notes.js?v=14.8"></script>
+  <script src="/static/js/history.js?v=14.8"></script>
+  <script src="/static/js/command_palette.js?v=14.8"></script>
+  <script src="/static/js/focus_cockpit.js?v=14.8"></script>
+  <script src="/static/js/evening_debrief.js?v=14.8"></script>
+  <script src="/static/js/horace_chat.js?v=14.8"></script>
 </body>
 </html>

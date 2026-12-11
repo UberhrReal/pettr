@@ -5,6 +5,8 @@
 const History = {
   auditLogVisible: false,
   currentView: "stats",
+  _lastProdWeekDays: [],
+  _selectedCompDate: null,
 
   async init() {
     this.initStatsHelpBadge();
@@ -472,6 +474,77 @@ const History = {
     window.setTimeout(() => card.classList.remove("is-highlighted"), 1300);
   },
 
+  toggleCompletionDayDetail(dateStr) {
+    if (!dateStr) return;
+    if (this._selectedCompDate === dateStr) {
+      this._selectedCompDate = null;
+      this.renderCompletionDayDrawer(null);
+    } else {
+      this._selectedCompDate = dateStr;
+      const dayObj = (this._lastProdWeekDays || []).find(d => d.date === dateStr) || null;
+      this.renderCompletionDayDrawer(dayObj);
+    }
+    document.querySelectorAll("#taskCompletionDailyBars .task-comp-col").forEach(col => {
+      const oc = col.getAttribute("onclick") || "";
+      const active = this._selectedCompDate ? oc.includes(`'${this._selectedCompDate}'`) : false;
+      col.classList.toggle("is-selected", active);
+      col.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  },
+
+  renderCompletionDayDrawer(dayObj) {
+    const drawer = document.getElementById("taskCompDayDrawer");
+    if (!drawer) return;
+    if (!dayObj) {
+      drawer.style.display = "none";
+      drawer.innerHTML = "";
+      return;
+    }
+
+    const tasks = Array.isArray(dayObj.tasks) ? dayObj.tasks : [];
+    const total = Number(dayObj.total || 0);
+    const done = Number(dayObj.completed || 0);
+    const rateStr = (total > 0 && dayObj.rate !== null && dayObj.rate !== undefined && !dayObj.is_future)
+      ? `${dayObj.rate}% (${done}/${total})`
+      : `${done}/${total}`;
+    const snapText = dayObj.is_sealed
+      ? "Sealed"
+      : (dayObj.is_eod_snapshot ? "Pre-rollover snapshot" : (dayObj.is_future ? "Upcoming" : "Live"));
+
+    const rowsHtml = tasks.length > 0
+      ? tasks.map(t => {
+          const st = t.status === "completed" ? "done" : (t.status === "rolled_over" ? "rolled" : "pending");
+          const stLabel = st === "done" ? "Done" : (st === "rolled" ? "Rolled over" : "Pending");
+          const pinnedChip = t.reason === "pinned_daily_order"
+            ? `<span class="task-comp-pinned-chip" title="Undated task committed via Daily Order">Pinned</span>`
+            : "";
+          const projChip = t.project_name && t.project_name !== "General"
+            ? `<span class="task-comp-proj-chip">${this.escapeHtml(t.project_name)}</span>`
+            : "";
+          return `
+            <div class="task-comp-drawer-row">
+              <span class="task-comp-status-pill is-${st}">${stLabel}</span>
+              <span class="task-comp-drawer-title">${this.escapeHtml(t.title)}</span>
+              <div class="task-comp-drawer-tags">${pinnedChip}${projChip}</div>
+            </div>
+          `;
+        }).join("")
+      : `<div class="task-comp-drawer-empty">${dayObj.is_future ? "Upcoming day — no tasks counted yet." : "No tasks scheduled, pinned to Daily Order, or completed on this day."}</div>`;
+
+    drawer.innerHTML = `
+      <div class="task-comp-drawer-header">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <strong>${this.escapeHtml(dayObj.short_label)}</strong>
+          <span class="task-comp-drawer-rate">${this.escapeHtml(rateStr)}</span>
+          <span class="task-comp-snap-pill">${this.escapeHtml(snapText)}</span>
+        </div>
+        <button type="button" class="action-icon-btn task-comp-drawer-close" onclick="History.toggleCompletionDayDetail('${this.escapeHtml(dayObj.date)}')" aria-label="Close day breakdown" title="Close breakdown">×</button>
+      </div>
+      <div class="task-comp-drawer-list">${rowsHtml}</div>
+    `;
+    drawer.style.display = "block";
+  },
+
   async renderFocusTelemetry() {
     try {
       const [res, prodRes] = await Promise.all([
@@ -528,7 +601,17 @@ const History = {
       if (kpiTaskSummary) {
         const completed = prodData?.week?.total_completed ?? 0;
         const total = prodData?.week?.total_tasks ?? 0;
-        kpiTaskSummary.textContent = `${completed} of ${total} tasks`;
+        kpiTaskSummary.textContent = `${completed} of ${total} committed (Mon–Today)`;
+      }
+
+      const kpiBacklogNote = document.getElementById("focusKpiBacklogNote");
+      if (kpiBacklogNote) {
+        const undated = Number(prodData?.week?.untracked_undated_count || 0);
+        const priorOverdue = Number(prodData?.week?.prior_week_overdue_count || 0);
+        const parts = [];
+        if (undated > 0) parts.push(`+${undated} undated`);
+        if (priorOverdue > 0) parts.push(`+${priorOverdue} prior-week overdue`);
+        kpiBacklogNote.textContent = parts.length > 0 ? `${parts.join(" · ")} in Snapshot` : "";
       }
 
       const kpiSessions = document.getElementById("focusKpiSessions");
@@ -592,6 +675,7 @@ const History = {
       const compBarsEl = document.getElementById("taskCompletionDailyBars");
       const compSummaryEl = document.getElementById("taskCompletionSummaryPill");
       const compDays = prodData?.week?.days;
+      this._lastProdWeekDays = Array.isArray(compDays) ? compDays : [];
       if (compBarsEl && Array.isArray(compDays)) {
         const totalRolled = Number(prodData?.week?.total_rolled_over || 0);
         const totalDue = Number(prodData?.week?.total_tasks || 0);
@@ -599,10 +683,10 @@ const History = {
         if (compSummaryEl) {
           if (totalDue > 0) {
             compSummaryEl.textContent = totalRolled > 0
-              ? `Avg ${weekAvg}% · ${totalRolled} rolled`
-              : `Week avg ${weekAvg}%`;
+              ? `Avg ${weekAvg}% · ${totalRolled} rolled · Click day to inspect`
+              : `Week avg ${weekAvg}% · Click day to inspect`;
           } else {
-            compSummaryEl.textContent = "No tasks scheduled Mon–Today";
+            compSummaryEl.textContent = "No committed tasks Mon–Today";
           }
         }
 
@@ -616,12 +700,13 @@ const History = {
           const toneCls = !hasTasks ? "is-zero" : (pct >= 80 ? "is-high" : (pct >= 40 ? "is-mid" : "is-low"));
           const statusLabel = d.is_sealed ? "Sealed" : (d.is_eod_snapshot ? "Pre-rollover snapshot" : (d.is_future ? "Upcoming" : "Live"));
           const rolledNote = rolled > 0 ? `, ${rolled} rolled over` : "";
+          const isSelected = this._selectedCompDate === d.date;
           const tip = hasTasks
-            ? `${d.short_label}: ${pct}% (${done}/${total} tasks${rolledNote}) · ${statusLabel}`
-            : `${d.short_label}: ${d.is_future ? "Upcoming day" : "No tasks scheduled"}`;
+            ? `${d.short_label}: ${pct}% (${done}/${total} tasks${rolledNote}) · ${statusLabel} · Click to inspect`
+            : `${d.short_label}: ${d.is_future ? "Upcoming day" : "No committed tasks"}`;
 
           return `
-            <div class="focus-bar-col task-comp-col ${d.is_today ? 'is-today' : ''} ${toneCls}" title="${this.escapeHtml(tip)}">
+            <div class="focus-bar-col task-comp-col ${d.is_today ? 'is-today' : ''} ${toneCls} ${isSelected ? 'is-selected' : ''}" role="button" tabindex="0" onclick="History.toggleCompletionDayDetail('${d.date}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();History.toggleCompletionDayDetail('${d.date}');}" title="${this.escapeHtml(tip)}" aria-pressed="${isSelected ? 'true' : 'false'}">
               <span class="focus-bar-val">${hasTasks ? pct + '%' : '—'}</span>
               <div class="focus-bar-track">
                 <div class="focus-bar-fill task-comp-fill ${toneCls}" style="height: ${fillH}%;"></div>
@@ -631,15 +716,34 @@ const History = {
             </div>
           `;
         }).join("");
+
+        if (this._selectedCompDate) {
+          const activeDay = this._lastProdWeekDays.find(d => d.date === this._selectedCompDate);
+          this.renderCompletionDayDrawer(activeDay || null);
+        }
       }
 
-      // Render weekly history comparison rows with proportional volume bars
+      // Render weekly history comparison rows with proportional focus volume + Task Completion column
       const tableBody = document.getElementById("focusWeeksTableBody");
       if (tableBody && Array.isArray(data.weekly_history)) {
         const maxWeekHours = Math.max(...data.weekly_history.map(w => Number(w.hours || 0)), 1);
         tableBody.innerHTML = data.weekly_history.map((w, idx) => {
           const hrs = Number(w.hours || 0);
           const barPct = hrs > 0 ? Math.max(6, Math.min(100, Math.round((hrs / maxWeekHours) * 100))) : 0;
+          const compTotal = Number(w.task_total || 0);
+          const compDone = Number(w.task_completed || 0);
+          const compRate = w.task_completion_rate !== null && w.task_completion_rate !== undefined ? Number(w.task_completion_rate) : null;
+          const compTone = compRate === null ? "is-none" : (compRate >= 80 ? "is-high" : (compRate >= 40 ? "is-mid" : "is-low"));
+          const compCellHtml = compTotal > 0 && compRate !== null
+            ? `
+                <div style="display:flex; align-items:baseline; gap:8px;">
+                  <span class="font-mono font-bold focus-week-comp-pct ${compTone}">${compRate}%</span>
+                  <span style="font-size: 11px; color: var(--text-muted);">${compDone}/${compTotal}</span>
+                </div>
+                <div class="focus-week-vol-track focus-week-comp-track"><div class="focus-week-comp-fill ${compTone}" style="width:${Math.max(4, compRate)}%;"></div></div>
+              `
+            : `<span style="font-size: 12px; color: var(--text-dim);">— <span style="font-size: 10.5px;">(no tasks)</span></span>`;
+
           let badgeClass = "trivial";
           let badgeText = "IDLE";
           if (hrs >= 12) { badgeClass = "urgent"; badgeText = "HIGH VELOCITY"; }
@@ -652,12 +756,15 @@ const History = {
                 <strong style="color: var(--text-main); font-size: 13px;">${w.label}</strong>
                 <span style="font-size: 11px; color: var(--text-muted); display: block;">${w.range}</span>
               </td>
-              <td style="padding: 10px 12px; min-width: 140px;">
+              <td style="padding: 10px 12px; min-width: 130px;">
                 <div style="display:flex; align-items:baseline; gap:8px;">
                   <span class="font-mono font-bold" style="font-size: 13.5px; color: var(--focus-indigo);">${hrs} hrs</span>
                   <span style="font-size: 11px; color: var(--text-muted);">${Math.round(w.seconds / 60)}m</span>
                 </div>
                 <div class="focus-week-vol-track"><div class="focus-week-vol-fill" style="width:${barPct}%;"></div></div>
+              </td>
+              <td style="padding: 10px 12px; min-width: 125px;">
+                ${compCellHtml}
               </td>
               <td style="padding: 10px 12px; font-size: 12.5px;">
                 ${w.sessions} ${w.sessions === 1 ? 'sprint' : 'sprints'}

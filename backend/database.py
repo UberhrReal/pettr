@@ -3553,6 +3553,8 @@ def get_productivity_stats(target_date: Optional[datetime.date] = None, db_path:
             completed_cnt, total_cnt, rolled_over_cnt, rate = _compute_day_completion_metrics(conn, curr_str)
             snapshot_status = "future" if is_future else "live"
 
+        day_tasks = [] if is_future else get_day_completion_breakdown(conn, curr_str)
+
         # Query focus telemetry for curr_str
         focus_day_row = conn.execute("""
             SELECT COALESCE(SUM(duration_seconds), 0) as total_secs, COUNT(*) as sessions_cnt
@@ -3578,6 +3580,7 @@ def get_productivity_stats(target_date: Optional[datetime.date] = None, db_path:
             "snapshot_status": snapshot_status,
             "rate": rate,
             "completion_rate": rate,
+            "tasks": day_tasks,
             "focus_seconds": day_focus_secs,
             "focus_hours": day_focus_hours,
             "focus_sessions": day_focus_sessions
@@ -3638,8 +3641,23 @@ def get_productivity_stats(target_date: Optional[datetime.date] = None, db_path:
     today_focus_hours = round(today_focus_secs / 3600.0, 1)
     today_focus_sessions = next((d["focus_sessions"] for d in week_days if d["is_today"]), 0)
 
+    today_iso = target_date.strftime("%Y-%m-%d")
+    start_of_week_iso = start_of_week.strftime("%Y-%m-%d")
+    today_pinned_ids = set(_get_daily_order_task_ids(conn, today_iso))
+    unpinned_rows = conn.execute("""
+        SELECT id FROM tasks
+        WHERE status = 'pending' AND due_date IS NULL
+    """).fetchall()
+    untracked_undated_count = sum(1 for r in unpinned_rows if int(r["id"]) not in today_pinned_ids)
+    prior_week_overdue_count = conn.execute("""
+        SELECT COUNT(*) FROM tasks
+        WHERE status = 'pending'
+          AND due_date IS NOT NULL
+          AND date(due_date) < date(?)
+    """, (start_of_week_iso,)).fetchone()[0]
+
     week_data = {
-        "start_date": start_of_week.strftime("%Y-%m-%d"),
+        "start_date": start_of_week_iso,
         "end_date": (start_of_week + datetime.timedelta(days=6)).strftime("%Y-%m-%d"),
         "days": week_days,
         "week_average": week_avg,
@@ -3648,6 +3666,9 @@ def get_productivity_stats(target_date: Optional[datetime.date] = None, db_path:
         "total_tasks": total_week_due,
         "total_scheduled": total_week_due,
         "total_rolled_over": total_week_rolled_over,
+        "untracked_undated_count": untracked_undated_count,
+        "prior_week_overdue_count": prior_week_overdue_count,
+        "untracked_snapshot_count": untracked_undated_count + prior_week_overdue_count,
         "total_focus_seconds": total_week_focus_secs,
         "total_focus_hours": total_week_focus_hours,
         "total_focus_sessions": total_week_focus_sessions
@@ -3763,48 +3784,138 @@ def clear_task_rollovers_from(task_id: int, new_date: str, db_path: Optional[Pat
             WHERE task_id = ? AND from_date >= date(?)
         """, (task_id, new_date))
 
+def _get_daily_order_task_ids(conn: sqlite3.Connection, d_str: str) -> List[int]:
+    """Returns unique integer task IDs pinned in daily_orders for date d_str."""
+    row = conn.execute("SELECT order_data FROM daily_orders WHERE date = date(?)", (d_str,)).fetchone()
+    if not row or not row["order_data"]:
+        return []
+    try:
+        items = json.loads(row["order_data"])
+    except Exception:
+        return []
+    seen = set()
+    ids: List[int] = []
+    for it in items:
+        if isinstance(it, dict) and (it.get("type") == "task" or not it.get("type")) and it.get("id"):
+            try:
+                tid = int(it["id"])
+                if tid not in seen:
+                    seen.add(tid)
+                    ids.append(tid)
+            except (TypeError, ValueError):
+                pass
+    return ids
+
+def get_day_completion_breakdown(conn: sqlite3.Connection, d_str: str) -> List[Dict[str, Any]]:
+    """
+    Returns ordered task breakdown items counted toward date d_str:
+    - Tasks with due_date on d_str
+    - Tasks completed on d_str
+    - Tasks recorded in task_rollovers originating from d_str
+    - Undated tasks (due_date IS NULL) pinned into d_str's daily_orders
+    """
+    pinned_ids = set(_get_daily_order_task_ids(conn, d_str))
+    rollover_rows = conn.execute(
+        "SELECT DISTINCT task_id FROM task_rollovers WHERE from_date = date(?)",
+        (d_str,)
+    ).fetchall()
+    rollover_ids = {int(r["task_id"]) for r in rollover_rows}
+
+    pinned_clause = ""
+    params: List[Any] = [d_str, d_str, d_str]
+    if pinned_ids:
+        placeholders = ",".join(["?"] * len(pinned_ids))
+        pinned_clause = f" OR (t.due_date IS NULL AND t.id IN ({placeholders}))"
+        params.extend(sorted(pinned_ids))
+
+    rows = conn.execute(f"""
+        SELECT DISTINCT t.id, t.title, t.status, t.due_date, t.completed_at, t.created_at,
+                        p.name as project_name, p.color as project_color
+        FROM tasks t
+        LEFT JOIN projects p ON t.project_id = p.id
+        WHERE t.status != 'cancelled'
+          AND (
+              date(t.due_date) = date(?)
+              OR (t.status = 'completed' AND date(t.completed_at) = date(?))
+              OR t.id IN (SELECT task_id FROM task_rollovers WHERE from_date = date(?))
+              {pinned_clause}
+          )
+        ORDER BY CASE WHEN t.status = 'completed' THEN 1 ELSE 0 END ASC, t.priority_order ASC, t.id ASC
+    """, tuple(params)).fetchall()
+
+    today_iso = datetime.date.today().strftime("%Y-%m-%d")
+    is_past_day = (d_str < today_iso)
+    items: List[Dict[str, Any]] = []
+    for row in rows:
+        tid = int(row["id"])
+        due_day = str(row["due_date"]).split("T")[0].split(" ")[0] if row["due_date"] else None
+        comp_day = str(row["completed_at"]).split("T")[0].split(" ")[0] if row["completed_at"] else None
+        created_day = str(row["created_at"]).split("T")[0].split(" ")[0] if row["created_at"] else None
+        status_val = row["status"]
+        is_pinned_undated = bool(due_day is None and tid in pinned_ids)
+
+        is_completed_on_day = bool(
+            status_val == "completed"
+            and (
+                comp_day == d_str
+                or (comp_day is None and due_day == d_str)
+                or (due_day == d_str and created_day is not None and created_day > d_str)
+            )
+        )
+        completed_later = bool(
+            comp_day is not None
+            and comp_day > d_str
+            and (created_day is None or created_day <= d_str)
+        )
+        is_rolled_over = bool(
+            not is_completed_on_day
+            and (
+                tid in rollover_ids
+                or completed_later
+                or (is_past_day and (due_day == d_str or is_pinned_undated))
+            )
+        )
+
+        if is_completed_on_day:
+            day_status = "completed"
+        elif tid in rollover_ids or (comp_day is not None and comp_day > d_str):
+            day_status = "rolled_over"
+        else:
+            day_status = "pending"
+
+        if is_pinned_undated:
+            reason = "pinned_daily_order"
+        elif tid in rollover_ids:
+            reason = "rolled_over"
+        elif due_day == d_str:
+            reason = "scheduled"
+        else:
+            reason = "completed_on_day"
+
+        items.append({
+            "id": tid,
+            "title": row["title"],
+            "project_name": row["project_name"] or "General",
+            "project_color": row["project_color"],
+            "status": day_status,
+            "reason": reason,
+            "due_date": row["due_date"],
+            "is_completed_on_day": is_completed_on_day,
+            "is_rolled_over": is_rolled_over,
+        })
+
+    items.sort(key=lambda x: (1 if x["is_completed_on_day"] else 0, x["id"]))
+    return items
+
 def _compute_day_completion_metrics(conn: sqlite3.Connection, d_str: str):
     """
-    Computes (completed_cnt, total_cnt, rolled_over_cnt, rate) for date d_str.
-    Tasks completed on a later date remain counted in total_cnt/rolled_over_cnt
-    without retroactively inflating d_str's completion rate, while still honoring
-    explicitly backdated synthetic completions created after d_str with completed_at on test day.
+    Computes (completed_cnt, total_cnt, rolled_over_cnt, rate) for date d_str
+    using get_day_completion_breakdown as the single source of truth.
     """
-    completed_cnt = conn.execute("""
-        SELECT COUNT(DISTINCT id) FROM tasks
-        WHERE status = 'completed'
-          AND (
-              date(completed_at) = date(?)
-              OR (completed_at IS NULL AND date(due_date) = date(?))
-              OR (date(due_date) = date(?) AND date(created_at) > date(?))
-          )
-    """, (d_str, d_str, d_str, d_str)).fetchone()[0]
-
-    total_cnt = conn.execute("""
-        SELECT COUNT(DISTINCT id) FROM tasks
-        WHERE status != 'cancelled'
-          AND (
-              date(due_date) = date(?)
-              OR (status = 'completed' AND date(completed_at) = date(?))
-              OR id IN (SELECT task_id FROM task_rollovers WHERE from_date = date(?))
-          )
-    """, (d_str, d_str, d_str)).fetchone()[0]
-
-    rolled_over_cnt = conn.execute("""
-        SELECT COUNT(DISTINCT id) FROM tasks
-        WHERE status != 'cancelled'
-          AND (
-              id IN (SELECT task_id FROM task_rollovers WHERE from_date = date(?))
-              OR (
-                  date(due_date) = date(?)
-                  AND (
-                      status != 'completed'
-                      OR (completed_at IS NOT NULL AND date(completed_at) > date(?) AND date(created_at) <= date(?))
-                  )
-              )
-          )
-    """, (d_str, d_str, d_str, d_str)).fetchone()[0]
-
+    items = get_day_completion_breakdown(conn, d_str)
+    total_cnt = len(items)
+    completed_cnt = sum(1 for it in items if it["is_completed_on_day"])
+    rolled_over_cnt = sum(1 for it in items if it["is_rolled_over"])
     rate = min(100, round((completed_cnt / total_cnt) * 100)) if total_cnt > 0 else None
     return completed_cnt, total_cnt, rolled_over_cnt, rate
 
@@ -3816,7 +3927,7 @@ def capture_eod_snapshots(
     """
     Automatically freezes pre-rollover completion snapshots in day_seals
     (is_eod_snapshot = 1) for past dates (< reference_date) within the last 45 days
-    that have task/rollover activity and are not yet sealed or snapshotted.
+    that have task, rollover, or daily_order activity and are not yet sealed or snapshotted.
     """
     today = reference_date or datetime.date.today()
     today_iso = today.strftime("%Y-%m-%d")
@@ -3830,6 +3941,8 @@ def capture_eod_snapshots(
             SELECT date(completed_at) as d FROM tasks WHERE completed_at IS NOT NULL
             UNION
             SELECT from_date as d FROM task_rollovers
+            UNION
+            SELECT date as d FROM daily_orders WHERE date IS NOT NULL
         )
         WHERE d IS NOT NULL AND d < ? AND d >= ?
     """, (today_iso, cutoff_iso)).fetchall()
@@ -3869,13 +3982,13 @@ def capture_eod_snapshots(
 def sync_daily_metrics(db_path: Optional[Path] = None, conn: Optional[sqlite3.Connection] = None) -> int:
     """
     Ensures daily productivity metrics (total scheduled, completed, rolled over, and completion rate)
-    are tracked and stored in day_seals for all dates that have task or rollover activity.
+    are tracked and stored in day_seals for all dates that have task, rollover, or daily_order activity.
     Days manually sealed (is_sealed = 1) or auto-snapshotted at EOD (is_eod_snapshot = 1)
     retain their frozen metrics.
     """
     target_conn = conn or get_connection(db_path)
 
-    # 1. Identify all distinct calendar dates where tasks were scheduled, completed, created, or rolled over
+    # 1. Identify all distinct calendar dates with task, rollover, or pinned daily_order activity
     date_rows = target_conn.execute("""
         SELECT DISTINCT date(due_date) as d FROM tasks WHERE due_date IS NOT NULL
         UNION
@@ -3884,6 +3997,8 @@ def sync_daily_metrics(db_path: Optional[Path] = None, conn: Optional[sqlite3.Co
         SELECT DISTINCT date(created_at) as d FROM tasks WHERE created_at IS NOT NULL
         UNION
         SELECT DISTINCT from_date as d FROM task_rollovers
+        UNION
+        SELECT DISTINCT date as d FROM daily_orders WHERE date IS NOT NULL
     """).fetchall()
 
     dates = [r["d"] for r in date_rows if r["d"]]
@@ -3931,6 +4046,8 @@ def sync_daily_metrics(db_path: Optional[Path] = None, conn: Optional[sqlite3.Co
                   SELECT DISTINCT date(created_at) FROM tasks WHERE created_at IS NOT NULL
                   UNION
                   SELECT DISTINCT from_date FROM task_rollovers
+                  UNION
+                  SELECT DISTINCT date FROM daily_orders WHERE date IS NOT NULL
               )
         """)
 
@@ -4017,6 +4134,40 @@ def log_focus_session(
         return res
 
 
+def _compute_week_completion_summary(conn: sqlite3.Connection, week_monday: datetime.date, today_date: datetime.date) -> Dict[str, Any]:
+    """Computes aggregated Monday-through-cutoff task completion metrics for a historical or current week."""
+    completed = 0
+    total = 0
+    rolled_over = 0
+    for i in range(7):
+        d = week_monday + datetime.timedelta(days=i)
+        if d > today_date:
+            continue
+        d_str = d.strftime("%Y-%m-%d")
+        seal_row = conn.execute("""
+            SELECT total_tasks, completed_tasks, is_sealed,
+                   COALESCE(is_eod_snapshot, 0) as is_eod_snapshot,
+                   COALESCE(rolled_over_tasks, 0) as rolled_over_tasks
+            FROM day_seals
+            WHERE date = ?
+        """, (d_str,)).fetchone()
+        if seal_row and (seal_row["is_sealed"] or (seal_row["is_eod_snapshot"] and d < today_date)):
+            completed += int(seal_row["completed_tasks"] or 0)
+            total += int(seal_row["total_tasks"] or 0)
+            rolled_over += int(seal_row["rolled_over_tasks"] or 0)
+        else:
+            d_comp, d_tot, d_roll, _ = _compute_day_completion_metrics(conn, d_str)
+            completed += d_comp
+            total += d_tot
+            rolled_over += d_roll
+    rate = min(100, round((completed / total) * 100)) if total > 0 else None
+    return {
+        "completed": completed,
+        "total": total,
+        "rolled_over": rolled_over,
+        "rate": rate,
+    }
+
 def get_focus_metrics(weeks: int = 4, db_path: Optional[Path] = None) -> Dict[str, Any]:
     """Aggregates focus telemetry: weekly hours, daily breakdown, past weeks history, and project attribution."""
     now = datetime.datetime.now()
@@ -4033,6 +4184,7 @@ def get_focus_metrics(weeks: int = 4, db_path: Optional[Path] = None) -> Dict[st
     last_sunday_str = last_sunday.strftime("%Y-%m-%d 23:59:59")
 
     conn = get_connection(db_path)
+    capture_eod_snapshots(reference_date=now.date(), conn=conn)
     with conn:
         # Current week rows
         this_week_rows = conn.execute("""
@@ -4109,6 +4261,7 @@ def get_focus_metrics(weeks: int = 4, db_path: Optional[Path] = None) -> Dict[st
 
             w_secs = int(w_row["total_secs"])
             w_count = int(w_row["count"])
+            w_comp = _compute_week_completion_summary(conn, w_mon.date(), now.date())
             label = "This Week" if w == 0 else ("Last Week" if w == 1 else f"{w_mon.strftime('%d %b')} – {w_sun.strftime('%d %b')}")
             weekly_history.append({
                 "week_index": w,
@@ -4116,7 +4269,11 @@ def get_focus_metrics(weeks: int = 4, db_path: Optional[Path] = None) -> Dict[st
                 "range": f"{w_mon.strftime('%d %b')} – {w_sun.strftime('%d %b')}",
                 "seconds": w_secs,
                 "hours": round(w_secs / 3600.0, 1),
-                "sessions": w_count
+                "sessions": w_count,
+                "task_completed": w_comp["completed"],
+                "task_total": w_comp["total"],
+                "task_rolled_over": w_comp["rolled_over"],
+                "task_completion_rate": w_comp["rate"],
             })
 
         # All-time metrics
