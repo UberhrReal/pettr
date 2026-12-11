@@ -9,8 +9,8 @@
   <meta name="theme-color" content="#09090b">
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=14.9">
+  <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=14.10">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -970,9 +970,9 @@
               <div class="focus-bars-container task-completion-bars" id="taskCompletionDailyBars">
                 <!-- Rendered 7 daily pre-rollover task completion bars -->
               </div>
-              <div class="task-comp-day-drawer" id="taskCompDayDrawer" style="display: none;"></div>
             </div>
           </div>
+          <div class="task-comp-day-drawer" id="taskCompDayDrawer" style="display: none;"></div>
 
           <!-- Project Attribution Distribution for This Week -->
           <div style="margin-top: 16px;">
@@ -1443,7 +1443,7 @@ frontend/js/           Modular UI (dashboard, timeline, exploded, notes, history
                 </div>
                 <div class="styleguide-font-card">
                   <div class="styleguide-font-meta"><code>--font-mono</code> · Telemetry</div>
-                  <div class="styleguide-font-sample" style="font-family: 'JetBrains Mono', monospace;">JetBrains Mono — 08:30–17:45 · Timers &amp; stats</div>
+                  <div class="styleguide-font-sample" style="font-family: 'Geist Mono', monospace;">Geist Mono — 08:30–17:45 · Timers &amp; stats</div>
                 </div>
               </div>
               <p style="font-size: 11.5px; color: var(--text-dim); margin-top: 8px; margin-bottom: 0;">
@@ -2424,24 +2424,24 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=14.9"></script>
-  <script src="/static/js/app.js?v=14.9"></script>
-  <script src="/static/js/drag_drop.js?v=14.9"></script>
-  <script src="/static/js/holidays.js?v=14.9"></script>
-  <script src="/static/js/world_gateway.js?v=14.9"></script>
-  <script src="/static/js/world_deepblue.js?v=14.9"></script>
-  <script src="/static/js/wave_canvas.js?v=14.9"></script>
-  <script src="/static/js/tactile.js?v=14.9"></script>
-  <script src="/static/js/entity_modal.js?v=14.9"></script>
-  <script src="/static/js/timeline.js?v=14.9"></script>
-  <script src="/static/js/mindmap.js?v=14.9"></script>
-  <script src="/static/js/dashboard.js?v=14.9"></script>
-  <script src="/static/js/exploded.js?v=14.9"></script>
-  <script src="/static/js/notes.js?v=14.9"></script>
-  <script src="/static/js/history.js?v=14.9"></script>
-  <script src="/static/js/command_palette.js?v=14.9"></script>
-  <script src="/static/js/focus_cockpit.js?v=14.9"></script>
-  <script src="/static/js/evening_debrief.js?v=14.9"></script>
-  <script src="/static/js/horace_chat.js?v=14.9"></script>
+  <script src="/static/js/pin_lock.js?v=14.10"></script>
+  <script src="/static/js/app.js?v=14.10"></script>
+  <script src="/static/js/drag_drop.js?v=14.10"></script>
+  <script src="/static/js/holidays.js?v=14.10"></script>
+  <script src="/static/js/world_gateway.js?v=14.10"></script>
+  <script src="/static/js/world_deepblue.js?v=14.10"></script>
+  <script src="/static/js/wave_canvas.js?v=14.10"></script>
+  <script src="/static/js/tactile.js?v=14.10"></script>
+  <script src="/static/js/entity_modal.js?v=14.10"></script>
+  <script src="/static/js/timeline.js?v=14.10"></script>
+  <script src="/static/js/mindmap.js?v=14.10"></script>
+  <script src="/static/js/dashboard.js?v=14.10"></script>
+  <script src="/static/js/exploded.js?v=14.10"></script>
+  <script src="/static/js/notes.js?v=14.10"></script>
+  <script src="/static/js/history.js?v=14.10"></script>
+  <script src="/static/js/command_palette.js?v=14.10"></script>
+  <script src="/static/js/focus_cockpit.js?v=14.10"></script>
+  <script src="/static/js/evening_debrief.js?v=14.10"></script>
+  <script src="/static/js/horace_chat.js?v=14.10"></script>
 </body>
 </html>

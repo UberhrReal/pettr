@@ -665,6 +665,7 @@ const History = {
                   <div class="focus-bar-fill" style="height: ${pct}%;"></div>
                 </div>
                 <span class="focus-bar-day">${d.day_name}</span>
+                <span class="focus-bar-meta">${sess > 0 ? `${sess}×` : '·'}</span>
               </div>
             `;
           }).join("")}
@@ -707,7 +708,7 @@ const History = {
 
           return `
             <div class="focus-bar-col task-comp-col ${d.is_today ? 'is-today' : ''} ${toneCls} ${isSelected ? 'is-selected' : ''}" role="button" tabindex="0" onclick="History.toggleCompletionDayDetail('${d.date}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();History.toggleCompletionDayDetail('${d.date}');}" title="${this.escapeHtml(tip)}" aria-pressed="${isSelected ? 'true' : 'false'}">
-              <span class="focus-bar-val">${hasTasks ? pct + '%' : '—'}</span>
+              <span class="focus-bar-val">${hasTasks ? pct + '%' : '·'}</span>
               <div class="focus-bar-track">
                 <div class="focus-bar-fill task-comp-fill ${toneCls}" style="height: ${fillH}%;"></div>
               </div>
