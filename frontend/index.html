@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=15.0">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=15.1">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1224,7 +1224,7 @@
               <span class="panel-count-badge font-mono">Phase 2</span>
             </div>
             <p class="linked-bridge-desc">
-              Blackboard omits course announcements from <code>.ics</code> feeds. Use the 1-click bookmarklet on a signed-in <code>edimension.sutd.edu.sg</code> tab to stream announcements privately over Tailscale.
+              Blackboard omits course announcements from <code>.ics</code> feeds, and institutional CSP often blocks bookmarklet requests. Install PETTR's pre-configured browser extension (recommended) or try the bookmarklet.
             </p>
             <div class="linked-token-box">
               <code id="edimIngestTokenDisplay" class="font-mono">••••••••••••</code>
@@ -1235,10 +1235,22 @@
               </div>
             </div>
             <div class="linked-btn-row" style="margin-top: 10px;">
-              <button type="button" class="action-icon-btn is-accent" onclick="LinkedApps.copyBookmarklet()">
-                <i data-lucide="bookmark-plus" style="width:12px;height:12px;"></i> Copy eDimension Bookmarklet
+              <button type="button" class="action-icon-btn linked-save-btn" id="edimDownloadExtBtn" onclick="LinkedApps.downloadExtension()">
+                <i data-lucide="puzzle" style="width:12px;height:12px;"></i> Download Browser Extension (.zip)
+              </button>
+              <button type="button" class="action-icon-btn" onclick="LinkedApps.copyBookmarklet()">
+                <i data-lucide="bookmark-plus" style="width:12px;height:12px;"></i> Copy Bookmarklet
               </button>
             </div>
+
+            <details class="linked-howto-details" style="margin-top: 10px;">
+              <summary>How to install the Chrome / Edge extension (~30s)</summary>
+              <ol>
+                <li>Click <strong>Download Browser Extension (.zip)</strong> while viewing PETTR at your HTTPS URL, then unzip it into a folder.</li>
+                <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code>), turn on <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and select the unzipped <code>pettr-edimension-bridge</code> folder.</li>
+                <li>Open your signed-in <code>edimension.sutd.edu.sg</code> tab and click the extension icon → <strong>Sync Announcements to PETTR</strong>.</li>
+              </ol>
+            </details>
 
             <details class="linked-howto-details" style="margin-top: 10px;">
               <summary>Or paste a course announcement manually</summary>
@@ -2635,25 +2647,25 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=15.0"></script>
-  <script src="/static/js/app.js?v=15.0"></script>
-  <script src="/static/js/drag_drop.js?v=15.0"></script>
-  <script src="/static/js/holidays.js?v=15.0"></script>
-  <script src="/static/js/world_gateway.js?v=15.0"></script>
-  <script src="/static/js/world_deepblue.js?v=15.0"></script>
-  <script src="/static/js/wave_canvas.js?v=15.0"></script>
-  <script src="/static/js/tactile.js?v=15.0"></script>
-  <script src="/static/js/entity_modal.js?v=15.0"></script>
-  <script src="/static/js/timeline.js?v=15.0"></script>
-  <script src="/static/js/mindmap.js?v=15.0"></script>
-  <script src="/static/js/dashboard.js?v=15.0"></script>
-  <script src="/static/js/exploded.js?v=15.0"></script>
-  <script src="/static/js/notes.js?v=15.0"></script>
-  <script src="/static/js/history.js?v=15.0"></script>
-  <script src="/static/js/linked_apps.js?v=15.0"></script>
-  <script src="/static/js/command_palette.js?v=15.0"></script>
-  <script src="/static/js/focus_cockpit.js?v=15.0"></script>
-  <script src="/static/js/evening_debrief.js?v=15.0"></script>
-  <script src="/static/js/horace_chat.js?v=15.0"></script>
+  <script src="/static/js/pin_lock.js?v=15.1"></script>
+  <script src="/static/js/app.js?v=15.1"></script>
+  <script src="/static/js/drag_drop.js?v=15.1"></script>
+  <script src="/static/js/holidays.js?v=15.1"></script>
+  <script src="/static/js/world_gateway.js?v=15.1"></script>
+  <script src="/static/js/world_deepblue.js?v=15.1"></script>
+  <script src="/static/js/wave_canvas.js?v=15.1"></script>
+  <script src="/static/js/tactile.js?v=15.1"></script>
+  <script src="/static/js/entity_modal.js?v=15.1"></script>
+  <script src="/static/js/timeline.js?v=15.1"></script>
+  <script src="/static/js/mindmap.js?v=15.1"></script>
+  <script src="/static/js/dashboard.js?v=15.1"></script>
+  <script src="/static/js/exploded.js?v=15.1"></script>
+  <script src="/static/js/notes.js?v=15.1"></script>
+  <script src="/static/js/history.js?v=15.1"></script>
+  <script src="/static/js/linked_apps.js?v=15.1"></script>
+  <script src="/static/js/command_palette.js?v=15.1"></script>
+  <script src="/static/js/focus_cockpit.js?v=15.1"></script>
+  <script src="/static/js/evening_debrief.js?v=15.1"></script>
+  <script src="/static/js/horace_chat.js?v=15.1"></script>
 </body>
 </html>

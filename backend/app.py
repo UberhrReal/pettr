@@ -15,7 +15,7 @@ from pydantic import BaseModel
 
 import httpx
 from config.config import get_or_create_config, update_pin, verify_pin, get_user_profile, update_user_name, get_current_pin, save_config, get_ollama_candidate_urls
-from backend import database, auth, network, daily_intel, edimension_sync
+from backend import database, auth, network, daily_intel, edimension_sync, edimension_extension
 from backend.parser.pipeline import process_user_input
 from backend.backup import run_backup, backup_scheduler_loop
 
@@ -1356,6 +1356,7 @@ def _edimension_cors_headers(request: Request) -> Dict[str, str]:
         "Access-Control-Allow-Origin": allowed_origin,
         "Access-Control-Allow-Methods": "POST, OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type, Authorization, X-PETTR-Ingest-Token",
+        "Access-Control-Allow-Private-Network": "true",
         "Vary": "Origin",
     }
 
@@ -1437,6 +1438,24 @@ async def disconnect_edimension_integration(purge_items: bool = False):
     """Pauses and clears the SUTD eDimension link (optionally purging synced entities)."""
     res = database.purge_edimension_data(include_entities=purge_items)
     return {"status": "success", **res, **database.get_edimension_overview()}
+
+@app.get("/api/integrations/edimension/extension.zip", dependencies=[Depends(auth.require_auth)])
+async def download_edimension_extension_bundle(request: Request, origin: Optional[str] = None):
+    """Downloads a pre-configured unpacked MV3 Chrome/Edge extension bypassing page CSP."""
+    resolved_origin = (origin or "").strip().rstrip("/")
+    if not resolved_origin:
+        proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "https").split(",")[0].strip()
+        host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc or "127.0.0.1:8000").split(",")[0].strip()
+        resolved_origin = f"{proto}://{host}"
+    if not (resolved_origin.startswith("https://") or resolved_origin.startswith("http://")):
+        raise HTTPException(status_code=400, detail="Origin must begin with https:// or http://")
+    feed = database.get_or_init_edimension_feed()
+    zip_bytes = edimension_extension.build_extension_zip(resolved_origin, feed.get("ingest_token") or "")
+    return Response(
+        content=zip_bytes,
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="pettr-edimension-bridge.zip"'},
+    )
 
 # --- Static Frontend Serving ---
 

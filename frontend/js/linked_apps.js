@@ -530,11 +530,24 @@ const LinkedApps = {
     }
   },
 
+  downloadExtension() {
+    const url = `/api/integrations/edimension/extension.zip?origin=${encodeURIComponent(window.location.origin)}`;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "pettr-edimension-bridge.zip";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    if (typeof App !== "undefined" && App.showToast) {
+      App.showToast("Downloading pre-configured Chrome/Edge extension (.zip)");
+    }
+  },
+
   copyBookmarklet() {
     const token = this.overview?.feed?.ingest_token || "";
     const endpoint = `${window.location.origin}/api/integrations/edimension/ingest`;
     if (!token || !navigator.clipboard) return;
-    const script = `javascript:(()=>{const E=${JSON.stringify(endpoint)},T=${JSON.stringify(token)};const n=(m)=>{const b=document.createElement('div');b.textContent=m;b.style.cssText='position:fixed;bottom:20px;right:20px;z-index:999999;padding:10px 16px;border-radius:12px;background:#0f172a;color:#f8fafc;font:600 13px system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35);border:1px solid rgba(56,189,248,.45)';document.body.appendChild(b);setTimeout(()=>b.remove(),4200);};(async()=>{try{const r=await fetch('/learn/api/public/v1/users/me/courses?fields=courseId,course.courseId,course.name',{credentials:'include'});const d=await r.json();const rows=(d.results||[]).slice(0,12);const courses=[];const announcements=[];for(const it of rows){const cid=it.courseId||(it.course&&it.course.id);const name=(it.course&&it.course.name)||cid;const code=((it.course&&it.course.courseId)||name).match(/\\d{2}\\.\\d{3}[A-Z]?/i)?.[0]||'';if(cid){courses.push({course_code:code,course_name:name});try{const ar=await fetch('/learn/api/public/v1/courses/'+encodeURIComponent(cid)+'/announcements?limit=8',{credentials:'include'});if(ar.ok){const ad=await ar.json();for(const a of (ad.results||[])){announcements.push({id:a.id,course_code:code,course_name:name,title:a.title||'Announcement',body_html:a.body||'',posted_at:(a.created||'').slice(0,19).replace('T',' '),url:location.origin+'/ultra/courses/'+cid+'/announcements'});}}}catch(_){}}}const pr=await fetch(E,{method:'POST',headers:{'Content-Type':'application/json','X-PETTR-Ingest-Token':T},body:JSON.stringify({courses,announcements})});n(pr.ok?'Synced '+announcements.length+' announcements to PETTR!':'PETTR ingest returned '+pr.status);}catch(e){n('Run this on signed-in edimension.sutd.edu.sg: '+e);}})();})();`;
+    const script = `javascript:(()=>{const E=${JSON.stringify(endpoint)},T=${JSON.stringify(token)};const n=(m)=>{const b=document.createElement('div');b.textContent=m;b.style.cssText='position:fixed;bottom:20px;right:20px;z-index:999999;padding:10px 16px;border-radius:12px;background:#0f172a;color:#f8fafc;font:600 13px system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35);border:1px solid rgba(56,189,248,.45)';document.body.appendChild(b);setTimeout(()=>b.remove(),5200);};(async()=>{const courses=[],anns=[],seen=new Set();let meId='me';try{const mr=await fetch('/learn/api/v1/users/me',{credentials:'include'});if(mr.ok){const md=await mr.json();if(md&&md.id)meId=md.id;}}catch(_){}let rawRows=[];try{const rm=await fetch('/learn/api/v1/users/'+encodeURIComponent(meId)+'/memberships?expand=course.name,course.courseId&limit=25',{credentials:'include'});if(rm.ok){const dm=await rm.json();rawRows=dm.results||[];}}catch(_){}if(!rawRows.length){try{const rp=await fetch('/learn/api/public/v1/users/me/courses?fields=courseId,course.courseId,course.name',{credentials:'include'});if(rp.ok){const dp=await rp.json();rawRows=dp.results||[];}}catch(_){}}for(const it of rawRows.slice(0,15)){const c=it.course||{};const cid=it.courseId||c.id;const name=c.name||c.courseId||cid;const code=(c.courseId||name||'').match(/\\d{2}\\.\\d{3}[A-Z]?/i)?.[0]||'';if(cid){courses.push({course_code:code,course_name:name});for(const p of ['/learn/api/v1/courses/'+encodeURIComponent(cid)+'/announcements?limit=8','/learn/api/public/v1/courses/'+encodeURIComponent(cid)+'/announcements?limit=8']){try{const ar=await fetch(p,{credentials:'include'});if(ar.ok){const ad=await ar.json();for(const a of (ad.results||[])){const k=String(a.id||a.title);if(!seen.has(k)){seen.add(k);anns.push({id:a.id,course_code:code,course_name:name,title:a.title||'Announcement',body_html:a.body||'',posted_at:(a.created||'').slice(0,19).replace('T',' '),url:location.origin+'/ultra/courses/'+cid+'/announcements'});}}break;}}catch(_){}}}}try{const pr=await fetch(E,{method:'POST',headers:{'Content-Type':'application/json','X-PETTR-Ingest-Token':T},body:JSON.stringify({courses,announcements:anns})});n(pr.ok?'Synced '+anns.length+' announcements to PETTR!':'PETTR returned HTTP '+pr.status);}catch(e){n('Blocked pushing to PETTR ('+(e&&e.message?e.message:e)+') — use the Browser Extension (.zip) from Linked Apps!');}})();})();`;
     navigator.clipboard.writeText(script).then(() => {
       if (typeof App !== "undefined" && App.showToast) {
         App.showToast("Bookmarklet copied! Save as a browser bookmark & click while signed into eDimension.");
