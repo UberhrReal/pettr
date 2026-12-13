@@ -1284,7 +1284,7 @@ const Timeline = {
 
         <div class="timeline-gcal-field">
           <label class="timeline-gcal-field-label">Google OAuth Client Secret</label>
-          <input type="password" id="gcalClientSecretInput" class="modal-input timeline-gcal-input font-mono" value="" placeholder="${st.has_client_creds ? "Saved securely (leave blank to keep)" : "GOCSPX-..."}" autocomplete="new-password">
+          <input type="text" id="gcalClientSecretInput" class="modal-input timeline-gcal-input font-mono pettr-secret-mask" value="" placeholder="${st.has_client_creds ? "Saved securely (leave blank to keep)" : "GOCSPX-..."}" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true">
         </div>
 
         <div class="timeline-gcal-field">

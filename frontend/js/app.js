@@ -1870,6 +1870,14 @@ const App = {
 
   bindKeyboardShortcuts() {
     const input = document.getElementById("quickInput");
+    if (input && document.activeElement !== input) {
+      input.value = "";
+      setTimeout(() => {
+        if (input && document.activeElement !== input && input.readOnly) {
+          input.value = "";
+        }
+      }, 200);
+    }
 
     // Global Escape key dismisses topmost open dropdown / popup / modal panel
     document.addEventListener("keydown", (e) => {
@@ -1924,7 +1932,10 @@ const App = {
         this.switchTab("dashboard");
       }
       setTimeout(() => {
-        if (input) input.focus();
+        if (input) {
+          input.removeAttribute("readonly");
+          input.focus();
+        }
       }, 50);
     });
 

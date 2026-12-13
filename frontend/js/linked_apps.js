@@ -984,7 +984,7 @@ const LinkedApps = {
           <p class="edim-vault-note">${this.escapeHtml(app.helpText)}</p>
           <form onsubmit="LinkedApps.saveProviderConfig(event, '${prov}')" class="linked-config-form" autocomplete="off">
             <input type="text" id="linkedProvUserInput" name="linked_prov_user_${prov}" class="modal-input font-mono" placeholder="${this.escapeHtml(app.usernamePlaceholder)}" value="${this.escapeHtml(savedInputUser)}" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true">
-            <input type="password" id="linkedProvSecretInput" name="linked_prov_secret_${prov}" class="modal-input font-mono" placeholder="${creds.has_credentials ? "Leave blank to keep saved secret, or enter new" : this.escapeHtml(app.secretPlaceholder)}" autocomplete="new-password" data-lpignore="true" data-1p-ignore="true" data-bwignore="true">
+            <input type="text" id="linkedProvSecretInput" name="linked_prov_secret_${prov}" class="modal-input font-mono pettr-secret-mask" placeholder="${creds.has_credentials ? "Leave blank to keep saved secret, or enter new" : this.escapeHtml(app.secretPlaceholder)}" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true">
             ${prov === "outlook" ? `
               <div class="linked-interval-row">
                 <label for="linkedOutlookModeSelect">Optional Sync</label>

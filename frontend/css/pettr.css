@@ -17721,6 +17721,17 @@ body.theme-light .modal-input option {
   justify-content: space-between;
 }
 
+/* Secret masking without type="password" so browsers never autofill #quickInput on reload */
+.pettr-secret-mask {
+  -webkit-text-security: disc;
+}
+
+#quickInput::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
 .linked-repo-stats {
   display: flex;
   align-items: center;

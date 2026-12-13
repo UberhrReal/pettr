@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=19.2">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=19.3">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -262,7 +262,7 @@
           <div class="quick-input-container">
             <div class="quick-input-wrapper">
               <kbd class="quick-focus-kbd" aria-hidden="true">/</kbd>
-              <input type="text" id="quickInput" class="quick-input-box"
+              <input type="search" id="quickInput" class="quick-input-box"
                      name="pettr_quick_log_entry"
                      placeholder="Add task, event, or reminder... e.g. 'Design review tonight 2000'"
                      autocomplete="off"
@@ -270,7 +270,10 @@
                      data-lpignore="true"
                      data-1p-ignore="true"
                      data-bwignore="true"
-                     data-form-type="other">
+                     data-form-type="other"
+                     readonly
+                     onfocus="this.removeAttribute('readonly')"
+                     onpointerdown="this.removeAttribute('readonly')">
               <div class="quick-actions-cluster">
                 <button class="voice-input-btn" id="voiceInputBtn" onclick="App.toggleVoiceInput()" title="Voice input" type="button">
                   <i data-lucide="mic"></i>
@@ -1481,7 +1484,7 @@
               </p>
               <form onsubmit="EdimensionWebview.saveCredentials(event)" class="edim-vault-form" autocomplete="off">
                 <input type="text" id="edimVaultEmailInput" name="edim_vault_sutd_id" class="modal-input font-mono" placeholder="SUTD Network ID (e.g. 1007890)" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true">
-                <input type="password" id="edimVaultPasswordInput" name="edim_vault_sutd_secret" class="modal-input font-mono" placeholder="SUTD SSO Password" autocomplete="new-password" data-lpignore="true" data-1p-ignore="true" data-bwignore="true">
+                <input type="text" id="edimVaultPasswordInput" name="edim_vault_sutd_secret" class="modal-input font-mono pettr-secret-mask" placeholder="SUTD SSO Password" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true">
                 <div class="linked-btn-row">
                   <button type="submit" class="action-icon-btn linked-save-btn">Save Encrypted</button>
                   <button type="button" class="action-icon-btn" id="edimClearCredsBtn" onclick="EdimensionWebview.clearCredentials()" style="display:none; color:var(--urgent-orange);">Clear</button>
@@ -1563,11 +1566,11 @@
               <button class="action-icon-btn" onclick="App.togglePinVisibility()" id="togglePinVisBtn" style="font-size: 12px; font-weight: 600;"><i data-lucide="eye" style="width:12px;height:12px;display:inline-block;vertical-align:-1px;"></i> Show PIN</button>
             </div>
 
-            <div style="display: flex; gap: 10px; align-items: center;">
-              <input type="password" id="newPinInput" maxlength="4" placeholder="New PIN" 
+            <form onsubmit="event.preventDefault(); App.changePin();" autocomplete="off" style="display: flex; gap: 10px; align-items: center;">
+              <input type="text" inputmode="numeric" id="newPinInput" maxlength="4" placeholder="New PIN" class="pettr-secret-mask" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true"
                      style="background: var(--bg-secondary); border: 1px solid var(--card-border); color: var(--text-main); padding: 8px 12px; border-radius: 6px; width: 140px; font-size: 15px; letter-spacing: 4px; text-align: center;">
-              <button class="quick-submit-btn" style="position: static; transform: none;" onclick="App.changePin()">Update PIN</button>
-            </div>
+              <button type="submit" class="quick-submit-btn" style="position: static; transform: none;">Update PIN</button>
+            </form>
             <div id="pinChangeResult" style="margin-top: 10px; font-size: 13px;"></div>
           </div>
 
@@ -3029,26 +3032,26 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=19.2"></script>
-  <script src="/static/js/app.js?v=19.2"></script>
-  <script src="/static/js/drag_drop.js?v=19.2"></script>
-  <script src="/static/js/holidays.js?v=19.2"></script>
-  <script src="/static/js/world_gateway.js?v=19.2"></script>
-  <script src="/static/js/world_deepblue.js?v=19.2"></script>
-  <script src="/static/js/wave_canvas.js?v=19.2"></script>
-  <script src="/static/js/tactile.js?v=19.2"></script>
-  <script src="/static/js/entity_modal.js?v=19.2"></script>
-  <script src="/static/js/timeline.js?v=19.2"></script>
-  <script src="/static/js/mindmap.js?v=19.2"></script>
-  <script src="/static/js/dashboard.js?v=19.2"></script>
-  <script src="/static/js/exploded.js?v=19.2"></script>
-  <script src="/static/js/notes.js?v=19.2"></script>
-  <script src="/static/js/history.js?v=19.2"></script>
-  <script src="/static/js/edimension_webview.js?v=19.2"></script>
-  <script src="/static/js/linked_apps.js?v=19.2"></script>
-  <script src="/static/js/command_palette.js?v=19.2"></script>
-  <script src="/static/js/focus_cockpit.js?v=19.2"></script>
-  <script src="/static/js/evening_debrief.js?v=19.2"></script>
-  <script src="/static/js/horace_chat.js?v=19.2"></script>
+  <script src="/static/js/pin_lock.js?v=19.3"></script>
+  <script src="/static/js/app.js?v=19.3"></script>
+  <script src="/static/js/drag_drop.js?v=19.3"></script>
+  <script src="/static/js/holidays.js?v=19.3"></script>
+  <script src="/static/js/world_gateway.js?v=19.3"></script>
+  <script src="/static/js/world_deepblue.js?v=19.3"></script>
+  <script src="/static/js/wave_canvas.js?v=19.3"></script>
+  <script src="/static/js/tactile.js?v=19.3"></script>
+  <script src="/static/js/entity_modal.js?v=19.3"></script>
+  <script src="/static/js/timeline.js?v=19.3"></script>
+  <script src="/static/js/mindmap.js?v=19.3"></script>
+  <script src="/static/js/dashboard.js?v=19.3"></script>
+  <script src="/static/js/exploded.js?v=19.3"></script>
+  <script src="/static/js/notes.js?v=19.3"></script>
+  <script src="/static/js/history.js?v=19.3"></script>
+  <script src="/static/js/edimension_webview.js?v=19.3"></script>
+  <script src="/static/js/linked_apps.js?v=19.3"></script>
+  <script src="/static/js/command_palette.js?v=19.3"></script>
+  <script src="/static/js/focus_cockpit.js?v=19.3"></script>
+  <script src="/static/js/evening_debrief.js?v=19.3"></script>
+  <script src="/static/js/horace_chat.js?v=19.3"></script>
 </body>
 </html>
