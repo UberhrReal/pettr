@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=19.1">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=19.2">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1100,152 +1100,189 @@
 
     <!-- Tab 6: Linked Apps (Constellation Hub, Morphing App Dock & Embedded Webview) -->
     <section id="tabLinked" class="tab-pane" data-state="hub">
-      <!-- State 1: Frameless Floating Orbital Constellation Hub -->
-      <div id="linkedAppsHub" class="linked-hub-stage" aria-label="Linked Apps Constellation Selector">
+      <!-- State 1: 3D Frosted-Glass Bookshelf Selector -->
+      <div id="linkedAppsHub" class="linked-hub-stage" aria-label="Linked Apps 3D Bookshelf Selector">
         <svg id="linkedConstellationSvg" class="linked-constellation-svg" aria-hidden="true"></svg>
 
-        <div class="linked-hub-core-arena" aria-hidden="true">
-          <div class="linked-core-halo is-outer"></div>
-          <div class="linked-core-halo is-inner"></div>
-          <div class="linked-core-node" id="linkedCoreNode">
-            <span class="linked-core-ring"></span>
-            <span class="linked-core-wordmark">PETTR</span>
-          </div>
-        </div>
-
-        <div class="linked-monolith-deck linked-slate-rack" id="linkedMonolithDeck" role="list">
-          <div class="linked-slate-bay" data-app-id="edimension" data-slot-index="0" style="--app-accent: var(--accent-cyan);">
-            <div class="linked-slate-well">
-              <button type="button" class="linked-monolith-card linked-glass-slate is-live" data-app-id="edimension" data-slot-index="0" style="--app-accent: var(--accent-cyan); --float-delay: 0s;" role="listitem" onclick="LinkedApps.selectApp('edimension', this)">
-                <div class="linked-slate-sheen"></div>
-                <div class="linked-monolith-glow"></div>
-                <div class="linked-slate-watermark" aria-hidden="true"><i data-lucide="graduation-cap"></i></div>
-                <div class="linked-slate-spine">
-                  <span class="linked-slate-slotno font-mono">01</span>
-                  <span class="linked-status-pill is-connected" id="linkedHubBadgeEdim">Live</span>
-                </div>
-                <div class="linked-slate-head">
-                  <span class="linked-monolith-icon">
-                    <i data-lucide="graduation-cap" style="width:22px;height:22px;"></i>
-                  </span>
-                  <div class="linked-monolith-body">
-                    <div class="linked-monolith-title">SUTD eDimension</div>
-                    <div class="linked-monolith-desc">Deadlines, courses &amp; 2FA portal.</div>
-                  </div>
-                </div>
-                <div class="linked-slate-reveal">
-                  <div class="linked-slate-chips">
-                    <span class="linked-slate-chip">Blackboard .ics</span>
-                    <span class="linked-slate-chip">2FA Portal</span>
-                  </div>
-                  <div class="linked-monolith-meta font-mono" id="linkedHubMetaEdim">0 upcoming · Disconnected</div>
-                  <div class="linked-slate-cta font-mono"><span>Pull into Workspace</span><i data-lucide="arrow-up-right" style="width:13px;height:13px;"></i></div>
-                </div>
-              </button>
+        <div class="linked-shelf-scene">
+          <div class="linked-shelf-assembly">
+            <div class="linked-shelf-backdrop" aria-hidden="true">
+              <div class="linked-shelf-back-glow"></div>
+              <div class="linked-shelf-grooves">
+                <span></span><span></span><span></span><span></span>
+              </div>
             </div>
-            <div class="linked-slate-lip" aria-hidden="true"><span class="linked-slate-lip-code font-mono">SLOT 01 · LMS</span></div>
-          </div>
 
-          <div class="linked-slate-bay" data-app-id="github" data-slot-index="1" style="--app-accent: var(--focus-indigo);">
-            <div class="linked-slate-well">
-              <button type="button" class="linked-monolith-card linked-glass-slate is-live" data-app-id="github" data-slot-index="1" style="--app-accent: var(--focus-indigo); --float-delay: 0.7s;" role="listitem" onclick="LinkedApps.selectApp('github', this)">
-                <div class="linked-slate-sheen"></div>
-                <div class="linked-monolith-glow"></div>
-                <div class="linked-slate-watermark" aria-hidden="true"><i data-lucide="git-pull-request"></i></div>
-                <div class="linked-slate-spine">
-                  <span class="linked-slate-slotno font-mono">02</span>
-                  <span class="linked-status-pill is-idle" id="linkedHubBadgeGithub">Disconnected</span>
-                </div>
-                <div class="linked-slate-head">
-                  <span class="linked-monolith-icon">
-                    <i data-lucide="git-pull-request" style="width:22px;height:22px;"></i>
-                  </span>
-                  <div class="linked-monolith-body">
-                    <div class="linked-monolith-title">GitHub</div>
-                    <div class="linked-monolith-desc">Repos, orgs &amp; PR Reminders.</div>
+            <div class="linked-monolith-deck linked-slate-rack linked-bookshelf-row" id="linkedMonolithDeck" role="list">
+              <!-- Book 01: SUTD eDimension -->
+              <div class="linked-slate-bay" data-app-id="edimension" data-slot-index="0" style="--app-accent: var(--accent-cyan); --slot-idx: 0;">
+                <div class="linked-monolith-card linked-glass-slate linked-book-slate is-live" data-app-id="edimension" data-slot-index="0" style="--app-accent: var(--accent-cyan);" role="button" tabindex="0" onclick="LinkedApps.selectApp('edimension', this)">
+                  <span class="linked-book-edge is-left" aria-hidden="true"><span class="linked-book-spine-code font-mono">01</span></span>
+                  <span class="linked-book-edge is-right" aria-hidden="true"></span>
+                  <span class="linked-book-edge is-top" aria-hidden="true"></span>
+                  <span class="linked-book-back" aria-hidden="true"></span>
+                  <div class="linked-book-face">
+                    <div class="linked-slate-sheen"></div>
+                    <div class="linked-monolith-glow"></div>
+                    <div class="linked-slate-watermark" aria-hidden="true"><i data-lucide="graduation-cap"></i></div>
+                    <div class="linked-slate-spine">
+                      <span class="linked-slate-slotno font-mono">01</span>
+                      <span class="linked-status-pill is-connected" id="linkedHubBadgeEdim">Live</span>
+                    </div>
+                    <div class="linked-slate-head">
+                      <span class="linked-monolith-icon">
+                        <i data-lucide="graduation-cap" style="width:22px;height:22px;"></i>
+                      </span>
+                      <div class="linked-monolith-body">
+                        <div class="linked-monolith-title">SUTD eDimension</div>
+                        <div class="linked-monolith-desc">Deadlines, courses &amp; 2FA portal.</div>
+                      </div>
+                    </div>
+                    <div class="linked-slate-reveal">
+                      <div class="linked-slate-chips">
+                        <span class="linked-slate-chip">Blackboard .ics</span>
+                        <span class="linked-slate-chip">2FA Portal</span>
+                      </div>
+                      <div class="linked-monolith-meta font-mono" id="linkedHubMetaEdim">0 upcoming · Disconnected</div>
+                      <div class="linked-slate-cta font-mono"><span>Open Volume</span><i data-lucide="arrow-up-right" style="width:13px;height:13px;"></i></div>
+                    </div>
                   </div>
+                  <span class="linked-book-floor-glow" aria-hidden="true"></span>
                 </div>
-                <div class="linked-slate-reveal">
-                  <div class="linked-slate-chips">
-                    <span class="linked-slate-chip">Org &amp; User Repos</span>
-                    <span class="linked-slate-chip">PR Reviews</span>
-                  </div>
-                  <div class="linked-monolith-meta font-mono" id="linkedHubMetaGithub">0 items · Reminders Only</div>
-                  <div class="linked-slate-cta font-mono"><span>Pull into Workspace</span><i data-lucide="arrow-up-right" style="width:13px;height:13px;"></i></div>
-                </div>
-              </button>
-            </div>
-            <div class="linked-slate-lip" aria-hidden="true"><span class="linked-slate-lip-code font-mono">SLOT 02 · CODE</span></div>
-          </div>
+              </div>
 
-          <div class="linked-slate-bay" data-app-id="outlook" data-slot-index="2" style="--app-accent: var(--accent-blue);">
-            <div class="linked-slate-well">
-              <button type="button" class="linked-monolith-card linked-glass-slate is-live" data-app-id="outlook" data-slot-index="2" style="--app-accent: var(--accent-blue); --float-delay: 1.4s;" role="listitem" onclick="LinkedApps.selectApp('outlook', this)">
-                <div class="linked-slate-sheen"></div>
-                <div class="linked-monolith-glow"></div>
-                <div class="linked-slate-watermark" aria-hidden="true"><i data-lucide="mail"></i></div>
-                <div class="linked-slate-spine">
-                  <span class="linked-slate-slotno font-mono">03</span>
-                  <span class="linked-status-pill is-connected" id="linkedHubBadgeOutlook">Webview</span>
-                </div>
-                <div class="linked-slate-head">
-                  <span class="linked-monolith-icon">
-                    <i data-lucide="mail" style="width:22px;height:22px;"></i>
-                  </span>
-                  <div class="linked-monolith-body">
-                    <div class="linked-monolith-title">Outlook</div>
-                    <div class="linked-monolith-desc">Microsoft 365 Webview &amp; Reminders.</div>
+              <!-- Book 02: GitHub -->
+              <div class="linked-slate-bay" data-app-id="github" data-slot-index="1" style="--app-accent: var(--focus-indigo); --slot-idx: 1;">
+                <div class="linked-monolith-card linked-glass-slate linked-book-slate is-live" data-app-id="github" data-slot-index="1" style="--app-accent: var(--focus-indigo);" role="button" tabindex="0" onclick="LinkedApps.selectApp('github', this)">
+                  <span class="linked-book-edge is-left" aria-hidden="true"><span class="linked-book-spine-code font-mono">02</span></span>
+                  <span class="linked-book-edge is-right" aria-hidden="true"></span>
+                  <span class="linked-book-edge is-top" aria-hidden="true"></span>
+                  <span class="linked-book-back" aria-hidden="true"></span>
+                  <div class="linked-book-face">
+                    <div class="linked-slate-sheen"></div>
+                    <div class="linked-monolith-glow"></div>
+                    <div class="linked-slate-watermark" aria-hidden="true"><i data-lucide="git-pull-request"></i></div>
+                    <div class="linked-slate-spine">
+                      <span class="linked-slate-slotno font-mono">02</span>
+                      <span class="linked-status-pill is-idle" id="linkedHubBadgeGithub">Disconnected</span>
+                    </div>
+                    <div class="linked-slate-head">
+                      <span class="linked-monolith-icon">
+                        <i data-lucide="git-pull-request" style="width:22px;height:22px;"></i>
+                      </span>
+                      <div class="linked-monolith-body">
+                        <div class="linked-monolith-title">GitHub</div>
+                        <div class="linked-monolith-desc">Repos, orgs &amp; PR Reminders.</div>
+                      </div>
+                    </div>
+                    <div class="linked-slate-reveal">
+                      <div class="linked-slate-chips">
+                        <span class="linked-slate-chip">Org &amp; User Repos</span>
+                        <span class="linked-slate-chip">PR Reviews</span>
+                      </div>
+                      <div class="linked-monolith-meta font-mono" id="linkedHubMetaGithub">0 items · Reminders Only</div>
+                      <div class="linked-slate-cta font-mono"><span>Open Volume</span><i data-lucide="arrow-up-right" style="width:13px;height:13px;"></i></div>
+                    </div>
                   </div>
+                  <span class="linked-book-floor-glow" aria-hidden="true"></span>
                 </div>
-                <div class="linked-slate-reveal">
-                  <div class="linked-slate-chips">
-                    <span class="linked-slate-chip">M365 Webview</span>
-                    <span class="linked-slate-chip">Calendar View</span>
-                  </div>
-                  <div class="linked-monolith-meta font-mono" id="linkedHubMetaOutlook">Outlook Web · Reminders Only</div>
-                  <div class="linked-slate-cta font-mono"><span>Pull into Workspace</span><i data-lucide="arrow-up-right" style="width:13px;height:13px;"></i></div>
-                </div>
-              </button>
-            </div>
-            <div class="linked-slate-lip" aria-hidden="true"><span class="linked-slate-lip-code font-mono">SLOT 03 · M365</span></div>
-          </div>
+              </div>
 
-          <div class="linked-slate-bay" data-app-id="gmail" data-slot-index="3" style="--app-accent: var(--urgent-orange);">
-            <div class="linked-slate-well">
-              <button type="button" class="linked-monolith-card linked-glass-slate is-live" data-app-id="gmail" data-slot-index="3" style="--app-accent: var(--urgent-orange); --float-delay: 2.1s;" role="listitem" onclick="LinkedApps.selectApp('gmail', this)">
-                <div class="linked-slate-sheen"></div>
-                <div class="linked-monolith-glow"></div>
-                <div class="linked-slate-watermark" aria-hidden="true"><i data-lucide="inbox"></i></div>
-                <div class="linked-slate-spine">
-                  <span class="linked-slate-slotno font-mono">04</span>
-                  <span class="linked-status-pill is-idle" id="linkedHubBadgeGmail">Disconnected</span>
-                </div>
-                <div class="linked-slate-head">
-                  <span class="linked-monolith-icon">
-                    <i data-lucide="inbox" style="width:22px;height:22px;"></i>
-                  </span>
-                  <div class="linked-monolith-body">
-                    <div class="linked-monolith-title">Gmail</div>
-                    <div class="linked-monolith-desc">Full inbox reader &amp; Reminders.</div>
+              <!-- Book 03: Outlook -->
+              <div class="linked-slate-bay" data-app-id="outlook" data-slot-index="2" style="--app-accent: var(--accent-blue); --slot-idx: 2;">
+                <div class="linked-monolith-card linked-glass-slate linked-book-slate is-live" data-app-id="outlook" data-slot-index="2" style="--app-accent: var(--accent-blue);" role="button" tabindex="0" onclick="LinkedApps.selectApp('outlook', this)">
+                  <span class="linked-book-edge is-left" aria-hidden="true"><span class="linked-book-spine-code font-mono">03</span></span>
+                  <span class="linked-book-edge is-right" aria-hidden="true"></span>
+                  <span class="linked-book-edge is-top" aria-hidden="true"></span>
+                  <span class="linked-book-back" aria-hidden="true"></span>
+                  <div class="linked-book-face">
+                    <div class="linked-slate-sheen"></div>
+                    <div class="linked-monolith-glow"></div>
+                    <div class="linked-slate-watermark" aria-hidden="true"><i data-lucide="mail"></i></div>
+                    <div class="linked-slate-spine">
+                      <span class="linked-slate-slotno font-mono">03</span>
+                      <span class="linked-status-pill is-connected" id="linkedHubBadgeOutlook">Webview</span>
+                    </div>
+                    <div class="linked-slate-head">
+                      <span class="linked-monolith-icon">
+                        <i data-lucide="mail" style="width:22px;height:22px;"></i>
+                      </span>
+                      <div class="linked-monolith-body">
+                        <div class="linked-monolith-title">Outlook</div>
+                        <div class="linked-monolith-desc">Microsoft 365 Webview &amp; Reminders.</div>
+                      </div>
+                    </div>
+                    <div class="linked-slate-reveal">
+                      <div class="linked-slate-chips">
+                        <span class="linked-slate-chip">M365 Webview</span>
+                        <span class="linked-slate-chip">Calendar View</span>
+                      </div>
+                      <div class="linked-monolith-meta font-mono" id="linkedHubMetaOutlook">Outlook Web · Reminders Only</div>
+                      <div class="linked-slate-cta font-mono"><span>Open Volume</span><i data-lucide="arrow-up-right" style="width:13px;height:13px;"></i></div>
+                    </div>
                   </div>
+                  <span class="linked-book-floor-glow" aria-hidden="true"></span>
                 </div>
-                <div class="linked-slate-reveal">
-                  <div class="linked-slate-chips">
-                    <span class="linked-slate-chip">Full Reader</span>
-                    <span class="linked-slate-chip">7-Day Priority</span>
+              </div>
+
+              <!-- Book 04: Gmail -->
+              <div class="linked-slate-bay" data-app-id="gmail" data-slot-index="3" style="--app-accent: var(--urgent-orange); --slot-idx: 3;">
+                <div class="linked-monolith-card linked-glass-slate linked-book-slate is-live" data-app-id="gmail" data-slot-index="3" style="--app-accent: var(--urgent-orange);" role="button" tabindex="0" onclick="LinkedApps.selectApp('gmail', this)">
+                  <span class="linked-book-edge is-left" aria-hidden="true"><span class="linked-book-spine-code font-mono">04</span></span>
+                  <span class="linked-book-edge is-right" aria-hidden="true"></span>
+                  <span class="linked-book-edge is-top" aria-hidden="true"></span>
+                  <span class="linked-book-back" aria-hidden="true"></span>
+                  <div class="linked-book-face">
+                    <div class="linked-slate-sheen"></div>
+                    <div class="linked-monolith-glow"></div>
+                    <div class="linked-slate-watermark" aria-hidden="true"><i data-lucide="inbox"></i></div>
+                    <div class="linked-slate-spine">
+                      <span class="linked-slate-slotno font-mono">04</span>
+                      <span class="linked-status-pill is-idle" id="linkedHubBadgeGmail">Disconnected</span>
+                    </div>
+                    <div class="linked-slate-head">
+                      <span class="linked-monolith-icon">
+                        <i data-lucide="inbox" style="width:22px;height:22px;"></i>
+                      </span>
+                      <div class="linked-monolith-body">
+                        <div class="linked-monolith-title">Gmail</div>
+                        <div class="linked-monolith-desc">Full inbox reader &amp; Reminders.</div>
+                      </div>
+                    </div>
+                    <div class="linked-slate-reveal">
+                      <div class="linked-slate-chips">
+                        <span class="linked-slate-chip">Full Reader</span>
+                        <span class="linked-slate-chip">7-Day Priority</span>
+                      </div>
+                      <div class="linked-monolith-meta font-mono" id="linkedHubMetaGmail">0 items · Reminders Only</div>
+                      <div class="linked-slate-cta font-mono"><span>Open Volume</span><i data-lucide="arrow-up-right" style="width:13px;height:13px;"></i></div>
+                    </div>
                   </div>
-                  <div class="linked-monolith-meta font-mono" id="linkedHubMetaGmail">0 items · Reminders Only</div>
-                  <div class="linked-slate-cta font-mono"><span>Pull into Workspace</span><i data-lucide="arrow-up-right" style="width:13px;height:13px;"></i></div>
+                  <span class="linked-book-floor-glow" aria-hidden="true"></span>
                 </div>
-              </button>
+              </div>
             </div>
-            <div class="linked-slate-lip" aria-hidden="true"><span class="linked-slate-lip-code font-mono">SLOT 04 · MAIL</span></div>
+
+            <!-- Cantilevered 3D Frosted-Glass Shelf Plinth -->
+            <div class="linked-shelf-plinth" aria-hidden="true">
+              <div class="linked-shelf-deck"></div>
+              <div class="linked-slate-lip linked-shelf-front">
+                <span class="linked-slate-lip-code font-mono">01 · LMS</span>
+                <span class="linked-slate-lip-code font-mono">02 · CODE</span>
+                <div class="linked-core-node linked-shelf-plate" id="linkedCoreNode">
+                  <span class="linked-core-wordmark">PETTR</span>
+                </div>
+                <span class="linked-slate-lip-code font-mono">03 · M365</span>
+                <span class="linked-slate-lip-code font-mono">04 · MAIL</span>
+              </div>
+              <div class="linked-shelf-cast-shadow"></div>
+            </div>
           </div>
         </div>
 
         <div class="linked-hub-hint font-mono">
           <span class="linked-hub-hint-pill">
-            <kbd>←</kbd> <kbd>→</kbd> + <kbd>Enter</kbd> or click · <kbd>Esc</kbd> returns
+            Hover to draw out · <kbd>←</kbd> <kbd>→</kbd> + <kbd>Enter</kbd> or click · <kbd>Esc</kbd> returns
           </span>
         </div>
       </div>
@@ -2992,26 +3029,26 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=19.1"></script>
-  <script src="/static/js/app.js?v=19.1"></script>
-  <script src="/static/js/drag_drop.js?v=19.1"></script>
-  <script src="/static/js/holidays.js?v=19.1"></script>
-  <script src="/static/js/world_gateway.js?v=19.1"></script>
-  <script src="/static/js/world_deepblue.js?v=19.1"></script>
-  <script src="/static/js/wave_canvas.js?v=19.1"></script>
-  <script src="/static/js/tactile.js?v=19.1"></script>
-  <script src="/static/js/entity_modal.js?v=19.1"></script>
-  <script src="/static/js/timeline.js?v=19.1"></script>
-  <script src="/static/js/mindmap.js?v=19.1"></script>
-  <script src="/static/js/dashboard.js?v=19.1"></script>
-  <script src="/static/js/exploded.js?v=19.1"></script>
-  <script src="/static/js/notes.js?v=19.1"></script>
-  <script src="/static/js/history.js?v=19.1"></script>
-  <script src="/static/js/edimension_webview.js?v=19.1"></script>
-  <script src="/static/js/linked_apps.js?v=19.1"></script>
-  <script src="/static/js/command_palette.js?v=19.1"></script>
-  <script src="/static/js/focus_cockpit.js?v=19.1"></script>
-  <script src="/static/js/evening_debrief.js?v=19.1"></script>
-  <script src="/static/js/horace_chat.js?v=19.1"></script>
+  <script src="/static/js/pin_lock.js?v=19.2"></script>
+  <script src="/static/js/app.js?v=19.2"></script>
+  <script src="/static/js/drag_drop.js?v=19.2"></script>
+  <script src="/static/js/holidays.js?v=19.2"></script>
+  <script src="/static/js/world_gateway.js?v=19.2"></script>
+  <script src="/static/js/world_deepblue.js?v=19.2"></script>
+  <script src="/static/js/wave_canvas.js?v=19.2"></script>
+  <script src="/static/js/tactile.js?v=19.2"></script>
+  <script src="/static/js/entity_modal.js?v=19.2"></script>
+  <script src="/static/js/timeline.js?v=19.2"></script>
+  <script src="/static/js/mindmap.js?v=19.2"></script>
+  <script src="/static/js/dashboard.js?v=19.2"></script>
+  <script src="/static/js/exploded.js?v=19.2"></script>
+  <script src="/static/js/notes.js?v=19.2"></script>
+  <script src="/static/js/history.js?v=19.2"></script>
+  <script src="/static/js/edimension_webview.js?v=19.2"></script>
+  <script src="/static/js/linked_apps.js?v=19.2"></script>
+  <script src="/static/js/command_palette.js?v=19.2"></script>
+  <script src="/static/js/focus_cockpit.js?v=19.2"></script>
+  <script src="/static/js/evening_debrief.js?v=19.2"></script>
+  <script src="/static/js/horace_chat.js?v=19.2"></script>
 </body>
 </html>

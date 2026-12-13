@@ -308,73 +308,50 @@ const LinkedApps = {
   },
 
   setHoveredHubIndex(idx) {
+    const hub = document.getElementById("linkedAppsHub");
     const deck = document.getElementById("linkedMonolithDeck");
-    const svg = document.getElementById("linkedConstellationSvg");
     if (deck) {
       if (idx >= 0) deck.dataset.hoveredIndex = String(idx);
       else delete deck.dataset.hoveredIndex;
     }
-    document.querySelectorAll(".linked-slate-bay").forEach((el, i) => {
+    const bays = Array.from(document.querySelectorAll(".linked-slate-bay"));
+    bays.forEach((el, i) => {
       el.classList.toggle("is-pulled", idx >= 0 && i === idx);
+      el.classList.toggle("is-shift-left", idx >= 0 && i < idx);
+      el.classList.toggle("is-shift-right", idx >= 0 && i > idx);
       el.classList.toggle("is-receded", idx >= 0 && i !== idx);
     });
     document.querySelectorAll(".linked-monolith-card").forEach((el, i) => {
-      el.classList.toggle("is-neighbor-left", idx >= 0 && i === idx - 1);
-      el.classList.toggle("is-neighbor-right", idx >= 0 && i === idx + 1);
       el.classList.toggle("is-focused", idx >= 0 && i === idx);
     });
-    if (svg) {
-      svg.querySelectorAll(".linked-tether-group").forEach((g) => {
-        const gi = Number(g.getAttribute("data-tether-index"));
-        g.classList.toggle("is-active", idx >= 0 && gi === idx);
-      });
-    }
-    if (idx >= 0) {
-      requestAnimationFrame(() => this.layoutConstellation());
-      setTimeout(() => { if (this.selectedApp === null) this.layoutConstellation(); }, 220);
-    } else {
-      setTimeout(() => { if (this.selectedApp === null) this.layoutConstellation(); }, 240);
+    if (hub) {
+      if (idx >= 0 && bays[idx]) {
+        const appId = bays[idx].dataset.appId || "";
+        const appObj = this.APPS.find(a => a.id === appId);
+        if (appObj?.accentVar) {
+          hub.style.setProperty("--shelf-active-accent", `var(${appObj.accentVar})`);
+        }
+      } else {
+        hub.style.setProperty("--shelf-active-accent", "var(--accent-cyan)");
+      }
     }
   },
 
   layoutConstellation() {
-    const hub = document.getElementById("linkedAppsHub");
-    const core = document.getElementById("linkedCoreNode");
     const svg = document.getElementById("linkedConstellationSvg");
-    const cards = Array.from(document.querySelectorAll("#linkedMonolithDeck .linked-monolith-card"));
-    if (!hub || !core || !svg || cards.length === 0) return;
+    if (svg) svg.innerHTML = "";
+  },
 
-    const hubRect = hub.getBoundingClientRect();
-    if (!hubRect.width || !hubRect.height) return;
-
-    svg.setAttribute("viewBox", `0 0 ${Math.round(hubRect.width)} ${Math.round(hubRect.height)}`);
-    const coreRect = core.getBoundingClientRect();
-    const cx = coreRect.left - hubRect.left + coreRect.width / 2;
-    const cy = coreRect.top - hubRect.top + coreRect.height / 2;
-
-    const pathsHtml = cards.map((card, idx) => {
-      const r = card.getBoundingClientRect();
-      const tx = r.left - hubRect.left + r.width / 2;
-      const ty = r.top - hubRect.top;
-      const spanY = Math.max(24, ty - cy);
-      const c1x = cx + (tx - cx) * 0.24;
-      const c1y = cy + spanY * 0.48;
-      const c2x = tx - (tx - cx) * 0.14;
-      const c2y = ty - spanY * 0.34;
-      const d = `M ${cx.toFixed(1)} ${cy.toFixed(1)} C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${tx.toFixed(1)} ${ty.toFixed(1)}`;
-      const isActive = this.focusedHubIndex === idx;
-      const appId = card.dataset.appId || "";
-      const appObj = this.APPS.find(a => a.id === appId);
-      const accentVar = appObj?.accentVar || "--accent-cyan";
-      return `
-        <g class="linked-tether-group ${isActive ? "is-active" : ""}" style="--tether-accent: var(${accentVar});" data-tether-index="${idx}" data-app-id="${this.escapeHtml(appId)}">
-          <path class="linked-tether-path" d="${d}"></path>
-          <path class="linked-tether-pulse" d="${d}"></path>
-          <circle class="linked-tether-anchor" cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="3.5"></circle>
-        </g>
-      `;
-    }).join("");
-    svg.innerHTML = pathsHtml;
+  _clearExpandTimers() {
+    if (Array.isArray(this._expandTimers)) {
+      this._expandTimers.forEach(t => clearTimeout(t));
+    }
+    this._expandTimers = [];
+    document.querySelectorAll(".linked-draw-overlay, .linked-slate-expander").forEach(el => el.remove());
+    const stage = document.getElementById("linkedAppStage");
+    if (stage) {
+      stage.classList.remove("is-drawing-panels", "is-revealing-content", "is-expanding-in");
+    }
   },
 
   selectApp(appId, sourceEl = null) {
@@ -386,6 +363,7 @@ const LinkedApps = {
     const reduceMotion = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const startRect = (fromHub && cardEl && !reduceMotion) ? cardEl.getBoundingClientRect() : null;
 
+    this._clearExpandTimers();
     this.selectedApp = appId;
     this.providerCategoryFilter = appId === "github" ? "repo" : "all";
     this.githubOrgFilter = "all";
@@ -408,18 +386,35 @@ const LinkedApps = {
   _animateSlateExpand(appObj, cardEl, startRect) {
     const stage = document.getElementById("linkedAppStage");
     if (!stage) return;
-    document.querySelectorAll(".linked-slate-expander").forEach(el => el.remove());
 
-    const endRect = stage.getBoundingClientRect();
-    const targetLeft = endRect.width > 120 ? endRect.left : Math.max(20, (window.innerWidth - 960) / 2);
-    const targetTop = endRect.height > 120 ? endRect.top : Math.max(120, startRect.top - 40);
-    const targetW = endRect.width > 120 ? endRect.width : Math.min(980, window.innerWidth - 40);
-    const targetH = endRect.height > 120 ? Math.min(endRect.height, window.innerHeight - targetTop - 24) : 440;
+    this._expandTimers = [];
+    const accentVar = appObj?.accentVar || "--accent-cyan";
 
-    stage.classList.add("is-expanding-in");
+    // Hold stage content while we trace out panel boundaries cleanly first
+    stage.classList.add("is-drawing-panels");
+    void stage.offsetWidth;
+
+    const panels = Array.from(stage.querySelectorAll(".column-card, .edim-webview-shell"))
+      .filter(el => el.offsetWidth > 60 && el.offsetHeight > 60);
+    const panelRects = panels.map(el => el.getBoundingClientRect());
+    const stageRect = stage.getBoundingClientRect();
+
+    let targetLeft = stageRect.width > 120 ? stageRect.left : Math.max(20, (window.innerWidth - 960) / 2);
+    let targetTop = stageRect.height > 120 ? stageRect.top : Math.max(120, startRect.top - 40);
+    let targetW = stageRect.width > 120 ? stageRect.width : Math.min(980, window.innerWidth - 40);
+    let targetH = stageRect.height > 120 ? Math.min(stageRect.height, window.innerHeight - targetTop - 24) : 440;
+    if (panelRects.length > 0) {
+      targetLeft = Math.min(...panelRects.map(r => r.left));
+      targetTop = Math.min(...panelRects.map(r => r.top));
+      targetW = Math.max(...panelRects.map(r => r.right)) - targetLeft;
+      targetH = Math.max(...panelRects.map(r => r.bottom)) - targetTop;
+    }
+
+    const overlay = document.createElement("div");
+    overlay.className = "linked-draw-overlay";
+
     const expander = document.createElement("div");
     expander.className = "linked-slate-expander";
-    const accentVar = appObj?.accentVar || "--accent-cyan";
     expander.style.setProperty("--app-accent", `var(${accentVar})`);
     expander.style.left = `${startRect.left}px`;
     expander.style.top = `${startRect.top}px`;
@@ -431,12 +426,45 @@ const LinkedApps = {
         <span class="linked-slate-expander-title">${this.escapeHtml(appObj?.name || "")}</span>
       </div>
     `;
-    document.body.appendChild(expander);
+    overlay.appendChild(expander);
+
+    const ns = "http://www.w3.org/2000/svg";
+    const drawSvg = document.createElementNS(ns, "svg");
+    drawSvg.setAttribute("class", "linked-draw-svg");
+    drawSvg.setAttribute("viewBox", `0 0 ${window.innerWidth} ${window.innerHeight}`);
+    const rectsForDraw = panelRects.length > 0 ? panelRects : [{ left: targetLeft, top: targetTop, width: targetW, height: targetH }];
+    rectsForDraw.forEach((r) => {
+      const rw = Math.max(24, r.width);
+      const rh = Math.max(24, r.height);
+      const perim = Math.ceil(2 * (rw + rh));
+
+      const fillRect = document.createElementNS(ns, "rect");
+      fillRect.setAttribute("class", "linked-draw-rect-glow");
+      fillRect.setAttribute("x", String(r.left.toFixed(1)));
+      fillRect.setAttribute("y", String(r.top.toFixed(1)));
+      fillRect.setAttribute("width", String(rw.toFixed(1)));
+      fillRect.setAttribute("height", String(rh.toFixed(1)));
+      fillRect.setAttribute("rx", "18");
+      fillRect.style.setProperty("--draw-accent", `var(${accentVar})`);
+      drawSvg.appendChild(fillRect);
+
+      const strokeRect = document.createElementNS(ns, "rect");
+      strokeRect.setAttribute("class", "linked-draw-rect");
+      strokeRect.setAttribute("x", String(r.left.toFixed(1)));
+      strokeRect.setAttribute("y", String(r.top.toFixed(1)));
+      strokeRect.setAttribute("width", String(rw.toFixed(1)));
+      strokeRect.setAttribute("height", String(rh.toFixed(1)));
+      strokeRect.setAttribute("rx", "18");
+      strokeRect.style.setProperty("--draw-accent", `var(${accentVar})`);
+      strokeRect.style.setProperty("--perim", String(perim));
+      drawSvg.appendChild(strokeRect);
+    });
+    overlay.appendChild(drawSvg);
+    document.body.appendChild(overlay);
     if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        expander.classList.add("is-expanded");
         expander.style.left = `${targetLeft}px`;
         expander.style.top = `${targetTop}px`;
         expander.style.width = `${targetW}px`;
@@ -444,16 +472,26 @@ const LinkedApps = {
       });
     });
 
-    setTimeout(() => {
+    this._expandTimers.push(setTimeout(() => {
+      drawSvg.classList.add("is-drawing");
       expander.classList.add("is-dissolving");
-      stage.classList.remove("is-expanding-in");
-    }, 290);
-    setTimeout(() => {
-      expander.remove();
-    }, 520);
+    }, 110));
+
+    this._expandTimers.push(setTimeout(() => {
+      stage.classList.remove("is-drawing-panels");
+      stage.classList.add("is-revealing-content");
+      overlay.classList.add("is-done");
+    }, 390));
+
+    this._expandTimers.push(setTimeout(() => {
+      overlay.remove();
+      stage.classList.remove("is-revealing-content");
+      this._expandTimers = [];
+    }, 690));
   },
 
   returnToHub() {
+    this._clearExpandTimers();
     this.selectedApp = null;
     this.providerSettingsOpen = false;
     this.providerQuickRemindOpen = false;
