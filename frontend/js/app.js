@@ -419,9 +419,15 @@ const App = {
       requestAnimationFrame(() => {
         this.updateTabIndicator(true);
         this.refreshAccessibleProjectTags();
+        if (typeof EdimensionWebview !== "undefined" && EdimensionWebview.syncThemeToRemote) {
+          EdimensionWebview.syncThemeToRemote();
+        }
       });
     } else {
       this.refreshAccessibleProjectTags();
+      if (typeof EdimensionWebview !== "undefined" && EdimensionWebview.syncThemeToRemote) {
+        EdimensionWebview.syncThemeToRemote();
+      }
     }
   },
 
@@ -563,9 +569,15 @@ const App = {
       requestAnimationFrame(() => {
         this.updateTabIndicator(true);
         this.refreshAccessibleProjectTags();
+        if (typeof EdimensionWebview !== "undefined" && EdimensionWebview.syncThemeToRemote) {
+          EdimensionWebview.syncThemeToRemote();
+        }
       });
     } else {
       this.refreshAccessibleProjectTags();
+      if (typeof EdimensionWebview !== "undefined" && EdimensionWebview.syncThemeToRemote) {
+        EdimensionWebview.syncThemeToRemote();
+      }
     }
   },
 
@@ -1656,7 +1668,14 @@ const App = {
       }
     }
     else if (tabName === "history") History.refresh();
-    else if (tabName === "linked" && typeof LinkedApps !== "undefined") LinkedApps.refresh();
+    else if (tabName === "linked" && typeof LinkedApps !== "undefined") {
+      LinkedApps.refresh();
+      if (typeof LinkedApps.layoutConstellation === "function") {
+        setTimeout(() => LinkedApps.layoutConstellation(), 50);
+      }
+    } else if (typeof EdimensionWebview !== "undefined" && EdimensionWebview.onTabHidden) {
+      EdimensionWebview.onTabHidden();
+    }
     else if (tabName === "settings") {
       this.loadProfileSettings();
       this.loadPinInfo();

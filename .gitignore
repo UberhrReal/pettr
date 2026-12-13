@@ -21,6 +21,8 @@ data/
 backups/*.zip
 config/pettr_config.json
 config/pettr_config.json.bak
+config/.webview_key
+data/webview_profiles/
 
 # OS & Editor artifacts
 .DS_Store

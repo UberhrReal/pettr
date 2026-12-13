@@ -83,6 +83,21 @@ def record_successful_login(ip: str) -> str:
     }
     return token
 
+def validate_session_token(token: Optional[str]) -> bool:
+    """Validates a raw pettr_session token string (used by HTTP and WebSocket auth)."""
+    if not token:
+        return False
+
+    session = _sessions.get(token)
+    if not session:
+        return False
+
+    if time.time() - session["created_at"] > SESSION_EXPIRY_SECONDS:
+        _sessions.pop(token, None)
+        return False
+
+    return True
+
 def validate_session(request: Request) -> bool:
     """Validates session token from cookie or Authorization header."""
     token = request.cookies.get("pettr_session")
@@ -90,20 +105,8 @@ def validate_session(request: Request) -> bool:
         auth_header = request.headers.get("Authorization")
         if auth_header and auth_header.startswith("Bearer "):
             token = auth_header[7:].strip()
-            
-    if not token:
-        return False
-    
-    session = _sessions.get(token)
-    if not session:
-        return False
-    
-    # Check expiry
-    if time.time() - session["created_at"] > SESSION_EXPIRY_SECONDS:
-        _sessions.pop(token, None)
-        return False
-        
-    return True
+
+    return validate_session_token(token)
 
 def require_auth(request: Request):
     """FastAPI dependency to protect private API endpoints."""

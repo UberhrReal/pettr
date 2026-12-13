@@ -1,0 +1,578 @@
+/**
+ * PETTR Embedded eDimension Webview Client
+ *
+ * Streams live JPEG frames from PETTR's server-side Chromium CDP engine over
+ * `/ws/webview/edimension`, forwards pointer/wheel/keyboard/paste events, manages the
+ * Fernet-encrypted Login Vault popover, and synchronizes active PETTR world & diurnal
+ * palette tokens strictly onto `edimension.sutd.edu.sg`.
+ */
+const EdimensionWebview = {
+  ws: null,
+  status: null,
+  visible: false,
+  connecting: false,
+  themeMatch: true,
+  cleanChrome: false,
+  vaultOpen: false,
+
+  _frameW: 1180,
+  _frameH: 740,
+  _img: null,
+  _eventsBound: false,
+  _resizeObserver: null,
+  _resizeTimer: null,
+  _lastMoveSent: 0,
+  _lastThemeSig: "",
+
+  init() {
+    try {
+      const savedTheme = localStorage.getItem("pettr_edim_theme_match");
+      if (savedTheme !== null) this.themeMatch = savedTheme !== "0";
+      const savedClean = localStorage.getItem("pettr_edim_clean_chrome");
+      if (savedClean !== null) this.cleanChrome = savedClean === "1";
+    } catch (_) {}
+
+    this.bindViewportEvents();
+    this.updateThemeToggleButtons();
+    this.refreshStatus();
+  },
+
+  bindViewportEvents() {
+    if (this._eventsBound) return;
+    const viewport = document.getElementById("edimWebviewViewport");
+    const canvas = document.getElementById("edimWebviewCanvas");
+    if (!viewport || !canvas) return;
+    this._eventsBound = true;
+
+    const toRemoteCoords = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return { x: 0, y: 0 };
+      const rx = Math.max(0, Math.min(this._frameW, ((e.clientX - rect.left) / rect.width) * this._frameW));
+      const ry = Math.max(0, Math.min(this._frameH, ((e.clientY - rect.top) / rect.height) * this._frameH));
+      return { x: Math.round(rx), y: Math.round(ry) };
+    };
+
+    const mapBtn = (b) => (b === 2 ? "right" : (b === 1 ? "middle" : "left"));
+
+    canvas.addEventListener("pointermove", (e) => {
+      if (!this.status?.running || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+      const now = performance.now();
+      if (now - this._lastMoveSent < 32) return;
+      this._lastMoveSent = now;
+      const pt = toRemoteCoords(e);
+      this.sendWs({ type: "mouse", event: "move", x: pt.x, y: pt.y });
+    });
+
+    canvas.addEventListener("pointerdown", (e) => {
+      viewport.focus();
+      if (!this.status?.running) return;
+      const pt = toRemoteCoords(e);
+      this.sendWs({ type: "mouse", event: "down", x: pt.x, y: pt.y, button: mapBtn(e.button), clickCount: e.detail || 1 });
+    });
+
+    canvas.addEventListener("pointerup", (e) => {
+      if (!this.status?.running) return;
+      const pt = toRemoteCoords(e);
+      this.sendWs({ type: "mouse", event: "up", x: pt.x, y: pt.y, button: mapBtn(e.button), clickCount: e.detail || 1 });
+    });
+
+    canvas.addEventListener("contextmenu", (e) => {
+      if (this.status?.running) e.preventDefault();
+    });
+
+    canvas.addEventListener("wheel", (e) => {
+      if (!this.status?.running || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+      e.preventDefault();
+      const pt = toRemoteCoords(e);
+      this.sendWs({ type: "mouse", event: "wheel", x: pt.x, y: pt.y, deltaX: e.deltaX, deltaY: e.deltaY });
+    }, { passive: false });
+
+    const getModMask = (e) => (
+      (e.altKey ? 1 : 0) |
+      (e.ctrlKey ? 2 : 0) |
+      (e.metaKey ? 4 : 0) |
+      (e.shiftKey ? 8 : 0)
+    );
+
+    viewport.addEventListener("keydown", (e) => {
+      if (!this.status?.running || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      if (e.key === "Escape") return; // Let Escape return to Hub if desired
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") return; // Let paste event handle clipboard text
+
+      e.preventDefault();
+      e.stopPropagation();
+      const mods = getModMask(e);
+      const isChar = e.key.length === 1 && !e.ctrlKey && !e.metaKey;
+      this.sendWs({
+        type: "key",
+        event: "down",
+        key: e.key,
+        code: e.code,
+        keyCode: e.keyCode || e.which || 0,
+        modifiers: mods,
+        text: isChar ? e.key : undefined,
+      });
+    });
+
+    viewport.addEventListener("keyup", (e) => {
+      if (!this.status?.running || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      if (e.key === "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.sendWs({
+        type: "key",
+        event: "up",
+        key: e.key,
+        code: e.code,
+        keyCode: e.keyCode || e.which || 0,
+        modifiers: getModMask(e),
+      });
+    });
+
+    viewport.addEventListener("paste", (e) => {
+      if (!this.status?.running) return;
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+      const txt = e.clipboardData?.getData("text");
+      if (txt) {
+        e.preventDefault();
+        this.sendWs({ type: "text", text: txt });
+      }
+    });
+
+    if (typeof ResizeObserver !== "undefined" && !this._resizeObserver) {
+      this._resizeObserver = new ResizeObserver(() => {
+        if (!this.visible || !this.status?.running) return;
+        clearTimeout(this._resizeTimer);
+        this._resizeTimer = setTimeout(() => this.syncViewportSize(), 220);
+      });
+      this._resizeObserver.observe(viewport);
+    }
+  },
+
+  syncViewportSize() {
+    const viewport = document.getElementById("edimWebviewViewport");
+    if (!viewport || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    const rect = viewport.getBoundingClientRect();
+    const w = Math.max(420, Math.min(1680, Math.round(rect.width || 1100)));
+    const h = Math.max(380, Math.min(1080, Math.round(rect.height || 660)));
+    this.sendWs({ type: "resize", width: w, height: h });
+  },
+
+  onViewVisible(isVisible) {
+    this.visible = Boolean(isVisible);
+    if (this.visible) {
+      this.bindViewportEvents();
+      this.refreshStatus();
+      this.connectWs();
+      this.syncThemeToRemote(true);
+    } else {
+      this.toggleVaultPopover(false);
+    }
+  },
+
+  onTabHidden() {
+    this.visible = false;
+    this.toggleVaultPopover(false);
+  },
+
+  connectWs() {
+    if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
+    if (this.connecting) return;
+    this.connecting = true;
+
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const wsUrl = `${proto}//${window.location.host}/ws/webview/edimension`;
+    try {
+      const sock = new WebSocket(wsUrl);
+      this.ws = sock;
+
+      sock.onopen = () => {
+        this.connecting = false;
+        this.syncThemeToRemote(true);
+        if (this.status?.running) {
+          this.syncViewportSize();
+        }
+      };
+
+      sock.onmessage = (evt) => {
+        try {
+          const msg = JSON.parse(evt.data);
+          if (msg.type === "frame" && msg.data) {
+            this.drawFrame(msg.data, msg.width, msg.height);
+          } else if (msg.type === "state" && msg.status) {
+            this.status = msg.status;
+            this.renderStatus();
+          }
+          if (msg.error && typeof App !== "undefined" && App.showToast) {
+            App.showToast(msg.error, true);
+          }
+        } catch (_) {}
+      };
+
+      sock.onclose = () => {
+        this.connecting = false;
+        if (this.ws === sock) this.ws = null;
+      };
+
+      sock.onerror = () => {
+        this.connecting = false;
+      };
+    } catch (_) {
+      this.connecting = false;
+    }
+  },
+
+  sendWs(payload) {
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+    try {
+      this.ws.send(JSON.stringify(payload));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  },
+
+  drawFrame(b64, w, h) {
+    const canvas = document.getElementById("edimWebviewCanvas");
+    if (!canvas) return;
+    if (w && h) {
+      this._frameW = Number(w) || this._frameW;
+      this._frameH = Number(h) || this._frameH;
+    }
+    if (!this._img) this._img = new Image();
+    const img = this._img;
+    img.onload = () => {
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const targetW = img.naturalWidth || this._frameW;
+      const targetH = img.naturalHeight || this._frameH;
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+      const overlay = document.getElementById("edimWebviewOverlay");
+      if (overlay) overlay.style.display = "none";
+    };
+    img.src = `data:image/jpeg;base64,${b64}`;
+  },
+
+  async refreshStatus() {
+    try {
+      const res = await fetch("/api/integrations/edimension/webview/status");
+      if (!res.ok) return;
+      const data = await res.json();
+      this.status = data;
+      this.renderStatus();
+    } catch (_) {}
+  },
+
+  renderStatus() {
+    const st = this.status || {};
+    const overlay = document.getElementById("edimWebviewOverlay");
+    const overlayTitle = document.getElementById("edimOverlayTitle");
+    const overlaySub = document.getElementById("edimOverlaySub");
+    const wakeBtn = document.getElementById("edimWakeBtn");
+    const urlLabel = document.getElementById("edimWebviewUrlLabel");
+    const sleepBtn = document.getElementById("edimSleepBtn");
+    const vaultBadge = document.getElementById("edimVaultSavedBadge");
+    const clearCredsBtn = document.getElementById("edimClearCredsBtn");
+    const autofillBtn = document.getElementById("edimAutofillBtn");
+
+    if (urlLabel) {
+      let hostLabel = "edimension.sutd.edu.sg";
+      try {
+        if (st.url) hostLabel = new URL(st.url).hostname + new URL(st.url).pathname;
+      } catch (_) {}
+      urlLabel.textContent = st.running ? hostLabel : (st.available === false ? "Browser binary not found" : "Webview Sleeping (0 MB RAM)");
+    }
+
+    if (sleepBtn) {
+      sleepBtn.disabled = !st.running;
+      sleepBtn.style.opacity = st.running ? "1" : "0.45";
+    }
+
+    if (overlay) {
+      if (st.running) {
+        // Keep overlay hidden once frames arrive; show only subtle waking state before first frame
+      } else {
+        overlay.style.display = "flex";
+        if (st.available === false) {
+          if (overlayTitle) overlayTitle.textContent = "Embedded Chromium Unavailable on Host";
+          if (overlaySub) overlaySub.textContent = "Rebuild the Docker container with updated Dockerfile or launch via Open External.";
+          if (wakeBtn) wakeBtn.style.display = "none";
+        } else {
+          if (overlayTitle) overlayTitle.textContent = st.last_error ? "Session Paused" : "eDimension Webview Ready";
+          if (overlaySub) {
+            overlaySub.textContent = st.last_error
+              ? st.last_error
+              : "Starts an isolated persistent Chromium session (keeps 2FA cookies across reloads, sleeps when idle).";
+          }
+          if (wakeBtn) wakeBtn.style.display = "inline-flex";
+        }
+      }
+    }
+
+    const creds = st.credentials || {};
+    if (vaultBadge) {
+      vaultBadge.textContent = creds.has_credentials
+        ? `Saved: ${creds.masked_username || "SUTD Account"}`
+        : "Not configured";
+      vaultBadge.classList.toggle("is-saved", Boolean(creds.has_credentials));
+    }
+    if (clearCredsBtn) {
+      clearCredsBtn.style.display = creds.has_credentials ? "inline-flex" : "none";
+    }
+    if (autofillBtn) {
+      autofillBtn.title = creds.has_credentials
+        ? `Autofill Microsoft SSO (${creds.masked_username}) & pause at 2FA`
+        : "Save your SUTD email & password in Login Vault first";
+    }
+
+    if (typeof LinkedApps !== "undefined" && LinkedApps.updateWebviewMonolithBadge) {
+      LinkedApps.updateWebviewMonolithBadge(st);
+    }
+  },
+
+  async wakeAndStream() {
+    this.connectWs();
+    const viewport = document.getElementById("edimWebviewViewport");
+    const rect = viewport ? viewport.getBoundingClientRect() : { width: 1100, height: 660 };
+    const w = Math.max(420, Math.min(1680, Math.round(rect.width || 1100)));
+    const h = Math.max(380, Math.min(1080, Math.round(rect.height || 660)));
+    const wakeBtn = document.getElementById("edimWakeBtn");
+    if (wakeBtn) wakeBtn.disabled = true;
+    try {
+      const tokens = this.collectPettrThemeTokens();
+      await fetch("/api/integrations/edimension/webview/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "set_theme",
+          theme_match: this.themeMatch,
+          clean_chrome: this.cleanChrome,
+          tokens,
+        }),
+      }).catch(() => {});
+
+      const res = await fetch("/api/integrations/edimension/webview/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "start", width: w, height: h }),
+      });
+      const data = await res.json();
+      if (data.status && typeof data.status === "object") {
+        this.status = data.status;
+      } else {
+        await this.refreshStatus();
+      }
+      this.renderStatus();
+      if (!data.ok && typeof App !== "undefined" && App.showToast) {
+        App.showToast(data.error || "Could not start embedded webview", true);
+      }
+    } catch (_) {
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Failed to launch webview", true);
+    } finally {
+      if (wakeBtn) wakeBtn.disabled = false;
+    }
+  },
+
+  async action(act, extra = {}) {
+    try {
+      const res = await fetch("/api/integrations/edimension/webview/action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: act, ...extra }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        if (typeof App !== "undefined" && App.showToast) App.showToast(err.detail || "Webview command failed", true);
+        return null;
+      }
+      const data = await res.json();
+      if (data.status && typeof data.status === "object") {
+        this.status = data.status;
+        this.renderStatus();
+      }
+      return data;
+    } catch (_) {
+      return null;
+    }
+  },
+
+  async navigatePreset(target) {
+    if (!this.status?.running) {
+      await this.wakeAndStream();
+    }
+    this.connectWs();
+    await this.action("navigate", { target });
+  },
+
+  openExternal() {
+    const url = (this.status?.url && this.status.url.startsWith("http"))
+      ? this.status.url
+      : "https://edimension.sutd.edu.sg/ultra/course";
+    window.open(url, "_blank", "noopener,noreferrer");
+  },
+
+  /* --- Encrypted Login Vault & Autofill --- */
+
+  toggleVaultPopover(forceState) {
+    const pop = document.getElementById("edimVaultPopover");
+    if (!pop) return;
+    const next = typeof forceState === "boolean" ? forceState : pop.style.display === "none" || !pop.classList.contains("is-open");
+    pop.classList.toggle("is-open", next);
+    pop.style.display = next ? "block" : "none";
+    if (next && typeof LinkedApps !== "undefined") {
+      LinkedApps.toggleFeedSettings(false);
+    }
+    if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+  },
+
+  async saveCredentials(event) {
+    if (event && event.preventDefault) event.preventDefault();
+    const uEl = document.getElementById("edimVaultEmailInput");
+    const pEl = document.getElementById("edimVaultPasswordInput");
+    const username = (uEl?.value || "").trim();
+    const password = pEl?.value || "";
+    if (!username || !password) {
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Enter both SUTD email and password", true);
+      return;
+    }
+    try {
+      const res = await fetch("/api/integrations/edimension/webview/credentials", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        if (typeof App !== "undefined" && App.showToast) App.showToast(err.detail || "Could not save credentials", true);
+        return;
+      }
+      const data = await res.json();
+      if (uEl) uEl.value = "";
+      if (pEl) pEl.value = "";
+      this.status = data;
+      this.renderStatus();
+      this.toggleVaultPopover(false);
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Saved encrypted login details locally");
+    } catch (_) {
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Failed to save credentials", true);
+    }
+  },
+
+  async clearCredentials() {
+    if (typeof App !== "undefined" && App.confirmAction) {
+      const ok = await App.confirmAction({
+        title: "Clear saved SUTD login details?",
+        confirmLabel: "Clear Vault",
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    try {
+      const res = await fetch("/api/integrations/edimension/webview/credentials", { method: "DELETE" });
+      if (!res.ok) return;
+      const data = await res.json();
+      this.status = data;
+      this.renderStatus();
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Cleared saved Login Vault details");
+    } catch (_) {}
+  },
+
+  async triggerAutofill() {
+    if (!this.status?.credentials?.has_credentials) {
+      this.toggleVaultPopover(true);
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Save your SUTD email & password in Login Vault first");
+      return;
+    }
+    if (!this.status?.running) {
+      await this.wakeAndStream();
+    }
+    const data = await this.action("autofill");
+    if (!data) return;
+    if (typeof App !== "undefined" && App.showToast) {
+      if (data.stage === "submitted_password_awaiting_2fa") {
+        App.showToast("Credentials filled — complete Microsoft 2FA in the view");
+      } else if (data.stage === "already_signed_in") {
+        App.showToast("Already signed in to eDimension");
+      } else {
+        App.showToast("Autofill triggered — complete sign-in if prompted");
+      }
+    }
+  },
+
+  /* --- Live PETTR Theme Synchronization --- */
+
+  collectPettrThemeTokens() {
+    const cs = getComputedStyle(document.documentElement);
+    const theme = document.documentElement.getAttribute("data-theme") || "light";
+    const world = document.documentElement.getAttribute("data-world") || "nature";
+    const isDark = theme === "dark" || theme === "evening";
+    const pick = (name, fb) => (cs.getPropertyValue(name) || "").trim() || fb;
+    return {
+      world,
+      theme,
+      isDark,
+      cleanChrome: this.cleanChrome,
+      bg: pick("--bg-primary", isDark ? "#0b1220" : "#f8fafc"),
+      surface: pick("--card-bg", isDark ? "rgba(18, 28, 46, 0.94)" : "#ffffff"),
+      surfaceAlt: pick("--bg-secondary", isDark ? "#17233b" : "#f1f5f9"),
+      border: pick("--card-border", isDark ? "rgba(148, 163, 184, 0.25)" : "rgba(15, 23, 42, 0.14)"),
+      text: pick("--text-main", isDark ? "#e2e8f0" : "#0f172a"),
+      muted: pick("--text-muted", isDark ? "#94a3b8" : "#475569"),
+      accent: pick("--accent-cyan", "#38bdf8"),
+      accent2: pick("--focus-indigo", "#6366f1"),
+    };
+  },
+
+  updateThemeToggleButtons() {
+    const matchBtn = document.getElementById("edimThemeMatchBtn");
+    const cleanBtn = document.getElementById("edimCleanChromeBtn");
+    if (matchBtn) {
+      matchBtn.classList.toggle("active", this.themeMatch);
+      matchBtn.setAttribute("aria-pressed", this.themeMatch ? "true" : "false");
+    }
+    if (cleanBtn) {
+      cleanBtn.classList.toggle("active", this.cleanChrome);
+      cleanBtn.setAttribute("aria-pressed", this.cleanChrome ? "true" : "false");
+    }
+  },
+
+  toggleThemeMatch() {
+    this.themeMatch = !this.themeMatch;
+    try { localStorage.setItem("pettr_edim_theme_match", this.themeMatch ? "1" : "0"); } catch (_) {}
+    this.updateThemeToggleButtons();
+    this.syncThemeToRemote(true);
+    if (typeof App !== "undefined" && App.showToast) {
+      App.showToast(this.themeMatch ? "eDimension matched to PETTR theme" : "Restored original eDimension styling");
+    }
+  },
+
+  toggleCleanChrome() {
+    this.cleanChrome = !this.cleanChrome;
+    try { localStorage.setItem("pettr_edim_clean_chrome", this.cleanChrome ? "1" : "0"); } catch (_) {}
+    this.updateThemeToggleButtons();
+    this.syncThemeToRemote(true);
+  },
+
+  syncThemeToRemote(force = false) {
+    const tokens = this.collectPettrThemeTokens();
+    const sig = JSON.stringify({ m: this.themeMatch, c: this.cleanChrome, tokens });
+    if (!force && sig === this._lastThemeSig) return;
+    this._lastThemeSig = sig;
+
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.sendWs({ type: "theme", themeMatch: this.themeMatch, cleanChrome: this.cleanChrome, tokens });
+    } else if (this.status?.running) {
+      this.action("set_theme", { theme_match: this.themeMatch, clean_chrome: this.cleanChrome, tokens });
+    }
+  },
+};
+
+window.EdimensionWebview = EdimensionWebview;

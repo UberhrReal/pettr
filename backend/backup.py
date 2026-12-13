@@ -112,6 +112,12 @@ def run_backup(target_dir: Optional[Path] = None, db_path: Path = database.DEFAU
         dst_conn = sqlite3.connect(str(temp_db_copy))
         with dst_conn:
             src_conn.backup(dst_conn)
+        # Never persist encrypted campus/webview credentials inside portable backup archives
+        try:
+            with dst_conn:
+                dst_conn.execute("DELETE FROM webview_credentials")
+        except sqlite3.OperationalError:
+            pass
         dst_conn.close()
         dst_conn = None
         src_conn.close()

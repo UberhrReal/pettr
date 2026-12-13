@@ -183,6 +183,13 @@ def _ensure_edimension_tables(conn: sqlite3.Connection) -> None:
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
 
+    CREATE TABLE IF NOT EXISTS webview_credentials (
+        provider TEXT PRIMARY KEY,
+        username_enc TEXT NOT NULL,
+        password_enc TEXT NOT NULL,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
     CREATE INDEX IF NOT EXISTS idx_ext_map_lookup ON external_item_map(provider, external_uid, entity_type);
     CREATE INDEX IF NOT EXISTS idx_ext_map_entity ON external_item_map(entity_type, entity_id);
     CREATE INDEX IF NOT EXISTS idx_edim_items_due ON edimension_items(item_type, due_or_start);
@@ -5581,3 +5588,123 @@ def purge_edimension_data(include_entities: bool = False, db_path: Optional[Path
         "deleted_events": deleted_events,
         "deleted_announcements": deleted_announcements,
     }
+
+
+def _get_webview_key_path() -> Path:
+    cfg_dir = Path(os.environ.get("PETTR_CONFIG_DIR", Path(__file__).resolve().parent.parent / "config"))
+    return cfg_dir / ".webview_key"
+
+
+def _get_webview_fernet():
+    """Returns a host-local Fernet cipher stored under PETTR_CONFIG_DIR/.webview_key (excluded from backups & git)."""
+    from cryptography.fernet import Fernet
+    key_path = _get_webview_key_path()
+    key_path.parent.mkdir(parents=True, exist_ok=True)
+    if key_path.exists():
+        raw = key_path.read_bytes().strip()
+    else:
+        raw = Fernet.generate_key()
+        tmp_path = key_path.with_suffix(".tmp")
+        tmp_path.write_bytes(raw)
+        try:
+            os.chmod(tmp_path, 0o600)
+        except Exception:
+            pass
+        os.replace(tmp_path, key_path)
+        try:
+            os.chmod(key_path, 0o600)
+        except Exception:
+            pass
+    return Fernet(raw)
+
+
+def _mask_username(username: str) -> str:
+    clean = (username or "").strip()
+    if not clean:
+        return ""
+    if "@" in clean:
+        local, domain = clean.split("@", 1)
+        if len(local) <= 2:
+            masked_local = local[0] + "*" * max(1, len(local) - 1)
+        elif len(local) <= 4:
+            masked_local = local[0] + "***" + local[-1]
+        else:
+            masked_local = local[:2] + "***" + local[-1]
+        return f"{masked_local}@{domain}"
+    if len(clean) <= 3:
+        return clean[0] + "**"
+    return clean[:2] + "***" + clean[-1]
+
+
+def save_webview_credentials(provider: str, username: str, password: str, db_path: Optional[Path] = None) -> Dict[str, Any]:
+    """Encrypts and persists embedded webview login credentials locally via Fernet."""
+    prov = (provider or "edimension").strip().lower()
+    clean_user = (username or "").strip()
+    clean_pass = password or ""
+    if not clean_user or not clean_pass:
+        raise ValueError("Username and password are required")
+
+    fernet = _get_webview_fernet()
+    user_enc = fernet.encrypt(clean_user.encode("utf-8")).decode("ascii")
+    pass_enc = fernet.encrypt(clean_pass.encode("utf-8")).decode("ascii")
+
+    conn = get_connection(db_path)
+    with conn:
+        conn.execute("""
+            INSERT INTO webview_credentials (provider, username_enc, password_enc, updated_at)
+            VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(provider) DO UPDATE SET
+                username_enc = excluded.username_enc,
+                password_enc = excluded.password_enc,
+                updated_at = CURRENT_TIMESTAMP
+        """, (prov, user_enc, pass_enc))
+    return get_webview_credentials_status(prov, db_path=db_path)
+
+
+def get_webview_credentials_status(provider: str = "edimension", db_path: Optional[Path] = None) -> Dict[str, Any]:
+    """Returns non-secret credential availability & masked username for UI telemetry."""
+    prov = (provider or "edimension").strip().lower()
+    conn = get_connection(db_path)
+    row = conn.execute(
+        "SELECT username_enc, updated_at FROM webview_credentials WHERE provider = ?",
+        (prov,),
+    ).fetchone()
+    if not row:
+        return {"has_credentials": False, "masked_username": "", "updated_at": None}
+
+    masked = "Saved account"
+    try:
+        plain_user = _get_webview_fernet().decrypt(row["username_enc"].encode("ascii")).decode("utf-8")
+        masked = _mask_username(plain_user)
+    except Exception:
+        masked = "Saved account (key mismatch — please re-save)"
+    return {
+        "has_credentials": True,
+        "masked_username": masked,
+        "updated_at": row["updated_at"],
+    }
+
+
+def get_decrypted_webview_credentials(provider: str = "edimension", db_path: Optional[Path] = None) -> Optional[Dict[str, str]]:
+    """Decrypts webview login details strictly on-server for automated SSO autofill."""
+    prov = (provider or "edimension").strip().lower()
+    conn = get_connection(db_path)
+    row = conn.execute(
+        "SELECT username_enc, password_enc FROM webview_credentials WHERE provider = ?",
+        (prov,),
+    ).fetchone()
+    if not row:
+        return None
+    fernet = _get_webview_fernet()
+    username = fernet.decrypt(row["username_enc"].encode("ascii")).decode("utf-8")
+    password = fernet.decrypt(row["password_enc"].encode("ascii")).decode("utf-8")
+    return {"username": username, "password": password}
+
+
+def delete_webview_credentials(provider: str = "edimension", db_path: Optional[Path] = None) -> bool:
+    """Deletes stored encrypted webview credentials for a provider."""
+    prov = (provider or "edimension").strip().lower()
+    conn = get_connection(db_path)
+    with conn:
+        cur = conn.execute("DELETE FROM webview_credentials WHERE provider = ?", (prov,))
+    return cur.rowcount > 0

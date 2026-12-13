@@ -1,26 +1,111 @@
 /**
- * PETTR Linked Apps Controller — SUTD eDimension (Blackboard Learn) Integration
+ * PETTR Linked Apps Controller — Constellation Hub, Morphing App Dock & SUTD eDimension
  *
- * Manages Phase 1 (.ics Calendar feed sync), Phase 2 (Browser companion announcements ingest +
- * promote to PETTR Focus Task / Reminder), mapped School courses, and Horace school-briefing bridge.
+ * Manages the large-footprint Magnetic 3D Constellation Hub (5 integrated & planned apps),
+ * the smooth morphing Top App Switcher Dock, the tidied eDimension `.ics` feed + live
+ * Chromium Webview bridge, Dashboard drag-in drawer, and Horace school telemetry.
  */
 const LinkedApps = {
+  APPS: [
+    {
+      id: "edimension",
+      name: "SUTD eDimension",
+      shortName: "eDimension",
+      icon: "graduation-cap",
+      accentVar: "--accent-cyan",
+      statusText: "Live",
+      phase: "Phase 1 · Active",
+      tagline: "Blackboard .ics calendar stream & live 2FA-persistent portal webview.",
+      highlights: [
+        "Streams upcoming assignments, quizzes & classes strictly into an isolated deadlines rail (no Dashboard auto-clutter).",
+        "Embedded server-side Chromium Webview preserves Microsoft 2FA session cookies across devices with Fernet-encrypted autofill.",
+        "Live PETTR World & Diurnal CSS theming applies automatically on edimension.sutd.edu.sg.",
+      ],
+    },
+    {
+      id: "gcal",
+      name: "Google Calendar",
+      shortName: "Google Cal",
+      icon: "calendar-sync",
+      accentVar: "--normal-green",
+      statusText: "Phase 2",
+      phase: "Phase 2 · Bidirectional Timeline",
+      tagline: "Two-way Timeline synchronization for scheduled events — never personal tasks.",
+      highlights: [
+        "Bidirectional OAuth 2.0 sync strictly scoped between PETTR Timeline Events and selected Google Calendars.",
+        "Tasks, Focus/Trivial queues, Reminders, and eDimension deadlines remain private to PETTR.",
+        "Incremental syncToken + ETag conflict safety with offline retry outbox queue.",
+      ],
+    },
+    {
+      id: "github",
+      name: "GitHub",
+      shortName: "GitHub",
+      icon: "git-pull-request",
+      accentVar: "--focus-indigo",
+      statusText: "Phase 3",
+      phase: "Phase 3 · Planned",
+      tagline: "Assigned issues, PR review queues & CI build status in one calm dock.",
+      highlights: [
+        "Read assigned issues, requested PR reviews, and repo notifications via Fine-Grained PAT or Device OAuth.",
+        "1-click drag/pull from Linked Apps into Focus or Trivial tasks on your Dashboard.",
+        "Horace briefing awareness for looming review requests and failing checks.",
+      ],
+    },
+    {
+      id: "outlook",
+      name: "Outlook",
+      shortName: "Outlook",
+      icon: "mail",
+      accentVar: "--accent-blue",
+      statusText: "Phase 3",
+      phase: "Phase 3 · Planned",
+      tagline: "SUTD Microsoft 365 inbox triage & flagged campus admin notices.",
+      highlights: [
+        "Surfaces flagged campus emails and urgent administrative deadlines.",
+        "Supports Microsoft Graph OAuth with embedded Webview fallback if tenant policies restrict consent.",
+        "Promote key messages straight into PETTR Reminders or Focus Tasks.",
+      ],
+    },
+    {
+      id: "gmail",
+      name: "Gmail",
+      shortName: "Gmail",
+      icon: "inbox",
+      accentVar: "--urgent-orange",
+      statusText: "Phase 3",
+      phase: "Phase 3 · Planned",
+      tagline: "Starred & high-priority personal threads without inbox bloat.",
+      highlights: [
+        "Shares Google OAuth vault for starred, unread-important, and labeled threads.",
+        "Clean distracting-free reader with 1-click Task or Reminder extraction.",
+        "Direct thread deep links preserved inside pulled PETTR tasks.",
+      ],
+    },
+  ],
+
+  selectedApp: null, // null -> Constellation Hub; "edimension" | "gcal" | "github" | "outlook" | "gmail"
+  focusedHubIndex: 0,
   subView: "upcoming", // "upcoming" | "announcements" | "courses"
   upcomingWindow: "14d", // "14d" | "all"
-  courseFilter: null, // canonical course_key
+  courseFilter: null,
   courseFilterLabel: "",
   unreadOnly: false,
   activeReaderAnnId: null,
   pickerOpen: false,
-  pickerWindow: "14d", // "14d" | "all"
+  pickerWindow: "14d",
   pickerQuery: "",
+  feedSettingsOpen: false,
   _activeDragItem: null,
   _escapeBound: false,
+  _hubBound: false,
+  _hubResizeObserver: null,
   overview: null,
   tokenRevealed: false,
 
   init() {
     this.initDashboardDropZones();
+    this.initHubInteractions();
     if (!this._escapeBound) {
       this._escapeBound = true;
       document.addEventListener("keydown", (e) => {
@@ -29,11 +114,305 @@ const LinkedApps = {
             this.closeAnnouncementReader();
           } else if (this.pickerOpen) {
             this.toggleDashboardPicker(false);
+          } else if (this.feedSettingsOpen) {
+            this.toggleFeedSettings(false);
+          } else if (typeof EdimensionWebview !== "undefined" && EdimensionWebview.vaultOpen) {
+            EdimensionWebview.toggleVaultPopover(false);
+          } else if (
+            document.body.dataset.activeTab === "linked" &&
+            this.selectedApp !== null &&
+            !document.querySelector(".modal-overlay[style*='flex'], .modal-backdrop[style*='flex']")
+          ) {
+            const ae = document.activeElement;
+            const inInput = ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT" || ae.isContentEditable);
+            if (!inInput) {
+              this.returnToHub();
+            }
           }
         }
       });
     }
+    this.syncStageState(false);
+    if (typeof EdimensionWebview !== "undefined" && EdimensionWebview.init) {
+      EdimensionWebview.init();
+    }
     this.refresh(false);
+  },
+
+  /* --- Constellation Hub & Morphing App Switcher Dock --- */
+
+  initHubInteractions() {
+    if (this._hubBound) return;
+    const hub = document.getElementById("linkedAppsHub");
+    const deck = document.getElementById("linkedMonolithDeck");
+    if (!hub || !deck) return;
+    this._hubBound = true;
+
+    const cards = Array.from(deck.querySelectorAll(".linked-monolith-card"));
+    cards.forEach((card, idx) => {
+      card.addEventListener("pointermove", (e) => {
+        const rect = card.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        const tiltY = (px - 0.5) * 14;
+        const tiltX = (0.5 - py) * 12;
+        card.style.setProperty("--tilt-x", `${tiltX.toFixed(2)}deg`);
+        card.style.setProperty("--tilt-y", `${tiltY.toFixed(2)}deg`);
+        card.style.setProperty("--glare-x", `${(px * 100).toFixed(1)}%`);
+        card.style.setProperty("--glare-y", `${(py * 100).toFixed(1)}%`);
+      });
+
+      const activateHighlight = () => {
+        this.focusedHubIndex = idx;
+        this.setHoveredHubIndex(idx);
+      };
+      const resetCard = () => {
+        card.style.setProperty("--tilt-x", "0deg");
+        card.style.setProperty("--tilt-y", "0deg");
+        card.style.setProperty("--glare-x", "50%");
+        card.style.setProperty("--glare-y", "35%");
+      };
+
+      card.addEventListener("pointerenter", activateHighlight);
+      card.addEventListener("focus", activateHighlight);
+      card.addEventListener("pointerleave", () => {
+        resetCard();
+        this.setHoveredHubIndex(-1);
+      });
+      card.addEventListener("blur", () => {
+        resetCard();
+      });
+    });
+
+    hub.addEventListener("keydown", (e) => {
+      if (this.selectedApp !== null) return;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+        e.preventDefault();
+        this.focusedHubIndex = (this.focusedHubIndex + 1) % cards.length;
+        cards[this.focusedHubIndex]?.focus();
+        if (typeof App !== "undefined" && App.haptic) App.haptic("light");
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+        e.preventDefault();
+        this.focusedHubIndex = (this.focusedHubIndex - 1 + cards.length) % cards.length;
+        cards[this.focusedHubIndex]?.focus();
+        if (typeof App !== "undefined" && App.haptic) App.haptic("light");
+      } else if (e.key === "Enter" || e.key === " ") {
+        const activeCard = document.activeElement?.closest(".linked-monolith-card");
+        const targetId = activeCard?.dataset.appId || cards[this.focusedHubIndex]?.dataset.appId;
+        if (targetId) {
+          e.preventDefault();
+          this.selectApp(targetId);
+        }
+      }
+    });
+
+    if (typeof ResizeObserver !== "undefined" && !this._hubResizeObserver) {
+      this._hubResizeObserver = new ResizeObserver(() => {
+        if (this.selectedApp === null) {
+          requestAnimationFrame(() => this.layoutConstellation());
+        }
+      });
+      this._hubResizeObserver.observe(hub);
+    }
+  },
+
+  setHoveredHubIndex(idx) {
+    const deck = document.getElementById("linkedMonolithDeck");
+    const svg = document.getElementById("linkedConstellationSvg");
+    if (deck) {
+      if (idx >= 0) deck.dataset.hoveredIndex = String(idx);
+      else delete deck.dataset.hoveredIndex;
+    }
+    document.querySelectorAll(".linked-monolith-card").forEach((el, i) => {
+      el.classList.toggle("is-neighbor-left", idx >= 0 && i === idx - 1);
+      el.classList.toggle("is-neighbor-right", idx >= 0 && i === idx + 1);
+      el.classList.toggle("is-focused", idx >= 0 && i === idx);
+    });
+    if (svg) {
+      svg.querySelectorAll(".linked-tether-group").forEach((g) => {
+        const gi = Number(g.getAttribute("data-tether-index"));
+        g.classList.toggle("is-active", idx >= 0 && gi === idx);
+      });
+    }
+  },
+
+  layoutConstellation() {
+    const hub = document.getElementById("linkedAppsHub");
+    const core = document.getElementById("linkedCoreNode");
+    const svg = document.getElementById("linkedConstellationSvg");
+    const cards = Array.from(document.querySelectorAll("#linkedMonolithDeck .linked-monolith-card"));
+    if (!hub || !core || !svg || cards.length === 0) return;
+
+    const hubRect = hub.getBoundingClientRect();
+    if (!hubRect.width || !hubRect.height) return;
+
+    svg.setAttribute("viewBox", `0 0 ${Math.round(hubRect.width)} ${Math.round(hubRect.height)}`);
+    const coreRect = core.getBoundingClientRect();
+    const cx = coreRect.left - hubRect.left + coreRect.width / 2;
+    const cy = coreRect.top - hubRect.top + coreRect.height / 2;
+
+    const pathsHtml = cards.map((card, idx) => {
+      const r = card.getBoundingClientRect();
+      const tx = r.left - hubRect.left + r.width / 2;
+      const ty = r.top - hubRect.top + Math.min(26, r.height * 0.14);
+      const midY = cy + (ty - cy) * 0.48;
+      const c1x = cx + (tx - cx) * 0.24;
+      const c2x = tx - (tx - cx) * 0.18;
+      const d = `M ${cx.toFixed(1)} ${cy.toFixed(1)} C ${c1x.toFixed(1)} ${midY.toFixed(1)}, ${c2x.toFixed(1)} ${midY.toFixed(1)}, ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+      const isActive = this.focusedHubIndex === idx;
+      const appId = card.dataset.appId || "";
+      return `
+        <g class="linked-tether-group ${isActive ? "is-active" : ""}" data-tether-index="${idx}" data-app-id="${this.escapeHtml(appId)}">
+          <path class="linked-tether-path" d="${d}"></path>
+          <path class="linked-tether-pulse" d="${d}"></path>
+          <circle class="linked-tether-anchor" cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="4"></circle>
+        </g>
+      `;
+    }).join("");
+    svg.innerHTML = pathsHtml;
+  },
+
+  selectApp(appId) {
+    const valid = this.APPS.some(a => a.id === appId);
+    if (!valid) return;
+    this.selectedApp = appId;
+    const idx = this.APPS.findIndex(a => a.id === appId);
+    if (idx >= 0) this.focusedHubIndex = idx;
+    this.toggleFeedSettings(false);
+    this.syncStageState(true);
+    if (typeof App !== "undefined" && App.haptic) App.haptic("light");
+  },
+
+  returnToHub() {
+    this.selectedApp = null;
+    this.toggleFeedSettings(false);
+    this.syncStageState(true);
+    if (typeof App !== "undefined" && App.haptic) App.haptic("light");
+    requestAnimationFrame(() => this.layoutConstellation());
+  },
+
+  syncStageState(animate = true) {
+    const pane = document.getElementById("tabLinked");
+    const hub = document.getElementById("linkedAppsHub");
+    const dock = document.getElementById("linkedAppsDock");
+    const stage = document.getElementById("linkedAppStage");
+    const viewEdim = document.getElementById("linkedViewEdimension");
+    const viewPrev = document.getElementById("linkedViewPreview");
+    const edimDockBtns = document.getElementById("linkedDockEdimActions");
+
+    const hasApp = this.selectedApp !== null;
+    if (pane) {
+      pane.dataset.state = hasApp ? "app" : "hub";
+      if (animate) {
+        pane.classList.add("is-morphing");
+        setTimeout(() => pane.classList.remove("is-morphing"), 340);
+      }
+    }
+    if (hub) {
+      hub.style.display = hasApp ? "none" : "flex";
+      hub.setAttribute("aria-hidden", hasApp ? "true" : "false");
+    }
+    if (dock) {
+      dock.style.display = hasApp ? "flex" : "none";
+    }
+    if (stage) {
+      stage.style.display = hasApp ? "block" : "none";
+    }
+    if (edimDockBtns) {
+      edimDockBtns.style.display = this.selectedApp === "edimension" ? "inline-flex" : "none";
+    }
+
+    document.querySelectorAll(".linked-dock-pill[data-app-id]").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.appId === this.selectedApp);
+    });
+
+    if (viewEdim) {
+      viewEdim.style.display = this.selectedApp === "edimension" ? "" : "none";
+    }
+    if (viewPrev) {
+      const showPreview = hasApp && this.selectedApp !== "edimension";
+      viewPrev.style.display = showPreview ? "block" : "none";
+      if (showPreview) this.renderAppPreview(this.selectedApp);
+    }
+
+    if (typeof EdimensionWebview !== "undefined" && EdimensionWebview.onViewVisible) {
+      EdimensionWebview.onViewVisible(this.selectedApp === "edimension");
+    }
+    if (!hasApp) {
+      requestAnimationFrame(() => this.layoutConstellation());
+    }
+    if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+  },
+
+  renderAppPreview(appId) {
+    const container = document.getElementById("linkedViewPreview");
+    if (!container) return;
+    const app = this.APPS.find(a => a.id === appId);
+    if (!app) return;
+
+    const tlEventsCount = (typeof Timeline !== "undefined" && Array.isArray(Timeline.cachedEvents))
+      ? Timeline.cachedEvents.length
+      : null;
+    const gcalStatLine = (appId === "gcal" && tlEventsCount !== null)
+      ? `<div class="linked-preview-stat font-mono"><i data-lucide="calendar" style="width:13px;height:13px;"></i> ${tlEventsCount} PETTR Timeline events ready for Phase 2 sync</div>`
+      : "";
+
+    container.innerHTML = `
+      <div class="column-card linked-preview-card">
+        <div class="linked-preview-hero">
+          <div class="linked-preview-icon" style="color:var(${app.accentVar}); border-color:color-mix(in srgb, var(${app.accentVar}) 40%, transparent); background:color-mix(in srgb, var(${app.accentVar}) 14%, transparent);">
+            <i data-lucide="${app.icon}" style="width:28px;height:28px;"></i>
+          </div>
+          <div class="linked-preview-copy">
+            <div class="linked-preview-phase font-mono">${this.escapeHtml(app.phase)}</div>
+            <h3 class="linked-preview-title">${this.escapeHtml(app.name)}</h3>
+            <p class="linked-preview-sub">${this.escapeHtml(app.tagline)}</p>
+            ${gcalStatLine}
+          </div>
+          <button type="button" class="action-icon-btn" onclick="LinkedApps.returnToHub()">
+            <i data-lucide="layout-grid" style="width:13px;height:13px;"></i> Back to Hub
+          </button>
+        </div>
+        <div class="linked-preview-points">
+          ${app.highlights.map((pt, i) => `
+            <div class="linked-preview-point">
+              <span class="linked-preview-idx font-mono">0${i + 1}</span>
+              <span>${this.escapeHtml(pt)}</span>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `;
+  },
+
+  updateWebviewMonolithBadge(wvStatus) {
+    const badgeEl = document.getElementById("linkedHubBadgeEdim");
+    const subEl = document.getElementById("linkedHubMetaEdim");
+    const counts = this.overview?.counts || {};
+    const totalUpcoming = Number(counts.all_upcoming ?? ((counts.deadlines || 0) + (counts.classes || 0)));
+    const wvLabel = wvStatus?.running ? "Webview Live" : "Sleeping";
+    if (badgeEl) {
+      badgeEl.textContent = wvStatus?.running ? "Live · Streaming" : "Live";
+      badgeEl.classList.toggle("is-connected", Boolean(wvStatus?.running));
+    }
+    if (subEl) {
+      subEl.textContent = `${totalUpcoming} upcoming · ${wvLabel}`;
+    }
+  },
+
+  toggleFeedSettings(forceState) {
+    const pop = document.getElementById("edimFeedSettingsPopover");
+    if (!pop) return;
+    const isCurrentlyOpen = pop.style.display === "block";
+    const next = typeof forceState === "boolean" ? forceState : !isCurrentlyOpen;
+    this.feedSettingsOpen = next;
+    pop.style.display = next ? "block" : "none";
+    pop.classList.toggle("is-open", next);
+    if (next && typeof EdimensionWebview !== "undefined" && EdimensionWebview.toggleVaultPopover) {
+      EdimensionWebview.toggleVaultPopover(false);
+    }
+    if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
   },
 
   formatBodyHtml(rawText) {
@@ -116,7 +495,6 @@ const LinkedApps = {
     if (!Number.isFinite(n)) return "";
     if (n <= 0) return "Today";
     if (n === 1) return "Tomorrow";
-    if (n <= 14) return `In ${n}d`;
     return `In ${n}d`;
   },
 
@@ -133,6 +511,9 @@ const LinkedApps = {
       const data = await res.json();
       this.overview = data;
       this.renderOverview(data);
+      if (this.selectedApp === null) {
+        requestAnimationFrame(() => this.layoutConstellation());
+      }
       if (showFeedback && typeof App !== "undefined" && App.showToast) {
         App.showToast("Linked Apps telemetry refreshed");
       }
@@ -170,41 +551,28 @@ const LinkedApps = {
     const counts = data?.counts || {};
     this.updateNavBadge(counts.unread_announcements || 0);
 
-    // Hero status card
-    const statusPill = document.getElementById("edimStatusPill");
-    const statusLabel = document.getElementById("edimStatusLabel");
-    const lastSyncEl = document.getElementById("edimLastSyncMeta");
+    // Monolith live telemetry + rail meta
+    const totalUpcoming = Number(counts.all_upcoming ?? ((counts.deadlines || 0) + (counts.classes || 0)));
+    const hubMetaEdim = document.getElementById("linkedHubMetaEdim");
+    if (hubMetaEdim) {
+      const wvState = (typeof EdimensionWebview !== "undefined" && EdimensionWebview.status?.running)
+        ? "Webview Live"
+        : "Sleeping";
+      hubMetaEdim.textContent = `${totalUpcoming} upcoming · ${wvState}`;
+    }
+
+    const railStatusPill = document.getElementById("edimStatusPill");
+    const railStatusLabel = document.getElementById("edimStatusLabel");
     const hasUrl = Boolean((feed.feed_url || "").trim());
-    const hasData = (counts.deadlines || 0) + (counts.classes || 0) + (counts.total_announcements || 0) > 0;
+    const hasData = totalUpcoming > 0;
     const isErr = feed.last_status === "error";
 
-    if (statusPill) {
-      statusPill.className = `linked-status-pill ${isErr ? "is-error" : (hasUrl || hasData ? "is-connected" : "is-idle")}`;
+    if (railStatusPill) {
+      railStatusPill.className = `linked-status-pill ${isErr ? "is-error" : (hasUrl || hasData ? "is-connected" : "is-idle")}`;
     }
-    if (statusLabel) {
-      statusLabel.textContent = isErr
-        ? "Sync Issue"
-        : (hasUrl ? (feed.enabled ? "Auto-Sync On" : "URL Saved") : (hasData ? "Companion Active" : "Ready to Link"));
+    if (railStatusLabel) {
+      railStatusLabel.textContent = isErr ? "Sync Issue" : (hasUrl ? (feed.enabled ? "Auto-Sync" : "URL Saved") : "Ready");
     }
-    if (lastSyncEl) {
-      if (isErr && feed.last_error) {
-        lastSyncEl.textContent = `Error: ${feed.last_error}`;
-      } else if (feed.last_synced_at) {
-        lastSyncEl.textContent = `Last sync: ${feed.last_synced_at} (${feed.items_synced_count || 0} calendar items)`;
-      } else {
-        lastSyncEl.textContent = "No campus credentials stored · Isolated in Linked Apps";
-      }
-    }
-
-    // Mini counters
-    const cDead = document.getElementById("edimCountDeadlines");
-    const cClass = document.getElementById("edimCountClasses");
-    const cAnn = document.getElementById("edimCountUnread");
-    const cProj = document.getElementById("edimCountCourses");
-    if (cDead) cDead.textContent = String(counts.deadlines || 0);
-    if (cClass) cClass.textContent = String(counts.classes || 0);
-    if (cAnn) cAnn.textContent = String(counts.unread_announcements || 0);
-    if (cProj) cProj.textContent = String(counts.courses || 0);
 
     // Populate Config form fields safely if user isn't mid-edit
     const urlInput = document.getElementById("edimFeedUrlInput");
@@ -223,10 +591,8 @@ const LinkedApps = {
       disconnectBtn.style.display = (hasUrl || hasData) ? "inline-flex" : "none";
     }
 
-    // Masked bearer token preview
     this.renderTokenPreview();
 
-    // Update Dashboard trigger badge (counts unimported items due soon)
     const dashBadge = document.getElementById("dashboardEdimCountBadge");
     if (dashBadge) {
       const badgeCount = Number(counts.unimported_upcoming ?? ((counts.deadlines || 0) + (counts.classes || 0)));
@@ -234,7 +600,12 @@ const LinkedApps = {
       dashBadge.style.display = badgeCount > 0 ? "inline-flex" : "none";
     }
 
-    // Feed items list & optional floating Dashboard drawer
+    // Show Announcements tab button only if legacy announcements exist
+    const annSubBtn = document.getElementById("edimAnnSubBtn");
+    if (annSubBtn) {
+      annSubBtn.style.display = (counts.total_announcements || 0) > 0 ? "inline-flex" : "none";
+    }
+
     this.renderFeedList();
     if (this.pickerOpen) {
       this.renderDashboardPicker();
@@ -280,7 +651,7 @@ const LinkedApps = {
         filterBar.style.display = "flex";
         filterBar.innerHTML = `
           <span>Filtering by <strong>${this.escapeHtml(this.courseFilterLabel || this.courseFilter)}</strong></span>
-          <button type="button" class="action-icon-btn linked-tiny-btn" onclick="LinkedApps.setCourseFilter(null)">Clear filter ×</button>
+          <button type="button" class="action-icon-btn linked-tiny-btn" onclick="LinkedApps.setCourseFilter(null)">Clear ×</button>
         `;
       } else {
         filterBar.style.display = "none";
@@ -295,79 +666,27 @@ const LinkedApps = {
         if (this.courseFilter && (a.course_key || "").toLowerCase() !== this.courseFilter.toLowerCase()) return false;
         return true;
       });
-      const unreadTotal = rawAnns.filter(a => !a.is_read).length;
-
-      const annToolbar = rawAnns.length > 0 ? `
-        <div class="linked-range-bar">
-          <div class="edim-range-switch" role="tablist" aria-label="Announcement filter">
-            <button type="button" class="edim-range-btn ${!this.unreadOnly ? "active" : ""}" onclick="LinkedApps.setUnreadOnly(false)">
-              All (${rawAnns.length})
-            </button>
-            <button type="button" class="edim-range-btn ${this.unreadOnly ? "active" : ""}" onclick="LinkedApps.setUnreadOnly(true)">
-              Unread (${unreadTotal})
-            </button>
-          </div>
-          <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.clearAllAnnouncements()" title="Clear stored announcements">
-            <i data-lucide="trash-2" style="width:12px;height:12px;"></i> Clear
-          </button>
-        </div>
-      ` : "";
-
       if (anns.length === 0) {
-        container.innerHTML = `${annToolbar}
+        container.innerHTML = `
           <div class="linked-empty-state">
-            <i data-lucide="megaphone" style="width:22px;height:22px;color:var(--accent-cyan);"></i>
-            <div class="linked-empty-title">${rawAnns.length === 0 ? "No announcements synced yet" : "No matching announcements"}</div>
-            <p class="linked-empty-sub">
-              ${rawAnns.length === 0
-                ? "Install the Chrome/Edge extension under <strong>eDimension Connection</strong> and click <strong>Sync Announcements</strong> on Blackboard."
-                : "Try switching back to All or clearing the active course filter."}
-            </p>
+            <i data-lucide="megaphone" style="width:20px;height:20px;color:var(--accent-cyan);"></i>
+            <div class="linked-empty-title">Use the live Webview for Announcements</div>
+            <p class="linked-empty-sub">Sign in on the right panel once (2FA persists) to browse live course announcements directly.</p>
           </div>
         `;
         return;
       }
-
-      container.innerHTML = annToolbar + anns.map(a => {
+      container.innerHTML = anns.map(a => {
         const isUnread = !a.is_read;
         const courseBadge = a.course_display || a.course_code || a.course_name || "eDimension";
-        const digest = a.summary || a.body || "";
         const postedLabel = a.posted_at ? this.formatDueShort(a.posted_at) : "Date unknown";
-        const dueChip = a.extracted_due_date
-          ? `<span class="linked-due-chip font-mono"><i data-lucide="clock" style="width:11px;height:11px;"></i> Due ${this.escapeHtml(this.formatDueShort(a.extracted_due_date))}</span>`
-          : "";
-        const promotedChip = a.promoted_entity_id
-          ? `<span class="linked-promoted-chip"><i data-lucide="check-circle-2" style="width:11px;height:11px;"></i> Added as ${this.escapeHtml(a.promoted_entity_type || "task")}</span>`
-          : "";
-
         return `
-          <article class="linked-item-card is-clickable ${isUnread ? "is-unread" : ""}" onclick="LinkedApps.openAnnouncementReader(${a.id})">
+          <article class="linked-item-card is-compact is-clickable ${isUnread ? "is-unread" : ""}" onclick="LinkedApps.openAnnouncementReader(${a.id})">
             <div class="linked-item-top">
-              <div class="linked-item-badges">
-                ${isUnread ? `<span class="linked-unread-dot" title="Unread"></span>` : ""}
-                <span class="linked-course-pill" style="border-color:color-mix(in srgb, ${this.escapeHtml(a.course_color || "var(--accent-cyan)")} 42%, transparent);">${this.escapeHtml(courseBadge)}</span>
-                ${dueChip}
-                ${promotedChip}
-              </div>
+              <span class="linked-course-pill">${this.escapeHtml(courseBadge)}</span>
               <span class="linked-item-time font-mono">${this.escapeHtml(postedLabel)}</span>
             </div>
             <div class="linked-item-title">${this.escapeHtml(a.title)}</div>
-            ${digest ? `<p class="linked-item-summary">${this.escapeHtml(digest)}</p>` : ""}
-            <div class="linked-item-actions" onclick="event.stopPropagation()">
-              <button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.openAnnouncementReader(${a.id})">
-                <i data-lucide="book-open-text" style="width:12px;height:12px;"></i> Read
-              </button>
-              <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.toggleRead(${a.id}, ${isUnread ? "true" : "false"})">
-                <i data-lucide="${isUnread ? "check" : "rotate-ccw"}" style="width:12px;height:12px;"></i>
-                ${isUnread ? "Mark Read" : "Mark Unread"}
-              </button>
-              <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.promoteAnnouncement(${a.id}, 'task')">
-                <i data-lucide="plus-circle" style="width:12px;height:12px;"></i> + Focus Task
-              </button>
-              <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.promoteAnnouncement(${a.id}, 'reminder')">
-                <i data-lucide="bell-plus" style="width:12px;height:12px;"></i> + Reminder
-              </button>
-            </div>
           </article>
         `;
       }).join("");
@@ -379,35 +698,27 @@ const LinkedApps = {
       if (courses.length === 0) {
         container.innerHTML = `
           <div class="linked-empty-state">
-            <i data-lucide="book-open" style="width:22px;height:22px;color:var(--focus-indigo);"></i>
+            <i data-lucide="book-open" style="width:20px;height:20px;color:var(--focus-indigo);"></i>
             <div class="linked-empty-title">No eDimension courses detected yet</div>
-            <p class="linked-empty-sub">
-              Sync your Blackboard <code>.ics</code> calendar or run the browser extension to populate active SUTD modules here.
-            </p>
+            <p class="linked-empty-sub">Sync your Blackboard <code>.ics</code> calendar via the gear icon above.</p>
           </div>
         `;
         return;
       }
-
       container.innerHTML = `
-        <div class="linked-course-grid">
+        <div class="linked-list-stack">
           ${courses.map(c => {
-            const upcomingCount = Number(c.upcoming_items || 0);
-            const totalAnns = Number(c.total_announcements || 0);
-            const unreadAnns = Number(c.unread_announcements || 0);
             const cKey = c.key || (c.course_code || c.name || "").toLowerCase();
             const isSelected = this.courseFilter && this.courseFilter.toLowerCase() === cKey.toLowerCase();
-            const metaLeft = `${upcomingCount} upcoming · ${totalAnns} ann.`;
-            const metaRight = unreadAnns > 0 ? `${unreadAnns} unread` : "Filter feed →";
             return `
-              <div class="linked-course-card ${isSelected ? "is-selected" : ""}" onclick="LinkedApps.setCourseFilter('${this.escapeHtml(cKey)}', '${this.escapeHtml(c.name)}')" role="button" tabindex="0" title="Filter eDimension items for this course">
+              <div class="linked-course-card ${isSelected ? "is-selected" : ""}" onclick="LinkedApps.setCourseFilter('${this.escapeHtml(cKey)}', '${this.escapeHtml(c.name)}')" role="button" tabindex="0">
                 <div class="linked-course-card-head">
                   <span class="linked-course-dot" style="background:${this.escapeHtml(c.color || "var(--accent-cyan)")};"></span>
                   <span class="linked-course-name">${this.escapeHtml(c.name)}</span>
                 </div>
                 <div class="linked-course-meta font-mono">
-                  <span>${this.escapeHtml(metaLeft)}</span>
-                  <span>${this.escapeHtml(metaRight)}</span>
+                  <span>${Number(c.upcoming_items || 0)} upcoming</span>
+                  <span>Filter →</span>
                 </div>
               </div>
             `;
@@ -417,7 +728,7 @@ const LinkedApps = {
       return;
     }
 
-    // "upcoming": strict Next 14 days vs All Upcoming switcher
+    // "upcoming": strict Next 14 days vs All Upcoming
     const matchCourse = (it) => !this.courseFilter || (it.course_key || "").toLowerCase() === this.courseFilter.toLowerCase();
     const allItems = (Array.isArray(data.all_upcoming_items) ? data.all_upcoming_items : []).filter(matchCourse);
     const deadlines14 = (Array.isArray(data.upcoming_deadlines) ? data.upcoming_deadlines : []).filter(matchCourse);
@@ -435,14 +746,14 @@ const LinkedApps = {
       <div class="linked-range-bar">
         <div class="edim-range-switch" role="tablist" aria-label="Upcoming window">
           <button type="button" class="edim-range-btn ${!showAll ? "active" : ""}" onclick="LinkedApps.setUpcomingWindow('14d')">
-            Next 14 days (${n14})
+            14d (${n14})
           </button>
           <button type="button" class="edim-range-btn ${showAll ? "active" : ""}" onclick="LinkedApps.setUpcomingWindow('all')">
-            All Upcoming (${nAll})
+            All (${nAll})
           </button>
         </div>
-        <button type="button" class="action-icon-btn linked-mini-btn" onclick="App.switchTab('dashboard'); setTimeout(() => LinkedApps.toggleDashboardPicker(true), 80);">
-          <i data-lucide="panel-right-open" style="width:12px;height:12px;"></i> Drag on Dashboard
+        <button type="button" class="action-icon-btn linked-mini-btn" onclick="App.switchTab('dashboard'); setTimeout(() => LinkedApps.toggleDashboardPicker(true), 80);" title="Open Dashboard drag-in drawer">
+          <i data-lucide="panel-right-open" style="width:12px;height:12px;"></i> Drag
         </button>
       </div>
     ` : "";
@@ -451,22 +762,23 @@ const LinkedApps = {
       if (nAll > 0 && !showAll) {
         container.innerHTML = `${rangeBarHtml}
           <div class="linked-empty-state">
-            <i data-lucide="calendar-check" style="width:22px;height:22px;color:var(--accent-cyan);"></i>
+            <i data-lucide="calendar-check" style="width:20px;height:20px;color:var(--accent-cyan);"></i>
             <div class="linked-empty-title">Clear for the next 14 days</div>
             <p class="linked-empty-sub">
               ${nAll} later school item${nAll === 1 ? "" : "s"} synced beyond 14 days.
-              <button type="button" class="action-icon-btn linked-mini-btn is-accent" style="margin-top:8px;" onclick="LinkedApps.setUpcomingWindow('all')">View All Upcoming (${nAll})</button>
+              <button type="button" class="action-icon-btn linked-mini-btn is-accent" style="margin-top:8px;" onclick="LinkedApps.setUpcomingWindow('all')">Show All (${nAll})</button>
             </p>
           </div>
         `;
       } else {
         container.innerHTML = `
           <div class="linked-empty-state">
-            <i data-lucide="calendar-clock" style="width:22px;height:22px;color:var(--accent-cyan);"></i>
-            <div class="linked-empty-title">No upcoming school deadlines or classes</div>
+            <i data-lucide="calendar-clock" style="width:20px;height:20px;color:var(--accent-cyan);"></i>
+            <div class="linked-empty-title">No upcoming .ics deadlines</div>
             <p class="linked-empty-sub">
-              Add your eDimension <code>.ics</code> calendar link under <strong>eDimension Connection</strong>. Synced items stay isolated here until you pull them onto your Dashboard.
+              Click the gear button above to link your Blackboard <code>.ics</code> URL.
             </p>
+            <button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.toggleFeedSettings(true)">Configure .ics Feed</button>
           </div>
         `;
       }
@@ -492,9 +804,9 @@ const LinkedApps = {
             <span class="linked-item-time font-mono">${this.escapeHtml(this.formatDueShort(dueStr))}${this.escapeHtml(endTime)}</span>
           </div>
           <div class="linked-item-title">${this.escapeHtml(it.title)}</div>
-          <div class="linked-item-actions" style="margin-top:8px;">
+          <div class="linked-item-actions" style="margin-top:7px;">
             <button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.pullItem(${it.id}, 'focus', false, false)">
-              <i data-lucide="plus-circle" style="width:12px;height:12px;"></i> + Focus
+              + Focus
             </button>
             <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.pullItem(${it.id}, 'trivial', false, false)">
               + Trivial
@@ -508,8 +820,7 @@ const LinkedApps = {
     if (deadlines.length > 0) {
       html += `
         <div class="linked-section-label">
-          <span><i data-lucide="target" style="width:12px;height:12px;"></i> Upcoming Deadlines (${deadlines.length})</span>
-          <span class="font-mono">${showAll ? "All Upcoming" : "Next 14 days"}</span>
+          <span><i data-lucide="target" style="width:12px;height:12px;"></i> Deadlines (${deadlines.length})</span>
         </div>
         <div class="linked-list-stack">
           ${renderCards(deadlines, false)}
@@ -519,9 +830,8 @@ const LinkedApps = {
 
     if (classes.length > 0) {
       html += `
-        <div class="linked-section-label" style="${deadlines.length > 0 ? "margin-top: 16px;" : ""}">
-          <span><i data-lucide="calendar-days" style="width:12px;height:12px;"></i> Classes &amp; Exams (${classes.length})</span>
-          <span class="font-mono">${showAll ? "All Upcoming" : "Next 14 days"}</span>
+        <div class="linked-section-label" style="${deadlines.length > 0 ? "margin-top: 14px;" : ""}">
+          <span><i data-lucide="calendar-days" style="width:12px;height:12px;"></i> Classes (${classes.length})</span>
         </div>
         <div class="linked-list-stack">
           ${renderCards(classes, true)}
@@ -787,7 +1097,7 @@ const LinkedApps = {
     a.click();
     a.remove();
     if (typeof App !== "undefined" && App.showToast) {
-      App.showToast("Downloading pre-configured Chrome/Edge extension (.zip)");
+      App.showToast("Downloading legacy Chrome/Edge extension (.zip)");
     }
   },
 
@@ -893,7 +1203,7 @@ const LinkedApps = {
               ? (hasUrl ? "Click Sync above to fetch upcoming eDimension deadlines &amp; classes." : "Link your Blackboard .ics URL under Linked Apps to browse and drag school tasks onto your Dashboard.")
               : (this.pickerWindow === "14d" ? "Try switching to All Upcoming or clearing your search filter." : "Try clearing your search filter.")}
           </p>
-          ${allItems.length === 0 ? `<button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.toggleDashboardPicker(false); App.switchTab('linked');">Open Linked Apps</button>` : ""}
+          ${allItems.length === 0 ? `<button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.toggleDashboardPicker(false); App.switchTab('linked'); LinkedApps.selectApp('edimension');">Open Linked Apps</button>` : ""}
         </div>
       `;
       return;

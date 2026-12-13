@@ -8,14 +8,14 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, Response, HTTPException, Depends, status, UploadFile, File
+from fastapi import FastAPI, Request, Response, HTTPException, Depends, status, UploadFile, File, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
 import httpx
 from config.config import get_or_create_config, update_pin, verify_pin, get_user_profile, update_user_name, get_current_pin, save_config, get_ollama_candidate_urls
-from backend import database, auth, network, daily_intel, edimension_sync, edimension_extension
+from backend import database, auth, network, daily_intel, edimension_sync, edimension_extension, edimension_webview
 from backend.parser.pipeline import process_user_input
 from backend.backup import run_backup, backup_scheduler_loop
 
@@ -51,6 +51,10 @@ async def lifespan(app: FastAPI):
         backup_task.cancel()
         midnight_typewriter_task.cancel()
         edimension_sync_task.cancel()
+        try:
+            await edimension_webview.webview_manager.stop()
+        except Exception as e:
+            print(f"[PETTR] Webview shutdown warning: {e}")
         try:
             database.checkpoint_db(mode="PASSIVE")
         except Exception as e:
@@ -1483,6 +1487,115 @@ async def download_edimension_extension_bundle(request: Request, origin: Optiona
         media_type="application/zip",
         headers={"Content-Disposition": 'attachment; filename="pettr-edimension-bridge.zip"'},
     )
+
+
+class WebviewCredentialsRequest(BaseModel):
+    username: str
+    password: str
+
+
+class WebviewActionRequest(BaseModel):
+    action: str
+    target: Optional[str] = None
+    theme_match: Optional[bool] = None
+    clean_chrome: Optional[bool] = None
+    tokens: Optional[Dict[str, Any]] = None
+    width: Optional[int] = None
+    height: Optional[int] = None
+
+
+@app.get("/api/integrations/edimension/webview/status", dependencies=[Depends(auth.require_auth)])
+async def get_edimension_webview_status():
+    """Returns embedded eDimension Chromium webview status, current URL/title, and masked credentials status."""
+    return {"status": "success", **edimension_webview.webview_manager.get_status()}
+
+
+@app.put("/api/integrations/edimension/webview/credentials", dependencies=[Depends(auth.require_auth)])
+async def save_edimension_webview_credentials(req: WebviewCredentialsRequest):
+    """Stores Fernet-encrypted SUTD login details locally for 1-click SSO autofill before 2FA."""
+    username = (req.username or "").strip()
+    password = req.password or ""
+    if not username or not password:
+        raise HTTPException(status_code=400, detail="Email/username and password are required")
+    creds = database.save_webview_credentials("edimension", username, password)
+    return {"status": "success", "credentials": creds, **edimension_webview.webview_manager.get_status()}
+
+
+@app.delete("/api/integrations/edimension/webview/credentials", dependencies=[Depends(auth.require_auth)])
+async def delete_edimension_webview_credentials():
+    """Clears stored encrypted SUTD login details from the local vault."""
+    deleted = database.delete_webview_credentials("edimension")
+    return {"status": "success", "deleted": deleted, **edimension_webview.webview_manager.get_status()}
+
+
+@app.post("/api/integrations/edimension/webview/action", dependencies=[Depends(auth.require_auth)])
+async def trigger_edimension_webview_action(req: WebviewActionRequest):
+    """Executes control actions against the persistent eDimension Chromium webview."""
+    act = (req.action or "").strip().lower()
+    mgr = edimension_webview.webview_manager
+
+    if act == "start":
+        res = await mgr.start(viewport_w=req.width, viewport_h=req.height, start_url=req.target)
+    elif act == "sleep":
+        res = await mgr.sleep()
+    elif act == "navigate":
+        res = await mgr.navigate(req.target or "courses")
+    elif act == "back":
+        res = await mgr.go_back()
+    elif act == "forward":
+        res = await mgr.go_forward()
+    elif act == "reload":
+        res = await mgr.reload()
+    elif act == "autofill":
+        res = await mgr.trigger_autofill()
+    elif act == "set_theme":
+        st = await mgr.apply_theme(
+            theme_match=req.theme_match,
+            clean_chrome=req.clean_chrome,
+            tokens=req.tokens,
+        )
+        res = {"ok": True, "status": st}
+    else:
+        raise HTTPException(status_code=400, detail=f"Unknown webview action: {act}")
+
+    if not res.get("ok") and act in ("navigate",) and res.get("error"):
+        raise HTTPException(status_code=400, detail=res["error"])
+    return {"status": "success", **res}
+
+
+@app.websocket("/ws/webview/edimension")
+async def edimension_webview_ws(websocket: WebSocket):
+    """Interactive screencast & input WebSocket stream for the embedded eDimension webview."""
+    token = websocket.cookies.get("pettr_session")
+    if not token:
+        auth_hdr = websocket.headers.get("authorization") or ""
+        if auth_hdr.lower().startswith("bearer "):
+            token = auth_hdr[7:].strip()
+
+    is_authorized = auth.validate_session_token(token) or (auth.require_auth in app.dependency_overrides)
+    if not is_authorized:
+        await websocket.close(code=1008)
+        return
+
+    await websocket.accept()
+    mgr = edimension_webview.webview_manager
+    await mgr.register_client(websocket)
+    try:
+        while True:
+            msg = await websocket.receive_json()
+            if not isinstance(msg, dict):
+                continue
+            if msg.get("type") == "start":
+                res = await mgr.start(viewport_w=msg.get("width"), viewport_h=msg.get("height"))
+                await websocket.send_json({"type": "state", "status": mgr.get_status(), "error": res.get("error", "")})
+            else:
+                await mgr.handle_ws_message(msg)
+    except WebSocketDisconnect:
+        pass
+    except Exception:
+        pass
+    finally:
+        await mgr.unregister_client(websocket)
 
 # --- Static Frontend Serving ---
 
