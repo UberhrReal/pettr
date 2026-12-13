@@ -156,6 +156,16 @@ def _ensure_edimension_tables(conn: sqlite3.Connection) -> None:
         UNIQUE(provider, external_uid)
     );
 
+    CREATE TABLE IF NOT EXISTS edimension_courses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        course_key TEXT UNIQUE NOT NULL,
+        course_code TEXT DEFAULT '',
+        course_name TEXT NOT NULL,
+        term_name TEXT DEFAULT '',
+        is_active INTEGER DEFAULT 1,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
     CREATE TABLE IF NOT EXISTS edimension_announcements (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         external_uid TEXT UNIQUE NOT NULL,
@@ -176,6 +186,7 @@ def _ensure_edimension_tables(conn: sqlite3.Connection) -> None:
     CREATE INDEX IF NOT EXISTS idx_ext_map_lookup ON external_item_map(provider, external_uid, entity_type);
     CREATE INDEX IF NOT EXISTS idx_ext_map_entity ON external_item_map(entity_type, entity_id);
     CREATE INDEX IF NOT EXISTS idx_edim_items_due ON edimension_items(item_type, due_or_start);
+    CREATE INDEX IF NOT EXISTS idx_edim_courses_key ON edimension_courses(course_key, is_active);
     CREATE INDEX IF NOT EXISTS idx_edim_ann_read ON edimension_announcements(is_read, posted_at);
     """)
     _migrate_legacy_auto_synced_edimension_items(conn)
@@ -4822,6 +4833,117 @@ def upsert_edimension_mapped_item(
         return {"action": action, "entity_type": etype, "entity_id": entity_id, "project_id": project_id}
 
 
+def upsert_edimension_course(
+    course_key: str,
+    course_code: str = "",
+    course_name: str = "",
+    term_name: str = "",
+    is_active: bool = True,
+    db_path: Optional[Path] = None,
+) -> Optional[Dict[str, Any]]:
+    """Stores a normalized eDimension course strictly in `edimension_courses` (never touches PETTR `projects`)."""
+    clean_key = (course_key or "").strip().lower()
+    clean_name = re.sub(r"\s+", " ", (course_name or course_code or "").strip())
+    clean_code = (course_code or "").strip().upper()
+    clean_term = (term_name or "").strip()
+    if not clean_key or not clean_name:
+        return None
+
+    conn = get_connection(db_path)
+    with conn:
+        existing = conn.execute("SELECT * FROM edimension_courses WHERE course_key = ?", (clean_key,)).fetchone()
+        if existing:
+            prev_name = (existing["course_name"] or "").strip()
+            # Prefer a richer descriptive name over a bare code-only string
+            best_name = prev_name
+            if len(clean_name) > len(prev_name) or (prev_name == clean_code and clean_name != clean_code):
+                best_name = clean_name
+            conn.execute("""
+                UPDATE edimension_courses
+                SET course_code = CASE WHEN ? != '' THEN ? ELSE course_code END,
+                    course_name = ?,
+                    term_name = CASE WHEN ? != '' THEN ? ELSE term_name END,
+                    is_active = ?,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+            """, (clean_code, clean_code, best_name, clean_term, clean_term, 1 if is_active else 0, int(existing["id"])))
+            row = conn.execute("SELECT * FROM edimension_courses WHERE id = ?", (int(existing["id"]),)).fetchone()
+            return dict(row)
+
+        cur = conn.execute("""
+            INSERT INTO edimension_courses (course_key, course_code, course_name, term_name, is_active)
+            VALUES (?, ?, ?, ?, ?)
+        """, (clean_key, clean_code, clean_name, clean_term, 1 if is_active else 0))
+        row = conn.execute("SELECT * FROM edimension_courses WHERE id = ?", (cur.lastrowid,)).fetchone()
+        return dict(row)
+
+
+def prune_stale_edimension_courses(active_keys: List[str], db_path: Optional[Path] = None) -> int:
+    """Removes stale `edimension_courses` rows not in the fresh active list and not backing any upcoming item."""
+    clean_keys = {str(k).strip().lower() for k in (active_keys or []) if str(k).strip()}
+    if not clean_keys:
+        return 0
+    conn = get_connection(db_path)
+    with conn:
+        rows = conn.execute("SELECT id, course_key, course_code, course_name FROM edimension_courses").fetchall()
+        delete_ids = []
+        for r in rows:
+            ck = (r["course_key"] or "").strip().lower()
+            if ck in clean_keys:
+                continue
+            code = (r["course_code"] or "").strip()
+            name = (r["course_name"] or "").strip()
+            ref_item = conn.execute(
+                "SELECT 1 FROM edimension_items WHERE (course_code != '' AND LOWER(course_code) = LOWER(?)) OR LOWER(project_name) = LOWER(?) LIMIT 1",
+                (code or "__none__", name or "__none__"),
+            ).fetchone()
+            if not ref_item:
+                delete_ids.append(int(r["id"]))
+        if delete_ids:
+            conn.execute(f"DELETE FROM edimension_courses WHERE id IN ({','.join('?' * len(delete_ids))})", delete_ids)
+        return len(delete_ids)
+
+
+def prune_stale_edimension_announcements(
+    keep_uids: Optional[List[str]] = None,
+    max_age_days: int = 90,
+    db_path: Optional[Path] = None,
+) -> int:
+    """Removes ancient (> max_age_days) or stale unpromoted announcements after a fresh full sync."""
+    conn = get_connection(db_path)
+    cutoff_str = (datetime.date.today() - datetime.timedelta(days=max(1, int(max_age_days)))).isoformat()
+    keep_set = {str(u).strip() for u in (keep_uids or []) if str(u).strip()}
+    with conn:
+        removed = 0
+        cur_old = conn.execute("""
+            DELETE FROM edimension_announcements
+            WHERE promoted_entity_id IS NULL
+              AND posted_at IS NOT NULL
+              AND DATE(posted_at) < DATE(?)
+        """, (cutoff_str,))
+        removed += int(cur_old.rowcount or 0)
+        if keep_set:
+            rows = conn.execute(
+                "SELECT id, external_uid FROM edimension_announcements WHERE promoted_entity_id IS NULL"
+            ).fetchall()
+            drop_ids = [int(r["id"]) for r in rows if (r["external_uid"] or "").strip() not in keep_set]
+            if drop_ids:
+                cur_drop = conn.execute(
+                    f"DELETE FROM edimension_announcements WHERE id IN ({','.join('?' * len(drop_ids))})",
+                    drop_ids,
+                )
+                removed += int(cur_drop.rowcount or 0)
+        return removed
+
+
+def clear_edimension_announcements(db_path: Optional[Path] = None) -> int:
+    """Clears stored eDimension announcements cleanly."""
+    conn = get_connection(db_path)
+    with conn:
+        cur = conn.execute("DELETE FROM edimension_announcements")
+        return int(cur.rowcount or 0)
+
+
 def upsert_edimension_announcement(
     external_uid: str,
     title: str,
@@ -4832,17 +4954,19 @@ def upsert_edimension_announcement(
     source_url: str = "",
     summary: str = "",
     extracted_due_date: Optional[str] = None,
+    overwrite_posted_at: bool = False,
     db_path: Optional[Path] = None
 ) -> Dict[str, Any]:
-    """Inserts or updates a Blackboard/eDimension course announcement while preserving read & promoted status."""
+    """Inserts or updates a Blackboard/eDimension course announcement while preserving read & promoted status (never fabricates now() as posted_at)."""
     uid = (external_uid or "").strip()
     if not uid:
         raise ValueError("external_uid is required")
-    posted_str = posted_at or datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    posted_clean = (posted_at or "").strip() or None
 
     conn = get_connection(db_path)
     clean_title = re.sub(r"\s+", " ", (title or "").strip())
     clean_code = (course_code or "").strip()
+    clean_cname = re.sub(r"\s+", " ", (course_name or "").strip())
     with conn:
         existing = conn.execute("SELECT * FROM edimension_announcements WHERE external_uid = ?", (uid,)).fetchone()
         if not existing and clean_title:
@@ -4859,16 +4983,21 @@ def upsert_edimension_announcement(
                     LIMIT 1
                 """, (clean_title, body or "")).fetchone()
         if existing:
+            if overwrite_posted_at:
+                next_posted = posted_clean
+            else:
+                next_posted = posted_clean if posted_clean is not None else existing["posted_at"]
             conn.execute("""
                 UPDATE edimension_announcements
-                SET course_code = CASE WHEN ? != '' THEN ? ELSE course_code END,
+                SET external_uid = ?,
+                    course_code = CASE WHEN ? != '' THEN ? ELSE course_code END,
                     course_name = CASE WHEN ? != '' THEN ? ELSE course_name END,
                     title = ?, body = ?, summary = ?,
                     source_url = CASE WHEN ? != '' THEN ? ELSE source_url END,
-                    posted_at = COALESCE(?, posted_at),
+                    posted_at = ?,
                     extracted_due_date = COALESCE(?, extracted_due_date)
                 WHERE id = ?
-            """, (clean_code, clean_code, course_name, course_name, clean_title, body, summary, source_url, source_url, posted_at, extracted_due_date, int(existing["id"])))
+            """, (uid, clean_code, clean_code, clean_cname, clean_cname, clean_title, body, summary, source_url, source_url, next_posted, extracted_due_date, int(existing["id"])))
             row = conn.execute("SELECT * FROM edimension_announcements WHERE id = ?", (int(existing["id"]),)).fetchone()
             d = dict(row)
             d["is_read"] = bool(d.get("is_read"))
@@ -4879,21 +5008,24 @@ def upsert_edimension_announcement(
                 external_uid, course_code, course_name, title, body, summary,
                 source_url, posted_at, extracted_due_date, is_read
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
-        """, (uid, clean_code, course_name, clean_title, body, summary, source_url, posted_str, extracted_due_date))
+        """, (uid, clean_code, clean_cname, clean_title, body, summary, source_url, posted_clean, extracted_due_date))
         row = conn.execute("SELECT * FROM edimension_announcements WHERE id = ?", (cur.lastrowid,)).fetchone()
         d = dict(row)
         d["is_read"] = bool(d.get("is_read"))
         return {"action": "created", "announcement": d}
 
 
-def get_edimension_announcements(include_read: bool = True, limit: int = 40, db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
-    """Lists stored eDimension announcements ordered unread-first, then newest posted_at."""
+def get_edimension_announcements(include_read: bool = True, limit: int = 60, db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
+    """Lists stored eDimension announcements strictly newest-first (undated entries placed after dated ones)."""
     conn = get_connection(db_path)
     where = "" if include_read else "WHERE is_read = 0"
     rows = conn.execute(f"""
         SELECT * FROM edimension_announcements
         {where}
-        ORDER BY is_read ASC, COALESCE(posted_at, created_at) DESC, id DESC
+        ORDER BY CASE WHEN posted_at IS NULL OR TRIM(posted_at) = '' THEN 1 ELSE 0 END ASC,
+                 posted_at DESC,
+                 is_read ASC,
+                 id DESC
         LIMIT ?
     """, (max(1, int(limit)),)).fetchall()
     out = []
@@ -4917,19 +5049,14 @@ def mark_edimension_announcement_read(ann_id: int, is_read: bool = True, db_path
 
 
 def promote_edimension_announcement(ann_id: int, target_type: str = "task", db_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
-    """Promotes an eDimension announcement into a PETTR Focus task or Reminder linked to the course's School project."""
+    """Promotes an eDimension announcement into a PETTR Focus task or Reminder without auto-creating PETTR projects."""
     conn = get_connection(db_path)
     row = conn.execute("SELECT * FROM edimension_announcements WHERE id = ?", (ann_id,)).fetchone()
     if not row:
         return None
     ann = dict(row)
-    proj_name = (ann.get("course_name") or ann.get("course_code") or "").strip() or None
-    if proj_name and ann.get("course_code") and ann["course_code"] not in proj_name:
-        proj_name = f"{ann['course_code']} {proj_name}".strip()
-    if proj_name:
-        get_or_create_project(proj_name, category="School", db_path=db_path)
 
-    prefix = f"[{ann['course_code']}] " if ann.get("course_code") and ann["course_code"] not in ann["title"] else ""
+    prefix = f"[{ann['course_code']}] " if ann.get("course_code") and ann["course_code"].lower() not in (ann["title"] or "").lower() else ""
     clean_title = f"{prefix}{ann['title']}".strip()
     due_val = ann.get("extracted_due_date") or datetime.datetime.now().strftime("%Y-%m-%d 23:59:00")
 
@@ -4944,8 +5071,8 @@ def promote_edimension_announcement(ann_id: int, target_type: str = "task", db_p
     else:
         created = create_task(
             title=clean_title,
-            description=(ann.get("summary") or ann.get("body") or "")[:1200],
-            project_name=proj_name,
+            description=(ann.get("body") or ann.get("summary") or "")[:1600],
+            project_name=None,
             tier="focus",
             due_date=due_val,
             is_time_sensitive=True,
@@ -5072,14 +5199,9 @@ def pull_edimension_item_to_dashboard(
         tier = "focus"
 
     feed = get_or_init_edimension_feed(db_path=db_path)
-    auto_proj = bool(feed.get("auto_create_projects", True))
     auto_rem = bool(feed.get("auto_reminders", True))
-
-    proj_name = (item.get("project_name") or item.get("course_code") or "").strip() or None
-    if proj_name and auto_proj:
-        get_or_create_project(proj_name, category="School", db_path=db_path)
-    elif not auto_proj:
-        proj_name = None
+    course_tag = (item.get("course_code") or "").strip()
+    course_label = (item.get("project_name") or course_tag or "").strip()
 
     entity_dict: Optional[Dict[str, Any]] = None
     entity_type = "event" if tier == "event" else "task"
@@ -5107,7 +5229,11 @@ def pull_edimension_item_to_dashboard(
                 entity_dict = dict(ev_row)
 
     if entity_dict is None:
-        clean_title = (item.get("title") or "Untitled eDimension Item").strip()
+        raw_title = (item.get("title") or "Untitled eDimension Item").strip()
+        if course_tag and course_tag.lower() not in raw_title.lower():
+            clean_title = f"[{course_tag}] {raw_title}"
+        else:
+            clean_title = raw_title
         clean_desc = (item.get("description") or "").strip()
         orig_due = item.get("due_or_start") or ""
         if entity_type == "event":
@@ -5116,7 +5242,7 @@ def pull_edimension_item_to_dashboard(
                 start_time=orig_due,
                 end_time=item.get("end_time"),
                 description=clean_desc,
-                project_name=proj_name,
+                project_name=None,
                 db_path=db_path,
             )
         else:
@@ -5134,7 +5260,7 @@ def pull_edimension_item_to_dashboard(
             entity_dict = create_task(
                 title=clean_title,
                 description=clean_desc,
-                project_name=proj_name,
+                project_name=None,
                 tier=tier,
                 due_date=eff_due,
                 is_time_sensitive=True,
@@ -5176,8 +5302,8 @@ def pull_edimension_item_to_dashboard(
                 "id": ent_id,
                 "type": entity_type,
                 "title": entity_dict.get("title") or item.get("title"),
-                "project_name": entity_dict.get("project_name") or proj_name,
-                "project_color": entity_dict.get("project_color") or _edimension_course_color(proj_name or ""),
+                "project_name": None,
+                "project_color": _edimension_course_color(course_label or ""),
             }
             if entity_type == "task":
                 new_entry["tier"] = entity_dict.get("tier") or tier
@@ -5204,11 +5330,50 @@ def pull_edimension_item_to_dashboard(
     }
 
 
+def _canonical_edimension_course(raw_code: str = "", raw_name: str = "") -> Tuple[str, str, str]:
+    """
+    Normalizes an eDimension course code/name into (course_key, course_code, clean_display_name)
+    while filtering out Blackboard internal IDs (`_12345_1`), term stamps (`2026_T4_`), and section suffixes.
+    """
+    code_s = (raw_code or "").strip()
+    name_s = re.sub(r"\s+", " ", (raw_name or "").strip())
+
+    # Drop raw internal Blackboard IDs like `_12345_1`
+    if re.fullmatch(r"_\d+_\d+", name_s):
+        name_s = ""
+    if re.fullmatch(r"_\d+_\d+", code_s):
+        code_s = ""
+
+    m_code = re.search(r"(?<![A-Za-z0-9])(\d{2}\.\d{3}[A-Z]?)(?![A-Za-z0-9])", f"{code_s} {name_s}", re.IGNORECASE)
+    code = m_code.group(1).upper() if m_code else ""
+
+    cleaned = name_s.replace("_", " ") if ("_" in name_s and len(name_s) < 64) else name_s
+    # Strip academic year, term prefixes/suffixes, and section codes
+    cleaned = re.sub(r"\[?\b(?:AY)?20\d{2}(?:[/\-]20?\d{2})?(?:[\s\-]*(?:T(?:erm)?|S(?:em(?:ester)?)?)\s*\d+|[\s\-]+(?:IAP|Summer))?\b\]?", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\b(?:Term|Trimester|Semester)\s*\d+\b", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"[\[(]?\b(?:SC|LC|CC|[GSLC])\d{1,2}\b[\])]?", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"[\[(]\s*[\])]", " ", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" -:|/,_")
+
+    if code:
+        # Remove repeated code occurrences in name so we never produce "50.005 50.005 CSE"
+        escaped = re.escape(code)
+        without_code = re.sub(rf"(?<![A-Za-z0-9]){escaped}(?![A-Za-z0-9])", " ", cleaned, flags=re.IGNORECASE)
+        without_code = re.sub(r"\s+", " ", without_code).strip(" -:|/,_")
+        display = f"{code} {without_code}".strip() if without_code else code
+        return code.lower(), code, display
+
+    if not cleaned or cleaned.lower() in {"sutd", "sutd edimension", "edimension", "blackboard", "general"}:
+        return "", "", ""
+    return cleaned.lower(), "", cleaned
+
+
 def get_edimension_overview(db_path: Optional[Path] = None, window_days: int = 14) -> Dict[str, Any]:
     """
     Aggregates isolated SUTD eDimension feed config, strictly date-bounded upcoming school
     deadlines & classes (`today <= date <= today + window_days` for Next 14 days, plus
-    `all_upcoming_items` for future semesters/weeks), announcements, and course summaries.
+    `all_upcoming_items` for future weeks), announcements, and normalized eDimension courses
+    (completely decoupled from PETTR `projects`).
     """
     feed = get_or_init_edimension_feed(db_path=db_path)
     conn = get_connection(db_path)
@@ -5216,17 +5381,9 @@ def get_edimension_overview(db_path: Optional[Path] = None, window_days: int = 1
     today_str = today.isoformat()
     safe_window = max(1, int(window_days))
 
-    # Map existing School projects so pulled items inherit their exact project color
-    school_proj_rows = conn.execute("""
-        SELECT p.id, p.name, p.color, p.category,
-               SUM(CASE WHEN t.status = 'pending' THEN 1 ELSE 0 END) as pending_tasks
-        FROM projects p
-        LEFT JOIN tasks t ON t.project_id = p.id
-        WHERE p.status = 'active' AND p.category = 'School'
-        GROUP BY p.id
-        ORDER BY p.name ASC
-    """).fetchall()
-    school_proj_by_name = {str(r["name"]).strip().lower(): dict(r) for r in school_proj_rows if r["name"]}
+    stored_courses = conn.execute(
+        "SELECT * FROM edimension_courses WHERE is_active = 1 ORDER BY course_name ASC"
+    ).fetchall()
 
     raw_rows = conn.execute("""
         SELECT ei.*,
@@ -5247,30 +5404,37 @@ def get_edimension_overview(db_path: Optional[Path] = None, window_days: int = 1
 
     course_map: Dict[str, Dict[str, Any]] = {}
 
-    def _ensure_course_entry(name: str, code: str = "") -> Optional[Dict[str, Any]]:
-        clean = (name or code or "").strip()
-        if not clean:
+    def _ensure_course_entry(raw_name: str = "", raw_code: str = "", term_name: str = "") -> Optional[Dict[str, Any]]:
+        ckey, ccode, cdisplay = _canonical_edimension_course(raw_code, raw_name)
+        if not ckey:
             return None
-        key = clean.lower()
-        if key not in course_map:
-            existing_proj = school_proj_by_name.get(key)
-            course_map[key] = {
-                "id": existing_proj["id"] if existing_proj else None,
-                "name": existing_proj["name"] if existing_proj else clean,
-                "course_code": code or "",
-                "color": existing_proj["color"] if existing_proj and existing_proj.get("color") else _edimension_course_color(clean),
+        if ckey not in course_map:
+            course_map[ckey] = {
+                "key": ckey,
+                "name": cdisplay,
+                "course_code": ccode,
+                "term_name": term_name or "",
+                "color": _edimension_course_color(cdisplay),
                 "category": "School",
-                "pending_tasks": int(existing_proj.get("pending_tasks") or 0) if existing_proj else 0,
+                "pending_tasks": 0,
                 "upcoming_items": 0,
                 "unread_announcements": 0,
-                "has_school_project": bool(existing_proj),
+                "total_announcements": 0,
             }
-        elif code and not course_map[key].get("course_code"):
-            course_map[key]["course_code"] = code
-        return course_map[key]
+        else:
+            existing = course_map[ckey]
+            prev_name = existing["name"]
+            if len(cdisplay) > len(prev_name) or (prev_name == existing["course_code"] and cdisplay != existing["course_code"]):
+                existing["name"] = cdisplay
+                existing["color"] = _edimension_course_color(cdisplay)
+            if ccode and not existing.get("course_code"):
+                existing["course_code"] = ccode
+            if term_name and not existing.get("term_name"):
+                existing["term_name"] = term_name
+        return course_map[ckey]
 
-    for sp in school_proj_rows:
-        _ensure_course_entry(sp["name"])
+    for sc in stored_courses:
+        _ensure_course_entry(sc["course_name"], sc["course_code"], sc["term_name"] or "")
 
     for r in raw_rows:
         d = dict(r)
@@ -5284,7 +5448,6 @@ def get_edimension_overview(db_path: Optional[Path] = None, window_days: int = 1
         if days_until < 0:
             continue
 
-        # Verify whether previously imported entity still exists in PETTR Dashboard
         live_id = None
         if d.get("imported_entity_type") == "task" and d.get("live_task_id"):
             live_id = int(d["live_task_id"])
@@ -5295,14 +5458,18 @@ def get_edimension_overview(db_path: Optional[Path] = None, window_days: int = 1
             d["imported_entity_type"] = None
             d["imported_entity_id"] = None
 
-        c_name = (d.get("project_name") or d.get("course_code") or "").strip()
-        c_entry = _ensure_course_entry(c_name, d.get("course_code") or "")
+        c_entry = _ensure_course_entry(d.get("project_name") or "", d.get("course_code") or "")
         if c_entry is not None:
             c_entry["upcoming_items"] += 1
-            if not c_entry["has_school_project"] and d["item_type"] == "deadline":
+            if d["item_type"] == "deadline":
                 c_entry["pending_tasks"] += 1
+            d["course_key"] = c_entry["key"]
+            d["course_display"] = c_entry["name"]
+            d["project_name"] = c_entry["name"]
             d["project_color"] = c_entry["color"]
         else:
+            d["course_key"] = ""
+            d["course_display"] = ""
             d["project_color"] = _edimension_course_color(d.get("title") or "")
 
         d["days_until"] = days_until
@@ -5323,19 +5490,30 @@ def get_edimension_overview(db_path: Optional[Path] = None, window_days: int = 1
 
         all_upcoming_items.append(d)
 
-    announcements = get_edimension_announcements(include_read=True, limit=40, db_path=db_path)
+    announcements = get_edimension_announcements(include_read=True, limit=60, db_path=db_path)
     unread_count = 0
     for a in announcements:
         is_unr = not a.get("is_read")
         if is_unr:
             unread_count += 1
-        ac_name = (a.get("course_name") or a.get("course_code") or "").strip()
-        if ac_name:
-            if a.get("course_code") and a["course_code"] not in ac_name:
-                ac_name = f"{a['course_code']} {ac_name}".strip()
-            ce = _ensure_course_entry(ac_name, a.get("course_code") or "")
-            if ce is not None and is_unr:
+        ce = _ensure_course_entry(a.get("course_name") or "", a.get("course_code") or "")
+        if ce is not None:
+            ce["total_announcements"] += 1
+            if is_unr:
                 ce["unread_announcements"] += 1
+            a["course_key"] = ce["key"]
+            a["course_display"] = ce["name"]
+            a["course_color"] = ce["color"]
+        else:
+            a["course_key"] = ""
+            a["course_display"] = a.get("course_name") or a.get("course_code") or "eDimension"
+            a["course_color"] = _edimension_course_color(a["course_display"])
+
+    # Resolve course names across upcoming items now that all course names are populated
+    for it in all_upcoming_items:
+        if it.get("course_key") and it["course_key"] in course_map:
+            it["course_display"] = course_map[it["course_key"]]["name"]
+            it["project_name"] = course_map[it["course_key"]]["name"]
 
     courses = sorted(course_map.values(), key=lambda c: c["name"].lower())
     later_count = sum(1 for x in all_upcoming_items if not x.get("within_14d"))
@@ -5362,7 +5540,7 @@ def get_edimension_overview(db_path: Optional[Path] = None, window_days: int = 1
 
 
 def purge_edimension_data(include_entities: bool = False, db_path: Optional[Path] = None) -> Dict[str, Any]:
-    """Disables eDimension polling and optionally purges isolated eDimension items and announcements."""
+    """Disables eDimension polling and optionally purges isolated eDimension items, courses, and announcements."""
     conn = get_connection(db_path)
     deleted_items = 0
     deleted_tasks = 0
@@ -5371,6 +5549,7 @@ def purge_edimension_data(include_entities: bool = False, db_path: Optional[Path
     with conn:
         if include_entities:
             deleted_items = conn.execute("DELETE FROM edimension_items").rowcount
+            conn.execute("DELETE FROM edimension_courses")
             maps = conn.execute("SELECT entity_type, entity_id FROM external_item_map WHERE provider = ?", (EDIMENSION_PROVIDER,)).fetchall()
             task_ids = [int(m["entity_id"]) for m in maps if m["entity_type"] == "task"]
             event_ids = [int(m["entity_id"]) for m in maps if m["entity_type"] == "event"]

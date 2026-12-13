@@ -1438,6 +1438,12 @@ async def promote_edimension_announcement_endpoint(ann_id: int, req: EdimensionA
         raise HTTPException(status_code=404, detail="Announcement not found")
     return {"status": "success", **res, **database.get_edimension_overview()}
 
+@app.delete("/api/integrations/edimension/announcements", dependencies=[Depends(auth.require_auth)])
+async def clear_edimension_announcements_endpoint():
+    """Clears stored eDimension announcements cleanly."""
+    deleted = database.clear_edimension_announcements()
+    return {"status": "success", "deleted_announcements": deleted, **database.get_edimension_overview()}
+
 @app.post("/api/integrations/edimension/items/{item_id}/pull", dependencies=[Depends(auth.require_auth)])
 async def pull_edimension_item_endpoint(item_id: int, req: EdimensionPullItemRequest):
     """Explicitly pulls an isolated eDimension item onto the PETTR Dashboard (Focus Task, Trivial Task, Event, or Daily Priority)."""

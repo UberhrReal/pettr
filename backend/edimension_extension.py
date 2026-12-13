@@ -25,7 +25,7 @@ def build_extension_zip(pettr_origin: str, ingest_token: str) -> bytes:
     manifest = {
         "manifest_version": 3,
         "name": "PETTR eDimension Bridge",
-        "version": "1.1.0",
+        "version": "1.2.0",
         "description": "Sync SUTD eDimension (Blackboard) announcements & courses into your self-hosted PETTR server.",
         "permissions": ["activeTab", "scripting", "storage"],
         "host_permissions": [
@@ -98,11 +98,48 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   const titleDedup = new Map();
   const diagnostics = [];
   const courseById = new Map();
-  const codeRegex = /\\b(\\d{2}\\.\\d{3}[A-Z]?)\\b/i;
+  const codeRegex = /(?:^|[^a-zA-Z0-9])(\\d{2}\\.\\d{3}[A-Z]?)(?=[^a-zA-Z0-9]|$)/i;
+  const MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
+  const NOW_MS = Date.now();
 
   const extractCode = (str) => {
     const m = String(str || '').match(codeRegex);
     return m ? m[1].toUpperCase() : '';
+  };
+
+  const cleanCourseTitle = (rawCode, rawName) => {
+    let s = String(rawName || '').replace(/\\s+/g, ' ').trim();
+    if (/^_\\d+_\\d+$/.test(s)) s = '';
+    const code = extractCode(rawCode) || extractCode(s);
+    if (s.includes('_') && s.length < 64) s = s.replace(/_/g, ' ');
+    s = s.replace(/\\[?\\b(?:AY)?20\\d{2}(?:[\\/-]20?\\d{2})?(?:[\\s-]*(?:T(?:erm)?|S(?:em(?:ester)?)?)\\s*\\d+|[\\s-]+(?:IAP|Summer))?\\b\\]?/gi, ' ');
+    s = s.replace(/\\b(?:Term|Trimester|Semester)\\s*\\d+\\b/gi, ' ');
+    s = s.replace(/[\\[(]?\\b(?:SC|LC|CC|[GSLC])\\d{1,2}\\b[\\])]?/gi, ' ');
+    s = s.replace(/[\\[(]\\s*[\\])]/g, ' ');
+    s = s.replace(/\\s+/g, ' ').replace(/^[\\s\\-:|/,_]+|[\\s\\-:|/,_]+$/g, '');
+    if (code) {
+      const escapedCode = code.replace('.', '\\\\.');
+      const rest = s.replace(new RegExp(`(?:^|[^a-zA-Z0-9])${escapedCode}(?=[^a-zA-Z0-9]|$)`, 'gi'), ' ').replace(/\\s+/g, ' ').replace(/^[\\s\\-:|/,_]+|[\\s\\-:|/,_]+$/g, '');
+      return { code, name: rest ? `${code} ${rest}` : code };
+    }
+    return { code: '', name: s };
+  };
+
+  const parseTimestampMs = (raw) => {
+    if (raw === null || raw === undefined || raw === '') return 0;
+    if (typeof raw === 'number' && Number.isFinite(raw)) {
+      const ms = raw > 1e11 ? raw : raw * 1000;
+      return ms > 946684800000 ? ms : 0;
+    }
+    const s = String(raw).replace(/\\s+/g, ' ').trim();
+    if (!s || /^(null|undefined|none)$/i.test(s)) return 0;
+    if (/^\\d+(\\.\\d+)?$/.test(s)) return parseTimestampMs(Number(s));
+    const cleaned = s
+      .replace(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,\\s*/i, '')
+      .replace(/\\s+(?:SGT|UTC|GMT|EST|EDT|PST|PDT)\\b/gi, '')
+      .trim();
+    const parsed = Date.parse(cleaned);
+    return Number.isFinite(parsed) && parsed > 946684800000 ? parsed : 0;
   };
 
   const stableHash = (str) => {
@@ -136,22 +173,32 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   const pushCourse = (cid, courseIdStr, name, meta = {}) => {
     if (!cid) return;
     const cleanCid = String(cid).trim();
-    const code = extractCode(courseIdStr) || extractCode(name) || extractCode(meta.courseCode);
+    const cleaned = cleanCourseTitle(courseIdStr || meta.courseCode, name || courseIdStr);
+    const termName = String(meta.termName || '').trim();
+    const termEndMs = parseTimestampMs(meta.termEnd);
+    const availNo = String(meta.available || '').toLowerCase() === 'no' || String(meta.memberAvailable || '').toLowerCase() === 'no';
+    const isEndedOld = termEndMs > 0 && termEndMs < (NOW_MS - 30 * 86400 * 1000);
+    const isVisible = visibleCourseIds.has(cleanCid) || cleanCid === currentCourseId;
+    if ((availNo || isEndedOld) && !isVisible) return;
+    if (!cleaned.name && !cleaned.code) return;
+
     const existing = courseById.get(cleanCid);
     if (existing) {
-      if (!existing.course_code && code) existing.course_code = code;
-      if ((!existing.course_name || existing.course_name === cleanCid) && name) existing.course_name = name;
-      existing.visibleOnPage = existing.visibleOnPage || visibleCourseIds.has(cleanCid) || cleanCid === currentCourseId;
+      if (!existing.course_code && cleaned.code) existing.course_code = cleaned.code;
+      if (cleaned.name && cleaned.name.length > (existing.course_name || '').length) existing.course_name = cleaned.name;
+      if (termName && !existing.term_name) existing.term_name = termName;
+      existing.visibleOnPage = existing.visibleOnPage || isVisible;
       return;
     }
     const entry = {
       id: cleanCid,
-      course_code: code,
-      course_name: name || courseIdStr || cleanCid,
-      available: meta.available !== 'No',
-      ts: Date.parse(meta.modified || meta.created || '') || 0,
+      course_code: cleaned.code,
+      course_name: cleaned.name || cleaned.code,
+      term_name: termName,
+      available: !availNo,
+      ts: parseTimestampMs(meta.modified || meta.created),
       numId: parseNumericCourseId(cleanCid),
-      visibleOnPage: visibleCourseIds.has(cleanCid) || cleanCid === currentCourseId,
+      visibleOnPage: isVisible,
     };
     courseById.set(cleanCid, entry);
     courses.push(entry);
@@ -168,27 +215,39 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     const cleanTitle = normText(raw.title);
     if (cleanTitle.length < 3 || isUiChromeTitle(cleanTitle)) return;
 
+    const rawDate = raw.created || raw.createdDate || raw.postDate || (raw.availability && raw.availability.duration && raw.availability.duration.start) || raw.modified || raw.modifiedDate || '';
+    const tsMs = parseTimestampMs(rawDate);
+    if (tsMs > 0 && (NOW_MS - tsMs) > MAX_AGE_MS) return;
+
     const cid = raw.courseId || (fallbackCourse && fallbackCourse.id) || '';
-    const cname = normText((fallbackCourse && fallbackCourse.course_name) || raw.courseName || '');
-    const code = extractCode(raw.courseCode || cname || cleanTitle) || (fallbackCourse && fallbackCourse.course_code) || '';
+    const cleanedCourse = cleanCourseTitle(
+      raw.courseCode || (fallbackCourse && fallbackCourse.course_code) || '',
+      (fallbackCourse && fallbackCourse.course_name) || raw.courseName || ''
+    );
+    const code = cleanedCourse.code || extractCode(cleanTitle);
+    const cname = cleanedCourse.name || code;
     const normTitle = cleanTitle.toLowerCase();
     const scopeKey = (code || cid || cname || 'global').toLowerCase();
     const semanticKey = `${scopeKey}::${normTitle}`;
 
-    // Deduplicate identical titles across DOM/API/Stream regardless of DOM index or path
+    const bodyHtml = String(raw.body || raw.bodyHtml || '').trim();
     if (titleDedup.has(semanticKey)) {
       const prevKey = titleDedup.get(semanticKey);
       const prev = annMap.get(prevKey);
-      const nextBody = String(raw.body || raw.bodyHtml || '').trim();
-      if (prev && nextBody.length > (prev.body_html || '').length) {
-        prev.body_html = nextBody;
+      if (prev) {
+        if (bodyHtml.length > (prev.body_html || '').length) prev.body_html = bodyHtml;
+        if (tsMs > (prev._ts || 0)) {
+          prev._ts = tsMs;
+          prev.posted_at = new Date(tsMs).toISOString();
+        }
       }
       return;
     }
 
+    const postedIso = tsMs > 0 ? new Date(tsMs).toISOString() : '';
     const uid = raw.id
       ? String(raw.id).trim()
-      : `edim-${stableHash(`${scopeKey}|${normTitle}|${String(raw.created || '').slice(0, 10)}`)}`;
+      : `edim-${stableHash(`${scopeKey}|${normTitle}|${postedIso.slice(0, 10)}`)}`;
     if (annMap.has(uid)) return;
 
     titleDedup.set(semanticKey, uid);
@@ -197,8 +256,9 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       course_code: code,
       course_name: cname,
       title: cleanTitle,
-      body_html: String(raw.body || raw.bodyHtml || ''),
-      posted_at: String(raw.created || raw.modified || new Date().toISOString()).slice(0, 19).replace('T', ' '),
+      body_html: bodyHtml,
+      posted_at: postedIso,
+      _ts: tsMs,
       url: raw.url || (cid ? `${location.origin}/ultra/courses/${cid}/announcements` : location.href),
     });
   };
@@ -216,19 +276,23 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     diagnostics.push(`users/me err: ${e.message}`);
   }
 
-  // Step B: Full paginated enrolled courses (memberships -> public v1 fallback -> DOM links)
+  // Step B: Full paginated memberships with term + availability metadata
   try {
-    let nextUrl = `/learn/api/v1/users/${encodeURIComponent(userId)}/memberships?expand=course.name,course.courseId,course.created,course.modified,course.availability&limit=100`;
+    let nextUrl = `/learn/api/v1/users/${encodeURIComponent(userId)}/memberships?expand=course.name,course.courseId,course.created,course.modified,course.availability,course.term&limit=100`;
     let page = 0;
-    while (nextUrl && page < 4) {
+    while (nextUrl && page < 5) {
       const memRes = await fetch(nextUrl, { credentials: 'include' });
       diagnostics.push(`memberships[p${page}] -> ${memRes.status}`);
       if (!memRes.ok) break;
       const memData = await memRes.json();
       for (const m of (memData.results || [])) {
         const c = m.course || {};
+        const term = c.term || {};
         pushCourse(m.courseId || c.id, c.courseId, c.name, {
           available: c.availability && c.availability.available,
+          memberAvailable: m.availability && m.availability.available,
+          termName: term.name || '',
+          termEnd: (term.availability && term.availability.duration && term.availability.duration.end) || (c.availability && c.availability.duration && c.availability.duration.end),
           created: c.created,
           modified: c.modified,
         });
@@ -256,26 +320,20 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     }
   }
 
-  for (const vCid of visibleCourseIds) {
-    if (!courseById.has(vCid)) pushCourse(vCid, '', vCid);
-  }
-
-  // Prioritize active/current-term/visible courses instead of slicing oldest term first
+  // Prioritize visible + recently modified courses; never dump raw `_12345_1` IDs without names
   courses.sort((a, b) => {
     if ((a.id === currentCourseId) !== (b.id === currentCourseId)) return a.id === currentCourseId ? -1 : 1;
     if (a.visibleOnPage !== b.visibleOnPage) return a.visibleOnPage ? -1 : 1;
-    if (a.available !== b.available) return a.available ? -1 : 1;
     if (b.ts !== a.ts) return b.ts - a.ts;
     return b.numId - a.numId;
   });
-  const activeCourses = courses.filter(c => c.available || c.visibleOnPage).slice(0, 35);
-  const scanCourses = activeCourses.length ? activeCourses : courses.slice(0, 35);
-  diagnostics.push(`courses total=${courses.length}, scanning=${scanCourses.length}`);
+  const scanCourses = courses.slice(0, 28);
+  diagnostics.push(`active courses=${courses.length}, scanning=${scanCourses.length}`);
 
-  // Step B2: Blackboard Ultra Activity Stream (surfaces announcements across ALL modules)
+  // Step B2: Blackboard Ultra Activity Stream (captures cross-course recent alerts)
   for (const streamPath of [
-    '/learn/api/v1/streams/timeline?streamName=alerts&limit=40',
-    '/learn/api/v1/streams/stream?limit=40',
+    '/learn/api/v1/streams/timeline?streamName=alerts&limit=60',
+    '/learn/api/v1/streams/stream?limit=60',
   ]) {
     try {
       const sRes = await fetch(streamPath, { credentials: 'include' });
@@ -283,6 +341,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       if (!sRes.ok) continue;
       const sd = await sRes.json();
       const entries = sd.sv_streamEntries || sd.results || sd.entries || [];
+      let streamHits = 0;
       for (const item of entries) {
         const evType = String(item.se_eventType || item.eventType || item.se_providerId || '').toLowerCase();
         const itemUri = String(item.se_itemUri || item.itemUri || '').toLowerCase();
@@ -299,14 +358,15 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
           courseName: ext.courseName || (course && course.course_name) || '',
           title,
           body,
-          created: item.se_timestamp || item.created,
+          created: item.se_timestamp || item.created || item.timestamp,
         }, course);
+        streamHits += 1;
       }
-      if (annMap.size > 0) break;
+      if (streamHits > 0) break;
     } catch (_) {}
   }
 
-  // Step C: Cross-course announcements via Blackboard REST APIs + Classic HTML fallback
+  // Step C: Fetch ALL paginated course announcements (`limit=100`, NEVER `?sort=created:desc&limit=10` which clipped newest items!)
   let restOkCourses = 0;
   let restFailCourses = 0;
   let classicHtmlAnnCount = 0;
@@ -321,8 +381,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         if (!title) return;
         const bodyEl = li.querySelector('.details, .vtbegenerated, [class*="description"], [class*="body"]');
         const bodyHtml = bodyEl ? bodyEl.innerHTML : li.innerHTML;
+        const timeTag = li.querySelector('time[datetime]');
         const dateEl = li.querySelector('.announcementInfo, .details > p, time, [class*="date"]');
-        const dateMatch = normText(dateEl ? dateEl.textContent : '').match(/(\\d{4}-\\d{2}-\\d{2}|\\d{1,2}\\s+[A-Za-z]{3,9}\\s+20\\d{2})/);
+        const rawDateText = (timeTag && timeTag.getAttribute('datetime')) || normText(dateEl ? dateEl.textContent : '');
+        const dateMatch = rawDateText.match(/(\\d{4}-\\d{2}-\\d{2}(?:[T\\s]\\d{2}:\\d{2})?|(?:[A-Za-z]+,\\s*)?[A-Za-z]{3,9}\\s+\\d{1,2},?\\s+20\\d{2}(?:\\s+\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*[AP]M)?)?|\\d{1,2}\\s+[A-Za-z]{3,9}\\s+20\\d{2}(?:\\s+\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*[AP]M)?)?)/i);
         const rawId = li.getAttribute('id') || '';
         pushAnnouncement({
           id: rawId && !rawId.startsWith('dom-') ? `${courseObj.id}-${rawId}` : `cls-${stableHash(`${courseObj.id}|${title.toLowerCase()}`)}`,
@@ -343,17 +405,23 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     const batch = scanCourses.slice(i, i + 5);
     await Promise.all(batch.map(async (c) => {
       let apiHandled = false;
-      for (const path of [
-        `/learn/api/v1/courses/${encodeURIComponent(c.id)}/announcements?sort=created%3Adesc&limit=10`,
-        `/learn/api/v1/courses/${encodeURIComponent(c.id)}/announcements?limit=10`,
-        `/learn/api/public/v1/courses/${encodeURIComponent(c.id)}/announcements?limit=10`,
+      for (const basePath of [
+        `/learn/api/v1/courses/${encodeURIComponent(c.id)}/announcements?limit=100`,
+        `/learn/api/public/v1/courses/${encodeURIComponent(c.id)}/announcements?limit=100`,
       ]) {
         try {
-          const ar = await fetch(path, { credentials: 'include' });
-          if (ar.ok) {
+          let nextAnnUrl = basePath;
+          let annPage = 0;
+          while (nextAnnUrl && annPage < 3) {
+            const ar = await fetch(nextAnnUrl, { credentials: 'include' });
+            if (!ar.ok) break;
             const ad = await ar.json();
             for (const a of (ad.results || [])) pushAnnouncement(a, c);
             apiHandled = true;
+            nextAnnUrl = ad.paging && ad.paging.nextPage ? ad.paging.nextPage : '';
+            annPage += 1;
+          }
+          if (apiHandled) {
             restOkCourses += 1;
             break;
           }
@@ -361,7 +429,6 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       }
       if (!apiHandled) {
         restFailCourses += 1;
-        // Fallback: fetch the Classic Blackboard announcements page directly for this course
         try {
           const hRes = await fetch(`/webapps/blackboard/execute/announcement?method=search&context=course_entry&course_id=${encodeURIComponent(c.id)}`, { credentials: 'include' });
           if (hRes.ok) {
@@ -374,8 +441,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
   diagnostics.push(`course apis ok=${restOkCourses}, fallback=${restFailCourses}, classicHtml=${classicHtmlAnnCount}`);
 
-  // Global announcement stream fallback
-  for (const globPath of ['/learn/api/v1/announcements?limit=25', '/learn/api/public/v1/announcements?limit=25']) {
+  // Global announcement stream fallback (large page size so newer ones aren't truncated)
+  for (const globPath of ['/learn/api/v1/announcements?limit=100', '/learn/api/public/v1/announcements?limit=100']) {
     try {
       const globRes = await fetch(globPath, { credentials: 'include' });
       diagnostics.push(`${globPath.includes('/public/') ? 'public/' : ''}announcements -> ${globRes.status}`);
@@ -390,7 +457,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     } catch (_) {}
   }
 
-  // Step D: Strictly deduplicated DOM fallback (scans top document + same-origin iframes) only when APIs returned 0
+  // Step D: Strictly deduplicated DOM fallback only when APIs returned 0
   if (annMap.size === 0) {
     const docs = [document];
     document.querySelectorAll('iframe').forEach((ifr) => {
@@ -407,7 +474,6 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       const matchedSet = new Set(matched);
       for (const node of matched) {
         if (node.closest('nav, header, footer, [role="navigation"]')) continue;
-        // Skip nested descendants whose ancestor was also matched to avoid multi-node duplicates
         let hasMatchedAncestor = false;
         let p = node.parentElement;
         while (p) {
@@ -432,16 +498,23 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
           courseCode: code,
           courseName: (curCourse && curCourse.course_name) || '',
           title,
-          body: body.slice(0, 2000),
+          body: body.slice(0, 4000),
+          created: '',
         }, curCourse);
       }
     }
     diagnostics.push(`dom fallback -> ${annMap.size} unique`);
   }
 
+  // Sort newest-first by actual extracted timestamp and cap at 60 recent items
+  const sortedAnns = Array.from(annMap.values())
+    .sort((a, b) => (b._ts || 0) - (a._ts || 0))
+    .slice(0, 60)
+    .map(({ _ts, ...rest }) => rest);
+
   return {
-    courses: courses.map(({ course_code, course_name }) => ({ course_code, course_name })),
-    announcements: Array.from(annMap.values()),
+    courses: scanCourses.map(({ course_code, course_name, term_name }) => ({ course_code, course_name, term_name })),
+    announcements: sortedAnns,
     diagnostics,
   };
 }
@@ -602,15 +675,21 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const pushRes = await chrome.runtime.sendMessage({
         type: 'PETTR_SYNC_PAYLOAD',
-        payload: { courses: payload.courses, announcements: payload.announcements },
+        payload: {
+          courses: payload.courses,
+          announcements: payload.announcements,
+          replace_stale: true,
+          max_age_days: 90,
+        },
       });
       if (!pushRes || !pushRes.ok) {
         throw new Error((pushRes && pushRes.error) || 'Failed to reach PETTR server');
       }
       const ing = (pushRes.data && pushRes.data.ingest) || {};
+      const skippedNote = ing.announcements_skipped_old ? `, ${ing.announcements_skipped_old} old skipped` : '';
       statusBox.className = 'status is-ok';
       statusBox.textContent =
-        `Synced ${payload.announcements.length} announcements (${ing.announcements_created || 0} new, ${ing.announcements_updated || 0} updated) & ${payload.courses.length} courses to PETTR!`;
+        `Synced ${payload.announcements.length} recent announcements (${ing.announcements_created || 0} new, ${ing.announcements_updated || 0} updated${skippedNote}) & ${payload.courses.length} active courses!`;
     } catch (err) {
       statusBox.className = 'status is-err';
       statusBox.textContent = `Sync error: ${err && err.message ? err.message : err}`;

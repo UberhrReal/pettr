@@ -7,6 +7,10 @@
 const LinkedApps = {
   subView: "upcoming", // "upcoming" | "announcements" | "courses"
   upcomingWindow: "14d", // "14d" | "all"
+  courseFilter: null, // canonical course_key
+  courseFilterLabel: "",
+  unreadOnly: false,
+  activeReaderAnnId: null,
   pickerOpen: false,
   pickerWindow: "14d", // "14d" | "all"
   pickerQuery: "",
@@ -20,12 +24,65 @@ const LinkedApps = {
     if (!this._escapeBound) {
       this._escapeBound = true;
       document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape" && this.pickerOpen) {
-          this.toggleDashboardPicker(false);
+        if (e.key === "Escape") {
+          if (this.activeReaderAnnId !== null) {
+            this.closeAnnouncementReader();
+          } else if (this.pickerOpen) {
+            this.toggleDashboardPicker(false);
+          }
         }
       });
     }
     this.refresh(false);
+  },
+
+  formatBodyHtml(rawText) {
+    const clean = String(rawText || "").trim();
+    if (!clean) return `<p style="color:var(--text-muted);">(No message body)</p>`;
+    const paragraphs = clean.split(/\n{2,}/);
+    const linkify = (segment) => {
+      const urlRe = /(https?:\/\/[^\s<>"')]+)/g;
+      let out = "";
+      let lastIdx = 0;
+      let m;
+      while ((m = urlRe.exec(segment)) !== null) {
+        out += this.escapeHtml(segment.slice(lastIdx, m.index));
+        let url = m[1];
+        let trail = "";
+        while (url.length > 0 && /[.,;:!?]/.test(url[url.length - 1])) {
+          trail = url[url.length - 1] + trail;
+          url = url.slice(0, -1);
+        }
+        const safeUrl = this.escapeHtml(url);
+        out += `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer">${safeUrl}</a>${this.escapeHtml(trail)}`;
+        lastIdx = urlRe.lastIndex;
+      }
+      out += this.escapeHtml(segment.slice(lastIdx));
+      return out.replace(/\n/g, "<br>");
+    };
+    return paragraphs.map(p => `<p>${linkify(p)}</p>`).join("");
+  },
+
+  setCourseFilter(courseKey, label = "") {
+    if (!courseKey || this.courseFilter === courseKey) {
+      this.courseFilter = null;
+      this.courseFilterLabel = "";
+    } else {
+      this.courseFilter = courseKey;
+      this.courseFilterLabel = label || courseKey;
+    }
+    if (this.subView === "courses" && this.courseFilter) {
+      this.switchSubView("upcoming");
+      return;
+    }
+    this.renderFeedList();
+    if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+  },
+
+  setUnreadOnly(flag) {
+    this.unreadOnly = Boolean(flag);
+    this.renderFeedList();
+    if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
   },
 
   escapeHtml(str) {
@@ -135,7 +192,7 @@ const LinkedApps = {
       } else if (feed.last_synced_at) {
         lastSyncEl.textContent = `Last sync: ${feed.last_synced_at} (${feed.items_synced_count || 0} calendar items)`;
       } else {
-        lastSyncEl.textContent = "Zero passwords stored · Private SQLite sync";
+        lastSyncEl.textContent = "No campus credentials stored · Isolated in Linked Apps";
       }
     }
 
@@ -158,8 +215,6 @@ const LinkedApps = {
     if (enabledChk) enabledChk.checked = Boolean(feed.enabled);
     const intervalSel = document.getElementById("edimIntervalSelect");
     if (intervalSel) intervalSel.value = String(feed.sync_interval_minutes || 30);
-    const autoProjChk = document.getElementById("edimAutoProjToggle");
-    if (autoProjChk) autoProjChk.checked = feed.auto_create_projects !== false;
     const autoRemChk = document.getElementById("edimAutoRemToggle");
     if (autoRemChk) autoRemChk.checked = feed.auto_reminders !== false;
 
@@ -183,6 +238,9 @@ const LinkedApps = {
     this.renderFeedList();
     if (this.pickerOpen) {
       this.renderDashboardPicker();
+    }
+    if (this.activeReaderAnnId !== null) {
+      this.renderAnnouncementReader(this.activeReaderAnnId);
     }
 
     if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
@@ -213,28 +271,68 @@ const LinkedApps = {
 
   renderFeedList() {
     const container = document.getElementById("linkedFeedContainer");
+    const filterBar = document.getElementById("linkedCourseFilterBar");
     if (!container) return;
     const data = this.overview || {};
 
+    if (filterBar) {
+      if (this.courseFilter && this.subView !== "courses") {
+        filterBar.style.display = "flex";
+        filterBar.innerHTML = `
+          <span>Filtering by <strong>${this.escapeHtml(this.courseFilterLabel || this.courseFilter)}</strong></span>
+          <button type="button" class="action-icon-btn linked-tiny-btn" onclick="LinkedApps.setCourseFilter(null)">Clear filter ×</button>
+        `;
+      } else {
+        filterBar.style.display = "none";
+        filterBar.innerHTML = "";
+      }
+    }
+
     if (this.subView === "announcements") {
-      const anns = Array.isArray(data.announcements) ? data.announcements : [];
+      const rawAnns = Array.isArray(data.announcements) ? data.announcements : [];
+      const anns = rawAnns.filter(a => {
+        if (this.unreadOnly && a.is_read) return false;
+        if (this.courseFilter && (a.course_key || "").toLowerCase() !== this.courseFilter.toLowerCase()) return false;
+        return true;
+      });
+      const unreadTotal = rawAnns.filter(a => !a.is_read).length;
+
+      const annToolbar = rawAnns.length > 0 ? `
+        <div class="linked-range-bar">
+          <div class="edim-range-switch" role="tablist" aria-label="Announcement filter">
+            <button type="button" class="edim-range-btn ${!this.unreadOnly ? "active" : ""}" onclick="LinkedApps.setUnreadOnly(false)">
+              All (${rawAnns.length})
+            </button>
+            <button type="button" class="edim-range-btn ${this.unreadOnly ? "active" : ""}" onclick="LinkedApps.setUnreadOnly(true)">
+              Unread (${unreadTotal})
+            </button>
+          </div>
+          <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.clearAllAnnouncements()" title="Clear stored announcements">
+            <i data-lucide="trash-2" style="width:12px;height:12px;"></i> Clear
+          </button>
+        </div>
+      ` : "";
+
       if (anns.length === 0) {
-        container.innerHTML = `
+        container.innerHTML = `${annToolbar}
           <div class="linked-empty-state">
             <i data-lucide="megaphone" style="width:22px;height:22px;color:var(--accent-cyan);"></i>
-            <div class="linked-empty-title">No eDimension announcements yet</div>
+            <div class="linked-empty-title">${rawAnns.length === 0 ? "No announcements synced yet" : "No matching announcements"}</div>
             <p class="linked-empty-sub">
-              Use the <strong>eDimension Bookmarklet</strong> in your signed-in Blackboard tab (or paste an announcement manually on the right) to surface digests and extract hidden deadlines here.
+              ${rawAnns.length === 0
+                ? "Install the Chrome/Edge extension under <strong>eDimension Connection</strong> and click <strong>Sync Announcements</strong> on Blackboard."
+                : "Try switching back to All or clearing the active course filter."}
             </p>
           </div>
         `;
         return;
       }
 
-      container.innerHTML = anns.map(a => {
+      container.innerHTML = annToolbar + anns.map(a => {
         const isUnread = !a.is_read;
-        const courseBadge = a.course_code || a.course_name || "eDimension";
+        const courseBadge = a.course_display || a.course_code || a.course_name || "eDimension";
         const digest = a.summary || a.body || "";
+        const postedLabel = a.posted_at ? this.formatDueShort(a.posted_at) : "Date unknown";
         const dueChip = a.extracted_due_date
           ? `<span class="linked-due-chip font-mono"><i data-lucide="clock" style="width:11px;height:11px;"></i> Due ${this.escapeHtml(this.formatDueShort(a.extracted_due_date))}</span>`
           : "";
@@ -243,30 +341,32 @@ const LinkedApps = {
           : "";
 
         return `
-          <article class="linked-item-card ${isUnread ? "is-unread" : ""}">
+          <article class="linked-item-card is-clickable ${isUnread ? "is-unread" : ""}" onclick="LinkedApps.openAnnouncementReader(${a.id})">
             <div class="linked-item-top">
               <div class="linked-item-badges">
                 ${isUnread ? `<span class="linked-unread-dot" title="Unread"></span>` : ""}
-                <span class="linked-course-pill">${this.escapeHtml(courseBadge)}</span>
+                <span class="linked-course-pill" style="border-color:color-mix(in srgb, ${this.escapeHtml(a.course_color || "var(--accent-cyan)")} 42%, transparent);">${this.escapeHtml(courseBadge)}</span>
                 ${dueChip}
                 ${promotedChip}
               </div>
-              <span class="linked-item-time font-mono">${this.escapeHtml(this.formatDueShort(a.posted_at || a.created_at))}</span>
+              <span class="linked-item-time font-mono">${this.escapeHtml(postedLabel)}</span>
             </div>
             <div class="linked-item-title">${this.escapeHtml(a.title)}</div>
             ${digest ? `<p class="linked-item-summary">${this.escapeHtml(digest)}</p>` : ""}
-            <div class="linked-item-actions">
+            <div class="linked-item-actions" onclick="event.stopPropagation()">
+              <button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.openAnnouncementReader(${a.id})">
+                <i data-lucide="book-open-text" style="width:12px;height:12px;"></i> Read
+              </button>
               <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.toggleRead(${a.id}, ${isUnread ? "true" : "false"})">
                 <i data-lucide="${isUnread ? "check" : "rotate-ccw"}" style="width:12px;height:12px;"></i>
                 ${isUnread ? "Mark Read" : "Mark Unread"}
               </button>
-              <button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.promoteAnnouncement(${a.id}, 'task')">
+              <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.promoteAnnouncement(${a.id}, 'task')">
                 <i data-lucide="plus-circle" style="width:12px;height:12px;"></i> + Focus Task
               </button>
               <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.promoteAnnouncement(${a.id}, 'reminder')">
                 <i data-lucide="bell-plus" style="width:12px;height:12px;"></i> + Reminder
               </button>
-              ${a.source_url ? `<a class="action-icon-btn linked-mini-btn" href="${this.escapeHtml(a.source_url)}" target="_blank" rel="noopener">Open ↗</a>` : ""}
             </div>
           </article>
         `;
@@ -280,9 +380,9 @@ const LinkedApps = {
         container.innerHTML = `
           <div class="linked-empty-state">
             <i data-lucide="book-open" style="width:22px;height:22px;color:var(--focus-indigo);"></i>
-            <div class="linked-empty-title">No School courses mapped yet</div>
+            <div class="linked-empty-title">No eDimension courses detected yet</div>
             <p class="linked-empty-sub">
-              Sync an eDimension <code>.ics</code> calendar containing SUTD module codes (like <code>50.005</code> or <code>10.014</code>) and PETTR automatically creates color-coded <strong>School</strong> projects.
+              Sync your Blackboard <code>.ics</code> calendar or run the browser extension to populate active SUTD modules here.
             </p>
           </div>
         `;
@@ -292,17 +392,15 @@ const LinkedApps = {
       container.innerHTML = `
         <div class="linked-course-grid">
           ${courses.map(c => {
-            const upcomingCount = Number(c.upcoming_items ?? c.pending_tasks ?? 0);
+            const upcomingCount = Number(c.upcoming_items || 0);
+            const totalAnns = Number(c.total_announcements || 0);
             const unreadAnns = Number(c.unread_announcements || 0);
-            const metaLeft = unreadAnns > 0
-              ? `${upcomingCount} upcoming · ${unreadAnns} unread`
-              : `${upcomingCount} upcoming`;
-            const metaRight = c.has_school_project ? "School Project →" : "Isolated in eDimension";
-            const clickAttr = c.has_school_project
-              ? `onclick="App.navigateToGlobalProjects()" role="button" tabindex="0" title="Open in Exploded View"`
-              : "";
+            const cKey = c.key || (c.course_code || c.name || "").toLowerCase();
+            const isSelected = this.courseFilter && this.courseFilter.toLowerCase() === cKey.toLowerCase();
+            const metaLeft = `${upcomingCount} upcoming · ${totalAnns} ann.`;
+            const metaRight = unreadAnns > 0 ? `${unreadAnns} unread` : "Filter feed →";
             return `
-              <div class="linked-course-card" ${clickAttr}>
+              <div class="linked-course-card ${isSelected ? "is-selected" : ""}" onclick="LinkedApps.setCourseFilter('${this.escapeHtml(cKey)}', '${this.escapeHtml(c.name)}')" role="button" tabindex="0" title="Filter eDimension items for this course">
                 <div class="linked-course-card-head">
                   <span class="linked-course-dot" style="background:${this.escapeHtml(c.color || "var(--accent-cyan)")};"></span>
                   <span class="linked-course-name">${this.escapeHtml(c.name)}</span>
@@ -320,9 +418,10 @@ const LinkedApps = {
     }
 
     // "upcoming": strict Next 14 days vs All Upcoming switcher
-    const allItems = Array.isArray(data.all_upcoming_items) ? data.all_upcoming_items : [];
-    const deadlines14 = Array.isArray(data.upcoming_deadlines) ? data.upcoming_deadlines : [];
-    const classes14 = Array.isArray(data.upcoming_classes) ? data.upcoming_classes : [];
+    const matchCourse = (it) => !this.courseFilter || (it.course_key || "").toLowerCase() === this.courseFilter.toLowerCase();
+    const allItems = (Array.isArray(data.all_upcoming_items) ? data.all_upcoming_items : []).filter(matchCourse);
+    const deadlines14 = (Array.isArray(data.upcoming_deadlines) ? data.upcoming_deadlines : []).filter(matchCourse);
+    const classes14 = (Array.isArray(data.upcoming_classes) ? data.upcoming_classes : []).filter(matchCourse);
     const allDeadlines = allItems.filter(it => it.item_type !== "event");
     const allClasses = allItems.filter(it => it.item_type === "event");
 
@@ -366,7 +465,7 @@ const LinkedApps = {
             <i data-lucide="calendar-clock" style="width:22px;height:22px;color:var(--accent-cyan);"></i>
             <div class="linked-empty-title">No upcoming school deadlines or classes</div>
             <p class="linked-empty-sub">
-              Paste your eDimension personal calendar <code>.ics</code> link on the right (or import a <code>.ics</code> file). Synced items stay isolated here until you drag or pull them onto your Dashboard.
+              Add your eDimension <code>.ics</code> calendar link under <strong>eDimension Connection</strong>. Synced items stay isolated here until you pull them onto your Dashboard.
             </p>
           </div>
         `;
@@ -376,7 +475,7 @@ const LinkedApps = {
 
     let html = rangeBarHtml;
     const renderCards = (items, isEventList) => items.map(it => {
-      const courseLbl = it.project_name || it.course_code || "";
+      const courseLbl = it.course_display || it.project_name || it.course_code || "";
       const dueStr = isEventList ? it.start_time : it.due_date;
       const endTime = isEventList && it.end_time_military ? ` – ${it.end_time_military}` : "";
       const rel = this.formatRelativeDays(it.days_until);
@@ -437,7 +536,6 @@ const LinkedApps = {
     const feedUrl = (document.getElementById("edimFeedUrlInput")?.value || "").trim();
     const enabled = Boolean(document.getElementById("edimEnabledToggle")?.checked);
     const syncInterval = Number(document.getElementById("edimIntervalSelect")?.value || 30);
-    const autoProjects = Boolean(document.getElementById("edimAutoProjToggle")?.checked);
     const autoReminders = Boolean(document.getElementById("edimAutoRemToggle")?.checked);
 
     try {
@@ -448,7 +546,7 @@ const LinkedApps = {
           feed_url: feedUrl,
           enabled,
           sync_interval_minutes: syncInterval,
-          auto_create_projects: autoProjects,
+          auto_create_projects: false,
           auto_reminders: autoReminders,
         }),
       });
@@ -565,40 +663,94 @@ const LinkedApps = {
     }
   },
 
-  async submitManualAnnouncement(event) {
-    if (event && event.preventDefault) event.preventDefault();
-    const courseEl = document.getElementById("edimManualCourseInput");
-    const titleEl = document.getElementById("edimManualTitleInput");
-    const bodyEl = document.getElementById("edimManualBodyInput");
-    const title = (titleEl?.value || "").trim();
-    if (!title) return;
-
-    try {
-      const res = await fetch("/api/integrations/edimension/ingest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          announcements: [{
-            course_code: (courseEl?.value || "").trim(),
-            title,
-            body: (bodyEl?.value || "").trim(),
-            posted_at: new Date().toISOString().slice(0, 19).replace("T", " "),
-          }],
-        }),
+  async clearAllAnnouncements() {
+    if (typeof App !== "undefined" && App.confirmAction) {
+      const ok = await App.confirmAction({
+        title: "Clear all synced announcements?",
+        confirmLabel: "Clear Announcements",
+        danger: true,
       });
+      if (!ok) return;
+    }
+    try {
+      const res = await fetch("/api/integrations/edimension/announcements", { method: "DELETE" });
       if (!res.ok) return;
       const data = await res.json();
       this.overview = data;
-      if (courseEl) courseEl.value = "";
-      if (titleEl) titleEl.value = "";
-      if (bodyEl) bodyEl.value = "";
-      this.subView = "announcements";
       this.renderOverview(data);
-      this.switchSubView("announcements");
-      if (typeof App !== "undefined" && App.showToast) App.showToast("Announcement added to eDimension feed");
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Cleared announcements");
     } catch (e) {
-      if (typeof App !== "undefined" && App.showToast) App.showToast("Failed to save announcement", true);
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Failed to clear announcements", true);
     }
+  },
+
+  openAnnouncementReader(annId) {
+    const anns = Array.isArray(this.overview?.announcements) ? this.overview.announcements : [];
+    const ann = anns.find(a => Number(a.id) === Number(annId));
+    if (!ann) return;
+
+    this.activeReaderAnnId = Number(ann.id);
+    this.renderAnnouncementReader(ann.id);
+    const modal = document.getElementById("edimensionAnnReaderModal");
+    if (modal) modal.style.display = "flex";
+    if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+
+    if (!ann.is_read) {
+      this.toggleRead(ann.id, true);
+    }
+  },
+
+  renderAnnouncementReader(annId) {
+    const anns = Array.isArray(this.overview?.announcements) ? this.overview.announcements : [];
+    const a = anns.find(x => Number(x.id) === Number(annId));
+    if (!a) return;
+
+    const courseEl = document.getElementById("edimReaderCourse");
+    const dateEl = document.getElementById("edimReaderDate");
+    const dueEl = document.getElementById("edimReaderDue");
+    const titleEl = document.getElementById("edimReaderTitle");
+    const bodyEl = document.getElementById("edimReaderBody");
+    const actionsEl = document.getElementById("edimReaderActions");
+
+    if (courseEl) {
+      courseEl.textContent = a.course_display || a.course_code || a.course_name || "eDimension";
+      if (a.course_color) {
+        courseEl.style.borderColor = `color-mix(in srgb, ${a.course_color} 45%, transparent)`;
+      }
+    }
+    if (dateEl) dateEl.textContent = a.posted_at ? this.formatDueShort(a.posted_at) : "Date unknown";
+    if (dueEl) {
+      if (a.extracted_due_date) {
+        dueEl.style.display = "inline-flex";
+        dueEl.textContent = `Due ${this.formatDueShort(a.extracted_due_date)}`;
+      } else {
+        dueEl.style.display = "none";
+      }
+    }
+    if (titleEl) titleEl.textContent = a.title || "Announcement";
+    if (bodyEl) bodyEl.innerHTML = this.formatBodyHtml(a.body || a.summary || "");
+    if (actionsEl) {
+      const isUnread = !a.is_read;
+      actionsEl.innerHTML = `
+        <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.toggleRead(${a.id}, ${isUnread ? "true" : "false"})">
+          <i data-lucide="${isUnread ? "check" : "rotate-ccw"}" style="width:12px;height:12px;"></i>
+          ${isUnread ? "Mark Read" : "Mark Unread"}
+        </button>
+        <button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.promoteAnnouncement(${a.id}, 'task')">
+          <i data-lucide="plus-circle" style="width:12px;height:12px;"></i> + Focus Task
+        </button>
+        <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.promoteAnnouncement(${a.id}, 'reminder')">
+          <i data-lucide="bell-plus" style="width:12px;height:12px;"></i> + Reminder
+        </button>
+        ${a.source_url ? `<a class="action-icon-btn linked-mini-btn" href="${this.escapeHtml(a.source_url)}" target="_blank" rel="noopener">Open ↗</a>` : ""}
+      `;
+    }
+  },
+
+  closeAnnouncementReader() {
+    this.activeReaderAnnId = null;
+    const modal = document.getElementById("edimensionAnnReaderModal");
+    if (modal) modal.style.display = "none";
   },
 
   copyIngestToken() {
@@ -637,18 +789,6 @@ const LinkedApps = {
     if (typeof App !== "undefined" && App.showToast) {
       App.showToast("Downloading pre-configured Chrome/Edge extension (.zip)");
     }
-  },
-
-  copyBookmarklet() {
-    const token = this.overview?.feed?.ingest_token || "";
-    const endpoint = `${window.location.origin}/api/integrations/edimension/ingest`;
-    if (!token || !navigator.clipboard) return;
-    const script = `javascript:(()=>{const E=${JSON.stringify(endpoint)},T=${JSON.stringify(token)};const n=(m)=>{const b=document.createElement('div');b.textContent=m;b.style.cssText='position:fixed;bottom:20px;right:20px;z-index:999999;padding:10px 16px;border-radius:12px;background:#0f172a;color:#f8fafc;font:600 13px system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35);border:1px solid rgba(56,189,248,.45)';document.body.appendChild(b);setTimeout(()=>b.remove(),5200);};(async()=>{const courses=[],anns=[],seen=new Set();let meId='me';try{const mr=await fetch('/learn/api/v1/users/me',{credentials:'include'});if(mr.ok){const md=await mr.json();if(md&&md.id)meId=md.id;}}catch(_){}let rawRows=[];try{const rm=await fetch('/learn/api/v1/users/'+encodeURIComponent(meId)+'/memberships?expand=course.name,course.courseId&limit=25',{credentials:'include'});if(rm.ok){const dm=await rm.json();rawRows=dm.results||[];}}catch(_){}if(!rawRows.length){try{const rp=await fetch('/learn/api/public/v1/users/me/courses?fields=courseId,course.courseId,course.name',{credentials:'include'});if(rp.ok){const dp=await rp.json();rawRows=dp.results||[];}}catch(_){}}for(const it of rawRows.slice(0,15)){const c=it.course||{};const cid=it.courseId||c.id;const name=c.name||c.courseId||cid;const code=(c.courseId||name||'').match(/\\d{2}\\.\\d{3}[A-Z]?/i)?.[0]||'';if(cid){courses.push({course_code:code,course_name:name});for(const p of ['/learn/api/v1/courses/'+encodeURIComponent(cid)+'/announcements?limit=8','/learn/api/public/v1/courses/'+encodeURIComponent(cid)+'/announcements?limit=8']){try{const ar=await fetch(p,{credentials:'include'});if(ar.ok){const ad=await ar.json();for(const a of (ad.results||[])){const k=String(a.id||a.title);if(!seen.has(k)){seen.add(k);anns.push({id:a.id,course_code:code,course_name:name,title:a.title||'Announcement',body_html:a.body||'',posted_at:(a.created||'').slice(0,19).replace('T',' '),url:location.origin+'/ultra/courses/'+cid+'/announcements'});}}break;}}catch(_){}}}}try{const pr=await fetch(E,{method:'POST',headers:{'Content-Type':'application/json','X-PETTR-Ingest-Token':T},body:JSON.stringify({courses,announcements:anns})});n(pr.ok?'Synced '+anns.length+' announcements to PETTR!':'PETTR returned HTTP '+pr.status);}catch(e){n('Blocked pushing to PETTR ('+(e&&e.message?e.message:e)+') — use the Browser Extension (.zip) from Linked Apps!');}})();})();`;
-    navigator.clipboard.writeText(script).then(() => {
-      if (typeof App !== "undefined" && App.showToast) {
-        App.showToast("Bookmarklet copied! Save as a browser bookmark & click while signed into eDimension.");
-      }
-    });
   },
 
   async disconnectFeed() {
@@ -692,6 +832,7 @@ const LinkedApps = {
     const nextOpen = typeof forceState === "boolean" ? forceState : !this.pickerOpen;
     this.pickerOpen = nextOpen;
     drawer.classList.toggle("is-open", nextOpen);
+    document.body.classList.toggle("edim-drawer-open", nextOpen);
     drawer.setAttribute("aria-hidden", nextOpen ? "false" : "true");
     if (triggerBtn) triggerBtn.classList.toggle("active", nextOpen);
 

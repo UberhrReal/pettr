@@ -1536,6 +1536,7 @@ const App = {
     setInterval(() => this.pollNetworkStatus(), 15000);
 
     // Initialize all submodules
+    document.body.dataset.activeTab = this.currentTab || "dashboard";
     Dashboard.init();
     if (typeof Timeline !== "undefined") Timeline.init();
     Exploded.init();
@@ -1601,6 +1602,7 @@ const App = {
 
   switchTab(tabName) {
     this.currentTab = tabName;
+    document.body.dataset.activeTab = tabName;
 
     // Update tab button active states (primary nav tabs + header utility buttons)
     document.querySelectorAll(".nav-tabs .tab-btn").forEach(btn => {
@@ -1719,6 +1721,12 @@ const App = {
     const unorgModal = document.getElementById("unorganizedModal");
     if (unorgModal && unorgModal.style.display !== "none" && typeof Dashboard !== "undefined") {
       Dashboard.closeUnorganizedModal();
+      return dismiss();
+    }
+
+    const edimReader = document.getElementById("edimensionAnnReaderModal");
+    if (edimReader && edimReader.style.display !== "none" && typeof LinkedApps !== "undefined") {
+      LinkedApps.closeAnnouncementReader();
       return dismiss();
     }
 

@@ -26,9 +26,9 @@ try:
 except Exception:
     SGT_TZ = datetime.timezone(datetime.timedelta(hours=8))
 
-SUTD_COURSE_RE = re.compile(r"\b(\d{2}\.\d{3}[A-Z]?)\b", re.IGNORECASE)
+SUTD_COURSE_RE = re.compile(r"(?<![A-Za-z0-9])(\d{2}\.\d{3}[A-Z]?)(?![A-Za-z0-9])", re.IGNORECASE)
 COURSE_TITLE_RE = re.compile(
-    r"[\[(]?\b(\d{2}\.\d{3}[A-Z]?)\b(?:\s*[-:|]\s*([A-Za-z0-9 &/'+\-]{3,52}))?[\])]?",
+    r"[\[(]?(?<![A-Za-z0-9])(\d{2}\.\d{3}[A-Z]?)(?![A-Za-z0-9])(?:\s*[-:|]\s*([A-Za-z0-9 &/'+\-]{3,52}))?[\])]?",
     re.IGNORECASE,
 )
 
@@ -161,8 +161,89 @@ def parse_ics_events(ics_text: str) -> List[Dict[str, Any]]:
     return events
 
 
+def normalize_course_info(raw_code: str = "", raw_name: str = "") -> Tuple[str, str, str]:
+    """Delegates to database._canonical_edimension_course for single-source normalization."""
+    return database._canonical_edimension_course(raw_code, raw_name)
+
+
+def normalize_announcement_timestamp(raw_val: Any) -> Optional[str]:
+    """
+    Parses ISO-8601, epoch seconds/ms, or Blackboard Classic date strings into SGT `YYYY-MM-DD HH:MM:SS`.
+    Returns None when absent or unparseable — NEVER fabricates today's timestamp.
+    """
+    if raw_val is None:
+        return None
+    if isinstance(raw_val, (int, float)):
+        ts = float(raw_val)
+        if ts > 1e11:
+            ts /= 1000.0
+        if 1e8 < ts < 4.5e9:
+            return datetime.datetime.fromtimestamp(ts, tz=datetime.timezone.utc).astimezone(SGT_TZ).replace(tzinfo=None).strftime("%Y-%m-%d %H:%M:%S")
+        return None
+
+    s = re.sub(r"\s+", " ", str(raw_val)).strip()
+    if not s or s.lower() in {"none", "null", "undefined", "date unknown", "unknown"}:
+        return None
+
+    if re.fullmatch(r"\d+(?:\.\d+)?", s):
+        return normalize_announcement_timestamp(float(s))
+
+    # Strip leading weekday name and trailing short TZ labels like SGT/UTC/EST
+    cleaned = re.sub(r"^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,\s*", "", s, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\s+(?:SGT|UTC|GMT|EST|EDT|PST|PDT)\b", "", cleaned, flags=re.IGNORECASE).strip()
+
+    # ISO-8601 fast path
+    if re.match(r"^\d{4}-\d{2}-\d{2}", cleaned):
+        iso_candidate = cleaned[:-1] + "+00:00" if cleaned.endswith("Z") else cleaned
+        try:
+            dt = datetime.datetime.fromisoformat(iso_candidate)
+            if dt.tzinfo is not None:
+                dt = dt.astimezone(SGT_TZ).replace(tzinfo=None)
+            return dt.strftime("%Y-%m-%d %H:%M:%S")
+        except Exception:
+            pass
+
+    for fmt in (
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d %H:%M",
+        "%Y-%m-%d",
+        "%B %d, %Y %I:%M:%S %p",
+        "%B %d, %Y %I:%M %p",
+        "%b %d, %Y %I:%M:%S %p",
+        "%b %d, %Y %I:%M %p",
+        "%B %d, %Y %H:%M:%S",
+        "%B %d, %Y %H:%M",
+        "%B %d, %Y",
+        "%b %d, %Y",
+        "%d %B %Y %H:%M:%S",
+        "%d %b %Y %H:%M:%S",
+        "%d %B %Y %H:%M",
+        "%d %b %Y %H:%M",
+        "%d %B %Y",
+        "%d %b %Y",
+    ):
+        try:
+            return datetime.datetime.strptime(cleaned, fmt).strftime("%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            continue
+
+    # Fallback to dateparser only when string contains an explicit 4-digit year
+    if re.search(r"\b(?:19|20)\d{2}\b", cleaned):
+        try:
+            import dateparser
+            parsed = dateparser.parse(
+                cleaned,
+                settings={"TIMEZONE": "Asia/Singapore", "RETURN_AS_TIMEZONE_AWARE": False},
+            )
+            if parsed:
+                return parsed.strftime("%Y-%m-%d %H:%M:%S")
+        except Exception:
+            pass
+    return None
+
+
 def extract_course_info(summary: str, categories: str = "", description: str = "") -> Tuple[str, str]:
-    """Detects SUTD module codes (`50.005`, etc.) and builds a clean PETTR School project name."""
+    """Detects SUTD module codes (`50.005`, etc.) and returns normalized `(course_code, display_name)`."""
     for source in (categories, summary, description):
         if not source:
             continue
@@ -170,27 +251,28 @@ def extract_course_info(summary: str, categories: str = "", description: str = "
         if not m:
             continue
         code = m.group(1).upper()
-        # Look for an accompanying course title snippet if available in categories or leading tag
         cat_clean = (categories or "").strip()
         if cat_clean and code in cat_clean.upper():
-            # e.g. "50.005 Computer System Engineering" or "2026_T4_50.005_CSE"
             parts = re.split(r"[:|,]", cat_clean)[0].strip()
-            if len(parts) <= 64 and not parts.upper().startswith("SUTD"):
-                return code, parts
+            _, norm_code, norm_disp = normalize_course_info(code, parts)
+            if norm_disp:
+                return norm_code or code, norm_disp
         cm = COURSE_TITLE_RE.search(source)
         if cm and cm.group(2):
             candidate = cm.group(2).strip(" -:|")
-            # Avoid accidentally treating an assignment title after ":" as the course name unless short course label
             if candidate and not DEADLINE_KEYWORDS_RE.search(candidate) and len(candidate.split()) <= 5:
-                return code, f"{code} {candidate}".strip()
+                _, norm_code, norm_disp = normalize_course_info(code, f"{code} {candidate}")
+                if norm_disp:
+                    return norm_code or code, norm_disp
         return code, code
 
     cat_fallback = (categories or "").strip()
     if cat_fallback:
         first = cat_fallback.split(",")[0].strip()
-        if 2 <= len(first) <= 48:
-            return "", first
-    return "", "SUTD eDimension"
+        _, norm_code, norm_disp = normalize_course_info("", first)
+        if norm_disp and len(norm_disp) <= 64:
+            return norm_code, norm_disp
+    return "", ""
 
 
 def classify_ics_vevent(ev: Dict[str, Any]) -> str:
@@ -221,14 +303,35 @@ def classify_ics_vevent(ev: Dict[str, Any]) -> str:
 
 
 def clean_announcement_html(raw_html: str) -> str:
-    """Converts Blackboard HTML announcement markup into clean normalized plain text."""
+    """Converts Blackboard HTML announcement markup into readable plain text while preserving links & paragraphs."""
     text = raw_html or ""
+
+    def _expand_anchor(match: re.Match) -> str:
+        href = html.unescape((match.group(1) or "").strip())
+        inner = re.sub(r"<[^>]+>", " ", match.group(2) or "")
+        inner_clean = re.sub(r"\s+", " ", html.unescape(inner)).strip()
+        if href.startswith(("http://", "https://")):
+            if not inner_clean:
+                return href
+            if href in inner_clean or inner_clean.startswith(("http://", "https://")):
+                return inner_clean
+            return f"{inner_clean} ({href})"
+        return inner_clean
+
+    text = re.sub(r'<a\b[^>]*href=["\'](https?://[^"\']+)["\'][^>]*>(.*?)</a>', _expand_anchor, text, flags=re.IGNORECASE | re.DOTALL)
     text = re.sub(r"<\s*br\s*/?>", "\n", text, flags=re.IGNORECASE)
-    text = re.sub(r"</\s*(p|div|li|h[1-6]|tr)\s*>", "\n", text, flags=re.IGNORECASE)
+    text = re.sub(r"</\s*(p|div|li|h[1-6]|tr)\s*>", "\n\n", text, flags=re.IGNORECASE)
     text = re.sub(r"<[^>]+>", " ", text)
     text = html.unescape(text)
-    lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in text.split("\n")]
-    return "\n".join(ln for ln in lines if ln)
+    raw_lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in text.split("\n")]
+    out_lines: List[str] = []
+    for ln in raw_lines:
+        if not ln:
+            if out_lines and out_lines[-1] != "":
+                out_lines.append("")
+        else:
+            out_lines.append(ln)
+    return "\n".join(out_lines).strip()
 
 
 def extract_announcement_digest_and_due(title: str, body_text: str) -> Tuple[str, Optional[str]]:
@@ -408,65 +511,118 @@ async def sync_edimension_feed(db_path: Optional[Path] = None, force: bool = Fal
 
 
 def ingest_edimension_payload(payload: Dict[str, Any], db_path: Optional[Path] = None) -> Dict[str, Any]:
-    """Ingests structured courses, announcements, and deadlines strictly into isolated eDimension tables."""
+    """Ingests active courses, accurately dated recent announcements, and isolated deadlines (never creates PETTR projects)."""
     database.get_or_init_edimension_feed(db_path=db_path)
     today_d = datetime.date.today()
+    replace_stale = bool(payload.get("replace_stale"))
+    try:
+        max_age_days = max(1, int(payload.get("max_age_days") or 90))
+    except Exception:
+        max_age_days = 90
+    cutoff_d = today_d - datetime.timedelta(days=max_age_days)
 
     courses_in = payload.get("courses") or []
     announcements_in = payload.get("announcements") or []
     deadlines_in = payload.get("deadlines") or []
 
-    seen_courses = set()
+    course_lookup: Dict[str, str] = {}
+    active_course_keys: List[str] = []
+    courses_synced = 0
     for c in courses_in:
         if not isinstance(c, dict):
             continue
-        code = str(c.get("course_code") or "").strip()
-        name = str(c.get("course_name") or c.get("name") or "").strip()
-        proj_title = f"{code} {name}".strip() if code and code not in name else (name or code)
-        if proj_title:
-            seen_courses.add(proj_title)
+        raw_code = str(c.get("course_code") or "").strip()
+        raw_name = str(c.get("course_name") or c.get("name") or "").strip()
+        ckey, ccode, cdisp = normalize_course_info(raw_code, raw_name)
+        if not ckey or not cdisp:
+            continue
+        term_name = str(c.get("term_name") or "").strip()
+        saved = database.upsert_edimension_course(
+            course_key=ckey,
+            course_code=ccode,
+            course_name=cdisp,
+            term_name=term_name,
+            is_active=True,
+            db_path=db_path,
+        )
+        if saved:
+            course_lookup[ckey] = saved["course_name"]
+            if ckey not in active_course_keys:
+                active_course_keys.append(ckey)
+                courses_synced += 1
 
     ann_created = 0
     ann_updated = 0
+    ann_skipped_old = 0
+    kept_ann_uids: List[str] = []
+
     for ann in announcements_in:
         if not isinstance(ann, dict):
             continue
-        title = str(ann.get("title") or "").strip()
+        title = re.sub(r"\s+", " ", str(ann.get("title") or "")).strip()
         if not title:
             continue
         raw_body = str(ann.get("body") or ann.get("body_html") or "")
         body_clean = clean_announcement_html(raw_body)
-        code = str(ann.get("course_code") or "").strip()
-        cname = str(ann.get("course_name") or "").strip()
-        if not code:
-            c_code, c_proj = extract_course_info(title, cname, body_clean)
-            code = c_code
-            if not cname:
-                cname = c_proj
-        if cname or code:
-            seen_courses.add(f"{code} {cname}".strip() if code and code not in cname else (cname or code))
+
+        raw_code = str(ann.get("course_code") or "").strip()
+        raw_cname = str(ann.get("course_name") or "").strip()
+        ckey, ccode, cdisp = normalize_course_info(raw_code, raw_cname)
+        if not ckey:
+            ex_code, ex_disp = extract_course_info(title, raw_cname, body_clean)
+            ckey, ccode, cdisp = normalize_course_info(ex_code, ex_disp)
+        if ckey and ckey in course_lookup:
+            cdisp = course_lookup[ckey]
+        elif ckey and cdisp:
+            database.upsert_edimension_course(
+                course_key=ckey,
+                course_code=ccode,
+                course_name=cdisp,
+                is_active=True,
+                db_path=db_path,
+            )
+            course_lookup[ckey] = cdisp
+
+        posted_norm = normalize_announcement_timestamp(ann.get("posted_at") or ann.get("created") or ann.get("modified"))
+        if posted_norm:
+            try:
+                p_date = datetime.date.fromisoformat(posted_norm.split(" ")[0])
+                if p_date < cutoff_d:
+                    ann_skipped_old += 1
+                    continue
+            except Exception:
+                pass
 
         uid = str(ann.get("uid") or ann.get("id") or "").strip()
         if not uid:
-            uid = hashlib.sha256(f"{code}|{title}|{ann.get('posted_at','')}".encode("utf-8")).hexdigest()[:24]
+            uid = hashlib.sha256(f"{ccode}|{title}|{posted_norm or ''}".encode("utf-8")).hexdigest()[:24]
+
         summary, extracted_due = extract_announcement_digest_and_due(title, body_clean)
-        explicit_due = ann.get("due_date") or extracted_due
+        explicit_due = normalize_announcement_timestamp(ann.get("due_date")) or extracted_due
         res = database.upsert_edimension_announcement(
             external_uid=uid,
             title=title,
             body=body_clean,
-            course_code=code,
-            course_name=cname,
-            posted_at=ann.get("posted_at"),
+            course_code=ccode,
+            course_name=cdisp,
+            posted_at=posted_norm,
             source_url=str(ann.get("url") or ann.get("source_url") or ""),
             summary=summary,
             extracted_due_date=explicit_due,
+            overwrite_posted_at=replace_stale,
             db_path=db_path,
         )
+        kept_ann_uids.append(uid)
         if res["action"] == "created":
             ann_created += 1
         else:
             ann_updated += 1
+
+    if replace_stale:
+        if active_course_keys:
+            database.prune_stale_edimension_courses(active_course_keys, db_path=db_path)
+        if kept_ann_uids or ann_skipped_old > 0:
+            database.prune_stale_edimension_announcements(kept_ann_uids, max_age_days=max_age_days, db_path=db_path)
 
     dl_created = 0
     dl_updated = 0
@@ -482,9 +638,10 @@ def ingest_edimension_payload(payload: Dict[str, Any], db_path: Optional[Path] =
         if eff_date is not None and eff_date < today_d:
             dl_skipped_past += 1
             continue
-        code = str(dl.get("course_code") or "").strip()
-        cname = str(dl.get("course_name") or "").strip()
-        proj_name = f"{code} {cname}".strip() if code and code not in cname else (cname or code)
+        ckey, code, proj_name = normalize_course_info(
+            str(dl.get("course_code") or "").strip(),
+            str(dl.get("course_name") or "").strip(),
+        )
         if not proj_name:
             code, proj_name = extract_course_info(title)
         uid = str(dl.get("uid") or dl.get("id") or hashlib.sha256(f"{proj_name}|{title}|{due}".encode("utf-8")).hexdigest()[:24])
@@ -507,9 +664,10 @@ def ingest_edimension_payload(payload: Dict[str, Any], db_path: Optional[Path] =
 
     return {
         "ok": True,
-        "courses_synced": len(seen_courses),
+        "courses_synced": courses_synced,
         "announcements_created": ann_created,
         "announcements_updated": ann_updated,
+        "announcements_skipped_old": ann_skipped_old,
         "deadlines_created": dl_created,
         "deadlines_updated": dl_updated,
         "deadlines_skipped_past": dl_skipped_past,
