@@ -15677,10 +15677,10 @@ body.edim-dragging #dailyOrderContainer {
    ========================================================================== */
 
 /* ============================================================================
-   Linked Apps Hub v19.2: 3D Frosted-Glass Bookshelf & Panel Boundary Reveal
+   Linked Apps Hub v19.4: Floating 3D Frosted-Glass Bookshelf & Brand Polish
    ============================================================================ */
 .linked-hub-stage {
-  --shelf-active-accent: var(--accent-cyan);
+  --shelf-active-accent: #14b8a6;
   position: relative;
   min-height: clamp(500px, 68vh, 740px);
   padding: 20px 12px 24px;
@@ -15688,20 +15688,20 @@ body.edim-dragging #dailyOrderContainer {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 24px;
+  gap: 28px;
   overflow: visible;
   background: transparent;
   border: none;
   box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  animation: linkedHubEnter 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: linkedHubEnter 0.42s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes linkedHubEnter {
   from {
     opacity: 0;
-    transform: scale(0.97) translateY(8px);
+    transform: scale(0.975) translateY(10px);
   }
   to {
     opacity: 1;
@@ -15720,8 +15720,8 @@ body.edim-dragging #dailyOrderContainer {
   max-width: 1120px;
   display: flex;
   justify-content: center;
-  perspective: 1450px;
-  perspective-origin: 50% 42%;
+  perspective: 1500px;
+  perspective-origin: 50% 44%;
 }
 
 .linked-shelf-assembly {
@@ -15731,67 +15731,8 @@ body.edim-dragging #dailyOrderContainer {
   align-items: center;
   width: 100%;
   max-width: 1020px;
-  padding-top: 26px;
+  padding-top: 18px;
   transform-style: preserve-3d;
-}
-
-.linked-shelf-backdrop {
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  width: min(960px, 94%);
-  height: 332px;
-  transform: translateX(-50%) translateZ(-96px);
-  border-radius: 26px 26px 12px 12px;
-  border: 1px solid color-mix(in srgb, var(--shelf-active-accent, var(--accent-cyan)) 24%, rgba(255, 255, 255, 0.08));
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--glass-sheet-subtle) 42%, transparent) 0%,
-    color-mix(in srgb, var(--shelf-active-accent, var(--accent-cyan)) 8%, rgba(8, 13, 24, 0.44)) 100%
-  );
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -24px 48px rgba(0, 0, 0, 0.35);
-  pointer-events: none;
-  overflow: hidden;
-  transition: border-color 0.36s ease;
-}
-
-body.theme-light .linked-shelf-backdrop {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.44) 0%,
-    color-mix(in srgb, var(--shelf-active-accent, var(--accent-cyan)) 10%, rgba(226, 232, 240, 0.56)) 100%
-  );
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -20px 36px rgba(15, 23, 42, 0.08);
-}
-
-.linked-shelf-back-glow {
-  position: absolute;
-  inset: -20%;
-  background: radial-gradient(
-    ellipse 62% 54% at 50% 62%,
-    color-mix(in srgb, var(--shelf-active-accent, var(--accent-cyan)) 20%, transparent),
-    transparent 70%
-  );
-  opacity: 0.72;
-  transition: background 0.36s ease, opacity 0.36s ease;
-}
-
-.linked-shelf-grooves {
-  position: absolute;
-  inset: 18px 42px 0;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 24px;
-}
-
-.linked-shelf-grooves span {
-  border-left: 1px dashed rgba(255, 255, 255, 0.08);
-  border-right: 1px dashed rgba(255, 255, 255, 0.04);
-}
-
-body.theme-light .linked-shelf-grooves span {
-  border-left-color: rgba(15, 23, 42, 0.09);
-  border-right-color: rgba(15, 23, 42, 0.05);
 }
 
 .linked-monolith-deck,
@@ -15803,18 +15744,20 @@ body.theme-light .linked-shelf-grooves span {
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  gap: 20px;
+  gap: 22px;
   padding: 0 24px;
   transform-style: preserve-3d;
 }
 
 .linked-slate-bay {
   position: relative;
-  width: 214px;
-  height: 344px;
+  width: 218px;
+  height: 348px;
   flex: 0 0 auto;
   transform-style: preserve-3d;
-  transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.34s ease;
+  transition:
+    transform 0.56s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1);
   z-index: 3;
 }
 
@@ -15823,18 +15766,18 @@ body.theme-light .linked-shelf-grooves span {
 }
 
 .linked-slate-bay.is-receded {
-  opacity: 0.8;
+  opacity: 0.78;
 }
 
 .linked-slate-bay.is-shift-left {
-  transform: translate3d(-16px, 0, -18px);
+  transform: translate3d(-18px, 0, -20px);
 }
 
 .linked-slate-bay.is-shift-right {
-  transform: translate3d(20px, 0, -18px);
+  transform: translate3d(22px, 0, -20px);
 }
 
-/* Important: Keep transform-style: preserve-3d on div container without will-change/heavy blur shadows so compositor tiles never seam */
+/* Important: Keep transform-style: preserve-3d on div container without will-change so Chromium compositor tiles never seam */
 .linked-monolith-card,
 .linked-glass-slate,
 .linked-book-slate {
@@ -15854,46 +15797,46 @@ body.theme-light .linked-shelf-grooves span {
   outline: none;
   transform-style: preserve-3d;
   transform-origin: 50% 82%;
-  transform: rotateY(-32deg) translate3d(0, 0, 0);
-  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: rotateY(-30deg) translate3d(0, 0, 0);
+  transition: transform 0.56s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .linked-slate-bay:hover .linked-book-slate,
 .linked-slate-bay:focus-within .linked-book-slate,
 .linked-slate-bay.is-pulled .linked-book-slate,
 .linked-book-slate.is-focused {
-  transform: translate3d(0, -16px, 112px) rotateY(calc(-4deg + var(--tilt-y))) rotateX(var(--tilt-x));
+  transform: translate3d(0, -18px, 118px) rotateY(calc(-3deg + var(--tilt-y))) rotateX(var(--tilt-x));
 }
 
 /* 3D Extruded Frosted-Glass Edges (no backdrop-filter on thin rims to avoid 3D plane splitting) */
 .linked-book-edge {
   position: absolute;
   pointer-events: none;
-  border: 1px solid color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 48%, rgba(255, 255, 255, 0.25));
+  border: 1px solid color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 54%, rgba(255, 255, 255, 0.32));
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 36%, rgba(255, 255, 255, 0.16)) 0%,
-    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 18%, rgba(8, 15, 28, 0.82)) 100%
+    color-mix(in srgb, var(--app-accent-2, var(--app-accent, var(--accent-cyan))) 42%, rgba(255, 255, 255, 0.22)) 0%,
+    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 24%, rgba(10, 18, 34, 0.82)) 100%
   );
-  box-shadow: inset 0 0 10px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 24%, transparent);
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 28%, transparent);
+  transition: border-color 0.42s ease, box-shadow 0.42s ease, opacity 0.42s ease;
 }
 
 body.theme-light .linked-book-edge {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 28%, rgba(255, 255, 255, 0.85)) 0%,
-    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 16%, rgba(203, 213, 225, 0.9)) 100%
+    color-mix(in srgb, var(--app-accent-2, var(--app-accent, var(--accent-cyan))) 30%, rgba(255, 255, 255, 0.88)) 0%,
+    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 20%, rgba(215, 224, 236, 0.92)) 100%
   );
 }
 
 .linked-book-edge.is-left {
-  width: 18px;
-  top: 6px;
-  bottom: 6px;
+  width: 16px;
+  top: 16px;
+  bottom: 16px;
   left: 0;
-  border-radius: 6px;
-  transform: translateX(-9px) rotateY(-90deg);
+  border-radius: 5px;
+  transform: translateX(-8px) rotateY(-90deg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -15904,171 +15847,253 @@ body.theme-light .linked-book-edge {
   transform: rotate(180deg);
   font-size: 9px;
   font-weight: 800;
-  letter-spacing: 0.22em;
-  color: color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 82%, rgba(255, 255, 255, 0.85));
-  opacity: 0.92;
+  letter-spacing: 0.24em;
+  color: color-mix(in srgb, var(--app-accent-2, var(--app-accent, var(--accent-cyan))) 78%, #ffffff);
+  opacity: 0.94;
+}
+
+body.theme-light .linked-book-spine-code {
+  color: color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 82%, #0f172a);
 }
 
 .linked-book-edge.is-right {
-  width: 18px;
-  top: 6px;
-  bottom: 6px;
+  width: 16px;
+  top: 16px;
+  bottom: 16px;
   right: 0;
-  border-radius: 6px;
-  transform: translateX(9px) rotateY(90deg);
-  opacity: 0.72;
+  border-radius: 5px;
+  transform: translateX(8px) rotateY(90deg);
+  opacity: 0.65;
 }
 
 .linked-book-edge.is-top {
-  height: 18px;
-  left: 6px;
-  right: 6px;
+  height: 16px;
+  left: 16px;
+  right: 16px;
   top: 0;
-  border-radius: 6px;
-  transform: translateY(-9px) rotateX(90deg);
+  border-radius: 5px;
+  transform: translateY(-8px) rotateX(90deg);
 }
 
 .linked-book-back {
   display: none;
 }
 
-body.theme-light .linked-book-back {
-  background: color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 12%, rgba(226, 232, 240, 0.72));
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12);
-}
-
 .linked-slate-bay:hover .linked-book-edge,
 .linked-slate-bay.is-pulled .linked-book-edge {
-  border-color: color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 88%, rgba(255, 255, 255, 0.45));
-  box-shadow: inset 0 0 10px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 44%, transparent);
+  border-color: color-mix(in srgb, var(--app-accent-2, var(--app-accent, var(--accent-cyan))) 90%, rgba(255, 255, 255, 0.55));
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 48%, transparent);
 }
 
-/* Front Frosted Glass Slate Plane (pure 3D translucent glass without backdrop-filter or heavy outer blur) */
+.linked-slate-bay:hover .linked-book-edge.is-right,
+.linked-slate-bay.is-pulled .linked-book-edge.is-right {
+  opacity: 0;
+}
+
+/* Front Optical Frosted Glass Slate Plane (layered refractive glass gradients; avoid backdrop-filter inside preserve-3d to prevent tile seams) */
 .linked-book-face {
   position: absolute;
   inset: 0;
   transform: translateZ(10px);
   backface-visibility: hidden;
-  border-radius: 20px;
-  padding: 18px 18px 18px;
+  border-radius: 22px;
+  padding: 19px 18px 18px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   text-align: left;
   gap: 12px;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--app-accent, var(--glass-edge)) 48%, rgba(255, 255, 255, 0.28));
-  border-top: 2px solid color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 84%, rgba(255, 255, 255, 0.55));
+  border: 1px solid color-mix(in srgb, var(--app-accent, var(--glass-edge)) 52%, rgba(255, 255, 255, 0.34));
+  border-top: 2px solid color-mix(in srgb, var(--app-accent-2, var(--app-accent, var(--accent-cyan))) 88%, rgba(255, 255, 255, 0.72));
   background:
-    radial-gradient(circle at 20% 12%, rgba(255, 255, 255, 0.18), transparent 48%),
+    radial-gradient(ellipse 90% 56% at 16% 6%, rgba(255, 255, 255, 0.28), transparent 56%),
+    radial-gradient(circle at 86% 88%, color-mix(in srgb, var(--app-accent-2, var(--app-accent)) 32%, transparent), transparent 60%),
     linear-gradient(
       148deg,
-      rgba(255, 255, 255, 0.18) 0%,
-      color-mix(in srgb, var(--bg-secondary, #0d1628) 72%, rgba(255, 255, 255, 0.08)) 42%,
-      color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 22%, rgba(7, 13, 25, 0.86)) 100%
+      rgba(255, 255, 255, 0.19) 0%,
+      color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 22%, color-mix(in srgb, var(--bg-secondary, #0d1628) 76%, transparent)) 44%,
+      color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 34%, rgba(7, 13, 25, 0.88)) 100%
     );
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    inset 1px 0 0 rgba(255, 255, 255, 0.22),
-    inset 0 -18px 28px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 16%, transparent),
-    0 10px 22px rgba(0, 0, 0, 0.28);
-  transition: border-color 0.28s ease, box-shadow 0.34s ease, background 0.34s ease;
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.62),
+    inset 1.5px 0 0 rgba(255, 255, 255, 0.3),
+    inset -1px 0 0 color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 24%, transparent),
+    inset 0 -22px 34px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 24%, transparent),
+    0 18px 34px rgba(0, 0, 0, 0.34);
+  transition:
+    border-color 0.38s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.44s cubic-bezier(0.16, 1, 0.3, 1),
+    background 0.44s ease;
 }
 
 body.theme-light .linked-book-face {
   background:
-    radial-gradient(circle at 20% 12%, rgba(255, 255, 255, 0.92), transparent 52%),
+    radial-gradient(ellipse 85% 55% at 18% 8%, rgba(255, 255, 255, 0.96), transparent 58%),
+    radial-gradient(circle at 86% 88%, color-mix(in srgb, var(--app-accent-2, var(--app-accent)) 20%, transparent), transparent 58%),
     linear-gradient(
       148deg,
-      rgba(255, 255, 255, 0.9) 0%,
-      color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 10%, rgba(248, 250, 252, 0.84)) 46%,
-      color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 22%, rgba(241, 245, 249, 0.88)) 100%
+      rgba(255, 255, 255, 0.88) 0%,
+      color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 14%, rgba(248, 250, 252, 0.82)) 48%,
+      color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 26%, rgba(235, 242, 250, 0.86)) 100%
     );
-  border-color: color-mix(in srgb, var(--app-accent, var(--glass-edge)) 48%, rgba(15, 23, 42, 0.14));
+  border-color: color-mix(in srgb, var(--app-accent, var(--glass-edge)) 44%, rgba(15, 23, 42, 0.14));
+  border-top-color: color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 78%, #ffffff);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.98),
-    inset 0 -14px 22px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 12%, transparent),
-    0 10px 22px rgba(15, 23, 42, 0.12);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 1.5px 0 0 rgba(255, 255, 255, 0.72),
+    inset 0 -18px 28px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 14%, transparent),
+    0 16px 32px rgba(15, 23, 42, 0.14);
 }
 
 .linked-slate-bay:hover .linked-book-face,
 .linked-slate-bay:focus-within .linked-book-face,
 .linked-slate-bay.is-pulled .linked-book-face,
 .linked-book-slate.is-focused .linked-book-face {
-  border-color: color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 88%, rgba(255, 255, 255, 0.5));
+  border-color: color-mix(in srgb, var(--app-accent-2, var(--app-accent, var(--accent-cyan))) 86%, rgba(255, 255, 255, 0.58));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.65),
-    inset 0 0 22px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 22%, transparent),
-    0 14px 26px rgba(0, 0, 0, 0.34);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.76),
+    inset 1.5px 0 0 rgba(255, 255, 255, 0.38),
+    inset 0 -22px 38px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 28%, transparent),
+    0 24px 44px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 22%, rgba(0, 0, 0, 0.42));
 }
 
+body.theme-light .linked-slate-bay:hover .linked-book-face,
+body.theme-light .linked-slate-bay:focus-within .linked-book-face,
+body.theme-light .linked-slate-bay.is-pulled .linked-book-face,
+body.theme-light .linked-book-slate.is-focused .linked-book-face {
+  box-shadow:
+    inset 0 1.5px 0 #ffffff,
+    inset 0 -18px 28px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 18%, transparent),
+    0 22px 38px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 20%, rgba(15, 23, 42, 0.16));
+}
+
+/* Sandblasted Frosted Glass Micro-Grain Overlay */
+.linked-glass-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.34;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.14) 0.65px, transparent 0.65px),
+    radial-gradient(rgba(255, 255, 255, 0.08) 0.55px, transparent 0.55px);
+  background-size: 9px 9px, 13px 13px;
+  background-position: 0 0, 4px 6px;
+}
+
+body.theme-light .linked-glass-grain {
+  opacity: 0.24;
+  background-image:
+    radial-gradient(rgba(15, 23, 42, 0.07) 0.6px, transparent 0.6px),
+    radial-gradient(rgba(255, 255, 255, 0.6) 0.65px, transparent 0.65px);
+}
+
+/* Soft Floating Reflection Shadow Directly Beneath Each Glass Card */
 .linked-book-floor-glow {
   position: absolute;
-  left: 12%;
-  right: 12%;
-  bottom: -14px;
-  height: 22px;
+  left: 10%;
+  right: 10%;
+  bottom: -18px;
+  height: 24px;
   border-radius: 50%;
   background: radial-gradient(
     ellipse at center,
-    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 55%, transparent),
-    transparent 72%
+    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 44%, rgba(0, 0, 0, 0.36)),
+    transparent 74%
   );
-  transform: rotateX(90deg) translateZ(-6px);
-  opacity: 0.42;
-  filter: blur(6px);
+  transform: rotateX(90deg) translateZ(-8px);
+  opacity: 0.44;
+  filter: blur(8px);
   pointer-events: none;
-  transition: opacity 0.34s ease, transform 0.38s ease;
+  transition: opacity 0.48s cubic-bezier(0.16, 1, 0.3, 1), transform 0.54s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .linked-slate-bay:hover .linked-book-floor-glow,
 .linked-slate-bay.is-pulled .linked-book-floor-glow {
-  opacity: 0.95;
+  opacity: 0.92;
   transform: rotateX(90deg) translateZ(-2px) scale(1.24);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .linked-slate-bay,
   .linked-book-slate,
-  .linked-slate-reveal {
+  .linked-slate-reveal,
+  .linked-slate-sheen,
+  .linked-glass-glare {
     transition: none !important;
   }
 }
 
+/* Dual-Band Specular Glass Sheen Reflection */
 .linked-slate-sheen {
   position: absolute;
-  inset: -40%;
+  inset: -45%;
+  z-index: 1;
   background: linear-gradient(
-    118deg,
-    transparent 38%,
-    rgba(255, 255, 255, 0.16) 48%,
-    rgba(255, 255, 255, 0.04) 55%,
-    transparent 64%
+    116deg,
+    transparent 34%,
+    rgba(255, 255, 255, 0.07) 41%,
+    rgba(255, 255, 255, 0.26) 46.5%,
+    rgba(255, 255, 255, 0.06) 51%,
+    rgba(255, 255, 255, 0.14) 54.5%,
+    transparent 62%
   );
-  transform: translateX(-28%) rotate(6deg);
+  transform: translateX(-30%) rotate(7deg);
   pointer-events: none;
-  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
-  opacity: 0.72;
+  transition: transform 0.78s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.42s ease;
+  opacity: 0.68;
 }
 
 .linked-slate-bay:hover .linked-slate-sheen,
 .linked-slate-bay:focus-within .linked-slate-sheen,
 .linked-slate-bay.is-pulled .linked-slate-sheen {
-  transform: translateX(26%) rotate(6deg);
+  transform: translateX(28%) rotate(7deg);
   opacity: 1;
+}
+
+/* Cursor-Tracked Specular Glare Highlight */
+.linked-glass-glare {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(
+    circle 145px at var(--glare-x, 34%) var(--glare-y, 24%),
+    rgba(255, 255, 255, 0.24) 0%,
+    color-mix(in srgb, var(--app-accent-2, var(--app-accent, var(--accent-cyan))) 18%, transparent) 40%,
+    transparent 74%
+  );
+  opacity: 0.32;
+  transition: opacity 0.35s ease;
+}
+
+body.theme-light .linked-glass-glare {
+  background: radial-gradient(
+    circle 145px at var(--glare-x, 34%) var(--glare-y, 24%),
+    rgba(255, 255, 255, 0.72) 0%,
+    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 14%, transparent) 44%,
+    transparent 74%
+  );
+}
+
+.linked-slate-bay:hover .linked-glass-glare,
+.linked-slate-bay.is-pulled .linked-glass-glare {
+  opacity: 0.94;
 }
 
 .linked-slate-watermark {
   position: absolute;
-  right: -14px;
-  bottom: 22px;
-  width: 118px;
-  height: 118px;
-  color: var(--app-accent, var(--accent-cyan));
-  opacity: 0.08;
+  right: -18px;
+  bottom: 18px;
+  width: 122px;
+  height: 122px;
+  color: var(--app-accent-2, var(--app-accent, var(--accent-cyan)));
+  opacity: 0.085;
   transform: rotate(-12deg);
   pointer-events: none;
-  transition: opacity 0.35s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 1;
+  transition: opacity 0.45s ease, transform 0.56s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .linked-slate-watermark svg {
@@ -16084,21 +16109,22 @@ body.theme-light .linked-book-face {
 
 .linked-monolith-glow {
   position: absolute;
-  inset: -24px;
+  inset: -20px;
+  z-index: 0;
   pointer-events: none;
   background: radial-gradient(
-    circle at var(--glare-x, 30%) var(--glare-y, 20%),
-    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 28%, transparent),
-    transparent 65%
+    circle at var(--glare-x, 32%) var(--glare-y, 22%),
+    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 26%, transparent),
+    transparent 64%
   );
-  opacity: 0.46;
-  transition: opacity 0.28s ease;
+  opacity: 0.42;
+  transition: opacity 0.36s ease;
 }
 
 .linked-slate-bay:hover .linked-monolith-glow,
 .linked-book-slate:focus-visible .linked-monolith-glow,
 .linked-slate-bay.is-pulled .linked-monolith-glow {
-  opacity: 1;
+  opacity: 0.96;
 }
 
 .linked-slate-spine {
@@ -16115,11 +16141,11 @@ body.theme-light .linked-book-face {
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.14em;
-  color: color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 78%, var(--text-main));
-  padding: 2px 7px;
+  color: color-mix(in srgb, var(--app-accent-2, var(--app-accent, var(--accent-cyan))) 82%, var(--text-main));
+  padding: 2px 8px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 35%, transparent);
-  background: color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 38%, transparent);
+  background: color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 14%, transparent);
 }
 
 .linked-slate-head {
@@ -16132,20 +16158,39 @@ body.theme-light .linked-book-face {
 }
 
 .linked-monolith-icon {
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   border-radius: 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--app-accent, var(--accent-cyan));
+  color: var(--app-accent-2, var(--app-accent, var(--accent-cyan)));
   background: linear-gradient(
     145deg,
-    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 24%, transparent),
-    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 8%, transparent)
+    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 28%, rgba(255, 255, 255, 0.12)),
+    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 10%, rgba(255, 255, 255, 0.02))
   );
-  border: 1px solid color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 44%, rgba(255, 255, 255, 0.25));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 6px 14px rgba(0, 0, 0, 0.2);
+  border: 1px solid color-mix(in srgb, var(--app-accent-2, var(--app-accent, var(--accent-cyan))) 52%, rgba(255, 255, 255, 0.34));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 8px 18px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 20%, rgba(0, 0, 0, 0.24));
+}
+
+body.theme-light .linked-monolith-icon {
+  color: color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 84%, #0f172a);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 20%, rgba(255, 255, 255, 0.92)),
+    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 10%, rgba(255, 255, 255, 0.72))
+  );
+}
+
+.linked-brand-svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 35%, transparent));
 }
 
 .linked-monolith-body {
@@ -16176,14 +16221,14 @@ body.theme-light .linked-book-face {
   flex-direction: column;
   gap: 9px;
   padding-top: 10px;
-  border-top: 1px solid color-mix(in srgb, var(--app-accent, var(--glass-edge)) 26%, var(--glass-edge));
-  opacity: 0.16;
-  filter: blur(1.5px);
-  transform: translateY(10px);
+  border-top: 1px solid color-mix(in srgb, var(--app-accent, var(--glass-edge)) 30%, rgba(255, 255, 255, 0.14));
+  opacity: 0.22;
+  filter: blur(1.2px);
+  transform: translateY(8px);
   transition:
-    opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.34s ease,
-    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.4s ease,
+    transform 0.46s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .linked-slate-bay:hover .linked-slate-reveal,
@@ -16207,8 +16252,8 @@ body.theme-light .linked-book-face {
   padding: 2px 8px;
   border-radius: 999px;
   color: var(--text-main);
-  background: color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 14%, var(--glass-sheet-subtle));
-  border: 1px solid color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 30%, transparent);
+  background: color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 16%, rgba(255, 255, 255, 0.06));
+  border: 1px solid color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 34%, transparent);
 }
 
 .linked-monolith-meta {
@@ -16228,118 +16273,12 @@ body.theme-light .linked-monolith-meta {
   gap: 5px;
   font-size: 10.5px;
   font-weight: 700;
-  color: var(--app-accent, var(--accent-cyan));
+  color: var(--app-accent-2, var(--app-accent, var(--accent-cyan)));
   letter-spacing: 0.03em;
 }
 
 body.theme-light .linked-slate-cta {
-  color: color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 78%, #0f172a);
-}
-
-/* Cantilevered 3D Frosted-Glass Bookshelf Plinth */
-.linked-shelf-plinth {
-  position: relative;
-  z-index: 3;
-  width: min(990px, 100%);
-  margin-top: -12px;
-  perspective: 900px;
-  transform-style: preserve-3d;
-}
-
-.linked-shelf-deck {
-  height: 44px;
-  width: 97%;
-  margin: 0 auto;
-  border-radius: 14px 14px 4px 4px;
-  transform: rotateX(56deg) translateY(10px);
-  transform-origin: bottom center;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--shelf-active-accent, var(--accent-cyan)) 14%, rgba(255, 255, 255, 0.06)) 0%,
-    color-mix(in srgb, var(--bg-secondary, #0f172a) 78%, rgba(255, 255, 255, 0.16)) 100%
-  );
-  border: 1px solid color-mix(in srgb, var(--shelf-active-accent, var(--accent-cyan)) 34%, rgba(255, 255, 255, 0.24));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -10px 22px rgba(0, 0, 0, 0.32);
-  transition: border-color 0.35s ease;
-}
-
-body.theme-light .linked-shelf-deck {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.52) 0%,
-    rgba(241, 245, 249, 0.88) 100%
-  );
-  border-color: rgba(15, 23, 42, 0.14);
-}
-
-.linked-slate-lip,
-.linked-shelf-front {
-  position: relative;
-  z-index: 5;
-  height: 30px;
-  width: 100%;
-  padding: 0 28px;
-  border-radius: 12px;
-  display: grid;
-  grid-template-columns: 1fr 1fr auto 1fr 1fr;
-  align-items: center;
-  justify-items: center;
-  gap: 8px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--shelf-active-accent, var(--accent-cyan)) 16%, rgba(16, 26, 44, 0.92)) 0%,
-    rgba(7, 12, 22, 0.96) 100%
-  );
-  border: 1px solid color-mix(in srgb, var(--shelf-active-accent, var(--accent-cyan)) 38%, rgba(255, 255, 255, 0.16));
-  border-top: 1.5px solid color-mix(in srgb, var(--shelf-active-accent, var(--accent-cyan)) 68%, rgba(255, 255, 255, 0.34));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.26),
-    inset 0 -3px 8px rgba(0, 0, 0, 0.55),
-    0 14px 32px rgba(0, 0, 0, 0.45);
-  transition: border-color 0.35s ease, box-shadow 0.35s ease;
-}
-
-body.theme-light .linked-slate-lip,
-body.theme-light .linked-shelf-front {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(226, 232, 240, 0.96) 100%);
-  border-color: rgba(15, 23, 42, 0.14);
-  border-top-color: color-mix(in srgb, var(--shelf-active-accent, var(--accent-cyan)) 55%, #ffffff);
-  box-shadow: inset 0 1px 0 #ffffff, 0 12px 26px rgba(15, 23, 42, 0.14);
-}
-
-.linked-shelf-plate {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 16px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--shelf-active-accent, var(--accent-cyan)) 42%, rgba(255, 255, 255, 0.2));
-  background: color-mix(in srgb, var(--shelf-active-accent, var(--accent-cyan)) 12%, rgba(255, 255, 255, 0.04));
-}
-
-.linked-core-wordmark {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.28em;
-  padding-left: 0.28em;
-  color: var(--text-main);
-}
-
-.linked-slate-lip-code {
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  color: var(--text-muted);
-  opacity: 0.78;
-}
-
-.linked-shelf-cast-shadow {
-  width: 88%;
-  height: 18px;
-  margin: 4px auto 0;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.48), transparent 72%);
-  filter: blur(8px);
+  color: color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 82%, #0f172a);
 }
 
 /* Panel-Boundary Drawing & Content Reveal Overlay */
@@ -16348,7 +16287,7 @@ body.theme-light .linked-shelf-front {
   inset: 0;
   z-index: 1500;
   pointer-events: none;
-  transition: opacity 0.28s ease;
+  transition: opacity 0.34s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .linked-draw-overlay.is-done {
@@ -16357,26 +16296,26 @@ body.theme-light .linked-shelf-front {
 
 .linked-slate-expander {
   position: fixed;
-  border-radius: 20px;
+  border-radius: 22px;
   pointer-events: none;
-  border: 1.5px solid color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 72%, rgba(255, 255, 255, 0.42));
+  border: 1.5px solid color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 78%, rgba(255, 255, 255, 0.48));
   background: linear-gradient(
     145deg,
-    color-mix(in srgb, var(--bg-primary, #0b1322) 78%, rgba(255, 255, 255, 0.12)),
-    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 20%, var(--bg-secondary, #10192d))
+    color-mix(in srgb, var(--bg-primary, #0b1322) 74%, rgba(255, 255, 255, 0.14)),
+    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 24%, var(--bg-secondary, #10192d))
   );
   backdrop-filter: blur(26px) saturate(185%);
   -webkit-backdrop-filter: blur(26px) saturate(185%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    0 24px 64px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 28%, rgba(0, 0, 0, 0.52));
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 28px 68px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 30%, rgba(0, 0, 0, 0.54));
   padding: 20px 24px;
   transition:
-    left 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-    top 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.22s ease;
+    left 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+    top 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+    width 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+    height 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.28s ease;
 }
 
 .linked-slate-expander.is-dissolving {
@@ -16411,14 +16350,14 @@ body.theme-light .linked-shelf-front {
   stroke-linecap: round;
   stroke-dasharray: var(--perim, 1400);
   stroke-dashoffset: var(--perim, 1400);
-  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--draw-accent, var(--accent-cyan)) 68%, transparent));
-  transition: stroke-dashoffset 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--draw-accent, var(--accent-cyan)) 70%, transparent));
+  transition: stroke-dashoffset 0.38s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.26s ease;
 }
 
 .linked-draw-rect-glow {
   fill: color-mix(in srgb, var(--draw-accent, var(--accent-cyan)) 6%, transparent);
   opacity: 0;
-  transition: opacity 0.25s ease;
+  transition: opacity 0.28s ease;
 }
 
 .linked-draw-svg.is-drawing .linked-draw-rect {
@@ -16432,7 +16371,7 @@ body.theme-light .linked-shelf-front {
 #linkedAppStage.is-drawing-panels .column-card,
 #linkedAppStage.is-drawing-panels .edim-webview-shell {
   opacity: 0.08;
-  transition: opacity 0.14s ease;
+  transition: opacity 0.16s ease;
 }
 
 #linkedAppStage.is-drawing-panels .column-card > *,
@@ -16444,16 +16383,19 @@ body.theme-light .linked-shelf-front {
 #linkedAppStage.is-revealing-content .column-card,
 #linkedAppStage.is-revealing-content .edim-webview-shell {
   opacity: 1;
-  transition: opacity 0.24s ease;
+  transition: opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 #linkedAppStage.is-revealing-content .column-card > *,
 #linkedAppStage.is-revealing-content .edim-webview-shell > * {
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 0.28s ease 0.04s, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.04s;
+  transition:
+    opacity 0.32s ease 0.04s,
+    transform 0.36s cubic-bezier(0.16, 1, 0.3, 1) 0.04s;
 }
 
+/* Bare Command Instructions Floating Over Canvas */
 .linked-hub-hint {
   position: relative;
   z-index: 2;
@@ -16462,16 +16404,23 @@ body.theme-light .linked-shelf-front {
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px 10px;
   font-size: 11.5px;
+  font-weight: 500;
   color: var(--text-muted);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
+}
+
+body.theme-light .linked-hub-hint {
+  color: var(--text-main);
+  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.72);
 }
 
 .linked-hub-hint kbd {
   padding: 2px 6px;
   border-radius: 6px;
-  border: 1px solid var(--glass-edge);
-  background: var(--glass-sheet-subtle);
+  border: 1px solid color-mix(in srgb, var(--glass-edge) 80%, rgba(255, 255, 255, 0.2));
+  background: color-mix(in srgb, var(--glass-sheet-subtle) 65%, transparent);
   font-size: 10.5px;
   color: var(--text-main);
 }
@@ -16882,20 +16831,13 @@ body.theme-light .linked-shelf-front {
     padding: 0 12px;
   }
   .linked-slate-bay {
-    width: 178px;
-    height: 316px;
-  }
-  .linked-shelf-backdrop {
-    height: 304px;
+    width: 180px;
+    height: 318px;
   }
 }
 
 @media (hover: none), (max-width: 820px) {
-  .linked-shelf-backdrop,
   .linked-book-floor-glow {
-    display: none;
-  }
-  .linked-shelf-plinth {
     display: none;
   }
   .linked-bookshelf-row {
@@ -17261,23 +17203,9 @@ body.theme-light .linked-shelf-front {
   }
 }
 
-/* Frameless Hub Hint Pill */
+/* Bare Hub Hint Caption */
 .linked-hub-hint {
   justify-content: center;
-}
-
-.linked-hub-hint-pill {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--glass-sheet-elevated) 84%, transparent);
-  border: 1px solid var(--glass-edge);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
 }
 
 /* Phase 3 Linked Provider Workspaces (GitHub / Outlook / Gmail — Reminders Only) */

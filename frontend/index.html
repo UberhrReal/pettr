@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=19.3">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=19.4">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1103,38 +1103,34 @@
 
     <!-- Tab 6: Linked Apps (Constellation Hub, Morphing App Dock & Embedded Webview) -->
     <section id="tabLinked" class="tab-pane" data-state="hub">
-      <!-- State 1: 3D Frosted-Glass Bookshelf Selector -->
+      <!-- State 1: Pure Floating 3D Frosted-Glass Bookshelf Selector -->
       <div id="linkedAppsHub" class="linked-hub-stage" aria-label="Linked Apps 3D Bookshelf Selector">
         <svg id="linkedConstellationSvg" class="linked-constellation-svg" aria-hidden="true"></svg>
 
         <div class="linked-shelf-scene">
           <div class="linked-shelf-assembly">
-            <div class="linked-shelf-backdrop" aria-hidden="true">
-              <div class="linked-shelf-back-glow"></div>
-              <div class="linked-shelf-grooves">
-                <span></span><span></span><span></span><span></span>
-              </div>
-            </div>
-
             <div class="linked-monolith-deck linked-slate-rack linked-bookshelf-row" id="linkedMonolithDeck" role="list">
-              <!-- Book 01: SUTD eDimension -->
-              <div class="linked-slate-bay" data-app-id="edimension" data-slot-index="0" style="--app-accent: var(--accent-cyan); --slot-idx: 0;">
-                <div class="linked-monolith-card linked-glass-slate linked-book-slate is-live" data-app-id="edimension" data-slot-index="0" style="--app-accent: var(--accent-cyan);" role="button" tabindex="0" onclick="LinkedApps.selectApp('edimension', this)">
+              <!-- Volume 01: SUTD eDimension -->
+              <div class="linked-slate-bay" data-app-id="edimension" data-slot-index="0" style="--app-accent: #14b8a6; --app-accent-2: #34d399; --slot-idx: 0;">
+                <div class="linked-monolith-card linked-glass-slate linked-book-slate is-live" data-app-id="edimension" data-slot-index="0" style="--app-accent: #14b8a6; --app-accent-2: #34d399;" role="button" tabindex="0" onclick="LinkedApps.selectApp('edimension', this)">
                   <span class="linked-book-edge is-left" aria-hidden="true"><span class="linked-book-spine-code font-mono">01</span></span>
                   <span class="linked-book-edge is-right" aria-hidden="true"></span>
                   <span class="linked-book-edge is-top" aria-hidden="true"></span>
-                  <span class="linked-book-back" aria-hidden="true"></span>
                   <div class="linked-book-face">
-                    <div class="linked-slate-sheen"></div>
-                    <div class="linked-monolith-glow"></div>
-                    <div class="linked-slate-watermark" aria-hidden="true"><i data-lucide="graduation-cap"></i></div>
+                    <div class="linked-glass-grain" aria-hidden="true"></div>
+                    <div class="linked-slate-sheen" aria-hidden="true"></div>
+                    <div class="linked-glass-glare" aria-hidden="true"></div>
+                    <div class="linked-monolith-glow" aria-hidden="true"></div>
+                    <div class="linked-slate-watermark" aria-hidden="true">
+                      <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none"><path d="M12 3L2.5 8L12 13L21.5 8L12 3Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M6 10.2V15.4C6 17.3 8.7 19 12 19C15.3 19 18 17.3 18 15.4V10.2" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M20.5 9.2V15.2" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><circle cx="20.5" cy="16.4" r="1.1" fill="currentColor"/></svg>
+                    </div>
                     <div class="linked-slate-spine">
                       <span class="linked-slate-slotno font-mono">01</span>
                       <span class="linked-status-pill is-connected" id="linkedHubBadgeEdim">Live</span>
                     </div>
                     <div class="linked-slate-head">
                       <span class="linked-monolith-icon">
-                        <i data-lucide="graduation-cap" style="width:22px;height:22px;"></i>
+                        <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3L2.5 8L12 13L21.5 8L12 3Z" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><path d="M6 10.2V15.4C6 17.3 8.7 19 12 19C15.3 19 18 17.3 18 15.4V10.2" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><path d="M20.5 9.2V15.2" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><circle cx="20.5" cy="16.4" r="1.15" fill="currentColor"/></svg>
                       </span>
                       <div class="linked-monolith-body">
                         <div class="linked-monolith-title">SUTD eDimension</div>
@@ -1154,24 +1150,27 @@
                 </div>
               </div>
 
-              <!-- Book 02: GitHub -->
-              <div class="linked-slate-bay" data-app-id="github" data-slot-index="1" style="--app-accent: var(--focus-indigo); --slot-idx: 1;">
-                <div class="linked-monolith-card linked-glass-slate linked-book-slate is-live" data-app-id="github" data-slot-index="1" style="--app-accent: var(--focus-indigo);" role="button" tabindex="0" onclick="LinkedApps.selectApp('github', this)">
+              <!-- Volume 02: GitHub -->
+              <div class="linked-slate-bay" data-app-id="github" data-slot-index="1" style="--app-accent: #8b5cf6; --app-accent-2: #c084fc; --slot-idx: 1;">
+                <div class="linked-monolith-card linked-glass-slate linked-book-slate is-live" data-app-id="github" data-slot-index="1" style="--app-accent: #8b5cf6; --app-accent-2: #c084fc;" role="button" tabindex="0" onclick="LinkedApps.selectApp('github', this)">
                   <span class="linked-book-edge is-left" aria-hidden="true"><span class="linked-book-spine-code font-mono">02</span></span>
                   <span class="linked-book-edge is-right" aria-hidden="true"></span>
                   <span class="linked-book-edge is-top" aria-hidden="true"></span>
-                  <span class="linked-book-back" aria-hidden="true"></span>
                   <div class="linked-book-face">
-                    <div class="linked-slate-sheen"></div>
-                    <div class="linked-monolith-glow"></div>
-                    <div class="linked-slate-watermark" aria-hidden="true"><i data-lucide="git-pull-request"></i></div>
+                    <div class="linked-glass-grain" aria-hidden="true"></div>
+                    <div class="linked-slate-sheen" aria-hidden="true"></div>
+                    <div class="linked-glass-glare" aria-hidden="true"></div>
+                    <div class="linked-monolith-glow" aria-hidden="true"></div>
+                    <div class="linked-slate-watermark" aria-hidden="true">
+                      <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.77.11 3.06.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.15v3.19c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+                    </div>
                     <div class="linked-slate-spine">
                       <span class="linked-slate-slotno font-mono">02</span>
                       <span class="linked-status-pill is-idle" id="linkedHubBadgeGithub">Disconnected</span>
                     </div>
                     <div class="linked-slate-head">
                       <span class="linked-monolith-icon">
-                        <i data-lucide="git-pull-request" style="width:22px;height:22px;"></i>
+                        <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.77.11 3.06.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.15v3.19c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
                       </span>
                       <div class="linked-monolith-body">
                         <div class="linked-monolith-title">GitHub</div>
@@ -1191,24 +1190,27 @@
                 </div>
               </div>
 
-              <!-- Book 03: Outlook -->
-              <div class="linked-slate-bay" data-app-id="outlook" data-slot-index="2" style="--app-accent: var(--accent-blue); --slot-idx: 2;">
-                <div class="linked-monolith-card linked-glass-slate linked-book-slate is-live" data-app-id="outlook" data-slot-index="2" style="--app-accent: var(--accent-blue);" role="button" tabindex="0" onclick="LinkedApps.selectApp('outlook', this)">
+              <!-- Volume 03: Outlook -->
+              <div class="linked-slate-bay" data-app-id="outlook" data-slot-index="2" style="--app-accent: #0ea5e9; --app-accent-2: #60a5fa; --slot-idx: 2;">
+                <div class="linked-monolith-card linked-glass-slate linked-book-slate is-live" data-app-id="outlook" data-slot-index="2" style="--app-accent: #0ea5e9; --app-accent-2: #60a5fa;" role="button" tabindex="0" onclick="LinkedApps.selectApp('outlook', this)">
                   <span class="linked-book-edge is-left" aria-hidden="true"><span class="linked-book-spine-code font-mono">03</span></span>
                   <span class="linked-book-edge is-right" aria-hidden="true"></span>
                   <span class="linked-book-edge is-top" aria-hidden="true"></span>
-                  <span class="linked-book-back" aria-hidden="true"></span>
                   <div class="linked-book-face">
-                    <div class="linked-slate-sheen"></div>
-                    <div class="linked-monolith-glow"></div>
-                    <div class="linked-slate-watermark" aria-hidden="true"><i data-lucide="mail"></i></div>
+                    <div class="linked-glass-grain" aria-hidden="true"></div>
+                    <div class="linked-slate-sheen" aria-hidden="true"></div>
+                    <div class="linked-glass-glare" aria-hidden="true"></div>
+                    <div class="linked-monolith-glow" aria-hidden="true"></div>
+                    <div class="linked-slate-watermark" aria-hidden="true">
+                      <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none"><rect x="8.5" y="4.5" width="12.5" height="15" rx="2.2" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.6"/><path d="M9 8.5L15.2 12.8L21 8.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="2.2" y="6.2" width="11.2" height="11.6" rx="2.4" fill="currentColor" fill-opacity="0.72"/><circle cx="7.8" cy="12" r="2.8" stroke="#ffffff" stroke-width="1.75" fill="none"/></svg>
+                    </div>
                     <div class="linked-slate-spine">
                       <span class="linked-slate-slotno font-mono">03</span>
                       <span class="linked-status-pill is-connected" id="linkedHubBadgeOutlook">Webview</span>
                     </div>
                     <div class="linked-slate-head">
                       <span class="linked-monolith-icon">
-                        <i data-lucide="mail" style="width:22px;height:22px;"></i>
+                        <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="8.5" y="4.5" width="12.5" height="15" rx="2.2" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.6"/><path d="M9 8.5L15.2 12.8L21 8.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="2.2" y="6.2" width="11.2" height="11.6" rx="2.4" fill="currentColor"/><circle cx="7.8" cy="12" r="2.8" stroke="#ffffff" stroke-width="1.8" fill="none"/></svg>
                       </span>
                       <div class="linked-monolith-body">
                         <div class="linked-monolith-title">Outlook</div>
@@ -1228,24 +1230,27 @@
                 </div>
               </div>
 
-              <!-- Book 04: Gmail -->
-              <div class="linked-slate-bay" data-app-id="gmail" data-slot-index="3" style="--app-accent: var(--urgent-orange); --slot-idx: 3;">
-                <div class="linked-monolith-card linked-glass-slate linked-book-slate is-live" data-app-id="gmail" data-slot-index="3" style="--app-accent: var(--urgent-orange);" role="button" tabindex="0" onclick="LinkedApps.selectApp('gmail', this)">
+              <!-- Volume 04: Gmail -->
+              <div class="linked-slate-bay" data-app-id="gmail" data-slot-index="3" style="--app-accent: #f43f5e; --app-accent-2: #fb923c; --slot-idx: 3;">
+                <div class="linked-monolith-card linked-glass-slate linked-book-slate is-live" data-app-id="gmail" data-slot-index="3" style="--app-accent: #f43f5e; --app-accent-2: #fb923c;" role="button" tabindex="0" onclick="LinkedApps.selectApp('gmail', this)">
                   <span class="linked-book-edge is-left" aria-hidden="true"><span class="linked-book-spine-code font-mono">04</span></span>
                   <span class="linked-book-edge is-right" aria-hidden="true"></span>
                   <span class="linked-book-edge is-top" aria-hidden="true"></span>
-                  <span class="linked-book-back" aria-hidden="true"></span>
                   <div class="linked-book-face">
-                    <div class="linked-slate-sheen"></div>
-                    <div class="linked-monolith-glow"></div>
-                    <div class="linked-slate-watermark" aria-hidden="true"><i data-lucide="inbox"></i></div>
+                    <div class="linked-glass-grain" aria-hidden="true"></div>
+                    <div class="linked-slate-sheen" aria-hidden="true"></div>
+                    <div class="linked-glass-glare" aria-hidden="true"></div>
+                    <div class="linked-monolith-glow" aria-hidden="true"></div>
+                    <div class="linked-slate-watermark" aria-hidden="true">
+                      <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none"><path d="M3.2 6.8C3.2 5.7 4.45 5.05 5.35 5.7L12 10.65L18.65 5.7C19.55 5.05 20.8 5.7 20.8 6.8V17.4C20.8 18.28 20.08 19 19.2 19H17.2V11.2L12 15.1L6.8 11.2V19H4.8C3.92 19 3.2 18.28 3.2 17.4V6.8Z" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M3.2 7.2L12 13.7L20.8 7.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </div>
                     <div class="linked-slate-spine">
                       <span class="linked-slate-slotno font-mono">04</span>
                       <span class="linked-status-pill is-idle" id="linkedHubBadgeGmail">Disconnected</span>
                     </div>
                     <div class="linked-slate-head">
                       <span class="linked-monolith-icon">
-                        <i data-lucide="inbox" style="width:22px;height:22px;"></i>
+                        <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.2 6.8C3.2 5.7 4.45 5.05 5.35 5.7L12 10.65L18.65 5.7C19.55 5.05 20.8 5.7 20.8 6.8V17.4C20.8 18.28 20.08 19 19.2 19H17.2V11.2L12 15.1L6.8 11.2V19H4.8C3.92 19 3.2 18.28 3.2 17.4V6.8Z" fill="currentColor" fill-opacity="0.32" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M3.2 7.2L12 13.7L20.8 7.2" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/></svg>
                       </span>
                       <div class="linked-monolith-body">
                         <div class="linked-monolith-title">Gmail</div>
@@ -1265,28 +1270,11 @@
                 </div>
               </div>
             </div>
-
-            <!-- Cantilevered 3D Frosted-Glass Shelf Plinth -->
-            <div class="linked-shelf-plinth" aria-hidden="true">
-              <div class="linked-shelf-deck"></div>
-              <div class="linked-slate-lip linked-shelf-front">
-                <span class="linked-slate-lip-code font-mono">01 · LMS</span>
-                <span class="linked-slate-lip-code font-mono">02 · CODE</span>
-                <div class="linked-core-node linked-shelf-plate" id="linkedCoreNode">
-                  <span class="linked-core-wordmark">PETTR</span>
-                </div>
-                <span class="linked-slate-lip-code font-mono">03 · M365</span>
-                <span class="linked-slate-lip-code font-mono">04 · MAIL</span>
-              </div>
-              <div class="linked-shelf-cast-shadow"></div>
-            </div>
           </div>
         </div>
 
         <div class="linked-hub-hint font-mono">
-          <span class="linked-hub-hint-pill">
-            Hover to draw out · <kbd>←</kbd> <kbd>→</kbd> + <kbd>Enter</kbd> or click · <kbd>Esc</kbd> returns
-          </span>
+          Hover to draw out · <kbd>←</kbd> <kbd>→</kbd> + <kbd>Enter</kbd> or click · <kbd>Esc</kbd> returns
         </div>
       </div>
 
@@ -3032,26 +3020,26 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=19.3"></script>
-  <script src="/static/js/app.js?v=19.3"></script>
-  <script src="/static/js/drag_drop.js?v=19.3"></script>
-  <script src="/static/js/holidays.js?v=19.3"></script>
-  <script src="/static/js/world_gateway.js?v=19.3"></script>
-  <script src="/static/js/world_deepblue.js?v=19.3"></script>
-  <script src="/static/js/wave_canvas.js?v=19.3"></script>
-  <script src="/static/js/tactile.js?v=19.3"></script>
-  <script src="/static/js/entity_modal.js?v=19.3"></script>
-  <script src="/static/js/timeline.js?v=19.3"></script>
-  <script src="/static/js/mindmap.js?v=19.3"></script>
-  <script src="/static/js/dashboard.js?v=19.3"></script>
-  <script src="/static/js/exploded.js?v=19.3"></script>
-  <script src="/static/js/notes.js?v=19.3"></script>
-  <script src="/static/js/history.js?v=19.3"></script>
-  <script src="/static/js/edimension_webview.js?v=19.3"></script>
-  <script src="/static/js/linked_apps.js?v=19.3"></script>
-  <script src="/static/js/command_palette.js?v=19.3"></script>
-  <script src="/static/js/focus_cockpit.js?v=19.3"></script>
-  <script src="/static/js/evening_debrief.js?v=19.3"></script>
-  <script src="/static/js/horace_chat.js?v=19.3"></script>
+  <script src="/static/js/pin_lock.js?v=19.4"></script>
+  <script src="/static/js/app.js?v=19.4"></script>
+  <script src="/static/js/drag_drop.js?v=19.4"></script>
+  <script src="/static/js/holidays.js?v=19.4"></script>
+  <script src="/static/js/world_gateway.js?v=19.4"></script>
+  <script src="/static/js/world_deepblue.js?v=19.4"></script>
+  <script src="/static/js/wave_canvas.js?v=19.4"></script>
+  <script src="/static/js/tactile.js?v=19.4"></script>
+  <script src="/static/js/entity_modal.js?v=19.4"></script>
+  <script src="/static/js/timeline.js?v=19.4"></script>
+  <script src="/static/js/mindmap.js?v=19.4"></script>
+  <script src="/static/js/dashboard.js?v=19.4"></script>
+  <script src="/static/js/exploded.js?v=19.4"></script>
+  <script src="/static/js/notes.js?v=19.4"></script>
+  <script src="/static/js/history.js?v=19.4"></script>
+  <script src="/static/js/edimension_webview.js?v=19.4"></script>
+  <script src="/static/js/linked_apps.js?v=19.4"></script>
+  <script src="/static/js/command_palette.js?v=19.4"></script>
+  <script src="/static/js/focus_cockpit.js?v=19.4"></script>
+  <script src="/static/js/evening_debrief.js?v=19.4"></script>
+  <script src="/static/js/horace_chat.js?v=19.4"></script>
 </body>
 </html>
