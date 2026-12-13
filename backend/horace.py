@@ -448,6 +448,37 @@ def build_live_telemetry_context(db_path: Optional[Path] = None, user_name: Opti
         except Exception:
             pass
 
+        # Phase 3 Linked Apps Telemetry (GitHub, Outlook, Gmail — Reminders Only, Zero Auto-Tasks)
+        try:
+            linked_ov = database.get_linked_apps_overview(db_path=db_path)
+            has_any_linked = any(
+                (linked_ov.get(p, {}).get("counts", {}).get("total", 0) > 0)
+                or linked_ov.get(p, {}).get("credentials", {}).get("has_credentials")
+                for p in database.PHASE3_PROVIDERS
+            )
+            if has_any_linked:
+                context_lines.append("\n[LINKED APPS — GITHUB / OUTLOOK / GMAIL (REMINDERS ONLY)]:")
+                for p in database.PHASE3_PROVIDERS:
+                    pdata = linked_ov.get(p) or {}
+                    plabel = database.LINKED_PROVIDER_LABELS.get(p, p.title())
+                    cfg = pdata.get("config") or {}
+                    has_creds = (pdata.get("credentials") or {}).get("has_credentials")
+                    items = pdata.get("items") or []
+                    if not has_creds and not items:
+                        context_lines.append(f"  - {plabel}: Disconnected")
+                        continue
+                    context_lines.append(
+                        f"  - {plabel}: {'Connected' if has_creds else 'Configured'} "
+                        f"({len(items)} items synced | Status: {cfg.get('last_status', 'idle')})"
+                    )
+                    for it in items[:4]:
+                        prio = "[Priority] " if it.get("is_priority") else ""
+                        rem = " [Reminded]" if it.get("is_reminded") else ""
+                        sub = f" ({it['subtitle']})" if it.get("subtitle") else ""
+                        context_lines.append(f"    * {prio}{it['title']}{sub}{rem}")
+        except Exception:
+            pass
+
         return "\n".join(context_lines)
     except Exception as e:
         return f"[LIVE PETTR TELEMETRY: Host Horace active, {datetime.datetime.now().strftime('%H:%M')} (telemetry fallback: {e})]"

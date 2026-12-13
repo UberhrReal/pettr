@@ -1504,10 +1504,11 @@ const Dashboard = {
       reminders.forEach((r) => {
         const isDone = Boolean(r.is_dismissed);
         const timeMil = r.remind_at ? App.formatMilitaryTime(r.remind_at) : '';
+        const remMeta = this.formatReminderSourceMeta(r);
         html += `
           <div class="briefing-plain-reminder-row">
             <span class="plain-bullet">•</span>
-            <span class="plain-reminder-title ${isDone ? 'completed' : ''}">${this.escapeHtml(r.title)}</span>
+            <span class="plain-reminder-title ${isDone ? 'completed' : ''}">${remMeta.badgeHtml}${this.escapeHtml(remMeta.displayTitle)}</span>
             ${r.details ? `<span class="plain-reminder-details">— ${this.escapeHtml(r.details)}</span>` : ''}
             ${timeMil ? `<span class="plain-reminder-time">${timeMil}</span>` : ''}
           </div>
@@ -3867,6 +3868,30 @@ const Dashboard = {
     }
   },
 
+  formatReminderSourceMeta(r) {
+    const srcRaw = ((r && r.source_app) || "").trim().toLowerCase();
+    const titleStr = String((r && r.title) || "");
+    const inferredSrc = srcRaw || (
+      titleStr.startsWith("[GitHub]") ? "github" :
+      titleStr.startsWith("[Outlook]") ? "outlook" :
+      titleStr.startsWith("[Gmail]") ? "gmail" :
+      (titleStr.startsWith("[eDimension]") || ((r && r.details) || "").includes("eDimension")) ? "edimension" : ""
+    );
+    const srcLabels = { github: "GitHub", outlook: "Outlook", gmail: "Gmail", edimension: "eDimension" };
+    const label = srcLabels[inferredSrc];
+    const badgeHtml = inferredSrc && label
+      ? `<span class="reminder-source-pill is-${this.escapeHtml(inferredSrc)}">${this.escapeHtml(label)}</span>`
+      : "";
+    let displayTitle = titleStr;
+    if (inferredSrc && label) {
+      const prefix = `[${label}]`;
+      if (titleStr.toLowerCase().startsWith(prefix.toLowerCase())) {
+        displayTitle = titleStr.slice(prefix.length).trim();
+      }
+    }
+    return { source: inferredSrc, label: label || "", badgeHtml, displayTitle };
+  },
+
   async loadReminders() {
     try {
       const res = await fetch(`/api/reminders?date=${this.selectedDate}`);
@@ -3894,13 +3919,14 @@ const Dashboard = {
           cbDisabled = "disabled";
           cbTitle = "Future reminder";
         }
+        const remMeta = this.formatReminderSourceMeta(r);
         div.innerHTML = `
           <span class="priority-num-badge" title="Priority rank #${idx + 1}">${rankStr}</span>
           <input type="checkbox" class="task-checkbox" ${r.is_dismissed ? "checked" : ""} ${cbDisabled}
                  onchange="event.stopPropagation(); Dashboard.toggleReminder(${r.id})" title="${cbTitle}">
           <div class="task-body" onclick="${isPast ? '' : `EntityModal.open('reminder', ${r.id})`}" title="${isPast ? 'Locked historical reminder' : 'Click to inspect or re-sort reminder'}">
-            <div class="task-title" style="${r.is_dismissed ? 'text-decoration: line-through; color: var(--text-dim);' : ''}">${this.escapeHtml(r.title)}</div>
-            ${r.details ? `<div style="font-size: 12px; color: var(--text-muted);">${r.details}</div>` : ''}
+            <div class="task-title" style="${r.is_dismissed ? 'text-decoration: line-through; color: var(--text-dim);' : ''}">${remMeta.badgeHtml}${this.escapeHtml(remMeta.displayTitle)}</div>
+            ${r.details ? `<div style="font-size: 12px; color: var(--text-muted);">${this.escapeHtml(r.details)}</div>` : ''}
           </div>
           ${isPast ? '<span style="font-size:11px; color:var(--text-dim);"><i data-lucide="lock" style="width:11px;height:11px;display:inline-block;vertical-align:-1px;"></i> Locked</span>' : ''}
         `;

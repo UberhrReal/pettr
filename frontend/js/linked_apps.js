@@ -1,9 +1,9 @@
 /**
- * PETTR Linked Apps Controller — Constellation Hub, Morphing App Dock & SUTD eDimension
+ * PETTR Linked Apps Controller — Frameless Constellation Hub, Morphing Dock, eDimension & Phase 3 Providers
  *
- * Manages the Magnetic 3D Constellation Hub (5 integrated & planned apps), smooth morphing
- * Top App Switcher Dock, streamlined eDimension `.ics` feed with live refresh countdown,
- * Dashboard drag-in drawer, and Horace school telemetry.
+ * Manages the frameless Magnetic 3D Constellation Hub floating over PETTR's background,
+ * the morphing Top App Switcher Dock, SUTD eDimension (.ics + Webview), and Phase 3 integrations
+ * (GitHub, Outlook, Gmail — clearly labelled Reminders only, zero autonomous task spawning).
  */
 const LinkedApps = {
   APPS: [
@@ -17,8 +17,8 @@ const LinkedApps = {
       phase: "Phase 1 · Active",
       tagline: "Blackboard .ics calendar stream & 2FA-persistent live portal.",
       highlights: [
-        "Streams upcoming assignments, quizzes & classes strictly into an isolated deadlines rail (no Dashboard auto-clutter).",
-        "Embedded server-side Chromium Webview preserves 2FA session cookies across devices with Fernet-encrypted SUTD Network ID autofill.",
+        "Streams upcoming assignments, quizzes & classes strictly into an isolated deadlines rail.",
+        "Embedded server-side Chromium Webview preserves 2FA cookies across devices with encrypted SUTD Network ID autofill.",
         "Smart dark-mode matching keeps Blackboard text and dialogs crisp across PETTR themes.",
       ],
     },
@@ -33,7 +33,7 @@ const LinkedApps = {
       tagline: "Two-way Timeline synchronization for scheduled events — never personal tasks.",
       highlights: [
         "Bidirectional OAuth 2.0 sync strictly scoped between PETTR Timeline Events and selected Google Calendars.",
-        "Tasks, Focus/Trivial queues, Reminders, and eDimension deadlines remain private to PETTR.",
+        "Tasks, Focus/Trivial queues, Reminders, and external deadlines remain private to PETTR.",
         "Incremental syncToken + ETag conflict safety with offline retry outbox queue.",
       ],
     },
@@ -43,14 +43,19 @@ const LinkedApps = {
       shortName: "GitHub",
       icon: "git-pull-request",
       accentVar: "--focus-indigo",
-      statusText: "Phase 3",
-      phase: "Phase 3 · Planned",
-      tagline: "Assigned issues, PR review queues & CI build status in one calm dock.",
-      highlights: [
-        "Read assigned issues, requested PR reviews, and repo notifications via Fine-Grained PAT or Device OAuth.",
-        "1-click drag/pull from Linked Apps into Focus or Trivial tasks on your Dashboard.",
-        "Horace briefing awareness for looming review requests and failing checks.",
+      statusText: "Live",
+      phase: "Phase 3 · Reminders Only",
+      tagline: "PR review requests, assigned issues & repository alerts — creates labelled Reminders only.",
+      categories: [
+        { key: "all", label: "All" },
+        { key: "pr_review", label: "PR Reviews" },
+        { key: "assigned", label: "Assigned" },
+        { key: "notification", label: "Alerts" },
       ],
+      secretLabel: "Fine-Grained Personal Access Token (PAT)",
+      secretPlaceholder: "github_pat_...",
+      usernamePlaceholder: "GitHub Handle (optional)",
+      helpText: "Scopes: Read-only Pull Requests, Issues & Notifications. Never creates PETTR tasks automatically.",
     },
     {
       id: "outlook",
@@ -58,14 +63,18 @@ const LinkedApps = {
       shortName: "Outlook",
       icon: "mail",
       accentVar: "--accent-blue",
-      statusText: "Phase 3",
-      phase: "Phase 3 · Planned",
-      tagline: "SUTD Microsoft 365 inbox triage & flagged campus admin notices.",
-      highlights: [
-        "Surfaces flagged campus emails and urgent administrative deadlines.",
-        "Supports Microsoft Graph OAuth with embedded Webview fallback if tenant policies restrict consent.",
-        "Promote key messages straight into PETTR Reminders or Focus Tasks.",
+      statusText: "Live",
+      phase: "Phase 3 · Reminders Only",
+      tagline: "SUTD Microsoft 365 flagged notices & Outlook Webview — creates labelled Reminders only.",
+      categories: [
+        { key: "all", label: "All" },
+        { key: "flagged", label: "Flagged" },
+        { key: "unread", label: "Unread" },
       ],
+      secretLabel: "IMAP App Password or Graph Bearer Token",
+      secretPlaceholder: "App password or Graph Bearer token (eyJ...)",
+      usernamePlaceholder: "SUTD / Outlook Email",
+      helpText: "Supports Microsoft Graph tokens, IMAP SSL, or direct Outlook Web launch via the embedded SSO Webview.",
     },
     {
       id: "gmail",
@@ -73,32 +82,45 @@ const LinkedApps = {
       shortName: "Gmail",
       icon: "inbox",
       accentVar: "--urgent-orange",
-      statusText: "Phase 3",
-      phase: "Phase 3 · Planned",
-      tagline: "Starred & high-priority personal threads without inbox bloat.",
-      highlights: [
-        "Shares Google OAuth vault for starred, unread-important, and labeled threads.",
-        "Clean distraction-free reader with 1-click Task or Reminder extraction.",
-        "Direct thread deep links preserved inside pulled PETTR tasks.",
+      statusText: "Live",
+      phase: "Phase 3 · Reminders Only",
+      tagline: "Starred & unread priority threads — creates clearly labelled Gmail Reminders only.",
+      categories: [
+        { key: "all", label: "All" },
+        { key: "starred", label: "Starred" },
+        { key: "unread", label: "Unread" },
       ],
+      secretLabel: "Google App Password (16-char IMAP)",
+      secretPlaceholder: "xxxx xxxx xxxx xxxx",
+      usernamePlaceholder: "you@gmail.com",
+      helpText: "Connects read-only over IMAP SSL (INBOX). Starred threads can trigger clearly labelled Gmail Reminders.",
     },
   ],
 
-  selectedApp: null, // null -> Constellation Hub; "edimension" | "gcal" | "github" | "outlook" | "gmail"
+  PHASE3_IDS: ["github", "outlook", "gmail"],
+
+  selectedApp: null, // null -> Frameless Hub; "edimension" | "gcal" | "github" | "outlook" | "gmail"
   focusedHubIndex: 0,
-  upcomingWindow: "14d", // "14d" | "all"
+  upcomingWindow: "14d",
   isSyncing: false,
+  providerSyncing: {},
+  providerCategoryFilter: "all",
+  providerSettingsOpen: false,
+  providerQuickRemindOpen: false,
   pickerOpen: false,
   pickerWindow: "14d",
   pickerQuery: "",
   feedSettingsOpen: false,
   _activeDragItem: null,
   _escapeBound: false,
+  _outsideBound: false,
   _hubBound: false,
   _hubResizeObserver: null,
   _refreshPillTimer: null,
   _overviewReceivedAt: 0,
+  _phase3ReceivedAt: 0,
   overview: null,
+  phase3Overview: null,
 
   init() {
     this.initDashboardDropZones();
@@ -111,6 +133,10 @@ const LinkedApps = {
             this.toggleDashboardPicker(false);
           } else if (this.feedSettingsOpen) {
             this.toggleFeedSettings(false);
+          } else if (this.providerSettingsOpen) {
+            this.toggleProviderSettings(false);
+          } else if (this.providerQuickRemindOpen) {
+            this.toggleProviderQuickRemind(false);
           } else if (typeof EdimensionWebview !== "undefined" && EdimensionWebview.vaultOpen) {
             EdimensionWebview.toggleVaultPopover(false);
           } else if (
@@ -127,8 +153,54 @@ const LinkedApps = {
         }
       });
     }
+    if (!this._outsideBound) {
+      this._outsideBound = true;
+      document.addEventListener("pointerdown", (e) => {
+        const tgt = e.target;
+        if (!tgt) return;
+
+        // 1. Click outside Dashboard eDimension drawer -> dismiss cleanly
+        if (this.pickerOpen && !this._activeDragItem) {
+          const drawer = document.getElementById("edimensionPickerDrawer");
+          const trigger = document.getElementById("dashboardEdimPickerBtn");
+          if (drawer && !drawer.contains(tgt) && (!trigger || !trigger.contains(tgt))) {
+            this.toggleDashboardPicker(false);
+          }
+        }
+
+        // 2. Click outside eDimension feed gear popover -> dismiss
+        if (this.feedSettingsOpen) {
+          const pop = document.getElementById("edimFeedSettingsPopover");
+          const btn = document.getElementById("edimFeedGearBtn");
+          if (pop && !pop.contains(tgt) && (!btn || !btn.contains(tgt))) {
+            this.toggleFeedSettings(false);
+          }
+        }
+
+        // 3. Click outside Login Vault popover -> dismiss
+        if (typeof EdimensionWebview !== "undefined" && EdimensionWebview.vaultOpen) {
+          const vPop = document.getElementById("edimVaultPopover");
+          const vBtn = document.getElementById("edimVaultTriggerBtn");
+          if (vPop && !vPop.contains(tgt) && (!vBtn || !vBtn.contains(tgt))) {
+            EdimensionWebview.toggleVaultPopover(false);
+          }
+        }
+
+        // 4. Click outside Phase 3 provider settings popover -> dismiss
+        if (this.providerSettingsOpen) {
+          const pPop = document.getElementById("linkedProviderSettingsPopover");
+          const pBtn = document.getElementById("linkedProviderGearBtn");
+          if (pPop && !pPop.contains(tgt) && (!pBtn || !pBtn.contains(tgt))) {
+            this.toggleProviderSettings(false);
+          }
+        }
+      });
+    }
     if (!this._refreshPillTimer) {
-      this._refreshPillTimer = setInterval(() => this.updateSyncStatusPill(), 30000);
+      this._refreshPillTimer = setInterval(() => {
+        this.updateSyncStatusPill();
+        this.updateProviderHubBadges();
+      }, 30000);
     }
     this.syncStageState(false);
     if (typeof EdimensionWebview !== "undefined" && EdimensionWebview.init) {
@@ -255,7 +327,7 @@ const LinkedApps = {
       const tx = r.left - hubRect.left + r.width / 2;
       const ty = r.top - hubRect.top;
       const spanY = Math.max(24, ty - cy);
-      const c1x = cx + (tx - cx) * 0.22;
+      const c1x = cx + (tx - cx) * 0.24;
       const c1y = cy + spanY * 0.48;
       const c2x = tx - (tx - cx) * 0.14;
       const c2y = ty - spanY * 0.34;
@@ -279,6 +351,9 @@ const LinkedApps = {
     const valid = this.APPS.some(a => a.id === appId);
     if (!valid) return;
     this.selectedApp = appId;
+    this.providerCategoryFilter = "all";
+    this.providerSettingsOpen = false;
+    this.providerQuickRemindOpen = false;
     const idx = this.APPS.findIndex(a => a.id === appId);
     if (idx >= 0) this.focusedHubIndex = idx;
     this.toggleFeedSettings(false);
@@ -288,6 +363,8 @@ const LinkedApps = {
 
   returnToHub() {
     this.selectedApp = null;
+    this.providerSettingsOpen = false;
+    this.providerQuickRemindOpen = false;
     this.toggleFeedSettings(false);
     this.syncStageState(true);
     if (typeof App !== "undefined" && App.haptic) App.haptic("light");
@@ -300,10 +377,14 @@ const LinkedApps = {
     const dock = document.getElementById("linkedAppsDock");
     const stage = document.getElementById("linkedAppStage");
     const viewEdim = document.getElementById("linkedViewEdimension");
+    const viewProv = document.getElementById("linkedViewProvider");
     const viewPrev = document.getElementById("linkedViewPreview");
-    const edimDockBtns = document.getElementById("linkedDockEdimActions");
 
     const hasApp = this.selectedApp !== null;
+    const isEdim = this.selectedApp === "edimension";
+    const isPhase3 = this.PHASE3_IDS.includes(this.selectedApp);
+    const isPreview = hasApp && !isEdim && !isPhase3;
+
     if (pane) {
       pane.dataset.state = hasApp ? "app" : "hub";
       if (animate) {
@@ -321,25 +402,25 @@ const LinkedApps = {
     if (stage) {
       stage.style.display = hasApp ? "block" : "none";
     }
-    if (edimDockBtns) {
-      edimDockBtns.style.display = this.selectedApp === "edimension" ? "inline-flex" : "none";
-    }
 
     document.querySelectorAll(".linked-dock-pill[data-app-id]").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.appId === this.selectedApp);
     });
 
     if (viewEdim) {
-      viewEdim.style.display = this.selectedApp === "edimension" ? "" : "none";
+      viewEdim.style.display = isEdim ? "" : "none";
+    }
+    if (viewProv) {
+      viewProv.style.display = isPhase3 ? "block" : "none";
+      if (isPhase3) this.renderProviderWorkspace(this.selectedApp);
     }
     if (viewPrev) {
-      const showPreview = hasApp && this.selectedApp !== "edimension";
-      viewPrev.style.display = showPreview ? "block" : "none";
-      if (showPreview) this.renderAppPreview(this.selectedApp);
+      viewPrev.style.display = isPreview ? "block" : "none";
+      if (isPreview) this.renderAppPreview(this.selectedApp);
     }
 
     if (typeof EdimensionWebview !== "undefined" && EdimensionWebview.onViewVisible) {
-      EdimensionWebview.onViewVisible(this.selectedApp === "edimension");
+      EdimensionWebview.onViewVisible(isEdim);
     }
     if (!hasApp) {
       requestAnimationFrame(() => this.layoutConstellation());
@@ -377,7 +458,7 @@ const LinkedApps = {
           </button>
         </div>
         <div class="linked-preview-points">
-          ${app.highlights.map((pt, i) => `
+          ${(app.highlights || []).map((pt, i) => `
             <div class="linked-preview-point">
               <span class="linked-preview-idx font-mono">0${i + 1}</span>
               <span>${this.escapeHtml(pt)}</span>
@@ -387,6 +468,414 @@ const LinkedApps = {
       </div>
     `;
   },
+
+  /* --- Phase 3 Providers: GitHub, Outlook, Gmail (Labelled Reminders Only) --- */
+
+  computeProviderStatus(prov) {
+    if (this.providerSyncing[prov]) {
+      return { text: "Refreshing…", cls: "is-connected", connected: true };
+    }
+    const pdata = this.phase3Overview?.[prov] || {};
+    const cfg = pdata.config || {};
+    const creds = pdata.credentials || {};
+    if (!creds.has_credentials) {
+      return { text: "Disconnected", cls: "is-idle", connected: false };
+    }
+    if (cfg.last_status === "error") {
+      return { text: "Sync Error", cls: "is-error", connected: true };
+    }
+    if (!cfg.enabled) {
+      return { text: "Manual", cls: "is-connected", connected: true };
+    }
+    const intervalMin = Math.max(5, Number(cfg.sync_interval_minutes || 30));
+    let remMin = intervalMin;
+    if (typeof cfg.next_refresh_seconds === "number" && Number.isFinite(cfg.next_refresh_seconds)) {
+      const sinceMs = this._phase3ReceivedAt ? Math.max(0, Date.now() - this._phase3ReceivedAt) : 0;
+      const remSec = Math.max(0, cfg.next_refresh_seconds - sinceMs / 1000);
+      remMin = Math.ceil(remSec / 60);
+    }
+    let label = `Refresh in ${remMin}m`;
+    if (remMin <= 0) label = "Refresh due";
+    else if (remMin === 1) label = "Refresh in 1m";
+    else if (remMin >= 60) {
+      const h = Math.floor(remMin / 60);
+      const m = remMin % 60;
+      label = m > 0 ? `Refresh in ${h}h ${m}m` : `Refresh in ${h}h`;
+    }
+    return { text: label, cls: "is-connected", connected: true };
+  },
+
+  updateProviderHubBadges() {
+    for (const prov of this.PHASE3_IDS) {
+      const st = this.computeProviderStatus(prov);
+      const pdata = this.phase3Overview?.[prov] || {};
+      const counts = pdata.counts || {};
+      const cap = prov.charAt(0).toUpperCase() + prov.slice(1);
+      const badgeEl = document.getElementById(`linkedHubBadge${cap}`);
+      const metaEl = document.getElementById(`linkedHubMeta${cap}`);
+      const dockDot = document.getElementById(`linkedDockDot${cap}`);
+      if (badgeEl) {
+        badgeEl.textContent = st.text;
+        badgeEl.className = `linked-status-pill ${st.cls}`;
+      }
+      if (metaEl) {
+        metaEl.textContent = `${Number(counts.total || 0)} items · ${Number(counts.reminded || 0)} reminded`;
+      }
+      if (dockDot) {
+        dockDot.classList.toggle("is-live", st.connected);
+      }
+    }
+  },
+
+  toggleProviderSettings(forceState) {
+    this.providerSettingsOpen = typeof forceState === "boolean" ? forceState : !this.providerSettingsOpen;
+    if (this.providerSettingsOpen) this.providerQuickRemindOpen = false;
+    const pop = document.getElementById("linkedProviderSettingsPopover");
+    if (pop) pop.style.display = this.providerSettingsOpen ? "block" : "none";
+    const qr = document.getElementById("linkedProviderQuickRemindBar");
+    if (qr && this.providerSettingsOpen) qr.style.display = "none";
+  },
+
+  toggleProviderQuickRemind(forceState) {
+    this.providerQuickRemindOpen = typeof forceState === "boolean" ? forceState : !this.providerQuickRemindOpen;
+    if (this.providerQuickRemindOpen) this.providerSettingsOpen = false;
+    const qr = document.getElementById("linkedProviderQuickRemindBar");
+    if (qr) {
+      qr.style.display = this.providerQuickRemindOpen ? "flex" : "none";
+      if (this.providerQuickRemindOpen) {
+        document.getElementById("linkedQuickRemTitle")?.focus();
+      }
+    }
+    const pop = document.getElementById("linkedProviderSettingsPopover");
+    if (pop && this.providerQuickRemindOpen) pop.style.display = "none";
+  },
+
+  setProviderCategoryFilter(cat) {
+    this.providerCategoryFilter = cat || "all";
+    if (this.PHASE3_IDS.includes(this.selectedApp)) {
+      this.renderProviderWorkspace(this.selectedApp);
+      if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+    }
+  },
+
+  openOutlookInWebview() {
+    this.selectApp("edimension");
+    setTimeout(() => {
+      if (typeof EdimensionWebview !== "undefined" && EdimensionWebview.navigatePreset) {
+        EdimensionWebview.navigatePreset("outlook");
+      }
+    }, 120);
+  },
+
+  renderProviderWorkspace(prov) {
+    const container = document.getElementById("linkedViewProvider");
+    if (!container) return;
+    const app = this.APPS.find(a => a.id === prov);
+    if (!app) return;
+
+    const pdata = this.phase3Overview?.[prov] || {};
+    const cfg = pdata.config || {};
+    const creds = pdata.credentials || {};
+    const st = this.computeProviderStatus(prov);
+    const items = Array.isArray(pdata.items) ? pdata.items : [];
+    const filtered = this.providerCategoryFilter === "all"
+      ? items
+      : items.filter(it => (it.category || "").toLowerCase() === this.providerCategoryFilter);
+
+    const authMode = (cfg.extra && cfg.extra.auth_mode) || "imap";
+
+    container.innerHTML = `
+      <div class="column-card history-panel linked-provider-card" style="--app-accent: var(${app.accentVar});">
+        <div class="linked-provider-header">
+          <div class="linked-provider-title-row">
+            <div class="linked-monolith-icon" style="--app-accent: var(${app.accentVar}); width:38px; height:38px;">
+              <i data-lucide="${app.icon}" style="width:19px;height:19px;"></i>
+            </div>
+            <div style="min-width:0;">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <h3 class="column-title" style="margin:0; font-size:17px;">${this.escapeHtml(app.name)}</h3>
+                <span class="linked-status-pill ${st.cls}">
+                  <span class="linked-status-dot"></span>
+                  <span>${this.escapeHtml(st.text)}</span>
+                </span>
+                <span class="linked-reminder-only-tag font-mono">Reminders Only · No Auto-Tasks</span>
+              </div>
+              <div class="linked-app-meta" style="margin-top:2px;">${this.escapeHtml(app.tagline)}</div>
+            </div>
+          </div>
+
+          <div class="linked-provider-toolbar">
+            ${prov === "outlook" ? `
+              <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.openOutlookInWebview()" title="Open Outlook Web inside embedded browser (uses Microsoft SSO)">
+                <i data-lucide="monitor-smartphone" style="width:12px;height:12px;"></i> Outlook Webview
+              </button>
+            ` : ""}
+            <button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.toggleProviderQuickRemind()">
+              <i data-lucide="bell-plus" style="width:12px;height:12px;"></i> + Reminder
+            </button>
+            <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.syncProvider('${prov}')" ${this.providerSyncing[prov] ? "disabled" : ""} title="Sync now">
+              <i data-lucide="refresh-cw" style="width:12px;height:12px;"></i> Sync
+            </button>
+            <button type="button" class="action-icon-btn edim-wv-icon-btn" id="linkedProviderGearBtn" onclick="LinkedApps.toggleProviderSettings()" title="Configure ${this.escapeHtml(app.name)}">
+              <i data-lucide="settings-2" style="width:13px;height:13px;"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Inline Quick Labelled Reminder Bar -->
+        <form id="linkedProviderQuickRemindBar" class="linked-quick-remind-bar" style="display:${this.providerQuickRemindOpen ? "flex" : "none"};" onsubmit="LinkedApps.submitQuickProviderReminder(event, '${prov}')">
+          <input type="text" id="linkedQuickRemTitle" class="modal-input" placeholder="Reminder for [${this.escapeHtml(app.shortName)}]..." style="flex:1 1 220px;">
+          <input type="date" id="linkedQuickRemDate" class="modal-input font-mono" value="${this.escapeHtml((typeof Dashboard !== "undefined" && Dashboard.selectedDate) ? Dashboard.selectedDate : "")}" style="width:146px;">
+          <button type="submit" class="action-icon-btn linked-save-btn">Add Reminder</button>
+          <button type="button" class="action-icon-btn" onclick="LinkedApps.toggleProviderQuickRemind(false)">Cancel</button>
+        </form>
+
+        <!-- Click-Outside Dismissable Connection Settings Popover -->
+        <div id="linkedProviderSettingsPopover" class="edim-popover-panel linked-provider-settings-pop" style="display:${this.providerSettingsOpen ? "block" : "none"};">
+          <div class="edim-popover-head">
+            <span>${this.escapeHtml(app.name)} Connection</span>
+            <span class="edim-vault-badge font-mono ${creds.has_credentials ? "is-saved" : ""}">
+              ${creds.has_credentials ? this.escapeHtml(creds.masked_username || "Saved") : "Not configured"}
+            </span>
+          </div>
+          <p class="edim-vault-note">${this.escapeHtml(app.helpText)}</p>
+          <form onsubmit="LinkedApps.saveProviderConfig(event, '${prov}')" class="linked-config-form">
+            ${prov !== "github" ? `
+              <input type="text" id="linkedProvUserInput" class="modal-input font-mono" placeholder="${this.escapeHtml(app.usernamePlaceholder)}" value="">
+            ` : `
+              <input type="text" id="linkedProvUserInput" class="modal-input font-mono" placeholder="${this.escapeHtml(app.usernamePlaceholder)}" value="${this.escapeHtml(cfg.extra?.handle || "")}">
+            `}
+            <input type="password" id="linkedProvSecretInput" class="modal-input font-mono" placeholder="${this.escapeHtml(app.secretPlaceholder)}" autocomplete="new-password">
+            ${prov === "outlook" ? `
+              <div class="linked-interval-row">
+                <label for="linkedOutlookModeSelect">Sync Method</label>
+                <select id="linkedOutlookModeSelect" class="modal-input linked-select font-mono">
+                  <option value="imap" ${authMode !== "graph_token" ? "selected" : ""}>IMAP (App Password)</option>
+                  <option value="graph_token" ${authMode === "graph_token" ? "selected" : ""}>Microsoft Graph Token</option>
+                </select>
+              </div>
+            ` : ""}
+            <div class="linked-toggles-grid">
+              <label class="linked-toggle-row">
+                <input type="checkbox" id="linkedProvEnabledChk" ${cfg.enabled ? "checked" : ""}>
+                <span>Auto-sync in background</span>
+              </label>
+              <label class="linked-toggle-row">
+                <input type="checkbox" id="linkedProvAutoRemChk" ${cfg.auto_reminders ? "checked" : ""}>
+                <span>Auto-create labelled Reminders for priority items (never tasks)</span>
+              </label>
+              <div class="linked-interval-row">
+                <label for="linkedProvIntervalSel">Cadence</label>
+                <select id="linkedProvIntervalSel" class="modal-input linked-select font-mono">
+                  <option value="15" ${Number(cfg.sync_interval_minutes) === 15 ? "selected" : ""}>Every 15m</option>
+                  <option value="30" ${Number(cfg.sync_interval_minutes || 30) === 30 ? "selected" : ""}>Every 30m</option>
+                  <option value="60" ${Number(cfg.sync_interval_minutes) === 60 ? "selected" : ""}>Every 1h</option>
+                </select>
+              </div>
+            </div>
+            ${cfg.last_error ? `<div class="linked-provider-error font-mono">${this.escapeHtml(cfg.last_error)}</div>` : ""}
+            <div class="linked-btn-row">
+              <button type="submit" class="action-icon-btn linked-save-btn">Save &amp; Encrypt</button>
+              <button type="button" class="action-icon-btn" onclick="LinkedApps.syncProvider('${prov}')">Sync Now</button>
+              ${creds.has_credentials || items.length > 0 ? `
+                <button type="button" class="action-icon-btn" onclick="LinkedApps.disconnectProvider('${prov}')" style="color:var(--urgent-orange); margin-left:auto;">Disconnect</button>
+              ` : ""}
+            </div>
+          </form>
+        </div>
+
+        <!-- Category Filters -->
+        <div class="linked-provider-cats">
+          ${(app.categories || []).map(c => `
+            <button type="button" class="edim-range-btn ${this.providerCategoryFilter === c.key ? "active" : ""}" onclick="LinkedApps.setProviderCategoryFilter('${c.key}')">
+              ${this.escapeHtml(c.label)}
+            </button>
+          `).join("")}
+        </div>
+
+        <!-- Isolated Items Feed (No Task-Creation Buttons; Labelled Reminders Only) -->
+        <div class="linked-provider-feed">
+          ${filtered.length === 0 ? `
+            <div class="linked-empty-state">
+              <i data-lucide="${app.icon}" style="width:24px;height:24px;color:var(${app.accentVar});"></i>
+              <div class="linked-empty-title">${creds.has_credentials ? "No matching items synced" : `${this.escapeHtml(app.name)} Disconnected`}</div>
+              <p class="linked-empty-sub">
+                ${creds.has_credentials
+                  ? "Nothing matched this category filter right now."
+                  : `Click the gear button above to add encrypted credentials, or use + Reminder to add a labelled ${this.escapeHtml(app.shortName)} reminder.`}
+              </p>
+              ${!creds.has_credentials ? `<button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.toggleProviderSettings(true)">Connect ${this.escapeHtml(app.shortName)}</button>` : ""}
+            </div>
+          ` : filtered.map(it => `
+            <article class="linked-item-card ${it.is_priority ? "is-unread" : ""}">
+              <div class="linked-item-top">
+                <div class="linked-item-badges">
+                  <span class="linked-course-pill" style="border-color:color-mix(in srgb, var(${app.accentVar}) 45%, transparent); color:var(${app.accentVar});">${this.escapeHtml(it.category.replace("_", " "))}</span>
+                  ${it.is_priority ? `<span class="linked-due-chip font-mono">Priority</span>` : ""}
+                  ${it.is_reminded ? `<span class="linked-promoted-chip"><i data-lucide="bell-ring" style="width:11px;height:11px;"></i> Reminded</span>` : ""}
+                </div>
+                <span class="linked-item-time font-mono">${it.occurred_at ? this.escapeHtml(this.formatDueShort(it.occurred_at)) : ""}</span>
+              </div>
+              <div class="linked-item-title">${this.escapeHtml(it.title)}</div>
+              ${it.subtitle || it.snippet ? `<div class="linked-item-summary">${this.escapeHtml([it.subtitle, it.snippet].filter(Boolean).join(" · "))}</div>` : ""}
+              <div class="linked-item-actions" style="margin-top:8px;">
+                <button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.remindProviderItem(${it.id})">
+                  <i data-lucide="bell-plus" style="width:12px;height:12px;"></i> ${it.is_reminded ? "Reminded" : "+ Reminder"}
+                </button>
+                ${it.source_url ? `<a class="action-icon-btn linked-mini-btn" href="${this.escapeHtml(it.source_url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : ""}
+              </div>
+            </article>
+          `).join("")}
+        </div>
+      </div>
+    `;
+  },
+
+  async saveProviderConfig(event, prov) {
+    if (event && event.preventDefault) event.preventDefault();
+    const username = (document.getElementById("linkedProvUserInput")?.value || "").trim();
+    const secret = document.getElementById("linkedProvSecretInput")?.value || "";
+    const enabled = Boolean(document.getElementById("linkedProvEnabledChk")?.checked);
+    const auto_reminders = Boolean(document.getElementById("linkedProvAutoRemChk")?.checked);
+    const sync_interval_minutes = Number(document.getElementById("linkedProvIntervalSel")?.value || 30);
+    const extra = {};
+    if (prov === "outlook") {
+      extra.auth_mode = document.getElementById("linkedOutlookModeSelect")?.value || "imap";
+    } else if (prov === "github" && username) {
+      extra.handle = username;
+    }
+
+    try {
+      const res = await fetch(`/api/linked/${prov}/config`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: username || null,
+          secret: secret || null,
+          enabled,
+          auto_reminders,
+          sync_interval_minutes,
+          extra,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        if (typeof App !== "undefined" && App.showToast) App.showToast(err.detail || "Could not save configuration", true);
+        return;
+      }
+      const data = await res.json();
+      this._phase3ReceivedAt = Date.now();
+      this.phase3Overview = data.providers || {};
+      this.providerSettingsOpen = false;
+      this.updateProviderHubBadges();
+      if (this.selectedApp === prov) this.renderProviderWorkspace(prov);
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Encrypted configuration saved");
+      if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+    } catch (_) {
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Failed to save provider config", true);
+    }
+  },
+
+  async syncProvider(prov) {
+    this.providerSyncing[prov] = true;
+    this.updateProviderHubBadges();
+    if (this.selectedApp === prov) this.renderProviderWorkspace(prov);
+    try {
+      const res = await fetch(`/api/linked/${prov}/sync`, { method: "POST" });
+      const data = await res.json();
+      this._phase3ReceivedAt = Date.now();
+      this.phase3Overview = data.providers || this.phase3Overview;
+      const sr = data.sync || {};
+      if (sr.ok) {
+        if (typeof App !== "undefined" && App.showToast) {
+          const remNote = sr.auto_reminded ? ` (${sr.auto_reminded} reminders added)` : "";
+          App.showToast(`Synced ${sr.count || 0} items${remNote}`);
+        }
+        if (sr.auto_reminded && typeof Dashboard !== "undefined" && Dashboard.refresh) {
+          Dashboard.refresh();
+        }
+      } else if (typeof App !== "undefined" && App.showToast) {
+        App.showToast(sr.error || "Sync failed", true);
+      }
+    } catch (_) {
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Sync request failed", true);
+    } finally {
+      this.providerSyncing[prov] = false;
+      this.updateProviderHubBadges();
+      if (this.selectedApp === prov) this.renderProviderWorkspace(prov);
+      if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+    }
+  },
+
+  async disconnectProvider(prov) {
+    if (typeof App !== "undefined" && App.confirmAction) {
+      const ok = await App.confirmAction({
+        title: `Disconnect ${prov.toUpperCase()}?`,
+        confirmLabel: "Disconnect & Clear",
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    try {
+      const res = await fetch(`/api/linked/${prov}`, { method: "DELETE" });
+      if (!res.ok) return;
+      const data = await res.json();
+      this._phase3ReceivedAt = Date.now();
+      this.phase3Overview = data.providers || {};
+      this.providerSettingsOpen = false;
+      this.updateProviderHubBadges();
+      if (this.selectedApp === prov) this.renderProviderWorkspace(prov);
+      if (typeof App !== "undefined" && App.showToast) App.showToast(`Disconnected ${prov}`);
+      if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+    } catch (_) {}
+  },
+
+  async remindProviderItem(itemId) {
+    try {
+      const selectedDate = (typeof Dashboard !== "undefined" && Dashboard.selectedDate) ? Dashboard.selectedDate : null;
+      const res = await fetch(`/api/linked/items/${itemId}/remind`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reminder_date: selectedDate }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      this._phase3ReceivedAt = Date.now();
+      this.phase3Overview = data.providers || this.phase3Overview;
+      if (this.PHASE3_IDS.includes(this.selectedApp)) this.renderProviderWorkspace(this.selectedApp);
+      if (typeof Dashboard !== "undefined" && Dashboard.loadReminders) Dashboard.loadReminders();
+      if (typeof App !== "undefined" && App.haptic) App.haptic("light");
+      if (typeof App !== "undefined" && App.showToast) {
+        App.showToast(data.already_reminded ? "Reminder already active on Dashboard" : `Added labelled Reminder: ${data.reminder?.title || ""}`);
+      }
+      if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+    } catch (_) {}
+  },
+
+  async submitQuickProviderReminder(event, prov) {
+    if (event && event.preventDefault) event.preventDefault();
+    const title = (document.getElementById("linkedQuickRemTitle")?.value || "").trim();
+    const reminderDate = (document.getElementById("linkedQuickRemDate")?.value || "").trim() || null;
+    if (!title) return;
+    try {
+      const res = await fetch(`/api/linked/${prov}/remind`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, reminder_date: reminderDate }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      this.providerQuickRemindOpen = false;
+      if (this.selectedApp === prov) this.renderProviderWorkspace(prov);
+      if (typeof Dashboard !== "undefined" && Dashboard.loadReminders) Dashboard.loadReminders();
+      if (typeof App !== "undefined" && App.showToast) {
+        App.showToast(`Created Reminder: ${data.reminder?.title || title}`);
+      }
+      if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+    } catch (_) {}
+  },
+
+  /* --- eDimension Status Pill & Streamlined .ics Rail --- */
 
   computeFeedSyncStatus() {
     if (this.isSyncing) {
@@ -410,21 +899,11 @@ const LinkedApps = {
       const sinceMs = this._overviewReceivedAt ? Math.max(0, Date.now() - this._overviewReceivedAt) : 0;
       const remSec = Math.max(0, feed.next_refresh_seconds - sinceMs / 1000);
       remainingMin = Math.ceil(remSec / 60);
-    } else if (feed.last_synced_at) {
-      const raw = String(feed.last_synced_at).trim();
-      const iso = raw.includes("T") ? raw : raw.replace(" ", "T");
-      const lastMs = Date.parse(iso);
-      if (Number.isFinite(lastMs)) {
-        const nextMs = lastMs + intervalMin * 60000;
-        remainingMin = Math.max(0, Math.ceil((nextMs - Date.now()) / 60000));
-      }
     }
     let label = `Refresh in ${remainingMin}m`;
-    if (remainingMin <= 0) {
-      label = "Refresh due";
-    } else if (remainingMin === 1) {
-      label = "Refresh in 1m";
-    } else if (remainingMin >= 60) {
+    if (remainingMin <= 0) label = "Refresh due";
+    else if (remainingMin === 1) label = "Refresh in 1m";
+    else if (remainingMin >= 60) {
       const hrs = Math.floor(remainingMin / 60);
       const mins = remainingMin % 60;
       label = mins > 0 ? `Refresh in ${hrs}h ${mins}m` : `Refresh in ${hrs}h`;
@@ -512,11 +991,24 @@ const LinkedApps = {
 
   async refresh(showFeedback = false) {
     try {
-      const res = await fetch("/api/integrations/edimension");
-      if (!res.ok) return;
-      const data = await res.json();
-      this.overview = data;
-      this.renderOverview(data);
+      const [edimRes, p3Res] = await Promise.all([
+        fetch("/api/integrations/edimension"),
+        fetch("/api/linked/overview"),
+      ]);
+      if (edimRes.ok) {
+        const data = await edimRes.json();
+        this.overview = data;
+        this.renderOverview(data);
+      }
+      if (p3Res.ok) {
+        const pdata = await p3Res.json();
+        this._phase3ReceivedAt = Date.now();
+        this.phase3Overview = pdata.providers || {};
+        this.updateProviderHubBadges();
+        if (this.PHASE3_IDS.includes(this.selectedApp)) {
+          this.renderProviderWorkspace(this.selectedApp);
+        }
+      }
       if (this.selectedApp === null) {
         requestAnimationFrame(() => this.layoutConstellation());
       }
@@ -548,7 +1040,6 @@ const LinkedApps = {
     const totalUpcoming = Number(counts.all_upcoming ?? ((counts.deadlines || 0) + (counts.classes || 0)));
     const hasData = totalUpcoming > 0;
 
-    // Populate Config form fields safely if user isn't mid-edit
     const urlInput = document.getElementById("edimFeedUrlInput");
     if (urlInput && document.activeElement !== urlInput) {
       urlInput.value = feed.feed_url || "";
@@ -730,7 +1221,7 @@ const LinkedApps = {
   },
 
   async syncNow() {
-    const btns = document.querySelectorAll("#edimSyncNowTopBtn, #edimSyncNowCardBtn");
+    const btns = document.querySelectorAll("#edimSyncNowCardBtn");
     btns.forEach(b => { b.disabled = true; });
     this.isSyncing = true;
     this.updateSyncStatusPill();
@@ -818,15 +1309,6 @@ const LinkedApps = {
       if (typeof App !== "undefined" && App.showToast) App.showToast("Disconnected eDimension & cleared synced items");
     } catch (e) {
       if (typeof App !== "undefined" && App.showToast) App.showToast("Failed to disconnect feed", true);
-    }
-  },
-
-  askHoraceAboutSchool() {
-    if (typeof HoraceChat !== "undefined" && HoraceChat.askAboutSchool) {
-      HoraceChat.askAboutSchool();
-    } else if (typeof HoraceChat !== "undefined") {
-      HoraceChat.open(false);
-      HoraceChat.sendPresetPrompt("What school activities or eDimension deadlines are coming up, Horace?");
     }
   },
 

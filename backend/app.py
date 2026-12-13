@@ -15,7 +15,7 @@ from pydantic import BaseModel
 
 import httpx
 from config.config import get_or_create_config, update_pin, verify_pin, get_user_profile, update_user_name, get_current_pin, save_config, get_ollama_candidate_urls
-from backend import database, auth, network, daily_intel, edimension_sync, edimension_webview
+from backend import database, auth, network, daily_intel, edimension_sync, edimension_webview, linked_providers
 from backend.parser.pipeline import process_user_input
 from backend.backup import run_backup, backup_scheduler_loop
 
@@ -44,6 +44,7 @@ async def lifespan(app: FastAPI):
     backup_task = asyncio.create_task(backup_scheduler_loop())
     midnight_typewriter_task = asyncio.create_task(daily_intel.midnight_typewriter_scheduler_loop())
     edimension_sync_task = asyncio.create_task(edimension_sync.edimension_sync_scheduler_loop())
+    linked_providers_task = asyncio.create_task(linked_providers.linked_providers_scheduler_loop())
     try:
         yield
     finally:
@@ -51,6 +52,7 @@ async def lifespan(app: FastAPI):
         backup_task.cancel()
         midnight_typewriter_task.cancel()
         edimension_sync_task.cancel()
+        linked_providers_task.cancel()
         try:
             await edimension_webview.webview_manager.stop()
         except Exception as e:
@@ -1578,6 +1580,104 @@ async def edimension_webview_ws(websocket: WebSocket):
         pass
     finally:
         await mgr.unregister_client(websocket)
+
+
+# --- Phase 3: Linked Apps (GitHub, Outlook, Gmail — Labelled Reminders Only) ---
+
+class LinkedProviderConfigRequest(BaseModel):
+    username: Optional[str] = None
+    secret: Optional[str] = None
+    enabled: Optional[bool] = None
+    auto_reminders: Optional[bool] = None
+    sync_interval_minutes: Optional[int] = None
+    extra: Optional[Dict[str, Any]] = None
+
+
+class LinkedReminderRequest(BaseModel):
+    title: Optional[str] = None
+    details: Optional[str] = ""
+    reminder_date: Optional[str] = None
+
+
+def _validate_phase3_provider(provider: str) -> str:
+    clean = (provider or "").strip().lower()
+    if clean not in database.PHASE3_PROVIDERS:
+        raise HTTPException(status_code=400, detail=f"Unsupported provider: {provider}")
+    return clean
+
+
+@app.get("/api/linked/overview", dependencies=[Depends(auth.require_auth)])
+async def get_phase3_linked_overview():
+    """Returns isolated telemetry, masked credentials, and items for GitHub, Outlook, and Gmail."""
+    return {"status": "success", "providers": database.get_linked_apps_overview()}
+
+
+@app.put("/api/linked/{provider}/config", dependencies=[Depends(auth.require_auth)])
+async def save_phase3_linked_config(provider: str, req: LinkedProviderConfigRequest):
+    """Saves Fernet-encrypted token/credentials and sync options for GitHub, Outlook, or Gmail."""
+    prov = _validate_phase3_provider(provider)
+    if req.secret is not None and req.secret.strip():
+        user_val = (req.username or "").strip() or (f"{prov}-token" if prov == "github" else "")
+        if not user_val:
+            raise HTTPException(status_code=400, detail="Account email or username is required")
+        database.save_webview_credentials(prov, user_val, req.secret.strip())
+    elif req.username is not None and req.username.strip():
+        existing = database.get_decrypted_webview_credentials(prov)
+        if existing and existing.get("password"):
+            database.save_webview_credentials(prov, req.username.strip(), existing["password"])
+
+    database.save_linked_config(
+        prov,
+        enabled=req.enabled,
+        auto_reminders=req.auto_reminders,
+        sync_interval_minutes=req.sync_interval_minutes,
+        extra=req.extra,
+    )
+    return {"status": "success", "providers": database.get_linked_apps_overview()}
+
+
+@app.post("/api/linked/{provider}/sync", dependencies=[Depends(auth.require_auth)])
+async def sync_phase3_linked_provider(provider: str):
+    """Triggers immediate sync for GitHub, Outlook, or Gmail (never creates PETTR tasks)."""
+    prov = _validate_phase3_provider(provider)
+    sync_res = await linked_providers.sync_provider(prov)
+    return {"status": "success", "sync": sync_res, "providers": database.get_linked_apps_overview()}
+
+
+@app.delete("/api/linked/{provider}", dependencies=[Depends(auth.require_auth)])
+async def disconnect_phase3_linked_provider(provider: str):
+    """Disconnects and clears credentials & cached items for a Phase 3 provider."""
+    prov = _validate_phase3_provider(provider)
+    res = database.disconnect_linked_provider(prov)
+    return {"status": "success", "disconnected": res, "providers": database.get_linked_apps_overview()}
+
+
+@app.post("/api/linked/items/{item_id}/remind", dependencies=[Depends(auth.require_auth)])
+async def remind_from_linked_item(item_id: int, req: Optional[LinkedReminderRequest] = None):
+    """Creates a clearly labelled PETTR Reminder (never a task) from a synced Linked App item."""
+    res = database.create_linked_app_reminder(
+        item_id,
+        reminder_date=req.reminder_date if req else None,
+    )
+    if not res:
+        raise HTTPException(status_code=404, detail="Linked app item not found")
+    return {"status": "success", **res, "providers": database.get_linked_apps_overview()}
+
+
+@app.post("/api/linked/{provider}/remind", dependencies=[Depends(auth.require_auth)])
+async def create_manual_phase3_reminder(provider: str, req: LinkedReminderRequest):
+    """Creates a clearly labelled manual Reminder scoped to GitHub, Outlook, or Gmail."""
+    prov = _validate_phase3_provider(provider)
+    clean_title = (req.title or "").strip()
+    if not clean_title:
+        raise HTTPException(status_code=400, detail="Reminder title is required")
+    rem = database.create_manual_linked_reminder(
+        prov,
+        title=clean_title,
+        details=req.details or "",
+        reminder_date=req.reminder_date,
+    )
+    return {"status": "success", "reminder": rem, "providers": database.get_linked_apps_overview()}
 
 # --- Static Frontend Serving ---
 

@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=16.1">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=17.0">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1067,29 +1067,16 @@
 
     <!-- Tab 6: Linked Apps (Constellation Hub, Morphing App Dock & Embedded Webview) -->
     <section id="tabLinked" class="tab-pane" data-state="hub">
-      <!-- State 1: Large-Footprint Animated Magnetic 3D Constellation Hub -->
+      <!-- State 1: Frameless Floating Magnetic 3D Constellation Hub -->
       <div id="linkedAppsHub" class="linked-hub-stage" aria-label="Linked Apps Constellation Selector">
         <svg id="linkedConstellationSvg" class="linked-constellation-svg" aria-hidden="true"></svg>
-
-        <div class="linked-hub-topbar">
-          <div class="linked-hub-title-group">
-            <h2 class="linked-hub-title">Linked Apps</h2>
-            <p class="linked-hub-sub">Connected campus &amp; productivity portals · Isolated until pulled to Dashboard</p>
-          </div>
-          <div class="linked-hub-topbar-actions">
-            <span class="linked-hub-count-pill font-mono" id="linkedHubActiveCount">1 Active · 4 Planned</span>
-            <button type="button" class="action-icon-btn linked-horace-btn linked-hub-horace-btn" onclick="LinkedApps.askHoraceAboutSchool()">
-              <i data-lucide="sparkles" style="width:13px;height:13px;"></i> Ask Horace
-            </button>
-          </div>
-        </div>
 
         <div class="linked-hub-core-arena" aria-hidden="true">
           <div class="linked-core-halo is-outer"></div>
           <div class="linked-core-halo is-inner"></div>
           <div class="linked-core-node" id="linkedCoreNode">
             <span class="linked-core-ring"></span>
-            <span class="linked-core-dot"></span>
+            <span class="linked-core-wordmark">PETTR</span>
           </div>
         </div>
 
@@ -1102,7 +1089,7 @@
               <span class="linked-status-pill is-connected" id="linkedHubBadgeEdim">Live</span>
             </div>
             <div class="linked-monolith-title">SUTD eDimension</div>
-            <div class="linked-monolith-desc">Blackboard .ics calendar stream &amp; 2FA-persistent live portal.</div>
+            <div class="linked-monolith-desc">Blackboard .ics deadlines &amp; 2FA-persistent live portal.</div>
             <div class="linked-monolith-meta font-mono" id="linkedHubMetaEdim">0 upcoming · Disconnected</div>
           </button>
 
@@ -1114,44 +1101,44 @@
               <span class="linked-status-pill is-idle">Phase 2</span>
             </div>
             <div class="linked-monolith-title">Google Calendar</div>
-            <div class="linked-monolith-desc">Two-way Timeline events sync (tasks &amp; reminders stay private).</div>
+            <div class="linked-monolith-desc">Two-way Timeline events sync (tasks stay private).</div>
             <div class="linked-monolith-meta font-mono">Events Only · Timeline Sync</div>
           </button>
 
-          <button type="button" class="linked-monolith-card is-upcoming" data-app-id="github" style="--app-accent: var(--focus-indigo);" role="listitem" onclick="LinkedApps.selectApp('github')">
+          <button type="button" class="linked-monolith-card is-live" data-app-id="github" style="--app-accent: var(--focus-indigo);" role="listitem" onclick="LinkedApps.selectApp('github')">
             <div class="linked-monolith-top">
               <span class="linked-monolith-icon">
                 <i data-lucide="git-pull-request" style="width:22px;height:22px;"></i>
               </span>
-              <span class="linked-status-pill is-idle">Phase 3</span>
+              <span class="linked-status-pill is-idle" id="linkedHubBadgeGithub">Disconnected</span>
             </div>
             <div class="linked-monolith-title">GitHub</div>
-            <div class="linked-monolith-desc">Assigned issues, PR review requests &amp; repository CI checks.</div>
-            <div class="linked-monolith-meta font-mono">Issues · PR Reviews</div>
+            <div class="linked-monolith-desc">PR reviews, assigned issues &amp; labelled Reminders.</div>
+            <div class="linked-monolith-meta font-mono" id="linkedHubMetaGithub">0 items · Reminders Only</div>
           </button>
 
-          <button type="button" class="linked-monolith-card is-upcoming" data-app-id="outlook" style="--app-accent: var(--accent-blue);" role="listitem" onclick="LinkedApps.selectApp('outlook')">
+          <button type="button" class="linked-monolith-card is-live" data-app-id="outlook" style="--app-accent: var(--accent-blue);" role="listitem" onclick="LinkedApps.selectApp('outlook')">
             <div class="linked-monolith-top">
               <span class="linked-monolith-icon">
                 <i data-lucide="mail" style="width:22px;height:22px;"></i>
               </span>
-              <span class="linked-status-pill is-idle">Phase 3</span>
+              <span class="linked-status-pill is-idle" id="linkedHubBadgeOutlook">Disconnected</span>
             </div>
             <div class="linked-monolith-title">Outlook</div>
-            <div class="linked-monolith-desc">SUTD Microsoft 365 flagged messages &amp; campus notices.</div>
-            <div class="linked-monolith-meta font-mono">SUTD Mail · Triage</div>
+            <div class="linked-monolith-desc">SUTD flagged messages, Webview &amp; labelled Reminders.</div>
+            <div class="linked-monolith-meta font-mono" id="linkedHubMetaOutlook">0 items · Reminders Only</div>
           </button>
 
-          <button type="button" class="linked-monolith-card is-upcoming" data-app-id="gmail" style="--app-accent: var(--urgent-orange);" role="listitem" onclick="LinkedApps.selectApp('gmail')">
+          <button type="button" class="linked-monolith-card is-live" data-app-id="gmail" style="--app-accent: var(--urgent-orange);" role="listitem" onclick="LinkedApps.selectApp('gmail')">
             <div class="linked-monolith-top">
               <span class="linked-monolith-icon">
                 <i data-lucide="inbox" style="width:22px;height:22px;"></i>
               </span>
-              <span class="linked-status-pill is-idle">Phase 3</span>
+              <span class="linked-status-pill is-idle" id="linkedHubBadgeGmail">Disconnected</span>
             </div>
             <div class="linked-monolith-title">Gmail</div>
-            <div class="linked-monolith-desc">Starred &amp; high-priority threads with 1-click Task extraction.</div>
-            <div class="linked-monolith-meta font-mono">Priority Inbox</div>
+            <div class="linked-monolith-desc">Starred &amp; unread threads with labelled Reminders.</div>
+            <div class="linked-monolith-meta font-mono" id="linkedHubMetaGmail">0 items · Reminders Only</div>
           </button>
         </div>
 
@@ -1180,27 +1167,19 @@
             <button type="button" class="linked-dock-pill" data-app-id="github" onclick="LinkedApps.selectApp('github')">
               <i data-lucide="git-pull-request" style="width:13px;height:13px;"></i>
               <span>GitHub</span>
+              <span class="linked-dock-dot" id="linkedDockDotGithub"></span>
             </button>
             <button type="button" class="linked-dock-pill" data-app-id="outlook" onclick="LinkedApps.selectApp('outlook')">
               <i data-lucide="mail" style="width:13px;height:13px;"></i>
               <span>Outlook</span>
+              <span class="linked-dock-dot" id="linkedDockDotOutlook"></span>
             </button>
             <button type="button" class="linked-dock-pill" data-app-id="gmail" onclick="LinkedApps.selectApp('gmail')">
               <i data-lucide="inbox" style="width:13px;height:13px;"></i>
               <span>Gmail</span>
+              <span class="linked-dock-dot" id="linkedDockDotGmail"></span>
             </button>
           </div>
-        </div>
-
-        <div class="linked-dock-actions">
-          <button type="button" class="action-icon-btn linked-horace-btn" onclick="LinkedApps.askHoraceAboutSchool()" title="Ask Horace about upcoming school deadlines or classes">
-            <i data-lucide="sparkles" style="width:13px;height:13px;"></i> Ask Horace
-          </button>
-          <span id="linkedDockEdimActions" style="display:inline-flex; gap:6px; align-items:center;">
-            <button type="button" class="action-icon-btn linked-save-btn linked-primary-sync-btn" id="edimSyncNowTopBtn" onclick="LinkedApps.syncNow()">
-              <i data-lucide="refresh-cw" style="width:13px;height:13px;"></i> Sync .ics
-            </button>
-          </span>
         </div>
       </div>
 
@@ -1299,7 +1278,7 @@
                 <button type="button" class="action-icon-btn linked-mini-btn is-accent" id="edimAutofillBtn" onclick="EdimensionWebview.triggerAutofill()" title="Autofill Microsoft SSO email & password (pauses at 2FA)">
                   <i data-lucide="key-round" style="width:12px;height:12px;"></i> Autofill
                 </button>
-                <button type="button" class="action-icon-btn linked-mini-btn" onclick="EdimensionWebview.toggleVaultPopover()" title="Manage encrypted SUTD login details">
+                <button type="button" class="action-icon-btn linked-mini-btn" id="edimVaultTriggerBtn" onclick="EdimensionWebview.toggleVaultPopover()" title="Manage encrypted SUTD login details">
                   <i data-lucide="shield-check" style="width:12px;height:12px;"></i> Vault
                 </button>
                 <button type="button" class="action-icon-btn linked-mini-btn edim-theme-toggle-btn active" id="edimThemeMatchBtn" onclick="EdimensionWebview.toggleThemeMatch()" title="Match eDimension appearance to PETTR world & theme">
@@ -1364,7 +1343,10 @@
           </div>
         </div>
 
-        <!-- Workspace B: Sleek Roadmap Preview for Google Calendar / GitHub / Outlook / Gmail -->
+        <!-- Workspace B: Phase 3 Live Provider Workspaces (GitHub / Outlook / Gmail — Reminders Only) -->
+        <div id="linkedViewProvider" class="linked-provider-stage" style="display:none;"></div>
+
+        <!-- Workspace C: Phase 2 Preview for Google Calendar -->
         <div id="linkedViewPreview" class="linked-preview-stage" style="display:none;"></div>
       </div>
     </section>
@@ -2800,26 +2782,26 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=16.1"></script>
-  <script src="/static/js/app.js?v=16.1"></script>
-  <script src="/static/js/drag_drop.js?v=16.1"></script>
-  <script src="/static/js/holidays.js?v=16.1"></script>
-  <script src="/static/js/world_gateway.js?v=16.1"></script>
-  <script src="/static/js/world_deepblue.js?v=16.1"></script>
-  <script src="/static/js/wave_canvas.js?v=16.1"></script>
-  <script src="/static/js/tactile.js?v=16.1"></script>
-  <script src="/static/js/entity_modal.js?v=16.1"></script>
-  <script src="/static/js/timeline.js?v=16.1"></script>
-  <script src="/static/js/mindmap.js?v=16.1"></script>
-  <script src="/static/js/dashboard.js?v=16.1"></script>
-  <script src="/static/js/exploded.js?v=16.1"></script>
-  <script src="/static/js/notes.js?v=16.1"></script>
-  <script src="/static/js/history.js?v=16.1"></script>
-  <script src="/static/js/edimension_webview.js?v=16.1"></script>
-  <script src="/static/js/linked_apps.js?v=16.1"></script>
-  <script src="/static/js/command_palette.js?v=16.1"></script>
-  <script src="/static/js/focus_cockpit.js?v=16.1"></script>
-  <script src="/static/js/evening_debrief.js?v=16.1"></script>
-  <script src="/static/js/horace_chat.js?v=16.1"></script>
+  <script src="/static/js/pin_lock.js?v=17.0"></script>
+  <script src="/static/js/app.js?v=17.0"></script>
+  <script src="/static/js/drag_drop.js?v=17.0"></script>
+  <script src="/static/js/holidays.js?v=17.0"></script>
+  <script src="/static/js/world_gateway.js?v=17.0"></script>
+  <script src="/static/js/world_deepblue.js?v=17.0"></script>
+  <script src="/static/js/wave_canvas.js?v=17.0"></script>
+  <script src="/static/js/tactile.js?v=17.0"></script>
+  <script src="/static/js/entity_modal.js?v=17.0"></script>
+  <script src="/static/js/timeline.js?v=17.0"></script>
+  <script src="/static/js/mindmap.js?v=17.0"></script>
+  <script src="/static/js/dashboard.js?v=17.0"></script>
+  <script src="/static/js/exploded.js?v=17.0"></script>
+  <script src="/static/js/notes.js?v=17.0"></script>
+  <script src="/static/js/history.js?v=17.0"></script>
+  <script src="/static/js/edimension_webview.js?v=17.0"></script>
+  <script src="/static/js/linked_apps.js?v=17.0"></script>
+  <script src="/static/js/command_palette.js?v=17.0"></script>
+  <script src="/static/js/focus_cockpit.js?v=17.0"></script>
+  <script src="/static/js/evening_debrief.js?v=17.0"></script>
+  <script src="/static/js/horace_chat.js?v=17.0"></script>
 </body>
 </html>

@@ -3840,10 +3840,10 @@ def test_v10_0_snapshot_lock_in_briefing_and_mobile_ergonomics(temp_db, monkeypa
     assert 'it.tier === "trivial" ? "Trivial"' in dash_js
 
     # Static cache-busters bumped to v13.0
-    assert "pettr.css?v=16.1" in index_html
-    assert "dashboard.js?v=16.1" in index_html
-    assert "entity_modal.js?v=16.1" in index_html
-    assert "app.js?v=16.1" in index_html
+    assert "pettr.css?v=17.0" in index_html
+    assert "dashboard.js?v=17.0" in index_html
+    assert "entity_modal.js?v=17.0" in index_html
+    assert "app.js?v=17.0" in index_html
 
 
 def test_v10_5_refinements():
@@ -3898,8 +3898,8 @@ def test_v10_5_refinements():
     assert "getAccessibleAccentColor(" in exploded_js
     assert "getAccessibleAccentColor(" in cockpit_js
     assert "color-mix(in srgb, var(--tag-color" in css
-    assert "history.js?v=16.1" in index_html
-    assert "timeline.js?v=16.1" in index_html
+    assert "history.js?v=17.0" in index_html
+    assert "timeline.js?v=17.0" in index_html
 
     # 8. Restored v10.3 glass shading, removed snapshot light splotches, mobile-only + Queue, bold numeric ranks, 'Items' count, Unorganised spacing & safe Unorganised Queue buttons
     assert "rgba(255, 255, 255, 0.44)" in css
@@ -4101,9 +4101,9 @@ def test_v15_1_edimension_pna_cors_and_mv3_extension_bundle(tmp_path):
     exploded_js = (root_dir / "frontend" / "js" / "exploded.js").read_text(encoding="utf-8")
 
     # Cache busters bumped to v13.0
-    assert "pettr.css?v=16.1" in index_html
-    assert "dashboard.js?v=16.1" in index_html
-    assert "notes.js?v=16.1" in index_html
+    assert "pettr.css?v=17.0" in index_html
+    assert "dashboard.js?v=17.0" in index_html
+    assert "notes.js?v=17.0" in index_html
 
     # Item 1: Safe data-* drag handler & container dropzone on #dailyOrderContainer
     assert "onBriefingRowDragStart(" in dash_js
@@ -4345,7 +4345,7 @@ def test_v11_2_tactile_motes_reactive_canvas_and_flow_glow():
     dnd_js = (root_dir / "frontend" / "js" / "drag_drop.js").read_text(encoding="utf-8")
 
     # 1. Script inclusion & Snapshot bottom flow progress + lock shimmer markup (micro-soundscape cleanly removed)
-    assert '<script src="/static/js/tactile.js?v=16.1"></script>' in index_html
+    assert '<script src="/static/js/tactile.js?v=17.0"></script>' in index_html
     assert 'id="soundFxToggleBtn"' not in index_html
     assert "AudioContext" not in tactile_js
     assert 'id="snapshotFlowProgressTrack"' in index_html
@@ -4410,8 +4410,8 @@ def test_v12_theme_worlds_gateway_and_deep_blue():
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Scripts & World Selector UI in index.html
-    assert '<script src="/static/js/world_gateway.js?v=16.1"></script>' in index_html
-    assert '<script src="/static/js/world_deepblue.js?v=16.1"></script>' in index_html
+    assert '<script src="/static/js/world_gateway.js?v=17.0"></script>' in index_html
+    assert '<script src="/static/js/world_deepblue.js?v=17.0"></script>' in index_html
     assert 'id="worldSelectorGrid"' in index_html
     assert 'data-world-option="nature"' in index_html
     assert 'data-world-option="gateway"' in index_html
@@ -4525,8 +4525,8 @@ def test_v12_2_worlds_realism_scenic_time_and_cockpit_backdrop():
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v12.6 across CSS & JS assets
-    assert '/static/css/pettr.css?v=16.1' in index_html
-    for asset in ["app.js?v=16.1", "focus_cockpit.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert '/static/css/pettr.css?v=17.0' in index_html
+    for asset in ["app.js?v=17.0", "focus_cockpit.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html, f"Missing v12.6 cache-buster for {asset}"
 
     # 2. Focus Cockpit: duplicate Return to Dashboard button removed + Universal Backdrop Frost moved to Theme Configuration Panel
@@ -4646,8 +4646,8 @@ def test_v12_4_scenic_worlds_overhaul_theme_harmony_and_mobile():
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v12.6 across CSS & all world/app assets
-    assert '/static/css/pettr.css?v=16.1' in index_html
-    for asset in ["app.js?v=16.1", "wave_canvas.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert '/static/css/pettr.css?v=17.0' in index_html
+    for asset in ["app.js?v=17.0", "wave_canvas.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html, f"Missing v12.6 cache-buster for {asset}"
 
     # 2. Gateway v12.4 scenic realism, infrastructure, scale, military/liner craft & offshore F9 pad
@@ -4719,8 +4719,8 @@ def test_v12_5_gateway_infrastructure_container_ships_and_deepblue_design():
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v12.6
-    assert '/static/css/pettr.css?v=16.1' in index_html
-    for asset in ["world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert '/static/css/pettr.css?v=17.0' in index_html
+    for asset in ["world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html, f"Missing v12.6 cache-buster for {asset}"
 
     # 2. Gateway v12.5 upgrades
@@ -4759,8 +4759,8 @@ def test_v12_6_gateway_fh_megaliner_deepblue_hex_leviathan_and_ui_streamlining()
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v12.6 across all assets
-    assert '/static/css/pettr.css?v=16.1' in index_html
-    for asset in ["app.js?v=16.1", "focus_cockpit.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert '/static/css/pettr.css?v=17.0' in index_html
+    for asset in ["app.js?v=17.0", "focus_cockpit.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html, f"Missing v12.6 cache-buster for {asset}"
 
     # 2. UI streamlining: Appearance/World, Blur & Dim split, heavier drawer blur, draggable Cockpit & recentre
@@ -4820,8 +4820,8 @@ def test_v12_7_gateway_perspectives_deluge_rail_megaliner_and_deepblue_wildlife_
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v12.7 across index.html
-    assert '/static/css/pettr.css?v=16.1' in index_html
-    for asset in ["app.js?v=16.1", "focus_cockpit.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert '/static/css/pettr.css?v=17.0' in index_html
+    for asset in ["app.js?v=17.0", "focus_cockpit.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html, f"Missing v12.7 cache-buster for {asset}"
 
     # 2. Gateway v12.7 Tokens
@@ -4868,8 +4868,8 @@ def test_v12_8_gateway_polish_heavy_heli_and_deepblue_shipwreck_expansion():
     gateway_js = (root_dir / "frontend" / "js" / "world_gateway.js").read_text(encoding="utf-8")
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
-    assert '/static/css/pettr.css?v=16.1' in index_html
-    for asset in ["app.js?v=16.1", "focus_cockpit.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert '/static/css/pettr.css?v=17.0' in index_html
+    for asset in ["app.js?v=17.0", "focus_cockpit.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html, f"Missing v12.8 cache-buster for {asset}"
 
     for token in [
@@ -4904,8 +4904,8 @@ def test_v12_9_gateway_flyover_bridge_chinook_deepblue_director_wreck_subs_mobil
     gateway_js = (root_dir / "frontend" / "js" / "world_gateway.js").read_text(encoding="utf-8")
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    for asset in ["app.js?v=16.1", "focus_cockpit.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    for asset in ["app.js?v=17.0", "focus_cockpit.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html, f"Missing v13.0 cache-buster for {asset}"
 
     # Focus Cockpit triggers world pulse on completeCurrentTask
@@ -4967,8 +4967,8 @@ def test_v13_0_defaults_cockpit_unhide_triggers_stunts_skycrane_megagate_wildlif
     wave_js = (root_dir / "frontend" / "js" / "wave_canvas.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.0 + holidays.js inclusion
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    for asset in ["holidays.js?v=16.1", "app.js?v=16.1", "focus_cockpit.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1", "wave_canvas.js?v=16.1"]:
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    for asset in ["holidays.js?v=17.0", "app.js?v=17.0", "focus_cockpit.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0", "wave_canvas.js?v=17.0"]:
         assert asset in index_html, f"Missing v13.0 cache-buster for {asset}"
 
     # 2. Per-theme backdrop defaults
@@ -5067,8 +5067,8 @@ def test_v13_1_bwb_megaliner_drogues_cleaning_station_los_angeles_ssn():
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.1
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    for asset in ["world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    for asset in ["world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html, f"Missing v13.1 cache-buster for {asset}"
 
     # 2. Gateway: Blended-wing Mega-Liner + preserved double-deck + larger triple-canopy drogue chutes
@@ -5114,8 +5114,8 @@ def test_v13_2_gateway_8s_liveries_nature_large_2d_deepblue_surrounding_reef_opa
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.2
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    for asset in ["wave_canvas.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    for asset in ["wave_canvas.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html, f"Missing v13.2 cache-buster for {asset}"
 
     # 2. Gateway: 6 randomised liveries, ~8s formation timing, C2 smooth5 maneuvering & ribbon trails
@@ -5175,8 +5175,8 @@ def test_v13_3_nature_diurnal_shaded_gateway_night_port_deepblue_manta_leviathan
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.3
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    for asset in ["wave_canvas.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    for asset in ["wave_canvas.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html, f"Missing v13.3 cache-buster for {asset}"
 
     # 2. Nature: C2 smooth5 transitions across multi-species thermal flock phenomena
@@ -5233,8 +5233,8 @@ def test_v13_4_holiday_crest_theming_and_diurnal_celestial_lighting():
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.4
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    for asset in ["holidays.js?v=16.1", "dashboard.js?v=16.1", "app.js?v=16.1", "wave_canvas.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    for asset in ["holidays.js?v=17.0", "dashboard.js?v=17.0", "app.js?v=17.0", "wave_canvas.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html, f"Missing v13.4 cache-buster for {asset}"
 
     # 2. Stylised Holiday Crest Badge & Deep Festive World Overlays
@@ -5297,8 +5297,8 @@ def test_v13_5_fixed_crest_wildlife_rework_compact_gateway_port_and_manta_cycle(
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.5
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    for asset in ["holidays.js?v=16.1", "dashboard.js?v=16.1", "app.js?v=16.1", "wave_canvas.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    for asset in ["holidays.js?v=17.0", "dashboard.js?v=17.0", "app.js?v=17.0", "wave_canvas.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html, f"Missing v13.5 cache-buster for {asset}"
 
     # 2. Fixed crest plaque layout (does not slide with typewriter text)
@@ -5358,8 +5358,8 @@ def test_v13_6_holiday_funfacts_gateway_6angle_port_mobile_deepblue_manta_leviat
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.6
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    for asset in ["holidays.js?v=16.1", "dashboard.js?v=16.1", "app.js?v=16.1", "wave_canvas.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    for asset in ["holidays.js?v=17.0", "dashboard.js?v=17.0", "app.js?v=17.0", "wave_canvas.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html, f"Missing v13.6 cache-buster for {asset}"
 
     # 2. General: Holiday fun-fact popup & full-screen celebration canvas
@@ -5428,9 +5428,9 @@ def test_v13_7_dashboard_holiday_layer_nature_phenomena_gateway_peninsula_flight
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.7 + dashboard holiday canvas DOM element
-    assert "/static/css/pettr.css?v=16.1" in index_html
+    assert "/static/css/pettr.css?v=17.0" in index_html
     assert 'id="dashboardHolidayCanvas"' in index_html
-    for asset in ["holidays.js?v=16.1", "dashboard.js?v=16.1", "app.js?v=16.1", "wave_canvas.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    for asset in ["holidays.js?v=17.0", "dashboard.js?v=17.0", "app.js?v=17.0", "wave_canvas.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html, f"Missing v13.7 cache-buster for {asset}"
 
     # 2. General: Dashboard-scoped Holiday Layer hidden when Dashboard is hidden
@@ -5486,14 +5486,14 @@ def test_v13_8_nature_species_flock_gateway_pier_taxi_climb_deepblue_3d_manta_wr
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.8
-    assert "/static/css/pettr.css?v=16.1" in index_html
+    assert "/static/css/pettr.css?v=17.0" in index_html
     for asset in [
-        "holidays.js?v=16.1",
-        "dashboard.js?v=16.1",
-        "app.js?v=16.1",
-        "wave_canvas.js?v=16.1",
-        "world_gateway.js?v=16.1",
-        "world_deepblue.js?v=16.1",
+        "holidays.js?v=17.0",
+        "dashboard.js?v=17.0",
+        "app.js?v=17.0",
+        "wave_canvas.js?v=17.0",
+        "world_gateway.js?v=17.0",
+        "world_deepblue.js?v=17.0",
     ]:
         assert asset in index_html, f"Missing v13.8 cache-buster for {asset}"
 
@@ -5551,14 +5551,14 @@ def test_v13_9_deepblue_manta_clear_hunt_reefs_gateway_cranes_lights_wakes_natur
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.9
-    assert "/static/css/pettr.css?v=16.1" in index_html
+    assert "/static/css/pettr.css?v=17.0" in index_html
     for asset in [
-        "holidays.js?v=16.1",
-        "dashboard.js?v=16.1",
-        "app.js?v=16.1",
-        "wave_canvas.js?v=16.1",
-        "world_gateway.js?v=16.1",
-        "world_deepblue.js?v=16.1",
+        "holidays.js?v=17.0",
+        "dashboard.js?v=17.0",
+        "app.js?v=17.0",
+        "wave_canvas.js?v=17.0",
+        "world_gateway.js?v=17.0",
+        "world_deepblue.js?v=17.0",
     ]:
         assert asset in index_html, f"Missing v14.0 cache-buster for {asset}"
 
@@ -5620,8 +5620,8 @@ def test_v14_0_visual_streamlining():
     hist_js = (frontend_dir / "js" / "history.js").read_text(encoding="utf-8")
 
     # 1. Asset cache-busters bumped to v14.0
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    for js_file in ["app.js?v=16.1", "dashboard.js?v=16.1", "entity_modal.js?v=16.1", "notes.js?v=16.1", "history.js?v=16.1", "focus_cockpit.js?v=16.1", "horace_chat.js?v=16.1"]:
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    for js_file in ["app.js?v=17.0", "dashboard.js?v=17.0", "entity_modal.js?v=17.0", "notes.js?v=17.0", "history.js?v=17.0", "focus_cockpit.js?v=17.0", "horace_chat.js?v=17.0"]:
         assert js_file in index_html
 
     # 2. PIN Lock brand splash with full acronym; main header drops .brand-full-name
@@ -5673,8 +5673,8 @@ def test_v14_1_streamlining_and_gateway_flight():
     gateway_js = (frontend_dir / "js" / "world_gateway.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster bumped to v14.1
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    assert "world_gateway.js?v=16.1" in index_html
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    assert "world_gateway.js?v=17.0" in index_html
 
     # 2. Theme drawer removes redundant Light/Dark block and keeps compact Auto chip by Solar Time
     drawer_start = index_html.index('id="themeSliderDrawer"')
@@ -5718,8 +5718,8 @@ def test_v14_2_polish_and_worlds_realism():
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster bumped to v14.2
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    for asset in ["dashboard.js?v=16.1", "history.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    for asset in ["dashboard.js?v=17.0", "history.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html
 
     # 2. Unqueued tasks modal removes redundant Launch Focus button while keeping Notes (events) & Sequence
@@ -5762,8 +5762,8 @@ def test_v14_3_viewport_crop_cockpit_settings_tower_radar():
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster bumped to v14.3
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    for asset in ["app.js?v=16.1", "wave_canvas.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    for asset in ["app.js?v=17.0", "wave_canvas.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html
 
     # 2. Viewport-clamped cropping in Gateway & Deep Blue + resize cache check in WaveCanvas
@@ -5804,8 +5804,8 @@ def test_v14_4_holidays_gateway_deepblue_polish():
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster bumped to v14.4
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    for asset in ["holidays.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    for asset in ["holidays.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html
 
     # 2. Holidays: every MAJOR_HOLIDAYS & MOVABLE_HOLIDAYS entry has >= 8 facts, dates extend through 2032, popup has counter & Next Fact
@@ -5848,8 +5848,8 @@ def test_v14_5_recommended_upgrades():
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster bumped to v14.5
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    for asset in ["app.js?v=16.1", "holidays.js?v=16.1", "wave_canvas.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    for asset in ["app.js?v=17.0", "holidays.js?v=17.0", "wave_canvas.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html
 
     # 2. Gateway: 24/7 runway hot wig-wags + crimson stop-bar + live gate VDGS & waving marshalling wands
@@ -5887,8 +5887,8 @@ def test_v14_6_world_cleanup_backups_stats_responsive():
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster bumped to v14.6
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    for asset in ["app.js?v=16.1", "focus_cockpit.js?v=16.1", "history.js?v=16.1", "wave_canvas.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    for asset in ["app.js?v=17.0", "focus_cockpit.js?v=17.0", "history.js?v=17.0", "wave_canvas.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert asset in index_html
 
     # 2. Gateway: 2.5D cleanup, Ground Station north clamp & 2.5D dishes, HIF behind Star Terminal, south foreground occlusion
@@ -6009,8 +6009,8 @@ def test_v14_7_rollover_completion_backups_gateway_deepblue(temp_db, monkeypatch
     gateway_js = (frontend_dir / "js" / "world_gateway.js").read_text(encoding="utf-8")
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    for js_file in ["history.js?v=16.1", "world_gateway.js?v=16.1", "world_deepblue.js?v=16.1"]:
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    for js_file in ["history.js?v=17.0", "world_gateway.js?v=17.0", "world_deepblue.js?v=17.0"]:
         assert js_file in index_html
 
     # Daily task completion breakdown & compact settings grid
@@ -6093,8 +6093,8 @@ def test_v14_8_daily_order_commitment_weekly_progression_day_inspector(temp_db, 
     css = (frontend_dir / "css" / "pettr.css").read_text(encoding="utf-8")
     history_js = (frontend_dir / "js" / "history.js").read_text(encoding="utf-8")
 
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    assert "history.js?v=16.1" in index_html
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    assert "history.js?v=17.0" in index_html
     for tok in ['id="focusKpiBacklogNote"', 'id="taskCompDayDrawer"', ">Task Completion</th>"]:
         assert tok in index_html
     for tok in ["toggleCompletionDayDetail(", "renderCompletionDayDrawer(", "pinned_daily_order", "untracked_undated_count"]:
@@ -6111,8 +6111,8 @@ def test_v14_9_unified_3d_subs_dawn_footer_compact_settings():
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster bumped to v14.9
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    assert "world_deepblue.js?v=16.1" in index_html
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    assert "world_deepblue.js?v=17.0" in index_html
 
     # 2. Unified 3D submarine model inside _renderBuoyantSub (no 2D/3D swap!)
     render_sub_fn = deepblue_js[deepblue_js.index("  _renderBuoyantSub("):deepblue_js.index("  _updateAndDrawSubmersible(")]
@@ -6139,8 +6139,8 @@ def test_v14_10_unified_stats_panels_and_geist_mono():
     history_js = (frontend_dir / "js" / "history.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster bumped to v14.10
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    assert "history.js?v=16.1" in index_html
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    assert "history.js?v=17.0" in index_html
 
     # 2. Geist Mono replaces JetBrains Mono everywhere
     assert "family=Geist+Mono:wght@400;500;600;700" in css
@@ -6176,8 +6176,8 @@ def test_v14_11_subtle_dawn_footer_deepblue_harmony_and_animated_horace():
     horace_js = (frontend_dir / "js" / "horace_chat.js").read_text(encoding="utf-8")
 
     # 1. Cache-busters bumped to v14.11
-    assert "/static/css/pettr.css?v=16.1" in index_html
-    assert "horace_chat.js?v=16.1" in index_html
+    assert "/static/css/pettr.css?v=17.0" in index_html
+    assert "horace_chat.js?v=17.0" in index_html
 
     # 2. Unboxed subtle footer across Dawn/Light worlds
     footer_block = css[css.index("/* Site Footer */"):css.index("/* --- Exploded View Pool Header Cards")]
@@ -6341,8 +6341,8 @@ def test_v15_0_edimension_sync_linked_apps_and_horace_integration(tmp_path):
         app_js = (frontend_dir / "js" / "app.js").read_text(encoding="utf-8")
         linked_js = (frontend_dir / "js" / "linked_apps.js").read_text(encoding="utf-8")
 
-        assert "/static/css/pettr.css?v=16.1" in index_html
-        assert "/static/js/linked_apps.js?v=16.1" in index_html
+        assert "/static/css/pettr.css?v=17.0" in index_html
+        assert "/static/js/linked_apps.js?v=17.0" in index_html
         assert 'data-tab="linked"' in index_html
         assert 'id="tabLinked"' in index_html
         assert "School & eDimension" in index_html
@@ -6889,9 +6889,9 @@ def test_v16_0_linked_apps_constellation_hub_and_edimension_webview(tmp_path, mo
         linked_js = (frontend_dir / "js" / "linked_apps.js").read_text(encoding="utf-8")
         wv_js = (frontend_dir / "js" / "edimension_webview.js").read_text(encoding="utf-8")
 
-        assert "/static/css/pettr.css?v=16.1" in index_html
-        assert "/static/js/edimension_webview.js?v=16.1" in index_html
-        assert "/static/js/linked_apps.js?v=16.1" in index_html
+        assert "/static/css/pettr.css?v=17.0" in index_html
+        assert "/static/js/edimension_webview.js?v=17.0" in index_html
+        assert "/static/js/linked_apps.js?v=17.0" in index_html
 
         for html_tok in [
             'id="linkedAppsHub"',
@@ -6980,8 +6980,8 @@ def test_v16_1_hub_cohesion_numeric_id_smart_theme_and_binary_stream(tmp_path, m
         linked_js = (frontend_dir / "js" / "linked_apps.js").read_text(encoding="utf-8")
         wv_js = (frontend_dir / "js" / "edimension_webview.js").read_text(encoding="utf-8")
 
-        assert "/static/css/pettr.css?v=16.1" in index_html
-        assert 'class="linked-hub-topbar"' in index_html
+        assert "/static/css/pettr.css?v=17.0" in index_html
+        assert 'id="linkedAppsHub"' in index_html
         assert 'class="linked-hub-core-arena"' in index_html
         assert 'data-subview="courses"' not in index_html
         assert 'id="edimAnnSubBtn"' not in index_html
@@ -6995,9 +6995,216 @@ def test_v16_1_hub_cohesion_numeric_id_smart_theme_and_binary_stream(tmp_path, m
         assert 'data-lucide="power"' in sleep_slice
         assert 'data-lucide="moon"' not in sleep_slice
 
-        assert ".linked-hub-topbar" in css and ".linked-hub-core-arena" in css and "--tether-accent" in css
+        assert ".linked-hub-core-arena" in css and "--tether-accent" in css
         assert "Disconnected" in linked_js and "Refresh in " in linked_js and "computeFeedSyncStatus(" in linked_js
         assert 'sock.binaryType = "arraybuffer"' in wv_js and "createImageBitmap(" in wv_js and "_wheelRaf" in wv_js
+    finally:
+        backend_app.app.dependency_overrides.clear()
+        database.DEFAULT_DB_PATH = orig_db
+
+
+
+def test_v17_0_frameless_hub_click_outside_and_phase3_labelled_reminders(tmp_path, monkeypatch):
+    """Verify v17.0 features:
+    - Frameless floating Constellation Hub (no .linked-hub-topbar box, floating PETTR wordmark, Ask Horace & top Sync .ics removed).
+    - Click-outside dismissal listener on #edimensionPickerDrawer and open Linked Apps popovers.
+    - Phase 3 integrations (GitHub, Outlook, Gmail) create clearly labelled Reminders ONLY and NEVER spawn PETTR tasks.
+    - Encrypted Phase 3 secrets never leak in overview API responses and are stripped from backup .zip exports.
+    - Horace telemetry includes isolated Phase 3 reminders-only context.
+    """
+    import asyncio
+    import sqlite3
+    import zipfile
+    import httpx
+    from fastapi.testclient import TestClient
+    from backend import app as backend_app
+    from backend import auth, backup, database, horace, linked_providers
+
+    db_file = tmp_path / "test_v17_0.sqlite"
+    cfg_dir = tmp_path / "cfg"
+    backup_dir = tmp_path / "backups"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("PETTR_CONFIG_DIR", str(cfg_dir))
+    orig_db = database.DEFAULT_DB_PATH
+    database.DEFAULT_DB_PATH = db_file
+    database.init_db(db_file)
+    try:
+        # 1. Database Phase 3 schema, strict reminders-only isolation (0 tasks), and deduplication
+        database.save_webview_credentials("github", "octocat", "ghp_super_secret_v17_token", db_path=db_file)
+        database.save_linked_config("github", enabled=True, auto_reminders=True, sync_interval_minutes=15, db_path=db_file)
+
+        class _FakeResp:
+            def __init__(self, status_code, payload):
+                self.status_code = status_code
+                self._payload = payload
+
+            def raise_for_status(self):
+                if self.status_code >= 400:
+                    raise RuntimeError(f"HTTP {self.status_code}")
+
+            def json(self):
+                return self._payload
+
+        class _FakeAsyncClient:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+            async def get(self, url, params=None):
+                if url.endswith("/user"):
+                    return _FakeResp(200, {"login": "octocat"})
+                if url.endswith("/search/issues"):
+                    return _FakeResp(200, {
+                        "items": [{
+                            "id": 901,
+                            "number": 42,
+                            "title": "Fix power recovery script edge case",
+                            "repository_url": "https://api.github.com/repos/sutd/pettr",
+                            "html_url": "https://github.com/sutd/pettr/pull/42",
+                            "updated_at": "2026-12-14T08:00:00Z",
+                            "user": {"login": "alice"},
+                        }]
+                    })
+                if url.endswith("/issues"):
+                    return _FakeResp(200, [{
+                        "id": 902,
+                        "number": 43,
+                        "title": "Low priority styling tweak",
+                        "repository": {"full_name": "sutd/pettr"},
+                        "html_url": "https://github.com/sutd/pettr/issues/43",
+                        "updated_at": "2026-12-14T07:00:00Z",
+                        "labels": [{"name": "enhancement"}],
+                    }])
+                if url.endswith("/notifications"):
+                    return _FakeResp(200, [])
+                return _FakeResp(404, {})
+
+        monkeypatch.setattr(httpx, "AsyncClient", _FakeAsyncClient)
+        sync_res = asyncio.run(linked_providers.sync_github(db_path=db_file))
+        assert sync_res["ok"] is True
+        assert sync_res["count"] == 2
+        assert sync_res["auto_reminded"] == 1
+
+        # Verify strictly 0 tasks created; only clearly labelled [GitHub] reminder exists
+        conn = database.get_connection(db_file)
+        tasks_cnt = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+        assert tasks_cnt == 0
+
+        rems = conn.execute("SELECT * FROM reminders ORDER BY id ASC").fetchall()
+        assert len(rems) == 1
+        rem_row = dict(rems[0])
+        assert rem_row["source_app"] == "github"
+        assert rem_row["title"].startswith("[GitHub]")
+        assert "Fix power recovery script edge case" in rem_row["title"]
+
+        # Item promotion endpoint is idempotent and also creates 0 tasks
+        ov = database.get_linked_apps_overview(db_path=db_file)
+        gh_items = ov["github"]["items"]
+        assert len(gh_items) == 2
+        first_id = gh_items[0]["id"]
+        second_rem = database.create_linked_app_reminder(first_id, db_path=db_file)
+        assert second_rem["already_reminded"] is True
+        assert conn.execute("SELECT COUNT(*) FROM reminders").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0] == 0
+
+        # Manual Outlook reminder is clearly labelled and creates 0 tasks
+        manual_rem = database.create_manual_linked_reminder("outlook", "Reply to advisor email", reminder_date="2026-12-15", db_path=db_file)
+        assert manual_rem["source_app"] == "outlook"
+        assert manual_rem["title"] == "[Outlook] Reply to advisor email"
+        assert conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0] == 0
+
+        # 2. Backup .zip strips encrypted webview_credentials & REST API never leaks secrets
+        bk = backup.run_backup(target_dir=backup_dir, db_path=db_file)
+        assert bk["status"] == "success"
+        with zipfile.ZipFile(bk["path"], "r") as zf:
+            snap_db = tmp_path / "snap_v17.sqlite"
+            snap_db.write_bytes(zf.read("pettr.sqlite"))
+            sc = sqlite3.connect(str(snap_db))
+            assert sc.execute("SELECT COUNT(*) FROM webview_credentials").fetchone()[0] == 0
+            sc.close()
+
+        client = TestClient(backend_app.app)
+        backend_app.app.dependency_overrides[auth.require_auth] = lambda: {"authenticated": True}
+
+        ov_resp = client.get("/api/linked/overview")
+        assert ov_resp.status_code == 200
+        assert "ghp_super_secret_v17_token" not in ov_resp.text
+        ov_data = ov_resp.json()["providers"]
+        assert ov_data["github"]["credentials"]["has_credentials"] is True
+        assert ov_data["github"]["counts"]["total"] == 2
+
+        cfg_resp = client.put("/api/linked/gmail/config", json={
+            "username": "student@gmail.com",
+            "secret": "abcd-efgh-ijkl-mnop",
+            "enabled": True,
+            "auto_reminders": False,
+            "sync_interval_minutes": 30,
+        })
+        assert cfg_resp.status_code == 200
+        assert "abcd-efgh-ijkl-mnop" not in cfg_resp.text
+        assert cfg_resp.json()["providers"]["gmail"]["credentials"]["has_credentials"] is True
+
+        man_resp = client.post("/api/linked/gmail/remind", json={
+            "title": "Follow up hackathon sponsorship",
+            "reminder_date": "2026-12-16",
+        })
+        assert man_resp.status_code == 200
+        assert man_resp.json()["reminder"]["source_app"] == "gmail"
+        assert man_resp.json()["reminder"]["title"].startswith("[Gmail]")
+        assert conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0] == 0
+
+        item_rem_resp = client.post(f"/api/linked/items/{gh_items[1]['id']}/remind", json={"reminder_date": "2026-12-16"})
+        assert item_rem_resp.status_code == 200
+        assert item_rem_resp.json()["reminder"]["source_app"] == "github"
+        assert conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0] == 0
+
+        # Disconnect wipes secret & items cleanly
+        del_resp = client.delete("/api/linked/github")
+        assert del_resp.status_code == 200
+        assert del_resp.json()["providers"]["github"]["credentials"]["has_credentials"] is False
+        assert del_resp.json()["providers"]["github"]["counts"]["total"] == 0
+
+        # 3. Horace telemetry awareness (Reminders Only slice)
+        telem = horace.build_live_telemetry_context(db_path=db_file)
+        assert "[LINKED APPS — GITHUB / OUTLOOK / GMAIL (REMINDERS ONLY)]:" in telem
+        assert "Gmail: Connected" in telem
+
+        # 4. Frontend checks: frameless hub, no Ask Horace/top Sync button, click-outside drawer & labelled reminder pills
+        frontend_dir = Path("frontend")
+        index_html = (frontend_dir / "index.html").read_text(encoding="utf-8")
+        css = (frontend_dir / "css" / "pettr.css").read_text(encoding="utf-8")
+        linked_js = (frontend_dir / "js" / "linked_apps.js").read_text(encoding="utf-8")
+        dash_js = (frontend_dir / "js" / "dashboard.js").read_text(encoding="utf-8")
+
+        linked_section_start = index_html.index('id="tabLinked"')
+        linked_section_end = index_html.index('</section>', linked_section_start)
+        linked_section = index_html[linked_section_start:linked_section_end]
+        assert 'class="linked-hub-topbar"' not in linked_section
+        assert 'Ask Horace' not in linked_section
+        assert 'id="edimSyncNowTopBtn"' not in linked_section
+        assert 'class="linked-core-wordmark">PETTR</span>' in linked_section
+        assert 'id="linkedViewProvider"' in linked_section
+
+        assert "background: transparent;" in css
+        assert ".reminder-source-pill" in css
+        assert ".reminder-source-pill.is-github" in css
+        assert ".reminder-source-pill.is-outlook" in css
+        assert ".reminder-source-pill.is-gmail" in css
+        assert ".reminder-source-pill.is-edimension" in css
+
+        assert 'edimensionPickerDrawer' in linked_js
+        assert 'pointerdown' in linked_js
+        assert 'toggleDashboardPicker(false)' in linked_js
+        assert 'renderProviderWorkspace(' in linked_js
+        assert 'Reminders Only' in linked_js
+
+        assert "reminder-source-pill" in dash_js
     finally:
         backend_app.app.dependency_overrides.clear()
         database.DEFAULT_DB_PATH = orig_db

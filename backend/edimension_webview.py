@@ -38,6 +38,7 @@ NAV_PRESETS: Dict[str, str] = {
     "announcements": "https://edimension.sutd.edu.sg/ultra/institution-page",
     "calendar": "https://edimension.sutd.edu.sg/ultra/calendar",
     "login": "https://edimension.sutd.edu.sg/",
+    "outlook": "https://outlook.office.com/mail/",
 }
 
 ALLOWED_HOST_SUFFIXES = (
@@ -50,6 +51,11 @@ ALLOWED_HOST_SUFFIXES = (
     ".msauth.net",
     ".msftauth.net",
     ".microsoft.com",
+    "outlook.office.com",
+    "outlook.office365.com",
+    "outlook.live.com",
+    ".office.com",
+    ".office365.com",
 )
 
 _SAFE_CSS_RE = re.compile(r"^[#(),.%+\-\s\da-zA-Z/]+$")

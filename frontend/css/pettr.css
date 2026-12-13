@@ -15673,29 +15673,24 @@ body.edim-dragging #dailyOrderContainer {
 }
 
 /* ==========================================================================
-   Linked Apps Constellation Hub, Morphing Dock & Live eDimension Webview (v16.0)
+   Linked Apps Constellation Hub, Morphing Dock & Phase 3 Providers (v17.0)
    ========================================================================== */
 
 .linked-hub-stage {
   position: relative;
-  min-height: clamp(510px, 70vh, 740px);
-  border-radius: 26px;
-  padding: 22px 26px 22px;
+  min-height: clamp(490px, 66vh, 710px);
+  padding: 16px 8px 20px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   align-items: center;
   gap: 18px;
-  overflow: hidden;
-  background: radial-gradient(
-    ellipse 74% 52% at 50% 34%,
-    color-mix(in srgb, var(--accent-cyan) 10%, var(--glass-sheet-elevated)),
-    color-mix(in srgb, var(--glass-sheet) 94%, transparent) 72%
-  );
-  border: 1px solid var(--glass-edge);
-  box-shadow: var(--glass-inset-gleam), var(--shadow-floating);
-  backdrop-filter: blur(22px) saturate(155%);
-  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  overflow: visible;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   animation: linkedHubEnter 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -15764,73 +15759,37 @@ body.edim-dragging #dailyOrderContainer {
   to { stroke-dashoffset: 0; }
 }
 
-.linked-hub-topbar {
-  position: relative;
-  z-index: 3;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid color-mix(in srgb, var(--glass-edge) 55%, transparent);
-}
-
-.linked-hub-title-group {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.linked-hub-topbar-actions {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.linked-hub-count-pill {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--glass-sheet-subtle);
-  border: 1px solid var(--glass-edge);
-  color: var(--text-muted);
-}
-
 .linked-hub-core-arena {
   position: relative;
   z-index: 2;
-  width: 116px;
-  height: 76px;
+  width: 168px;
+  height: 92px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 2px 0;
+  margin: 4px 0 2px;
 }
 
 .linked-core-halo {
   position: absolute;
   border-radius: 50%;
-  border: 1px dashed color-mix(in srgb, var(--accent-cyan) 26%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--accent-cyan) 30%, transparent);
   pointer-events: none;
 }
 
 .linked-core-halo.is-outer {
-  width: 92px;
-  height: 92px;
-  opacity: 0.55;
+  width: 118px;
+  height: 118px;
+  opacity: 0.56;
   animation: linkedCoreSpin 28s linear infinite;
 }
 
 .linked-core-halo.is-inner {
-  width: 64px;
-  height: 64px;
+  width: 86px;
+  height: 86px;
   border-style: solid;
-  border-color: color-mix(in srgb, var(--focus-indigo) 24%, transparent);
-  opacity: 0.7;
+  border-color: color-mix(in srgb, var(--focus-indigo) 28%, transparent);
+  opacity: 0.75;
 }
 
 @keyframes linkedCoreSpin {
@@ -15840,47 +15799,44 @@ body.edim-dragging #dailyOrderContainer {
 
 .linked-core-node {
   position: relative;
-  width: 40px;
-  height: 40px;
-  display: flex;
+  min-width: 112px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  background: color-mix(in srgb, var(--glass-sheet-elevated) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-cyan) 42%, var(--glass-edge));
+  box-shadow: var(--glass-inset-gleam), 0 0 28px color-mix(in srgb, var(--accent-cyan) 22%, rgba(0, 0, 0, 0.25));
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
 }
 
 .linked-core-ring {
   position: absolute;
-  inset: 0;
-  border-radius: 50%;
+  inset: -4px;
+  border-radius: 999px;
   border: 1.5px solid color-mix(in srgb, var(--accent-cyan) 54%, transparent);
-  background: radial-gradient(circle, color-mix(in srgb, var(--accent-cyan) 24%, transparent), transparent 72%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent-cyan) 18%, transparent), transparent 72%);
+  pointer-events: none;
   animation: linkedCorePulse 3.6s ease-in-out infinite;
 }
 
-.linked-core-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--accent-cyan);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--accent-cyan) 85%, transparent);
+.linked-core-wordmark {
+  position: relative;
+  z-index: 2;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  padding-left: 0.24em;
+  color: var(--text-main);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--accent-cyan) 42%, transparent);
 }
 
 @keyframes linkedCorePulse {
-  0%, 100% { transform: scale(0.95); opacity: 0.76; }
-  50% { transform: scale(1.1); opacity: 1; }
-}
-
-.linked-hub-title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  color: var(--text-main);
-}
-
-.linked-hub-sub {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--text-muted);
+  0%, 100% { transform: scale(0.97); opacity: 0.72; }
+  50% { transform: scale(1.06); opacity: 1; }
 }
 
 .linked-monolith-deck {
@@ -15915,7 +15871,9 @@ body.edim-dragging #dailyOrderContainer {
     color-mix(in srgb, var(--glass-sheet-elevated) 92%, transparent),
     color-mix(in srgb, var(--glass-sheet-subtle) 86%, transparent)
   );
-  box-shadow: var(--glass-inset-gleam), 0 10px 28px rgba(0, 0, 0, 0.14);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: var(--glass-inset-gleam), 0 12px 32px rgba(0, 0, 0, 0.22);
   color: var(--text-main);
   cursor: pointer;
   overflow: hidden;
@@ -16459,4 +16417,198 @@ body.edim-dragging #dailyOrderContainer {
   .edim-wv-url-pill {
     max-width: 160px;
   }
+}
+
+/* Frameless Hub Hint Pill */
+.linked-hub-hint {
+  justify-content: center;
+}
+
+.linked-hub-hint-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--glass-sheet-elevated) 84%, transparent);
+  border: 1px solid var(--glass-edge);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+}
+
+/* Phase 3 Linked Provider Workspaces (GitHub / Outlook / Gmail — Reminders Only) */
+.linked-provider-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px;
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.linked-provider-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.linked-provider-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.linked-provider-toolbar {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.linked-reminder-only-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--accent-cyan);
+  background: color-mix(in srgb, var(--accent-cyan) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-cyan) 32%, transparent);
+}
+
+.linked-quick-remind-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--glass-sheet-subtle);
+  border: 1px solid var(--glass-edge);
+}
+
+.linked-provider-settings-pop {
+  position: relative;
+  top: 0;
+  right: 0;
+  width: 100%;
+  max-width: 100%;
+  margin: 2px 0;
+  box-shadow: var(--glass-inset-gleam), 0 10px 26px rgba(0, 0, 0, 0.22);
+}
+
+.linked-config-form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.linked-toggles-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 4px 2px;
+}
+
+.linked-toggle-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.linked-interval-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.linked-select {
+  width: auto;
+  min-width: 118px;
+  padding: 5px 10px;
+}
+
+.linked-btn-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.linked-provider-error {
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  color: var(--urgent-orange);
+  background: color-mix(in srgb, var(--urgent-orange) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--urgent-orange) 34%, transparent);
+}
+
+.linked-provider-cats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.linked-provider-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: clamp(320px, 52vh, 560px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* Dashboard Clearly Labelled Linked-App Reminder Pills */
+.reminder-source-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 1px 7px;
+  margin-right: 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  vertical-align: middle;
+  background: color-mix(in srgb, var(--accent-cyan) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-cyan) 38%, transparent);
+  color: var(--accent-cyan);
+}
+
+.reminder-source-pill.is-github {
+  background: color-mix(in srgb, var(--focus-indigo) 16%, transparent);
+  border-color: color-mix(in srgb, var(--focus-indigo) 42%, transparent);
+  color: var(--focus-indigo);
+}
+
+.reminder-source-pill.is-outlook {
+  background: color-mix(in srgb, var(--accent-cyan) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent-cyan) 42%, transparent);
+  color: var(--accent-cyan);
+}
+
+.reminder-source-pill.is-gmail {
+  background: color-mix(in srgb, var(--urgent-orange) 15%, transparent);
+  border-color: color-mix(in srgb, var(--urgent-orange) 42%, transparent);
+  color: var(--urgent-orange);
+}
+
+.reminder-source-pill.is-edimension {
+  background: color-mix(in srgb, var(--normal-green) 15%, transparent);
+  border-color: color-mix(in srgb, var(--normal-green) 42%, transparent);
+  color: var(--normal-green);
 }

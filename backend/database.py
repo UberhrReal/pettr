@@ -48,6 +48,10 @@ def run_migrations(conn: sqlite3.Connection) -> None:
     except Exception:
         pass
     try:
+        conn.execute("ALTER TABLE reminders ADD COLUMN source_app TEXT DEFAULT ''")
+    except Exception:
+        pass
+    try:
         conn.execute("ALTER TABLE projects ADD COLUMN category TEXT DEFAULT 'External'")
     except Exception:
         pass
@@ -190,11 +194,42 @@ def _ensure_edimension_tables(conn: sqlite3.Connection) -> None:
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
 
+    CREATE TABLE IF NOT EXISTS linked_app_configs (
+        provider TEXT PRIMARY KEY,
+        enabled INTEGER DEFAULT 0,
+        auto_reminders INTEGER DEFAULT 0,
+        sync_interval_minutes INTEGER DEFAULT 30,
+        extra_json TEXT DEFAULT '{}',
+        last_synced_at TIMESTAMP,
+        last_status TEXT DEFAULT 'idle',
+        last_error TEXT DEFAULT '',
+        items_count INTEGER DEFAULT 0,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS linked_app_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        provider TEXT NOT NULL,
+        external_uid TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'general',
+        title TEXT NOT NULL,
+        subtitle TEXT DEFAULT '',
+        snippet TEXT DEFAULT '',
+        source_url TEXT DEFAULT '',
+        occurred_at TIMESTAMP,
+        is_priority INTEGER DEFAULT 0,
+        reminder_id INTEGER REFERENCES reminders(id) ON DELETE SET NULL,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(provider, external_uid)
+    );
+
     CREATE INDEX IF NOT EXISTS idx_ext_map_lookup ON external_item_map(provider, external_uid, entity_type);
     CREATE INDEX IF NOT EXISTS idx_ext_map_entity ON external_item_map(entity_type, entity_id);
     CREATE INDEX IF NOT EXISTS idx_edim_items_due ON edimension_items(item_type, due_or_start);
     CREATE INDEX IF NOT EXISTS idx_edim_courses_key ON edimension_courses(course_key, is_active);
     CREATE INDEX IF NOT EXISTS idx_edim_ann_read ON edimension_announcements(is_read, posted_at);
+    CREATE INDEX IF NOT EXISTS idx_linked_items_prov ON linked_app_items(provider, is_priority DESC, occurred_at DESC);
     """)
     _migrate_legacy_auto_synced_edimension_items(conn)
     _deduplicate_edimension_announcements(conn)
@@ -451,6 +486,8 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
             details TEXT DEFAULT '',
             task_id INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
             reminder_date DATE, -- YYYY-MM-DD
+            recurrence TEXT,
+            source_app TEXT DEFAULT '',
             is_done INTEGER DEFAULT 0,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
@@ -1176,17 +1213,19 @@ def create_reminder(title: str,
                     reminder_date: Optional[str] = None,
                     task_id: Optional[int] = None,
                     recurrence: Optional[str] = None,
+                    source_app: str = "",
                     db_path: Optional[Path] = None) -> Dict[str, Any]:
     conn = get_connection(db_path)
     if reminder_date:
         reminder_date = str(reminder_date).split("T")[0].split(" ")[0]
     else:
         reminder_date = datetime.date.today().strftime("%Y-%m-%d")
+    clean_source = (source_app or "").strip().lower()[:32]
     with conn:
         cursor = conn.execute("""
-            INSERT INTO reminders (title, details, task_id, reminder_date, recurrence)
-            VALUES (?, ?, ?, ?, ?)
-        """, (title, details, task_id, reminder_date, recurrence))
+            INSERT INTO reminders (title, details, task_id, reminder_date, recurrence, source_app)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (title, details, task_id, reminder_date, recurrence, clean_source))
         row = conn.execute("SELECT * FROM reminders WHERE id = ?", (cursor.lastrowid,)).fetchone()
         return dict(row)
 
@@ -5073,6 +5112,7 @@ def promote_edimension_announcement(ann_id: int, target_type: str = "task", db_p
             title=clean_title,
             details=(ann.get("summary") or ann.get("body") or "")[:500],
             reminder_date=str(due_val).split(" ")[0].split("T")[0],
+            source_app="edimension",
             db_path=db_path
         )
     else:
@@ -5284,6 +5324,7 @@ def pull_edimension_item_to_dashboard(
                             details=f"24h eDimension deadline reminder ({orig_due})",
                             reminder_date=rem_d.isoformat(),
                             task_id=int(entity_dict["id"]),
+                            source_app="edimension",
                             db_path=db_path,
                         )
                 except Exception:
@@ -5725,3 +5766,283 @@ def delete_webview_credentials(provider: str = "edimension", db_path: Optional[P
     with conn:
         cur = conn.execute("DELETE FROM webview_credentials WHERE provider = ?", (prov,))
     return cur.rowcount > 0
+
+
+# --- Phase 3: GitHub, Outlook & Gmail Isolated Integration Storage (Reminders Only) ---
+
+PHASE3_PROVIDERS = ("github", "outlook", "gmail")
+LINKED_PROVIDER_LABELS = {
+    "github": "GitHub",
+    "outlook": "Outlook",
+    "gmail": "Gmail",
+    "edimension": "eDimension",
+}
+
+
+def _compute_next_refresh_seconds(cfg_row: Dict[str, Any]) -> Optional[int]:
+    if not cfg_row.get("enabled"):
+        return None
+    interval_mins = max(5, int(cfg_row.get("sync_interval_minutes") or 30))
+    last_raw = cfg_row.get("last_synced_at")
+    if not last_raw:
+        return interval_mins * 60
+    try:
+        last_dt = datetime.datetime.fromisoformat(str(last_raw).replace("T", " ").split(".")[0])
+        elapsed_s = (datetime.datetime.now() - last_dt).total_seconds()
+        return max(0, int(interval_mins * 60 - elapsed_s))
+    except Exception:
+        return interval_mins * 60
+
+
+def get_or_init_linked_config(provider: str, db_path: Optional[Path] = None) -> Dict[str, Any]:
+    prov = (provider or "").strip().lower()
+    if prov not in PHASE3_PROVIDERS:
+        raise ValueError(f"Unsupported linked provider: {provider}")
+    conn = get_connection(db_path)
+    with conn:
+        conn.execute("INSERT OR IGNORE INTO linked_app_configs (provider) VALUES (?)", (prov,))
+    row = dict(conn.execute("SELECT * FROM linked_app_configs WHERE provider = ?", (prov,)).fetchone())
+    try:
+        row["extra"] = json.loads(row.get("extra_json") or "{}")
+    except Exception:
+        row["extra"] = {}
+    row["enabled"] = bool(row.get("enabled"))
+    row["auto_reminders"] = bool(row.get("auto_reminders"))
+    row["next_refresh_seconds"] = _compute_next_refresh_seconds(row)
+    return row
+
+
+def save_linked_config(
+    provider: str,
+    enabled: Optional[bool] = None,
+    auto_reminders: Optional[bool] = None,
+    sync_interval_minutes: Optional[int] = None,
+    extra: Optional[Dict[str, Any]] = None,
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    cur = get_or_init_linked_config(provider, db_path=db_path)
+    prov = (provider or "").strip().lower()
+    new_enabled = int(bool(cur["enabled"] if enabled is None else enabled))
+    new_auto_rem = int(bool(cur["auto_reminders"] if auto_reminders is None else auto_reminders))
+    new_interval = max(5, min(720, int(cur.get("sync_interval_minutes", 30) if sync_interval_minutes is None else sync_interval_minutes)))
+    merged_extra = dict(cur.get("extra") or {})
+    if isinstance(extra, dict):
+        merged_extra.update(extra)
+
+    conn = get_connection(db_path)
+    with conn:
+        conn.execute("""
+            UPDATE linked_app_configs
+            SET enabled = ?, auto_reminders = ?, sync_interval_minutes = ?, extra_json = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE provider = ?
+        """, (new_enabled, new_auto_rem, new_interval, json.dumps(merged_extra), prov))
+    return get_or_init_linked_config(prov, db_path=db_path)
+
+
+def record_linked_sync_status(
+    provider: str,
+    status: str,
+    error: str = "",
+    items_count: Optional[int] = None,
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    prov = (provider or "").strip().lower()
+    get_or_init_linked_config(prov, db_path=db_path)
+    now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_connection(db_path)
+    with conn:
+        conn.execute("""
+            UPDATE linked_app_configs
+            SET last_status = ?, last_error = ?,
+                items_count = COALESCE(?, items_count),
+                last_synced_at = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE provider = ?
+        """, (str(status or "ok"), str(error or ""), items_count, now_str, prov))
+    return get_or_init_linked_config(prov, db_path=db_path)
+
+
+def replace_linked_app_items(
+    provider: str,
+    items: List[Dict[str, Any]],
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Upserts synced items for a Phase 3 provider without creating any PETTR tasks."""
+    prov = (provider or "").strip().lower()
+    if prov not in PHASE3_PROVIDERS:
+        raise ValueError(f"Unsupported linked provider: {provider}")
+    conn = get_connection(db_path)
+    seen_uids: List[str] = []
+    upserted = 0
+    with conn:
+        for it in (items or []):
+            uid = str(it.get("external_uid") or "").strip()
+            title = str(it.get("title") or "").strip()
+            if not uid or not title:
+                continue
+            seen_uids.append(uid)
+            conn.execute("""
+                INSERT INTO linked_app_items (
+                    provider, external_uid, category, title, subtitle, snippet, source_url, occurred_at, is_priority, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT(provider, external_uid) DO UPDATE SET
+                    category = excluded.category,
+                    title = excluded.title,
+                    subtitle = excluded.subtitle,
+                    snippet = excluded.snippet,
+                    source_url = excluded.source_url,
+                    occurred_at = COALESCE(excluded.occurred_at, linked_app_items.occurred_at),
+                    is_priority = excluded.is_priority,
+                    updated_at = CURRENT_TIMESTAMP
+            """, (
+                prov,
+                uid[:240],
+                str(it.get("category") or "general")[:48],
+                title[:280],
+                str(it.get("subtitle") or "")[:180],
+                str(it.get("snippet") or "")[:400],
+                str(it.get("source_url") or "")[:600],
+                it.get("occurred_at"),
+                1 if it.get("is_priority") else 0,
+            ))
+            upserted += 1
+
+        if seen_uids:
+            placeholders = ",".join("?" * len(seen_uids))
+            conn.execute(
+                f"DELETE FROM linked_app_items WHERE provider = ? AND external_uid NOT IN ({placeholders})",
+                [prov, *seen_uids],
+            )
+        else:
+            conn.execute("DELETE FROM linked_app_items WHERE provider = ?", (prov,))
+
+    return {"ok": True, "count": upserted}
+
+
+def create_linked_app_reminder(
+    item_id: int,
+    reminder_date: Optional[str] = None,
+    db_path: Optional[Path] = None,
+) -> Optional[Dict[str, Any]]:
+    """Creates a clearly labelled PETTR Reminder (NEVER a task) from a Phase 3 Linked App item."""
+    conn = get_connection(db_path)
+    row = conn.execute("SELECT * FROM linked_app_items WHERE id = ?", (int(item_id),)).fetchone()
+    if not row:
+        return None
+    item = dict(row)
+    prov = (item.get("provider") or "").strip().lower()
+    label = LINKED_PROVIDER_LABELS.get(prov, prov.title() or "Linked App")
+
+    # Idempotency: reuse active reminder if already created for this external item
+    if item.get("reminder_id"):
+        existing_rem = conn.execute(
+            "SELECT * FROM reminders WHERE id = ? AND is_done = 0",
+            (int(item["reminder_id"]),),
+        ).fetchone()
+        if existing_rem:
+            return {"reminder": dict(existing_rem), "already_reminded": True, "provider": prov}
+
+    raw_title = (item.get("title") or "").strip()
+    tag_prefix = f"[{label}]"
+    labelled_title = raw_title if raw_title.lower().startswith(tag_prefix.lower()) else f"{tag_prefix} {raw_title}"
+
+    detail_parts = []
+    if item.get("subtitle"):
+        detail_parts.append(str(item["subtitle"]).strip())
+    if item.get("snippet"):
+        detail_parts.append(str(item["snippet"]).strip()[:200])
+    if item.get("source_url"):
+        detail_parts.append(str(item["source_url"]).strip())
+    details_str = " · ".join(p for p in detail_parts if p)[:500]
+
+    rem = create_reminder(
+        title=labelled_title[:240],
+        details=details_str,
+        reminder_date=reminder_date or datetime.date.today().isoformat(),
+        source_app=prov,
+        db_path=db_path,
+    )
+    with conn:
+        conn.execute(
+            "UPDATE linked_app_items SET reminder_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (int(rem["id"]), int(item_id)),
+        )
+    return {"reminder": rem, "already_reminded": False, "provider": prov}
+
+
+def create_manual_linked_reminder(
+    provider: str,
+    title: str,
+    details: str = "",
+    reminder_date: Optional[str] = None,
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Creates a clearly labelled manual Reminder scoped to a Linked App (never a task)."""
+    prov = (provider or "").strip().lower()
+    if prov not in PHASE3_PROVIDERS:
+        raise ValueError(f"Unsupported linked provider: {provider}")
+    label = LINKED_PROVIDER_LABELS.get(prov, prov.title())
+    clean_title = (title or "").strip()
+    if not clean_title:
+        raise ValueError("Reminder title is required")
+    tag_prefix = f"[{label}]"
+    labelled_title = clean_title if clean_title.lower().startswith(tag_prefix.lower()) else f"{tag_prefix} {clean_title}"
+    return create_reminder(
+        title=labelled_title[:240],
+        details=(details or "").strip()[:500],
+        reminder_date=reminder_date or datetime.date.today().isoformat(),
+        source_app=prov,
+        db_path=db_path,
+    )
+
+
+def get_linked_apps_overview(db_path: Optional[Path] = None) -> Dict[str, Any]:
+    """Returns isolated Phase 3 status, counts, and items across GitHub, Outlook, and Gmail."""
+    conn = get_connection(db_path)
+    out: Dict[str, Any] = {}
+    for prov in PHASE3_PROVIDERS:
+        cfg = get_or_init_linked_config(prov, db_path=db_path)
+        creds = get_webview_credentials_status(prov, db_path=db_path)
+        rows = conn.execute("""
+            SELECT li.*, CASE WHEN r.id IS NOT NULL AND r.is_done = 0 THEN 1 ELSE 0 END AS is_reminded
+            FROM linked_app_items li
+            LEFT JOIN reminders r ON li.reminder_id = r.id
+            WHERE li.provider = ?
+            ORDER BY li.is_priority DESC, COALESCE(li.occurred_at, li.updated_at) DESC, li.id DESC
+            LIMIT 60
+        """, (prov,)).fetchall()
+        items = []
+        for r in rows:
+            d = dict(r)
+            d["is_priority"] = bool(d.get("is_priority"))
+            d["is_reminded"] = bool(d.get("is_reminded"))
+            items.append(d)
+        out[prov] = {
+            "config": cfg,
+            "credentials": creds,
+            "counts": {
+                "total": len(items),
+                "priority": sum(1 for x in items if x["is_priority"]),
+                "reminded": sum(1 for x in items if x["is_reminded"]),
+            },
+            "items": items,
+        }
+    return out
+
+
+def disconnect_linked_provider(provider: str, db_path: Optional[Path] = None) -> Dict[str, Any]:
+    """Clears encrypted credentials, synced items, and sync state for a Phase 3 provider."""
+    prov = (provider or "").strip().lower()
+    if prov not in PHASE3_PROVIDERS:
+        raise ValueError(f"Unsupported linked provider: {provider}")
+    delete_webview_credentials(prov, db_path=db_path)
+    conn = get_connection(db_path)
+    with conn:
+        deleted_items = conn.execute("DELETE FROM linked_app_items WHERE provider = ?", (prov,)).rowcount
+        conn.execute("""
+            UPDATE linked_app_configs
+            SET enabled = 0, auto_reminders = 0, last_status = 'idle', last_error = '',
+                last_synced_at = NULL, items_count = 0, extra_json = '{}', updated_at = CURRENT_TIMESTAMP
+            WHERE provider = ?
+        """, (prov,))
+    return {"ok": True, "provider": prov, "deleted_items": deleted_items}
