@@ -89,6 +89,13 @@ const LinkedApps = {
 
   PHASE3_IDS: ["github", "outlook", "gmail"],
 
+  COURSE_COLOR_PALETTE: [
+    "#38bdf8", "#10b981", "#f59e0b", "#f43f5e",
+    "#a855f7", "#3b82f6", "#84cc16", "#fb923c",
+    "#ec4899", "#14b8a6", "#6366f1", "#ef4444",
+    "#eab308", "#06b6d4", "#d946ef", "#22c55e",
+  ],
+
   selectedApp: null, // null -> Frameless Hub; "edimension" | "github" | "outlook" | "gmail"
   focusedHubIndex: 0,
   upcomingWindow: "14d",
@@ -227,15 +234,17 @@ const LinkedApps = {
     if (!hub || !deck) return;
     this._hubBound = true;
 
+    const bays = Array.from(deck.querySelectorAll(".linked-slate-bay"));
     const cards = Array.from(deck.querySelectorAll(".linked-monolith-card"));
     cards.forEach((card, idx) => {
+      const bay = bays[idx] || card.closest(".linked-slate-bay") || card;
       card.addEventListener("pointermove", (e) => {
         const rect = card.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
         const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
         const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-        const tiltY = (px - 0.5) * 14;
-        const tiltX = (0.5 - py) * 12;
+        const tiltY = (px - 0.5) * 10;
+        const tiltX = (0.5 - py) * 9;
         card.style.setProperty("--tilt-x", `${tiltX.toFixed(2)}deg`);
         card.style.setProperty("--tilt-y", `${tiltY.toFixed(2)}deg`);
         card.style.setProperty("--glare-x", `${(px * 100).toFixed(1)}%`);
@@ -253,14 +262,16 @@ const LinkedApps = {
         card.style.setProperty("--glare-y", "35%");
       };
 
-      card.addEventListener("pointerenter", activateHighlight);
+      // Attach pointerenter/leave to the stationary slot bay so pull-out animation never jitters
+      bay.addEventListener("pointerenter", activateHighlight);
       card.addEventListener("focus", activateHighlight);
-      card.addEventListener("pointerleave", () => {
+      bay.addEventListener("pointerleave", () => {
         resetCard();
         this.setHoveredHubIndex(-1);
       });
       card.addEventListener("blur", () => {
         resetCard();
+        this.setHoveredHubIndex(-1);
       });
     });
 
@@ -303,6 +314,10 @@ const LinkedApps = {
       if (idx >= 0) deck.dataset.hoveredIndex = String(idx);
       else delete deck.dataset.hoveredIndex;
     }
+    document.querySelectorAll(".linked-slate-bay").forEach((el, i) => {
+      el.classList.toggle("is-pulled", idx >= 0 && i === idx);
+      el.classList.toggle("is-receded", idx >= 0 && i !== idx);
+    });
     document.querySelectorAll(".linked-monolith-card").forEach((el, i) => {
       el.classList.toggle("is-neighbor-left", idx >= 0 && i === idx - 1);
       el.classList.toggle("is-neighbor-right", idx >= 0 && i === idx + 1);
@@ -313,6 +328,12 @@ const LinkedApps = {
         const gi = Number(g.getAttribute("data-tether-index"));
         g.classList.toggle("is-active", idx >= 0 && gi === idx);
       });
+    }
+    if (idx >= 0) {
+      requestAnimationFrame(() => this.layoutConstellation());
+      setTimeout(() => { if (this.selectedApp === null) this.layoutConstellation(); }, 220);
+    } else {
+      setTimeout(() => { if (this.selectedApp === null) this.layoutConstellation(); }, 240);
     }
   },
 
@@ -356,9 +377,15 @@ const LinkedApps = {
     svg.innerHTML = pathsHtml;
   },
 
-  selectApp(appId) {
+  selectApp(appId, sourceEl = null) {
     const valid = this.APPS.some(a => a.id === appId);
     if (!valid) return;
+    const fromHub = this.selectedApp === null;
+    const appObj = this.APPS.find(a => a.id === appId);
+    const cardEl = sourceEl || document.querySelector(`.linked-monolith-card[data-app-id="${appId}"]`);
+    const reduceMotion = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const startRect = (fromHub && cardEl && !reduceMotion) ? cardEl.getBoundingClientRect() : null;
+
     this.selectedApp = appId;
     this.providerCategoryFilter = appId === "github" ? "repo" : "all";
     this.githubOrgFilter = "all";
@@ -371,13 +398,66 @@ const LinkedApps = {
     this.toggleFeedSettings(false);
     this.toggleCoursesPopover(false);
     this.syncStageState(true);
+
+    if (startRect && startRect.width > 40 && startRect.height > 40) {
+      this._animateSlateExpand(appObj, cardEl, startRect);
+    }
     if (typeof App !== "undefined" && App.haptic) App.haptic("light");
+  },
+
+  _animateSlateExpand(appObj, cardEl, startRect) {
+    const stage = document.getElementById("linkedAppStage");
+    if (!stage) return;
+    document.querySelectorAll(".linked-slate-expander").forEach(el => el.remove());
+
+    const endRect = stage.getBoundingClientRect();
+    const targetLeft = endRect.width > 120 ? endRect.left : Math.max(20, (window.innerWidth - 960) / 2);
+    const targetTop = endRect.height > 120 ? endRect.top : Math.max(120, startRect.top - 40);
+    const targetW = endRect.width > 120 ? endRect.width : Math.min(980, window.innerWidth - 40);
+    const targetH = endRect.height > 120 ? Math.min(endRect.height, window.innerHeight - targetTop - 24) : 440;
+
+    stage.classList.add("is-expanding-in");
+    const expander = document.createElement("div");
+    expander.className = "linked-slate-expander";
+    const accentVar = appObj?.accentVar || "--accent-cyan";
+    expander.style.setProperty("--app-accent", `var(${accentVar})`);
+    expander.style.left = `${startRect.left}px`;
+    expander.style.top = `${startRect.top}px`;
+    expander.style.width = `${startRect.width}px`;
+    expander.style.height = `${startRect.height}px`;
+    expander.innerHTML = `
+      <div class="linked-slate-expander-head">
+        <span class="linked-monolith-icon"><i data-lucide="${this.escapeHtml(appObj?.icon || "blocks")}" style="width:22px;height:22px;"></i></span>
+        <span class="linked-slate-expander-title">${this.escapeHtml(appObj?.name || "")}</span>
+      </div>
+    `;
+    document.body.appendChild(expander);
+    if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        expander.classList.add("is-expanded");
+        expander.style.left = `${targetLeft}px`;
+        expander.style.top = `${targetTop}px`;
+        expander.style.width = `${targetW}px`;
+        expander.style.height = `${targetH}px`;
+      });
+    });
+
+    setTimeout(() => {
+      expander.classList.add("is-dissolving");
+      stage.classList.remove("is-expanding-in");
+    }, 290);
+    setTimeout(() => {
+      expander.remove();
+    }, 520);
   },
 
   returnToHub() {
     this.selectedApp = null;
     this.providerSettingsOpen = false;
     this.providerQuickRemindOpen = false;
+    this.setHoveredHubIndex(-1);
     this.toggleFeedSettings(false);
     this.syncStageState(true);
     if (typeof App !== "undefined" && App.haptic) App.haptic("light");
@@ -1347,14 +1427,67 @@ const LinkedApps = {
         EdimensionWebview.toggleVaultPopover(false);
       }
       this.renderCoursesPopover();
+      this.scrambleCourseColorInput(true);
     }
     if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+  },
+
+  _normalizeHexColor(raw) {
+    let val = String(raw || "").trim().toLowerCase();
+    const m3 = val.match(/^#([0-9a-f]{3})$/);
+    if (m3) {
+      val = `#${m3[1][0]}${m3[1][0]}${m3[1][1]}${m3[1][1]}${m3[1][2]}${m3[1][2]}`;
+    }
+    return val;
+  },
+
+  pickScrambledCourseColor(excludeCurrent = true) {
+    const courses = Array.isArray(this.overview?.manual_courses) ? this.overview.manual_courses : [];
+    const used = new Set(courses.map(c => this._normalizeHexColor(c.color)).filter(Boolean));
+    const currentVal = this._normalizeHexColor(document.getElementById("edimCourseColorInput")?.value);
+    let unused = this.COURSE_COLOR_PALETTE.filter(c => !used.has(this._normalizeHexColor(c)));
+    if (excludeCurrent && unused.length > 1) {
+      const diff = unused.filter(c => this._normalizeHexColor(c) !== currentVal);
+      if (diff.length > 0) unused = diff;
+    }
+    if (unused.length > 0) {
+      return unused[Math.floor(Math.random() * unused.length)];
+    }
+    for (let i = 0; i < 48; i += 1) {
+      const hue = (Math.random() * 360) % 360;
+      const cand = this._hslToHex(hue, 78, 58);
+      if (!used.has(cand) && (!excludeCurrent || cand !== currentVal)) return cand;
+    }
+    return "#38bdf8";
+  },
+
+  _hslToHex(h, s, l) {
+    const s1 = s / 100;
+    const l1 = l / 100;
+    const a = s1 * Math.min(l1, 1 - l1);
+    const f = (n) => {
+      const k = (n + h / 30) % 12;
+      const col = l1 - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+      return Math.round(255 * col).toString(16).padStart(2, "0");
+    };
+    return `#${f(0)}${f(8)}${f(4)}`;
+  },
+
+  scrambleCourseColorInput(onlyIfCollision = false) {
+    const colorEl = document.getElementById("edimCourseColorInput");
+    if (!colorEl) return;
+    const courses = Array.isArray(this.overview?.manual_courses) ? this.overview.manual_courses : [];
+    const used = new Set(courses.map(c => this._normalizeHexColor(c.color)).filter(Boolean));
+    const cur = this._normalizeHexColor(colorEl.value);
+    if (onlyIfCollision && cur && !used.has(cur)) return;
+    colorEl.value = this.pickScrambledCourseColor(!onlyIfCollision);
   },
 
   renderCoursesPopover() {
     const listEl = document.getElementById("edimCoursesList");
     if (!listEl) return;
     const courses = Array.isArray(this.overview?.manual_courses) ? this.overview.manual_courses : [];
+    this.scrambleCourseColorInput(true);
     if (courses.length === 0) {
       listEl.innerHTML = `<div style="font-size:11.5px; color:var(--text-muted); padding:6px 2px;">No courses added yet. Add one above to tag assignments, tasks, or projects.</div>`;
       return;
@@ -1378,9 +1511,21 @@ const LinkedApps = {
     const colorEl = document.getElementById("edimCourseColorInput");
     const course_code = (codeEl?.value || "").trim();
     const course_name = (nameEl?.value || "").trim();
-    const color = colorEl?.value || "";
+    const color = this._normalizeHexColor(colorEl?.value || "");
     if (!course_code && !course_name) {
       if (typeof App !== "undefined" && App.showToast) App.showToast("Enter a course code or name", true);
+      return;
+    }
+    const existing = Array.isArray(this.overview?.manual_courses) ? this.overview.manual_courses : [];
+    const targetCodeNorm = course_code.toUpperCase();
+    const collision = color && existing.find(c =>
+      this._normalizeHexColor(c.color) === color
+      && !(targetCodeNorm && String(c.course_code || "").toUpperCase() === targetCodeNorm)
+    );
+    if (collision) {
+      if (typeof App !== "undefined" && App.showToast) {
+        App.showToast(`Colour already used by ${collision.display_name || collision.course_code} — pick another or click shuffle.`, true);
+      }
       return;
     }
     try {
@@ -1398,6 +1543,7 @@ const LinkedApps = {
       if (codeEl) codeEl.value = "";
       if (nameEl) nameEl.value = "";
       this.renderOverview(data);
+      this.scrambleCourseColorInput(false);
       if (typeof App !== "undefined" && App.showToast) App.showToast(`Added course ${data.course?.display_name || course_code || course_name}`);
     } catch (_) {}
   },

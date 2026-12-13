@@ -5571,6 +5571,47 @@ def list_courses(db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
     return out
 
 
+COURSE_COLOR_PALETTE: Tuple[str, ...] = (
+    "#38bdf8", "#10b981", "#f59e0b", "#f43f5e",
+    "#a855f7", "#3b82f6", "#84cc16", "#fb923c",
+    "#ec4899", "#14b8a6", "#6366f1", "#ef4444",
+    "#eab308", "#06b6d4", "#d946ef", "#22c55e",
+)
+
+
+def _normalize_hex_color(raw: Optional[str]) -> str:
+    val = (raw or "").strip().lower()
+    if re.fullmatch(r"#[0-9a-f]{3}", val):
+        val = "#" + "".join(ch * 2 for ch in val[1:])
+    return val
+
+
+def _active_course_colors(conn: sqlite3.Connection, exclude_id: Optional[int] = None) -> set:
+    if exclude_id is not None:
+        rows = conn.execute(
+            "SELECT color FROM edimension_courses WHERE is_active = 1 AND id != ?",
+            (int(exclude_id),),
+        ).fetchall()
+    else:
+        rows = conn.execute("SELECT color FROM edimension_courses WHERE is_active = 1").fetchall()
+    return {_normalize_hex_color(r["color"]) for r in rows if (r["color"] or "").strip()}
+
+
+def _pick_unused_course_color(conn: sqlite3.Connection, exclude_id: Optional[int] = None) -> str:
+    used = _active_course_colors(conn, exclude_id=exclude_id)
+    unused = [c for c in COURSE_COLOR_PALETTE if _normalize_hex_color(c) not in used]
+    if unused:
+        return random.choice(unused)
+    import colorsys
+    for _ in range(48):
+        hue = random.random()
+        r, g, b = colorsys.hls_to_rgb(hue, 0.58, 0.78)
+        cand = f"#{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}"
+        if cand not in used:
+            return cand
+    return f"#{random.randint(0x28, 0xee):02x}{random.randint(0x28, 0xee):02x}{random.randint(0x28, 0xee):02x}"
+
+
 def create_course(
     course_code: str = "",
     course_name: str = "",
@@ -5578,7 +5619,7 @@ def create_course(
     color: str = "",
     db_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Creates or reactivates a manual SUTD course for tagging eDimension items, tasks & projects."""
+    """Creates or reactivates a manual SUTD course with unique colour tags across active courses."""
     raw_code = (course_code or "").strip().upper()
     raw_name = re.sub(r"\s+", " ", (course_name or "").strip())
     if not raw_name and not raw_code:
@@ -5588,11 +5629,21 @@ def create_course(
     final_name = raw_name or norm_display or final_code
     if not ckey:
         ckey = (final_code or final_name).lower()
-    final_color = (color or "").strip() or _edimension_course_color(f"{final_code} {final_name}".strip())
 
     conn = get_connection(db_path)
+    existing = conn.execute("SELECT * FROM edimension_courses WHERE LOWER(course_key) = LOWER(?)", (ckey,)).fetchone()
+    exclude_id = int(existing["id"]) if existing else None
+    used_colors = _active_course_colors(conn, exclude_id=exclude_id)
+
+    norm_req_color = _normalize_hex_color(color)
+    if norm_req_color:
+        if norm_req_color in used_colors:
+            raise ValueError("Another course already uses that colour tag. Please choose a different colour.")
+        final_color = norm_req_color
+    else:
+        final_color = _pick_unused_course_color(conn, exclude_id=exclude_id)
+
     with conn:
-        existing = conn.execute("SELECT * FROM edimension_courses WHERE LOWER(course_key) = LOWER(?)", (ckey,)).fetchone()
         if existing:
             conn.execute("""
                 UPDATE edimension_courses
@@ -5630,7 +5681,17 @@ def update_course(
     new_code = row["course_code"] if course_code is None else str(course_code).strip().upper()
     new_name = row["course_name"] if course_name is None else str(course_name).strip()
     new_term = row["term_name"] if term_name is None else str(term_name).strip()
-    new_color = row["color"] if color is None else str(color).strip()
+    if color is None:
+        new_color = row["color"]
+    else:
+        norm_col = _normalize_hex_color(color)
+        if not norm_col:
+            new_color = _pick_unused_course_color(conn, exclude_id=int(course_id))
+        else:
+            used = _active_course_colors(conn, exclude_id=int(course_id))
+            if norm_col in used:
+                raise ValueError("Another course already uses that colour tag. Please choose a different colour.")
+            new_color = norm_col
     with conn:
         conn.execute("""
             UPDATE edimension_courses

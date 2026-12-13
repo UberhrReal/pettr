@@ -1651,13 +1651,16 @@ async def create_course_endpoint(req: CourseRequest):
 
 @app.patch("/api/courses/{course_id}", dependencies=[Depends(auth.require_auth)])
 async def update_course_endpoint(course_id: int, req: CourseRequest):
-    course = database.update_course(
-        course_id,
-        course_code=req.course_code,
-        course_name=req.course_name,
-        term_name=req.term_name,
-        color=req.color,
-    )
+    try:
+        course = database.update_course(
+            course_id,
+            course_code=req.course_code,
+            course_name=req.course_name,
+            term_name=req.term_name,
+            color=req.color,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     if not course:
         raise HTTPException(status_code=404, detail="Course not found")
     return {"status": "success", "course": course, "courses": database.list_courses(), **database.get_edimension_overview()}
