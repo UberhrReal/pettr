@@ -11,6 +11,8 @@ const EdimensionWebview = {
   status: null,
   visible: false,
   connecting: false,
+  launching: false,
+  mode: "edimension", // "edimension" | "outlook"
   themeMatch: true,
   cleanChrome: false,
   vaultOpen: false,
@@ -186,12 +188,46 @@ const EdimensionWebview = {
     this.sendWs({ type: "resize", width: w, height: h });
   },
 
-  onViewVisible(isVisible) {
+  attachToHost(mode = "edimension") {
+    this.mode = mode === "outlook" ? "outlook" : "edimension";
+    const panel = document.getElementById("edimWebviewPanel");
+    const edimSlot = document.getElementById("edimWebviewSlot");
+    const outlookSlot = document.getElementById("outlookWebviewSlot");
+    if (panel) {
+      const targetSlot = this.mode === "outlook" ? outlookSlot : edimSlot;
+      if (outlookSlot) outlookSlot.style.display = this.mode === "outlook" ? "block" : "none";
+      if (targetSlot && panel.parentElement !== targetSlot) {
+        targetSlot.appendChild(panel);
+      }
+      panel.querySelectorAll(".edim-only-nav").forEach(el => {
+        el.style.display = this.mode === "edimension" ? "" : "none";
+      });
+      panel.querySelectorAll(".outlook-only-nav").forEach(el => {
+        el.style.display = this.mode === "outlook" ? "inline-flex" : "none";
+      });
+    }
+    this.renderStatus();
+    if (this.status?.running) {
+      const desiredHost = this.mode === "outlook" ? "outlook" : "edimension.sutd.edu.sg";
+      if (!(this.status.url || "").toLowerCase().includes(desiredHost)) {
+        this.navigatePreset(this.mode === "outlook" ? "outlook" : "courses");
+      } else {
+        setTimeout(() => this.syncViewportSize(), 120);
+      }
+    }
+    if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+  },
+
+  async onViewVisible(isVisible, mode = "edimension") {
     this.visible = Boolean(isVisible);
     if (this.visible) {
+      this.attachToHost(mode);
       this.bindViewportEvents();
-      this.refreshStatus();
-      this.connectWs();
+      await this.refreshStatus();
+      await this.connectWs();
+      if (this.status?.running) {
+        this.action("snapshot");
+      }
       this.syncThemeToRemote(true);
     } else {
       this.toggleVaultPopover(false);
@@ -204,57 +240,75 @@ const EdimensionWebview = {
   },
 
   connectWs() {
-    if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) {
-      return;
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      return Promise.resolve(true);
     }
-    if (this.connecting) return;
+    if (this._connectPromise) {
+      return this._connectPromise;
+    }
     this.connecting = true;
 
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const wsUrl = `${proto}//${window.location.host}/ws/webview/edimension`;
-    try {
-      const sock = new WebSocket(wsUrl);
-      sock.binaryType = "arraybuffer";
-      this.ws = sock;
-
-      sock.onopen = () => {
+    this._connectPromise = new Promise((resolve) => {
+      let settled = false;
+      const done = (ok) => {
+        if (settled) return;
+        settled = true;
         this.connecting = false;
-        this.syncThemeToRemote(true);
-        if (this.status?.running) {
-          this.syncViewportSize();
-        }
+        this._connectPromise = null;
+        resolve(ok);
       };
+      const timer = setTimeout(() => done(false), 2600);
+      try {
+        const sock = new WebSocket(wsUrl);
+        sock.binaryType = "arraybuffer";
+        this.ws = sock;
 
-      sock.onmessage = (evt) => {
-        if (evt.data instanceof ArrayBuffer) {
-          this.enqueueBinaryFrame(evt.data);
-          return;
-        }
-        try {
-          const msg = JSON.parse(evt.data);
-          if (msg.type === "frame" && msg.data) {
-            this.drawBase64Frame(msg.data, msg.width, msg.height);
-          } else if (msg.type === "state" && msg.status) {
-            this.status = msg.status;
-            this.renderStatus();
+        sock.onopen = () => {
+          clearTimeout(timer);
+          this.syncThemeToRemote(true);
+          if (this.status?.running) {
+            this.syncViewportSize();
           }
-          if (msg.error && typeof App !== "undefined" && App.showToast) {
-            App.showToast(msg.error, true);
+          done(true);
+        };
+
+        sock.onmessage = (evt) => {
+          if (evt.data instanceof ArrayBuffer) {
+            this.enqueueBinaryFrame(evt.data);
+            return;
           }
-        } catch (_) {}
-      };
+          try {
+            const msg = JSON.parse(evt.data);
+            if (msg.type === "frame" && msg.data) {
+              this.drawBase64Frame(msg.data, msg.width, msg.height);
+            } else if (msg.type === "state" && msg.status) {
+              this.status = msg.status;
+              this.renderStatus();
+            }
+            if (msg.error && typeof App !== "undefined" && App.showToast) {
+              App.showToast(msg.error, true);
+            }
+          } catch (_) {}
+        };
 
-      sock.onclose = () => {
-        this.connecting = false;
-        if (this.ws === sock) this.ws = null;
-      };
+        sock.onclose = () => {
+          clearTimeout(timer);
+          if (this.ws === sock) this.ws = null;
+          done(false);
+        };
 
-      sock.onerror = () => {
-        this.connecting = false;
-      };
-    } catch (_) {
-      this.connecting = false;
-    }
+        sock.onerror = () => {
+          clearTimeout(timer);
+          done(false);
+        };
+      } catch (_) {
+        clearTimeout(timer);
+        done(false);
+      }
+    });
+    return this._connectPromise;
   },
 
   sendWs(payload) {
@@ -392,7 +446,8 @@ const EdimensionWebview = {
     const autofillBtn = document.getElementById("edimAutofillBtn");
 
     if (urlLabel) {
-      let hostLabel = "edimension.sutd.edu.sg";
+      const isOutlookMode = this.mode === "outlook";
+      let hostLabel = isOutlookMode ? "outlook.office.com" : "edimension.sutd.edu.sg";
       try {
         if (st.url) hostLabel = new URL(st.url).hostname + new URL(st.url).pathname;
       } catch (_) {}
@@ -405,20 +460,31 @@ const EdimensionWebview = {
     }
 
     if (overlay && !st.running) {
+      const isOutlookMode = this.mode === "outlook";
       overlay.style.display = "flex";
       if (st.available === false) {
         if (overlayTitle) overlayTitle.textContent = "Embedded Chromium Unavailable on Host";
         if (overlaySub) overlaySub.textContent = "Rebuild the Docker container with updated Dockerfile or launch via Open External.";
         if (wakeBtn) wakeBtn.style.display = "none";
       } else {
-        if (overlayTitle) overlayTitle.textContent = st.last_error ? "Session Paused" : "eDimension Webview Ready";
+        if (overlayTitle) {
+          overlayTitle.textContent = st.last_error
+            ? "Session Paused"
+            : (isOutlookMode ? "Outlook Webview Ready" : "eDimension Webview Ready");
+        }
         if (overlaySub) {
           overlaySub.textContent = st.last_error
             ? st.last_error
-            : "Starts an isolated persistent Chromium session (keeps 2FA cookies across reloads, sleeps when idle).";
+            : (isOutlookMode
+              ? "Opens Outlook on the Web using your persistent Microsoft 365 session (no university IMAP needed)."
+              : "Starts an isolated persistent Chromium session (keeps 2FA cookies across reloads, sleeps when idle).");
         }
-        if (wakeBtn) wakeBtn.style.display = "inline-flex";
+        if (wakeBtn) {
+          wakeBtn.style.display = "inline-flex";
+          wakeBtn.innerHTML = `<i data-lucide="play" style="width:14px;height:14px;"></i> ${isOutlookMode ? "Launch Outlook Web" : "Launch Live eDimension"}`;
+        }
       }
+      if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
     }
 
     const creds = st.credentials || {};
@@ -442,14 +508,20 @@ const EdimensionWebview = {
     }
   },
 
-  async wakeAndStream() {
-    this.connectWs();
+  async wakeAndStream(preset = null) {
+    if (this.launching) return;
+    this.launching = true;
+    await this.connectWs();
     const viewport = document.getElementById("edimWebviewViewport");
     const rect = viewport ? viewport.getBoundingClientRect() : { width: 1100, height: 660 };
     const w = Math.max(420, Math.min(1280, Math.round(rect.width || 1100)));
     const h = Math.max(380, Math.min(820, Math.round(rect.height || 660)));
     const wakeBtn = document.getElementById("edimWakeBtn");
-    if (wakeBtn) wakeBtn.disabled = true;
+    if (wakeBtn) {
+      wakeBtn.disabled = true;
+      wakeBtn.innerHTML = `<i data-lucide="loader" class="spin" style="width:14px;height:14px;"></i> Launching…`;
+      if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+    }
     try {
       const tokens = this.collectPettrThemeTokens();
       await fetch("/api/integrations/edimension/webview/action", {
@@ -463,10 +535,11 @@ const EdimensionWebview = {
         }),
       }).catch(() => {});
 
+      const targetPreset = preset || (this.mode === "outlook" ? "outlook" : "courses");
       const res = await fetch("/api/integrations/edimension/webview/action", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "start", width: w, height: h }),
+        body: JSON.stringify({ action: "start", target: targetPreset, width: w, height: h }),
       });
       const data = await res.json();
       if (data.status && typeof data.status === "object") {
@@ -475,13 +548,23 @@ const EdimensionWebview = {
         await this.refreshStatus();
       }
       this.renderStatus();
-      if (!data.ok && typeof App !== "undefined" && App.showToast) {
+      if (data.ok) {
+        await this.connectWs();
+        setTimeout(() => {
+          const ov = document.getElementById("edimWebviewOverlay");
+          if (this.status?.running && ov && ov.style.display !== "none") {
+            this.action("snapshot");
+          }
+        }, 900);
+      } else if (typeof App !== "undefined" && App.showToast) {
         App.showToast(data.error || "Could not start embedded webview", true);
       }
     } catch (_) {
       if (typeof App !== "undefined" && App.showToast) App.showToast("Failed to launch webview", true);
     } finally {
+      this.launching = false;
       if (wakeBtn) wakeBtn.disabled = false;
+      this.renderStatus();
     }
   },
 
@@ -510,16 +593,20 @@ const EdimensionWebview = {
 
   async navigatePreset(target) {
     if (!this.status?.running) {
-      await this.wakeAndStream();
+      await this.wakeAndStream(target);
+      return;
     }
-    this.connectWs();
+    await this.connectWs();
     await this.action("navigate", { target });
   },
 
   openExternal() {
+    const fallback = this.mode === "outlook"
+      ? "https://outlook.office.com/mail/"
+      : "https://edimension.sutd.edu.sg/ultra/course";
     const url = (this.status?.url && this.status.url.startsWith("http"))
       ? this.status.url
-      : "https://edimension.sutd.edu.sg/ultra/course";
+      : fallback;
     window.open(url, "_blank", "noopener,noreferrer");
   },
 

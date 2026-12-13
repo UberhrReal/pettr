@@ -39,6 +39,8 @@ NAV_PRESETS: Dict[str, str] = {
     "calendar": "https://edimension.sutd.edu.sg/ultra/calendar",
     "login": "https://edimension.sutd.edu.sg/",
     "outlook": "https://outlook.office.com/mail/",
+    "outlook_calendar": "https://outlook.office.com/calendar/",
+    "outlook_sent": "https://outlook.office.com/mail/sentitems",
 }
 
 ALLOWED_HOST_SUFFIXES = (
@@ -254,6 +256,7 @@ class EdimensionWebviewManager:
         self.last_activity_at = time.monotonic()
         self._last_error = ""
         self._is_sleeping = False
+        self._last_frame_packet: Optional[bytes] = None
 
     def is_running(self) -> bool:
         return bool(
@@ -291,6 +294,14 @@ class EdimensionWebviewManager:
         self._clients.add(ws_client)
         self.mark_activity()
         await self._send_client_state(ws_client)
+        if self.is_running():
+            if self._last_frame_packet:
+                self._frame_latest[ws_client] = self._last_frame_packet
+                if ws_client not in self._frame_sending:
+                    self._frame_sending.add(ws_client)
+                    asyncio.create_task(self._pump_client_frames(ws_client))
+            else:
+                asyncio.create_task(self.push_snapshot_frame())
 
     async def unregister_client(self, ws_client: Any) -> None:
         self._clients.discard(ws_client)
@@ -334,6 +345,7 @@ class EdimensionWebviewManager:
                 asyncio.create_task(self._pump_client_frames(client))
 
     def _broadcast_frame_bytes(self, packet: bytes) -> None:
+        self._last_frame_packet = packet
         if not self._clients:
             return
         for client in list(self._clients):
@@ -341,6 +353,24 @@ class EdimensionWebviewManager:
             if client not in self._frame_sending:
                 self._frame_sending.add(client)
                 asyncio.create_task(self._pump_client_frames(client))
+
+    async def push_snapshot_frame(self) -> bool:
+        """Captures an immediate JPEG snapshot over CDP so slow/static pages never leave a blank canvas."""
+        if not self.is_running():
+            return False
+        try:
+            res = await self._cdp("Page.captureScreenshot", {"format": "jpeg", "quality": 68}, timeout=6.0)
+            b64 = (res.get("result") or {}).get("data") or ""
+            if not b64:
+                return False
+            jpeg_bytes = base64.b64decode(b64)
+            w = max(1, min(65535, int(self.viewport_w)))
+            h = max(1, min(65535, int(self.viewport_h)))
+            packet = struct.pack(">HH", w, h) + jpeg_bytes
+            self._broadcast_frame_bytes(packet)
+            return True
+        except Exception:
+            return False
 
     async def _cdp(self, method: str, params: Optional[Dict[str, Any]] = None, timeout: float = 10.0) -> Dict[str, Any]:
         if not self._ws:
@@ -385,6 +415,7 @@ class EdimensionWebviewManager:
             pass
         await self._sync_theme_on_document()
         await self._broadcast_json({"type": "state", "status": self.get_status()})
+        await self.push_snapshot_frame()
 
     async def _start_screencast(self) -> None:
         if not self._ws:
@@ -522,6 +553,13 @@ class EdimensionWebviewManager:
 
             if self.is_running():
                 self.mark_activity()
+                if start_url and is_allowed_webview_url(start_url) and start_url != self.current_url:
+                    self.current_url = start_url
+                    try:
+                        await self._cdp("Page.navigate", {"url": start_url}, timeout=20.0)
+                    except Exception:
+                        pass
+                asyncio.create_task(self.push_snapshot_frame())
                 return {"ok": True, "already_running": True, "status": self.get_status()}
 
             binary = find_browser_binary()
@@ -650,6 +688,7 @@ class EdimensionWebviewManager:
             self.mark_activity()
             st = self.get_status()
             await self._broadcast_json({"type": "state", "status": st})
+            asyncio.create_task(self.push_snapshot_frame())
             return {"ok": True, "status": st}
 
     async def _cleanup_locked(self) -> None:
@@ -686,6 +725,7 @@ class EdimensionWebviewManager:
             self._proc = None
         self._debug_port = None
         self._theme_script_id = None
+        self._last_frame_packet = None
 
     async def sleep(self) -> Dict[str, Any]:
         """Stops Chromium cleanly to release RAM while preserving persistent 2FA cookies."""
@@ -767,7 +807,12 @@ class EdimensionWebviewManager:
 
     async def trigger_autofill(self, db_path: Optional[Path] = None) -> Dict[str, Any]:
         """Fills saved SUTD Network ID & password into SUTD portal / Microsoft SSO forms, stopping at 2FA."""
-        creds = database.get_decrypted_webview_credentials("edimension", db_path=db_path)
+        is_outlook_url = "outlook" in (self.current_url or "").lower()
+        creds = None
+        if is_outlook_url:
+            creds = database.get_decrypted_webview_credentials("outlook", db_path=db_path) or database.get_decrypted_webview_credentials("edimension", db_path=db_path)
+        else:
+            creds = database.get_decrypted_webview_credentials("edimension", db_path=db_path) or database.get_decrypted_webview_credentials("outlook", db_path=db_path)
         if not creds:
             return {"ok": False, "stage": "no_credentials", "error": "No saved SUTD Network ID in Login Vault"}
 

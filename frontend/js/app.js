@@ -40,6 +40,7 @@ const App = {
     PinLock.init();
     this.loadProfileSettings();
     this.initHolidaySettingsUI();
+    window.addEventListener("load", () => this.renderIcons());
   },
 
   updateHeaderClockVisibility() {
@@ -315,7 +316,18 @@ const App = {
 
   renderIcons() {
     if (typeof lucide !== "undefined" && lucide.createIcons) {
-      lucide.createIcons();
+      try {
+        lucide.createIcons();
+      } catch (_) {}
+      return;
+    }
+    if (!this._iconRetryTimer) {
+      this._iconRetryTimer = setTimeout(() => {
+        this._iconRetryTimer = null;
+        if (typeof lucide !== "undefined" && lucide.createIcons) {
+          try { lucide.createIcons(); } catch (_) {}
+        }
+      }, 350);
     }
   },
 
@@ -1376,6 +1388,13 @@ const App = {
 
     this.haptic("light");
     this.renderIcons();
+  },
+
+  openLinkedAppsGuide() {
+    this.switchTab("guide");
+    this.switchGuideTrack("user");
+    const btn = document.querySelector('#guideSidebarNav .guide-nav-link[data-guide-section="linkedapps"]');
+    this.switchGuideSection("linkedapps", btn);
   },
 
   formatMilitaryTime(dateStr, includeDate = false) {

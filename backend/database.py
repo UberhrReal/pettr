@@ -231,6 +231,19 @@ def _ensure_edimension_tables(conn: sqlite3.Connection) -> None:
     CREATE INDEX IF NOT EXISTS idx_edim_ann_read ON edimension_announcements(is_read, posted_at);
     CREATE INDEX IF NOT EXISTS idx_linked_items_prov ON linked_app_items(provider, is_priority DESC, occurred_at DESC);
     """)
+    for stmt in (
+        "ALTER TABLE edimension_courses ADD COLUMN color TEXT DEFAULT ''",
+        "ALTER TABLE edimension_courses ADD COLUMN is_manual INTEGER DEFAULT 0",
+        "ALTER TABLE edimension_items ADD COLUMN course_id INTEGER REFERENCES edimension_courses(id) ON DELETE SET NULL",
+        "ALTER TABLE edimension_items ADD COLUMN is_dismissed INTEGER DEFAULT 0",
+        "ALTER TABLE edimension_items ADD COLUMN dismissed_at TIMESTAMP",
+        "ALTER TABLE linked_app_items ADD COLUMN body_text TEXT DEFAULT ''",
+        "ALTER TABLE linked_app_items ADD COLUMN extra_json TEXT DEFAULT '{}'",
+    ):
+        try:
+            conn.execute(stmt)
+        except Exception:
+            pass
     _migrate_legacy_auto_synced_edimension_items(conn)
     _deduplicate_edimension_announcements(conn)
 
@@ -634,6 +647,14 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
             pass
         _ensure_notes_folder_columns(conn)
         _ensure_edimension_tables(conn)
+        for stmt in (
+            "ALTER TABLE tasks ADD COLUMN course_id INTEGER REFERENCES edimension_courses(id) ON DELETE SET NULL",
+            "ALTER TABLE projects ADD COLUMN course_id INTEGER REFERENCES edimension_courses(id) ON DELETE SET NULL",
+        ):
+            try:
+                conn.execute(stmt)
+            except Exception:
+                pass
         try:
             conn.execute("UPDATE events SET status = 'scheduled' WHERE status = 'pending'")
         except Exception:
@@ -815,8 +836,9 @@ def create_project(name: str,
                    category: str = "External",
                    due_date: Optional[str] = None,
                    initial_task: Optional[str] = None,
+                   course_id: Optional[int] = None,
                    db_path: Optional[Path] = None) -> Dict[str, Any]:
-    """Manually creates a new project with optional initial task, category ('School' or 'External'), accent color, and due date."""
+    """Manually creates a new project with optional initial task, category ('School' or 'External'), accent color, course tag, and due date."""
     clean_name = name.strip()
     if not clean_name:
         raise ValueError("Project name cannot be empty")
@@ -832,17 +854,18 @@ def create_project(name: str,
                     color = ?,
                     category = ?,
                     due_date = COALESCE(?, due_date),
+                    course_id = COALESCE(?, course_id),
                     status = 'active',
                     completed_at = NULL,
                     updated_at = CURRENT_TIMESTAMP
                 WHERE id = ?
-            """, (description, description, assigned_color, valid_cat, due_date, row["id"]))
+            """, (description, description, assigned_color, valid_cat, due_date, course_id, row["id"]))
             proj_id = row["id"]
         else:
             cursor = conn.execute("""
-                INSERT INTO projects (name, description, color, category, due_date, status)
-                VALUES (?, ?, ?, ?, ?, 'active')
-            """, (clean_name, description, assigned_color, valid_cat, due_date))
+                INSERT INTO projects (name, description, color, category, due_date, course_id, status)
+                VALUES (?, ?, ?, ?, ?, ?, 'active')
+            """, (clean_name, description, assigned_color, valid_cat, due_date, course_id))
             proj_id = cursor.lastrowid
 
         if initial_task and initial_task.strip():
@@ -850,10 +873,16 @@ def create_project(name: str,
                 title=initial_task.strip(),
                 project_name=clean_name,
                 tier="focus",
+                course_id=course_id,
                 db_path=db_path
             )
 
-        new_row = conn.execute("SELECT * FROM projects WHERE id = ?", (proj_id,)).fetchone()
+        new_row = conn.execute("""
+            SELECT p.*, c.course_code AS course_code, c.course_name AS course_name, c.color AS course_color
+            FROM projects p
+            LEFT JOIN edimension_courses c ON p.course_id = c.id
+            WHERE p.id = ?
+        """, (proj_id,)).fetchone()
         return dict(new_row)
 
 def delete_project(project_id: int, delete_tasks: bool = False, db_path: Optional[Path] = None) -> bool:
@@ -910,7 +939,13 @@ def reopen_task(task_id: int, db_path: Optional[Path] = None) -> bool:
 
 def get_all_projects(db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
     conn = get_connection(db_path)
-    rows = conn.execute("SELECT * FROM projects WHERE status = 'active' ORDER BY name ASC").fetchall()
+    rows = conn.execute("""
+        SELECT p.*, c.course_code AS course_code, c.course_name AS course_name, c.color AS course_color
+        FROM projects p
+        LEFT JOIN edimension_courses c ON p.course_id = c.id
+        WHERE p.status = 'active'
+        ORDER BY p.name ASC
+    """).fetchall()
     return [dict(r) for r in rows]
 
 # --- Task Operations ---
@@ -924,6 +959,7 @@ def create_task(title: str,
                 recurrence: Optional[str] = None,
                 priority_placement: Optional[str] = "normal",
                 is_time_sensitive: Optional[bool] = None,
+                course_id: Optional[int] = None,
                 db_path: Optional[Path] = None) -> Dict[str, Any]:
     conn = get_connection(db_path)
     project_id = None
@@ -955,18 +991,20 @@ def create_task(title: str,
 
         now_created_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         cursor = conn.execute("""
-            INSERT INTO tasks (title, description, project_id, tier, due_date, due_date_raw, recurrence, priority_order, is_time_sensitive, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (title, description, project_id, tier, due_date, due_date_raw, recurrence, target_order, time_sensitive_val, now_created_str))
+            INSERT INTO tasks (title, description, project_id, tier, due_date, due_date_raw, recurrence, priority_order, is_time_sensitive, course_id, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (title, description, project_id, tier, due_date, due_date_raw, recurrence, target_order, time_sensitive_val, course_id, now_created_str))
         task_id = cursor.lastrowid
     return get_task_by_id(task_id, db_path)
 
 def get_task_by_id(task_id: int, db_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
     conn = get_connection(db_path)
     query = """
-        SELECT t.*, p.name as project_name, p.color as project_color
+        SELECT t.*, p.name as project_name, p.color as project_color,
+               c.course_code as course_code, c.course_name as course_name, c.color as course_color
         FROM tasks t
         LEFT JOIN projects p ON t.project_id = p.id
+        LEFT JOIN edimension_courses c ON t.course_id = c.id
         WHERE t.id = ?
     """
     row = conn.execute(query, (task_id,)).fetchone()
@@ -1010,9 +1048,11 @@ def get_tasks_for_day(target_date: Optional[datetime.date] = None, db_path: Opti
     # 1. Fetch tasks scheduled or completed for this specific target_date
     if is_today:
         query = """
-            SELECT t.*, p.name as project_name, p.color as project_color
+            SELECT t.*, p.name as project_name, p.color as project_color,
+                   c.course_code as course_code, c.course_name as course_name, c.color as course_color
             FROM tasks t
             LEFT JOIN projects p ON t.project_id = p.id
+            LEFT JOIN edimension_courses c ON t.course_id = c.id
             WHERE (t.status = 'pending' AND (t.due_date IS NULL OR DATE(t.due_date) <= DATE(?) OR t.recurrence IS NOT NULL))
                OR (t.status = 'completed' AND (DATE(t.completed_at) = DATE(?) OR (t.completed_at IS NULL AND DATE(t.due_date) = DATE(?))))
             ORDER BY 
@@ -1024,9 +1064,11 @@ def get_tasks_for_day(target_date: Optional[datetime.date] = None, db_path: Opti
         rows = conn.execute(query, (date_str, date_str, date_str)).fetchall()
     else:
         query = """
-            SELECT t.*, p.name as project_name, p.color as project_color
+            SELECT t.*, p.name as project_name, p.color as project_color,
+                   c.course_code as course_code, c.course_name as course_name, c.color as course_color
             FROM tasks t
             LEFT JOIN projects p ON t.project_id = p.id
+            LEFT JOIN edimension_courses c ON t.course_id = c.id
             WHERE (t.status = 'pending' AND DATE(t.due_date) = DATE(?))
                OR (t.status = 'completed' AND (DATE(t.completed_at) = DATE(?) OR (t.completed_at IS NULL AND DATE(t.due_date) = DATE(?))))
             ORDER BY 
@@ -1068,7 +1110,13 @@ def get_tasks_for_day(target_date: Optional[datetime.date] = None, db_path: Opti
 
     # 2. Fetch projects with their tasks for the Projects Today panel
     # Only active projects that have tasks specifically due or completed today!
-    projects_rows = conn.execute("SELECT * FROM projects WHERE status = 'active' ORDER BY name ASC").fetchall()
+    projects_rows = conn.execute("""
+        SELECT p.*, c.course_code AS course_code, c.course_name AS course_name, c.color AS course_color
+        FROM projects p
+        LEFT JOIN edimension_courses c ON p.course_id = c.id
+        WHERE p.status = 'active'
+        ORDER BY p.name ASC
+    """).fetchall()
     projects_list = []
     for pr in projects_rows:
         p_dict = dict(pr)
@@ -1620,10 +1668,30 @@ def get_history_archive(limit: int = 500, db_path: Optional[Path] = None) -> Dic
     # 4. Ingestion audit log
     audit_log = get_history(limit=50, db_path=db_path)
 
+    # 5. Dismissed upcoming eDimension assignments (recoverable from Archive)
+    edim_rows = conn.execute("""
+        SELECT ei.*,
+               c.course_code AS tagged_course_code,
+               c.course_name AS tagged_course_name,
+               c.color AS tagged_course_color
+        FROM edimension_items ei
+        LEFT JOIN edimension_courses c ON ei.course_id = c.id
+        WHERE COALESCE(ei.is_dismissed, 0) = 1
+        ORDER BY ei.dismissed_at DESC, ei.id DESC
+        LIMIT ?
+    """, (limit,)).fetchall()
+    dismissed_edimension_items = []
+    for er in edim_rows:
+        ed = dict(er)
+        ed["due_date_military"] = format_military_time(ed.get("due_or_start"), include_date=True)
+        ed["dismissed_at_military"] = format_military_time(ed.get("dismissed_at"), include_date=True)
+        dismissed_edimension_items.append(ed)
+
     return {
         "completed_projects": completed_projects,
         "completed_tasks": completed_tasks,
         "inactive_reminders": inactive_reminders,
+        "dismissed_edimension_items": dismissed_edimension_items,
         "audit_log": audit_log
     }
 
@@ -2409,7 +2477,12 @@ def get_entity_detail(entity_type: str, entity_id: int, db_path: Optional[Path] 
         """, (entity_id,)).fetchone()
         return dict(row) if row else None
     elif clean_type == "project":
-        row = conn.execute("SELECT * FROM projects WHERE id = ?", (entity_id,)).fetchone()
+        row = conn.execute("""
+            SELECT p.*, c.course_code AS course_code, c.course_name AS course_name, c.color AS course_color
+            FROM projects p
+            LEFT JOIN edimension_courses c ON p.course_id = c.id
+            WHERE p.id = ?
+        """, (entity_id,)).fetchone()
         return dict(row) if row else None
     elif clean_type in ("unorganized", "unorganised"):
         row = conn.execute("SELECT * FROM unorganized_queue WHERE id = ?", (entity_id,)).fetchone()
@@ -2431,6 +2504,8 @@ def reclassify_entity(from_type: str,
                       category: Optional[str] = None,
                       is_time_sensitive: Optional[bool] = None,
                       completed_at_str: Optional[str] = None,
+                      course_id: Optional[int] = None,
+                      clear_course: bool = False,
                       db_path: Optional[Path] = None) -> Dict[str, Any]:
     """
     Edits an entity or converts it between Task, Event, Reminder, Project, and Unorganised Queue.
@@ -2471,10 +2546,17 @@ def reclassify_entity(from_type: str,
                 else:
                     comp_clause = ", completed_at = NULL"
                     comp_params = []
+                course_clause = ""
+                course_params: List[Any] = []
+                if clear_course:
+                    course_clause = ", course_id = NULL"
+                elif course_id is not None:
+                    course_clause = ", course_id = ?"
+                    course_params.append(int(course_id))
                 conn.execute(f"""
-                    UPDATE tasks SET title = ?, description = ?, project_id = ?, tier = ?, due_date = ?, status = ?, recurrence = ?{ts_clause}{comp_clause}
+                    UPDATE tasks SET title = ?, description = ?, project_id = ?, tier = ?, due_date = ?, status = ?, recurrence = ?{ts_clause}{comp_clause}{course_clause}
                     WHERE id = ?
-                """, [title, description, project_id, tier, due_date, task_status, recurrence] + ts_params + comp_params + [from_id])
+                """, [title, description, project_id, tier, due_date, task_status, recurrence] + ts_params + comp_params + course_params + [from_id])
                 new_mil = format_military_time(due_date) if due_date else ""
                 sync_daily_order_item(
                     from_id,
@@ -2523,11 +2605,18 @@ def reclassify_entity(from_type: str,
                 """, (title, description, rem_date, recurrence, from_id))
             elif clean_to == "project":
                 valid_cat = "School" if category and category.lower() == "school" else ("External" if category else None)
-                conn.execute("""
+                proj_course_clause = ""
+                proj_course_params: List[Any] = []
+                if clear_course:
+                    proj_course_clause = ", course_id = NULL"
+                elif course_id is not None:
+                    proj_course_clause = ", course_id = ?"
+                    proj_course_params.append(int(course_id))
+                conn.execute(f"""
                     UPDATE projects 
-                    SET name = ?, description = ?, color = COALESCE(?, color), category = COALESCE(?, category), due_date = ?, updated_at = CURRENT_TIMESTAMP 
+                    SET name = ?, description = ?, color = COALESCE(?, color), category = COALESCE(?, category), due_date = ?{proj_course_clause}, updated_at = CURRENT_TIMESTAMP 
                     WHERE id = ?
-                """, (title, description, color, valid_cat, due_date, from_id))
+                """, [title, description, color, valid_cat, due_date] + proj_course_params + [from_id])
             elif clean_to == "unorganized":
                 raw_text = title
                 if description and not description.startswith("[Unorganised Routing Note:"):
@@ -2574,7 +2663,17 @@ def reclassify_entity(from_type: str,
 
     if clean_to == "task":
         task_status = "completed" if status == "completed" else ("cancelled" if status == "cancelled" else "pending")
-        new_entity = create_task(title=title, description=description, project_name=project_name, tier=tier, due_date=effective_due_date, recurrence=recurrence, is_time_sensitive=is_time_sensitive, db_path=db_path)
+        new_entity = create_task(
+            title=title,
+            description=description,
+            project_name=project_name,
+            tier=tier,
+            due_date=effective_due_date,
+            recurrence=recurrence,
+            is_time_sensitive=is_time_sensitive,
+            course_id=None if clear_course else course_id,
+            db_path=db_path,
+        )
         if task_status != "pending":
             update_task_status(new_entity["id"], task_status, db_path=db_path)
             new_entity["status"] = task_status
@@ -2595,7 +2694,15 @@ def reclassify_entity(from_type: str,
         new_entity = create_reminder(title=title, details=description, reminder_date=rem_date, db_path=db_path)
     elif clean_to == "project":
         valid_cat = "School" if category and category.lower() == "school" else "External"
-        new_entity = create_project(name=title, description=description, color=color, category=valid_cat, due_date=effective_due_date, db_path=db_path)
+        new_entity = create_project(
+            name=title,
+            description=description,
+            color=color,
+            category=valid_cat,
+            due_date=effective_due_date,
+            course_id=None if clear_course else course_id,
+            db_path=db_path,
+        )
     elif clean_to == "unorganized":
         raw_text = title
         if description:
@@ -5311,6 +5418,7 @@ def pull_edimension_item_to_dashboard(
                 tier=tier,
                 due_date=eff_due,
                 is_time_sensitive=True,
+                course_id=item.get("course_id"),
                 db_path=db_path,
             )
             if auto_rem and orig_due:
@@ -5416,12 +5524,164 @@ def _canonical_edimension_course(raw_code: str = "", raw_name: str = "") -> Tupl
     return cleaned.lower(), "", cleaned
 
 
+def list_courses(db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
+    """Lists active manually added & synced SUTD courses with optional assignment/task/project counts."""
+    conn = get_connection(db_path)
+    rows = conn.execute("""
+        SELECT c.*,
+               (SELECT COUNT(*) FROM edimension_items ei WHERE ei.course_id = c.id AND COALESCE(ei.is_dismissed, 0) = 0) AS items_count,
+               (SELECT COUNT(*) FROM tasks t WHERE t.course_id = c.id AND t.status = 'pending') AS tasks_count,
+               (SELECT COUNT(*) FROM projects p WHERE p.course_id = c.id AND p.status = 'active') AS projects_count
+        FROM edimension_courses c
+        WHERE c.is_active = 1
+        ORDER BY COALESCE(c.is_manual, 0) DESC, c.course_code ASC, c.course_name ASC
+    """).fetchall()
+    out: List[Dict[str, Any]] = []
+    for r in rows:
+        d = dict(r)
+        display = f"{d['course_code']} {d['course_name']}".strip() if d.get("course_code") and not (d.get("course_name") or "").lower().startswith((d.get("course_code") or "").lower()) else (d.get("course_name") or d.get("course_code") or "")
+        d["display_name"] = display
+        d["color"] = (d.get("color") or "").strip() or _edimension_course_color(display)
+        d["is_manual"] = bool(d.get("is_manual"))
+        out.append(d)
+    return out
+
+
+def create_course(
+    course_code: str = "",
+    course_name: str = "",
+    term_name: str = "",
+    color: str = "",
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Creates or reactivates a manual SUTD course for tagging eDimension items, tasks & projects."""
+    raw_code = (course_code or "").strip().upper()
+    raw_name = re.sub(r"\s+", " ", (course_name or "").strip())
+    if not raw_name and not raw_code:
+        raise ValueError("Course code or name is required")
+    ckey, norm_code, norm_display = _canonical_edimension_course(raw_code, raw_name or raw_code)
+    final_code = norm_code or raw_code
+    final_name = raw_name or norm_display or final_code
+    if not ckey:
+        ckey = (final_code or final_name).lower()
+    final_color = (color or "").strip() or _edimension_course_color(f"{final_code} {final_name}".strip())
+
+    conn = get_connection(db_path)
+    with conn:
+        existing = conn.execute("SELECT * FROM edimension_courses WHERE LOWER(course_key) = LOWER(?)", (ckey,)).fetchone()
+        if existing:
+            conn.execute("""
+                UPDATE edimension_courses
+                SET course_code = COALESCE(NULLIF(?, ''), course_code),
+                    course_name = ?,
+                    term_name = COALESCE(NULLIF(?, ''), term_name),
+                    color = ?,
+                    is_manual = 1,
+                    is_active = 1,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+            """, (final_code, final_name, (term_name or "").strip(), final_color, int(existing["id"])))
+            cid = int(existing["id"])
+        else:
+            cur = conn.execute("""
+                INSERT INTO edimension_courses (course_key, course_code, course_name, term_name, color, is_manual, is_active)
+                VALUES (?, ?, ?, ?, ?, 1, 1)
+            """, (ckey, final_code, final_name, (term_name or "").strip(), final_color))
+            cid = int(cur.lastrowid)
+    return next((c for c in list_courses(db_path=db_path) if int(c["id"]) == cid), {})
+
+
+def update_course(
+    course_id: int,
+    course_code: Optional[str] = None,
+    course_name: Optional[str] = None,
+    term_name: Optional[str] = None,
+    color: Optional[str] = None,
+    db_path: Optional[Path] = None,
+) -> Optional[Dict[str, Any]]:
+    conn = get_connection(db_path)
+    row = conn.execute("SELECT * FROM edimension_courses WHERE id = ?", (int(course_id),)).fetchone()
+    if not row:
+        return None
+    new_code = row["course_code"] if course_code is None else str(course_code).strip().upper()
+    new_name = row["course_name"] if course_name is None else str(course_name).strip()
+    new_term = row["term_name"] if term_name is None else str(term_name).strip()
+    new_color = row["color"] if color is None else str(color).strip()
+    with conn:
+        conn.execute("""
+            UPDATE edimension_courses
+            SET course_code = ?, course_name = ?, term_name = ?, color = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+        """, (new_code, new_name or new_code or row["course_name"], new_term, new_color, int(course_id)))
+    return next((c for c in list_courses(db_path=db_path) if int(c["id"]) == int(course_id)), None)
+
+
+def delete_course(course_id: int, db_path: Optional[Path] = None) -> bool:
+    conn = get_connection(db_path)
+    with conn:
+        conn.execute("UPDATE edimension_items SET course_id = NULL WHERE course_id = ?", (int(course_id),))
+        conn.execute("UPDATE tasks SET course_id = NULL WHERE course_id = ?", (int(course_id),))
+        conn.execute("UPDATE projects SET course_id = NULL WHERE course_id = ?", (int(course_id),))
+        cur = conn.execute("DELETE FROM edimension_courses WHERE id = ?", (int(course_id),))
+    return cur.rowcount > 0
+
+
+def tag_edimension_item_course(
+    item_id: int,
+    course_id: Optional[int] = None,
+    db_path: Optional[Path] = None,
+) -> Optional[Dict[str, Any]]:
+    """Tags (or clears) a manual Course on an upcoming eDimension assignment/class item."""
+    conn = get_connection(db_path)
+    row = conn.execute("SELECT * FROM edimension_items WHERE id = ?", (int(item_id),)).fetchone()
+    if not row:
+        return None
+    clean_cid = int(course_id) if (course_id is not None and int(course_id) > 0) else None
+    if clean_cid is not None:
+        c_row = conn.execute("SELECT * FROM edimension_courses WHERE id = ? AND is_active = 1", (clean_cid,)).fetchone()
+        if not c_row:
+            return None
+    with conn:
+        conn.execute(
+            "UPDATE edimension_items SET course_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (clean_cid, int(item_id)),
+        )
+    updated = dict(conn.execute("SELECT * FROM edimension_items WHERE id = ?", (int(item_id),)).fetchone())
+    return updated
+
+
+def dismiss_edimension_item(
+    item_id: int,
+    dismissed: bool = True,
+    db_path: Optional[Path] = None,
+) -> Optional[Dict[str, Any]]:
+    """Dismisses an irrelevant eDimension assignment (or restores it from Archive)."""
+    conn = get_connection(db_path)
+    row = conn.execute("SELECT * FROM edimension_items WHERE id = ?", (int(item_id),)).fetchone()
+    if not row:
+        return None
+    with conn:
+        if dismissed:
+            conn.execute(
+                "UPDATE edimension_items SET is_dismissed = 1, dismissed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (int(item_id),),
+            )
+        else:
+            conn.execute(
+                "UPDATE edimension_items SET is_dismissed = 0, dismissed_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (int(item_id),),
+            )
+    updated = dict(conn.execute("SELECT * FROM edimension_items WHERE id = ?", (int(item_id),)).fetchone())
+    updated["is_dismissed"] = bool(updated.get("is_dismissed"))
+    return updated
+
+
 def get_edimension_overview(db_path: Optional[Path] = None, window_days: int = 14) -> Dict[str, Any]:
     """
     Aggregates isolated SUTD eDimension feed config, strictly date-bounded upcoming school
     deadlines & classes (`today <= date <= today + window_days` for Next 14 days, plus
-    `all_upcoming_items` for future weeks), announcements, and normalized eDimension courses
-    (completely decoupled from PETTR `projects`).
+    `all_upcoming_items` for future weeks), announcements, normalized eDimension courses,
+    and user-managed courses (completely decoupled from PETTR `projects`).
     """
     feed = get_or_init_edimension_feed(db_path=db_path)
     conn = get_connection(db_path)
@@ -5429,18 +5689,20 @@ def get_edimension_overview(db_path: Optional[Path] = None, window_days: int = 1
     today_str = today.isoformat()
     safe_window = max(1, int(window_days))
 
-    stored_courses = conn.execute(
-        "SELECT * FROM edimension_courses WHERE is_active = 1 ORDER BY course_name ASC"
-    ).fetchall()
+    manual_courses = list_courses(db_path=db_path)
 
     raw_rows = conn.execute("""
         SELECT ei.*,
                t.id AS live_task_id, t.tier AS live_task_tier, t.status AS live_task_status,
-               e.id AS live_event_id, e.status AS live_event_status
+               e.id AS live_event_id, e.status AS live_event_status,
+               c.id AS tagged_course_id, c.course_code AS tagged_course_code,
+               c.course_name AS tagged_course_name, c.color AS tagged_course_color
         FROM edimension_items ei
         LEFT JOIN tasks t ON ei.imported_entity_type = 'task' AND ei.imported_entity_id = t.id
         LEFT JOIN events e ON ei.imported_entity_type = 'event' AND ei.imported_entity_id = e.id
-        WHERE ei.due_or_start IS NOT NULL
+        LEFT JOIN edimension_courses c ON ei.course_id = c.id
+        WHERE COALESCE(ei.is_dismissed, 0) = 0
+          AND ei.due_or_start IS NOT NULL
           AND TRIM(ei.due_or_start) != ''
           AND DATE(ei.due_or_start) >= DATE(?)
         ORDER BY ei.due_or_start ASC, ei.id ASC
@@ -5452,7 +5714,7 @@ def get_edimension_overview(db_path: Optional[Path] = None, window_days: int = 1
 
     course_map: Dict[str, Dict[str, Any]] = {}
 
-    def _ensure_course_entry(raw_name: str = "", raw_code: str = "", term_name: str = "") -> Optional[Dict[str, Any]]:
+    def _ensure_course_entry(raw_name: str = "", raw_code: str = "", term_name: str = "", custom_color: str = "") -> Optional[Dict[str, Any]]:
         ckey, ccode, cdisplay = _canonical_edimension_course(raw_code, raw_name)
         if not ckey:
             return None
@@ -5462,7 +5724,7 @@ def get_edimension_overview(db_path: Optional[Path] = None, window_days: int = 1
                 "name": cdisplay,
                 "course_code": ccode,
                 "term_name": term_name or "",
-                "color": _edimension_course_color(cdisplay),
+                "color": (custom_color or "").strip() or _edimension_course_color(cdisplay),
                 "category": "School",
                 "pending_tasks": 0,
                 "upcoming_items": 0,
@@ -5474,15 +5736,18 @@ def get_edimension_overview(db_path: Optional[Path] = None, window_days: int = 1
             prev_name = existing["name"]
             if len(cdisplay) > len(prev_name) or (prev_name == existing["course_code"] and cdisplay != existing["course_code"]):
                 existing["name"] = cdisplay
-                existing["color"] = _edimension_course_color(cdisplay)
+                if not custom_color:
+                    existing["color"] = _edimension_course_color(cdisplay)
+            if custom_color:
+                existing["color"] = custom_color
             if ccode and not existing.get("course_code"):
                 existing["course_code"] = ccode
             if term_name and not existing.get("term_name"):
                 existing["term_name"] = term_name
         return course_map[ckey]
 
-    for sc in stored_courses:
-        _ensure_course_entry(sc["course_name"], sc["course_code"], sc["term_name"] or "")
+    for sc in manual_courses:
+        _ensure_course_entry(sc["course_name"], sc["course_code"], sc.get("term_name") or "", sc.get("color") or "")
 
     for r in raw_rows:
         d = dict(r)
@@ -5506,19 +5771,36 @@ def get_edimension_overview(db_path: Optional[Path] = None, window_days: int = 1
             d["imported_entity_type"] = None
             d["imported_entity_id"] = None
 
-        c_entry = _ensure_course_entry(d.get("project_name") or "", d.get("course_code") or "")
-        if c_entry is not None:
-            c_entry["upcoming_items"] += 1
-            if d["item_type"] == "deadline":
-                c_entry["pending_tasks"] += 1
-            d["course_key"] = c_entry["key"]
-            d["course_display"] = c_entry["name"]
-            d["project_name"] = c_entry["name"]
-            d["project_color"] = c_entry["color"]
+        if d.get("tagged_course_id"):
+            c_entry = _ensure_course_entry(
+                d.get("tagged_course_name") or "",
+                d.get("tagged_course_code") or "",
+                custom_color=d.get("tagged_course_color") or "",
+            )
+            d["course_id"] = int(d["tagged_course_id"])
+            if c_entry is not None:
+                c_entry["upcoming_items"] += 1
+                if d["item_type"] == "deadline":
+                    c_entry["pending_tasks"] += 1
+                d["course_key"] = c_entry["key"]
+                d["course_display"] = c_entry["name"]
+                d["project_name"] = c_entry["name"]
+                d["project_color"] = (d.get("tagged_course_color") or "").strip() or c_entry["color"]
         else:
-            d["course_key"] = ""
-            d["course_display"] = ""
-            d["project_color"] = _edimension_course_color(d.get("title") or "")
+            d["course_id"] = None
+            c_entry = _ensure_course_entry(d.get("project_name") or "", d.get("course_code") or "")
+            if c_entry is not None:
+                c_entry["upcoming_items"] += 1
+                if d["item_type"] == "deadline":
+                    c_entry["pending_tasks"] += 1
+                d["course_key"] = c_entry["key"]
+                d["course_display"] = c_entry["name"]
+                d["project_name"] = c_entry["name"]
+                d["project_color"] = c_entry["color"]
+            else:
+                d["course_key"] = ""
+                d["course_display"] = ""
+                d["project_color"] = _edimension_course_color(d.get("title") or "")
 
         d["days_until"] = days_until
         d["within_14d"] = bool(0 <= days_until <= safe_window)
@@ -5557,9 +5839,9 @@ def get_edimension_overview(db_path: Optional[Path] = None, window_days: int = 1
             a["course_display"] = a.get("course_name") or a.get("course_code") or "eDimension"
             a["course_color"] = _edimension_course_color(a["course_display"])
 
-    # Resolve course names across upcoming items now that all course names are populated
+    # Resolve course names across upcoming items ONLY if not explicitly tagged by user to a manual course
     for it in all_upcoming_items:
-        if it.get("course_key") and it["course_key"] in course_map:
+        if not it.get("course_id") and it.get("course_key") and it["course_key"] in course_map:
             it["course_display"] = course_map[it["course_key"]]["name"]
             it["project_name"] = course_map[it["course_key"]]["name"]
 
@@ -5601,6 +5883,7 @@ def get_edimension_overview(db_path: Optional[Path] = None, window_days: int = 1
         "all_upcoming_items": all_upcoming_items,
         "announcements": announcements,
         "courses": courses,
+        "manual_courses": manual_courses,
     }
 
 
@@ -5728,17 +6011,20 @@ def get_webview_credentials_status(provider: str = "edimension", db_path: Option
         (prov,),
     ).fetchone()
     if not row:
-        return {"has_credentials": False, "masked_username": "", "updated_at": None}
+        return {"has_credentials": False, "masked_username": "", "account_label": "", "updated_at": None}
 
     masked = "Saved account"
+    account_label = ""
     try:
         plain_user = _get_webview_fernet().decrypt(row["username_enc"].encode("ascii")).decode("utf-8")
         masked = _mask_username(plain_user)
+        account_label = plain_user
     except Exception:
         masked = "Saved account (key mismatch — please re-save)"
     return {
         "has_credentials": True,
         "masked_username": masked,
+        "account_label": account_label,
         "updated_at": row["updated_at"],
     }
 
@@ -5864,9 +6150,12 @@ def record_linked_sync_status(
 def replace_linked_app_items(
     provider: str,
     items: List[Dict[str, Any]],
+    replace_missing: bool = True,
     db_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Upserts synced items for a Phase 3 provider without creating any PETTR tasks."""
+    """Upserts synced items for a Phase 3 provider without creating any PETTR tasks.
+    When replace_missing=False (e.g. Load More pagination), preserves earlier items in the feed.
+    """
     prov = (provider or "").strip().lower()
     if prov not in PHASE3_PROVIDERS:
         raise ValueError(f"Unsupported linked provider: {provider}")
@@ -5880,11 +6169,15 @@ def replace_linked_app_items(
             if not uid or not title:
                 continue
             seen_uids.append(uid)
+            extra_val = it.get("extra") if isinstance(it.get("extra"), dict) else {}
+            extra_json = json.dumps(extra_val) if extra_val else "{}"
+            body_val = str(it.get("body_text") or "")
             conn.execute("""
                 INSERT INTO linked_app_items (
-                    provider, external_uid, category, title, subtitle, snippet, source_url, occurred_at, is_priority, updated_at
+                    provider, external_uid, category, title, subtitle, snippet, source_url,
+                    occurred_at, is_priority, body_text, extra_json, updated_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
                 ON CONFLICT(provider, external_uid) DO UPDATE SET
                     category = excluded.category,
                     title = excluded.title,
@@ -5893,6 +6186,8 @@ def replace_linked_app_items(
                     source_url = excluded.source_url,
                     occurred_at = COALESCE(excluded.occurred_at, linked_app_items.occurred_at),
                     is_priority = excluded.is_priority,
+                    body_text = CASE WHEN excluded.body_text != '' THEN excluded.body_text ELSE linked_app_items.body_text END,
+                    extra_json = CASE WHEN excluded.extra_json != '{}' THEN excluded.extra_json ELSE linked_app_items.extra_json END,
                     updated_at = CURRENT_TIMESTAMP
             """, (
                 prov,
@@ -5904,19 +6199,63 @@ def replace_linked_app_items(
                 str(it.get("source_url") or "")[:600],
                 it.get("occurred_at"),
                 1 if it.get("is_priority") else 0,
+                body_val,
+                extra_json,
             ))
             upserted += 1
 
-        if seen_uids:
-            placeholders = ",".join("?" * len(seen_uids))
-            conn.execute(
-                f"DELETE FROM linked_app_items WHERE provider = ? AND external_uid NOT IN ({placeholders})",
-                [prov, *seen_uids],
-            )
-        else:
-            conn.execute("DELETE FROM linked_app_items WHERE provider = ?", (prov,))
+        if replace_missing:
+            if seen_uids:
+                placeholders = ",".join("?" * len(seen_uids))
+                conn.execute(
+                    f"DELETE FROM linked_app_items WHERE provider = ? AND external_uid NOT IN ({placeholders})",
+                    [prov, *seen_uids],
+                )
+            else:
+                conn.execute("DELETE FROM linked_app_items WHERE provider = ?", (prov,))
 
     return {"ok": True, "count": upserted}
+
+
+def get_linked_app_item(item_id: int, db_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    conn = get_connection(db_path)
+    row = conn.execute("SELECT * FROM linked_app_items WHERE id = ?", (int(item_id),)).fetchone()
+    if not row:
+        return None
+    d = dict(row)
+    try:
+        d["extra"] = json.loads(d.get("extra_json") or "{}")
+    except Exception:
+        d["extra"] = {}
+    d["is_priority"] = bool(d.get("is_priority"))
+    return d
+
+
+def update_linked_item_body(item_id: int, body_text: str, db_path: Optional[Path] = None) -> None:
+    conn = get_connection(db_path)
+    with conn:
+        conn.execute(
+            "UPDATE linked_app_items SET body_text = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (str(body_text or ""), int(item_id)),
+        )
+
+
+def unremind_linked_app_item(item_id: int, db_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    """Unchecks/clears an active PETTR Reminder linked to a Phase 3 item."""
+    conn = get_connection(db_path)
+    row = conn.execute("SELECT * FROM linked_app_items WHERE id = ?", (int(item_id),)).fetchone()
+    if not row:
+        return None
+    item = dict(row)
+    rem_id = item.get("reminder_id")
+    with conn:
+        if rem_id:
+            conn.execute("DELETE FROM reminders WHERE id = ?", (int(rem_id),))
+        conn.execute(
+            "UPDATE linked_app_items SET reminder_id = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+            (int(item_id),),
+        )
+    return {"ok": True, "item_id": int(item_id), "provider": item.get("provider"), "reminded": False}
 
 
 def create_linked_app_reminder(
@@ -6004,16 +6343,29 @@ def get_linked_apps_overview(db_path: Optional[Path] = None) -> Dict[str, Any]:
         cfg = get_or_init_linked_config(prov, db_path=db_path)
         creds = get_webview_credentials_status(prov, db_path=db_path)
         rows = conn.execute("""
-            SELECT li.*, CASE WHEN r.id IS NOT NULL AND r.is_done = 0 THEN 1 ELSE 0 END AS is_reminded
+            SELECT li.id, li.provider, li.external_uid, li.category, li.title, li.subtitle,
+                   li.snippet, li.source_url, li.occurred_at, li.is_priority, li.reminder_id,
+                   li.updated_at, li.created_at,
+                   COALESCE(li.extra_json, '{}') AS extra_json,
+                   CASE WHEN LENGTH(COALESCE(li.body_text, '')) > 0 THEN 1 ELSE 0 END AS has_body,
+                   CASE WHEN r.id IS NOT NULL AND r.is_done = 0 THEN 1 ELSE 0 END AS is_reminded
             FROM linked_app_items li
             LEFT JOIN reminders r ON li.reminder_id = r.id
             WHERE li.provider = ?
-            ORDER BY li.is_priority DESC, COALESCE(li.occurred_at, li.updated_at) DESC, li.id DESC
-            LIMIT 60
+            ORDER BY CASE WHEN li.category = 'repo' THEN 1 ELSE 0 END ASC,
+                     li.is_priority DESC,
+                     COALESCE(li.occurred_at, li.updated_at) DESC,
+                     li.id DESC
+            LIMIT 120
         """, (prov,)).fetchall()
         items = []
         for r in rows:
             d = dict(r)
+            try:
+                d["extra"] = json.loads(d.pop("extra_json", "{}") or "{}")
+            except Exception:
+                d["extra"] = {}
+            d["has_body"] = bool(d.get("has_body"))
             d["is_priority"] = bool(d.get("is_priority"))
             d["is_reminded"] = bool(d.get("is_reminded"))
             items.append(d)

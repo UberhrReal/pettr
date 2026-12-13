@@ -98,6 +98,15 @@ const Dashboard = {
     return `<span class="project-tag" data-raw-tag-color="${this.escapeHtml(rawColor)}" style="${styleStr}">${this.escapeHtml(projectName)}</span>`;
   },
 
+  renderCourseTagHtml(courseCode, courseName, explicitColor = null, extraStyle = "") {
+    const label = [courseCode, courseName && !courseName.toLowerCase().startsWith((courseCode || "").toLowerCase()) ? courseName : (courseCode ? "" : courseName)]
+      .filter(Boolean).join(" ").trim();
+    if (!label) return "";
+    const safeColor = explicitColor || "#38bdf8";
+    const styleStr = `--course-tag-color:${this.escapeHtml(safeColor)};${extraStyle ? " " + extraStyle : ""}`;
+    return `<span class="course-tag-pill font-mono" style="${styleStr}">${this.escapeHtml(label)}</span>`;
+  },
+
   _daySwipeTimer: null,
 
   triggerDaySwipe(direction) {
@@ -1371,6 +1380,7 @@ const Dashboard = {
               <div class="briefing-item-copy">
                 <span class="briefing-item-title" style="font-weight:600; ${isDone ? 'text-decoration:line-through;color:var(--text-muted);' : ''}">${this.escapeHtml(cleanTitle)}</span>
                 ${t.project_name ? this.renderProjectTagHtml(t.project_name, t.project_color, "padding:1px 6px; font-size:10.5px;") : ''}
+                ${(t.course_id || t.course_code || t.course_name) ? this.renderCourseTagHtml(t.course_code, t.course_name, t.course_color, "padding:1px 6px; font-size:10px;") : ''}
               </div>
             </div>
             <div class="briefing-item-side">
@@ -1427,6 +1437,7 @@ const Dashboard = {
               <div class="briefing-item-copy">
                 <span class="briefing-item-title" style="font-weight:500; ${isDone ? 'text-decoration:line-through;color:var(--text-muted);' : ''}">${this.escapeHtml(cleanTitle)}</span>
                 ${t.project_name ? this.renderProjectTagHtml(t.project_name, t.project_color, "padding:1px 6px; font-size:10.5px;") : ''}
+                ${(t.course_id || t.course_code || t.course_name) ? this.renderCourseTagHtml(t.course_code, t.course_name, t.course_color, "padding:1px 6px; font-size:10px;") : ''}
                 ${t.recurrence ? `<span class="recurrence-badge" style="padding:1px 6px; font-size:10px;">↻ Recur</span>` : ''}
               </div>
             </div>
@@ -3486,8 +3497,9 @@ const Dashboard = {
       box.innerHTML = `
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
           <div>
-            <div style="font-weight: 700; font-size: 15px; color: var(--text-main); cursor: pointer;" onclick="EntityModal.open('project', ${p.id})" title="Click to edit project details">
-              <i data-lucide="folder" style="width:14px;height:14px;display:inline-block;vertical-align:-1px;margin-right:4px;"></i>${this.escapeHtml(p.name)}
+            <div style="font-weight: 700; font-size: 15px; color: var(--text-main); cursor: pointer; display: flex; align-items: center; flex-wrap: wrap; gap: 6px;" onclick="EntityModal.open('project', ${p.id})" title="Click to edit project details">
+              <span><i data-lucide="folder" style="width:14px;height:14px;display:inline-block;vertical-align:-1px;margin-right:4px;"></i>${this.escapeHtml(p.name)}</span>
+              ${(p.course_id || p.course_code || p.course_name) ? this.renderCourseTagHtml(p.course_code, p.course_name, p.course_color, "font-size:10px;") : ''}
             </div>
             ${p.description ? `<div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">${this.escapeHtml(p.description)}</div>` : ''}
           </div>
@@ -3610,6 +3622,9 @@ const Dashboard = {
       let projectHtml = "";
       if (task.project_name) {
         projectHtml = this.renderProjectTagHtml(task.project_name, task.project_color);
+      }
+      if (task.course_id || task.course_code || task.course_name) {
+        projectHtml += this.renderCourseTagHtml(task.course_code, task.course_name, task.course_color);
       }
 
       let remindersHtml = "";

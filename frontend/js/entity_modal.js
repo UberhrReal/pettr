@@ -38,9 +38,17 @@ const EntityModal = {
     const e = this.currentEntity;
     const type = this.fromType;
 
-    // Load active projects for dropdown
-    const projRes = await fetch("/api/projects");
+    // Load active projects & courses for dropdowns
+    const [projRes, courseRes] = await Promise.all([
+      fetch("/api/projects"),
+      fetch("/api/courses").catch(() => null),
+    ]);
     const projects = projRes.ok ? await projRes.json() : [];
+    let courses = [];
+    if (courseRes && courseRes.ok) {
+      const cdata = await courseRes.json().catch(() => ({}));
+      courses = Array.isArray(cdata.courses) ? cdata.courses : [];
+    }
 
     // Title & description (supporting unorganised raw input)
     const titleVal = e.title || e.name || e.raw_input || "";
@@ -82,6 +90,22 @@ const EntityModal = {
       if (assignedProj === p.name) opt.selected = true;
       projSelect.appendChild(opt);
     });
+
+    const courseGroup = document.getElementById("entityModalCourseGroup");
+    const courseSelect = document.getElementById("entityModalCourse");
+    if (courseGroup && courseSelect) {
+      const showCourse = (activeType === "task" || activeType === "project");
+      courseGroup.style.display = showCourse ? "block" : "none";
+      courseSelect.innerHTML = '<option value="">-- No Course --</option>';
+      const assignedCid = e.course_id ? Number(e.course_id) : null;
+      courses.forEach(c => {
+        const opt = document.createElement("option");
+        opt.value = String(c.id);
+        opt.textContent = c.display_name || `${c.course_code || ""} ${c.course_name || ""}`.trim();
+        if (assignedCid && Number(c.id) === assignedCid) opt.selected = true;
+        courseSelect.appendChild(opt);
+      });
+    }
 
     // Date / Time vs Event Time Period
     const rawDate = e.due_date || e.start_time || e.reminder_date || e.parsed_date || "";
@@ -512,6 +536,8 @@ const EntityModal = {
 
     const tsCheckbox = document.getElementById("entityModalTimeSensitive");
     const isTimeSensitive = tsCheckbox ? tsCheckbox.checked : false;
+    const courseEl = document.getElementById("entityModalCourse");
+    const rawCourseId = courseEl ? (courseEl.value || "").trim() : "";
 
     try {
       const res = await fetch("/api/entities/reclassify", {
@@ -531,7 +557,9 @@ const EntityModal = {
           recurrence: recurrence,
           color: color,
           category: category,
-          is_time_sensitive: isTimeSensitive
+          is_time_sensitive: isTimeSensitive,
+          course_id: rawCourseId ? Number(rawCourseId) : null,
+          clear_course: (toType === "task" || toType === "project") && !rawCourseId,
         })
       });
 

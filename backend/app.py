@@ -178,6 +178,8 @@ class ReclassifyRequest(BaseModel):
     color: Optional[str] = None
     category: Optional[str] = None
     is_time_sensitive: Optional[bool] = None
+    course_id: Optional[int] = None
+    clear_course: bool = False
 
 class FocusSessionLogRequest(BaseModel):
     task_id: Optional[int] = None
@@ -198,6 +200,7 @@ class CreateProjectRequest(BaseModel):
     color: Optional[str] = None
     category: Optional[str] = "External"
     initial_task: Optional[str] = None
+    course_id: Optional[int] = None
 
 class CreateTaskRequest(BaseModel):
     title: str
@@ -206,6 +209,7 @@ class CreateTaskRequest(BaseModel):
     tier: Optional[str] = "focus"
     due_date: Optional[str] = None
     is_time_sensitive: Optional[bool] = None
+    course_id: Optional[int] = None
 
 class CreateEventRequest(BaseModel):
     title: str
@@ -467,7 +471,8 @@ async def create_task_endpoint(req: CreateTaskRequest):
         project_name=req.project_name,
         tier=req.tier or "focus",
         due_date=req.due_date,
-        is_time_sensitive=req.is_time_sensitive
+        is_time_sensitive=req.is_time_sensitive,
+        course_id=req.course_id,
     )
     return {"status": "success", "task": created}
 
@@ -641,7 +646,8 @@ async def create_project_endpoint(req: CreateProjectRequest):
         description=req.description or "",
         color=req.color,
         category=req.category or "External",
-        initial_task=req.initial_task
+        initial_task=req.initial_task,
+        course_id=req.course_id,
     )
     return {"status": "success", "project": created}
 
@@ -1149,7 +1155,9 @@ async def reclassify_item(req: ReclassifyRequest, request: Request):
         color=req.color,
         category=req.category,
         is_time_sensitive=req.is_time_sensitive,
-        completed_at_str=client_now.strftime("%Y-%m-%d %H:%M:%S")
+        completed_at_str=client_now.strftime("%Y-%m-%d %H:%M:%S"),
+        course_id=req.course_id,
+        clear_course=req.clear_course,
     )
     return result
 
@@ -1466,6 +1474,83 @@ async def pull_edimension_item_endpoint(item_id: int, req: EdimensionPullItemReq
         raise HTTPException(status_code=404, detail="eDimension item not found")
     return {"status": "success", **res, **database.get_edimension_overview()}
 
+
+class CourseRequest(BaseModel):
+    course_code: Optional[str] = ""
+    course_name: Optional[str] = ""
+    term_name: Optional[str] = ""
+    color: Optional[str] = ""
+
+
+class EdimensionItemCourseRequest(BaseModel):
+    course_id: Optional[int] = None
+
+
+@app.get("/api/courses", dependencies=[Depends(auth.require_auth)])
+async def list_courses_endpoint():
+    """Returns active SUTD/personal courses for tagging eDimension assignments, tasks, and projects."""
+    return {"status": "success", "courses": database.list_courses()}
+
+
+@app.post("/api/courses", dependencies=[Depends(auth.require_auth)])
+async def create_course_endpoint(req: CourseRequest):
+    try:
+        course = database.create_course(
+            course_code=req.course_code or "",
+            course_name=req.course_name or "",
+            term_name=req.term_name or "",
+            color=req.color or "",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"status": "success", "course": course, "courses": database.list_courses(), **database.get_edimension_overview()}
+
+
+@app.patch("/api/courses/{course_id}", dependencies=[Depends(auth.require_auth)])
+async def update_course_endpoint(course_id: int, req: CourseRequest):
+    course = database.update_course(
+        course_id,
+        course_code=req.course_code,
+        course_name=req.course_name,
+        term_name=req.term_name,
+        color=req.color,
+    )
+    if not course:
+        raise HTTPException(status_code=404, detail="Course not found")
+    return {"status": "success", "course": course, "courses": database.list_courses(), **database.get_edimension_overview()}
+
+
+@app.delete("/api/courses/{course_id}", dependencies=[Depends(auth.require_auth)])
+async def delete_course_endpoint(course_id: int):
+    ok = database.delete_course(course_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Course not found")
+    return {"status": "success", "courses": database.list_courses(), **database.get_edimension_overview()}
+
+
+@app.patch("/api/integrations/edimension/items/{item_id}/course", dependencies=[Depends(auth.require_auth)])
+async def tag_edimension_item_course_endpoint(item_id: int, req: EdimensionItemCourseRequest):
+    updated = database.tag_edimension_item_course(item_id, course_id=req.course_id)
+    if not updated:
+        raise HTTPException(status_code=404, detail="eDimension item or course not found")
+    return {"status": "success", "item": updated, **database.get_edimension_overview()}
+
+
+@app.post("/api/integrations/edimension/items/{item_id}/dismiss", dependencies=[Depends(auth.require_auth)])
+async def dismiss_edimension_item_endpoint(item_id: int):
+    updated = database.dismiss_edimension_item(item_id, dismissed=True)
+    if not updated:
+        raise HTTPException(status_code=404, detail="eDimension item not found")
+    return {"status": "success", "item": updated, **database.get_edimension_overview()}
+
+
+@app.post("/api/integrations/edimension/items/{item_id}/restore", dependencies=[Depends(auth.require_auth)])
+async def restore_edimension_item_endpoint(item_id: int):
+    updated = database.dismiss_edimension_item(item_id, dismissed=False)
+    if not updated:
+        raise HTTPException(status_code=404, detail="eDimension item not found")
+    return {"status": "success", "item": updated, **database.get_edimension_overview()}
+
 @app.delete("/api/integrations/edimension", dependencies=[Depends(auth.require_auth)])
 async def disconnect_edimension_integration(purge_items: bool = False):
     """Pauses and clears the SUTD eDimension link (optionally purging synced entities)."""
@@ -1519,7 +1604,11 @@ async def trigger_edimension_webview_action(req: WebviewActionRequest):
     mgr = edimension_webview.webview_manager
 
     if act == "start":
-        res = await mgr.start(viewport_w=req.width, viewport_h=req.height, start_url=req.target)
+        resolved_start = edimension_webview.NAV_PRESETS.get((req.target or "").strip().lower(), req.target) if req.target else None
+        res = await mgr.start(viewport_w=req.width, viewport_h=req.height, start_url=resolved_start)
+    elif act == "snapshot":
+        ok = await mgr.push_snapshot_frame()
+        res = {"ok": ok, "status": mgr.get_status()}
     elif act == "sleep":
         res = await mgr.sleep()
     elif act == "navigate":
@@ -1599,6 +1688,11 @@ class LinkedReminderRequest(BaseModel):
     reminder_date: Optional[str] = None
 
 
+class LinkedSyncRequest(BaseModel):
+    limit: int = 20
+    offset: int = 0
+
+
 def _validate_phase3_provider(provider: str) -> str:
     clean = (provider or "").strip().lower()
     if clean not in database.PHASE3_PROVIDERS:
@@ -1637,11 +1731,31 @@ async def save_phase3_linked_config(provider: str, req: LinkedProviderConfigRequ
 
 
 @app.post("/api/linked/{provider}/sync", dependencies=[Depends(auth.require_auth)])
-async def sync_phase3_linked_provider(provider: str):
+async def sync_phase3_linked_provider(provider: str, req: Optional[LinkedSyncRequest] = None):
     """Triggers immediate sync for GitHub, Outlook, or Gmail (never creates PETTR tasks)."""
     prov = _validate_phase3_provider(provider)
-    sync_res = await linked_providers.sync_provider(prov)
+    lim = max(1, min(100, int(req.limit if req else 20)))
+    off = max(0, int(req.offset if req else 0))
+    sync_res = await linked_providers.sync_provider(prov, limit=lim, offset=off)
     return {"status": "success", "sync": sync_res, "providers": database.get_linked_apps_overview()}
+
+
+@app.get("/api/linked/items/{item_id}/body", dependencies=[Depends(auth.require_auth)])
+async def get_phase3_linked_item_body(item_id: int):
+    """Fetches/caches full readable body text for a Gmail or linked feed item."""
+    res = await linked_providers.fetch_gmail_item_body(item_id)
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res.get("error") or "Could not fetch email body")
+    return {"status": "success", **res}
+
+
+@app.delete("/api/linked/items/{item_id}/remind", dependencies=[Depends(auth.require_auth)])
+async def unremind_from_linked_item(item_id: int):
+    """Unchecks/removes the PETTR Reminder linked to a Phase 3 item."""
+    res = database.unremind_linked_app_item(item_id)
+    if not res:
+        raise HTTPException(status_code=404, detail="Linked app item not found")
+    return {"status": "success", **res, "providers": database.get_linked_apps_overview()}
 
 
 @app.delete("/api/linked/{provider}", dependencies=[Depends(auth.require_auth)])

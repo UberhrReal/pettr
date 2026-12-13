@@ -15855,32 +15855,85 @@ body.edim-dragging #dailyOrderContainer {
   --tilt-y: 0deg;
   --glare-x: 50%;
   --glare-y: 35%;
+  --arc-y: 0px;
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   text-align: left;
-  gap: 12px;
-  min-height: 224px;
-  padding: 20px 18px;
-  border-radius: 20px;
-  border: 1px solid color-mix(in srgb, var(--app-accent, var(--glass-edge)) 22%, var(--glass-edge));
-  border-top: 2px solid color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 48%, var(--glass-edge));
+  gap: 10px;
+  min-height: 184px;
+  padding: 18px 18px 16px;
+  border-radius: 22px;
+  border: 1px solid color-mix(in srgb, var(--app-accent, var(--glass-edge)) 26%, var(--glass-edge));
+  border-top: 2px solid color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 54%, var(--glass-edge));
   background: linear-gradient(
     160deg,
     color-mix(in srgb, var(--glass-sheet-elevated) 92%, transparent),
     color-mix(in srgb, var(--glass-sheet-subtle) 86%, transparent)
   );
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
-  box-shadow: var(--glass-inset-gleam), 0 12px 32px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  box-shadow: var(--glass-inset-gleam), 0 14px 36px rgba(0, 0, 0, 0.24);
   color: var(--text-main);
   cursor: pointer;
   overflow: hidden;
   transform-style: preserve-3d;
-  transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translate3d(0, 0, 0);
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.24s ease;
+  transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translate3d(0, var(--arc-y), 0);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.26s ease;
   outline: none;
+  animation: linkedCardFloat 7.2s ease-in-out infinite;
+  animation-delay: var(--float-delay, 0s);
+}
+
+@media (min-width: 1161px) {
+  .linked-monolith-card[data-slot-index="0"],
+  .linked-monolith-card[data-slot-index="4"] {
+    --arc-y: -14px;
+  }
+  .linked-monolith-card[data-slot-index="1"],
+  .linked-monolith-card[data-slot-index="3"] {
+    --arc-y: -5px;
+  }
+  .linked-monolith-card[data-slot-index="2"] {
+    --arc-y: 4px;
+  }
+}
+
+@keyframes linkedCardFloat {
+  0%, 100% { margin-top: 0px; }
+  50% { margin-top: -5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .linked-monolith-card {
+    animation: none;
+  }
+}
+
+.linked-monolith-glow {
+  position: absolute;
+  inset: -24px;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 28% 18%,
+    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 22%, transparent),
+    transparent 62%
+  );
+  opacity: 0.38;
+  transition: opacity 0.24s ease;
+}
+
+.linked-monolith-card:hover .linked-monolith-glow,
+.linked-monolith-card.is-focused .linked-monolith-glow {
+  opacity: 0.92;
+}
+
+.linked-monolith-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 auto;
 }
 
 .linked-monolith-card::before {
@@ -15891,7 +15944,7 @@ body.edim-dragging #dailyOrderContainer {
   pointer-events: none;
   background: radial-gradient(
     circle 190px at var(--glare-x) var(--glare-y),
-    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 18%, transparent),
+    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 22%, transparent),
     transparent 70%
   );
   opacity: 0;
@@ -15901,9 +15954,10 @@ body.edim-dragging #dailyOrderContainer {
 .linked-monolith-card:hover,
 .linked-monolith-card:focus-visible,
 .linked-monolith-card.is-focused {
-  border-color: color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 68%, var(--glass-edge));
-  box-shadow: var(--glass-inset-gleam), 0 18px 36px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 18%, rgba(0, 0, 0, 0.28));
-  transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translateY(-8px) scale(1.025);
+  animation-play-state: paused;
+  border-color: color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 78%, var(--glass-edge));
+  box-shadow: var(--glass-inset-gleam), 0 20px 42px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 24%, rgba(0, 0, 0, 0.3));
+  transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translate3d(0, calc(var(--arc-y) - 9px), 0) scale(1.03);
   z-index: 4;
 }
 
@@ -15913,11 +15967,11 @@ body.edim-dragging #dailyOrderContainer {
 }
 
 .linked-monolith-card.is-neighbor-left {
-  transform: translateX(-5px) translateY(-2px) scale(0.99);
+  transform: translateX(-5px) translate3d(0, calc(var(--arc-y) - 2px), 0) scale(0.99);
 }
 
 .linked-monolith-card.is-neighbor-right {
-  transform: translateX(5px) translateY(-2px) scale(0.99);
+  transform: translateX(5px) translate3d(0, calc(var(--arc-y) - 2px), 0) scale(0.99);
 }
 
 .linked-monolith-top {
@@ -16611,4 +16665,255 @@ body.edim-dragging #dailyOrderContainer {
   background: color-mix(in srgb, var(--normal-green) 15%, transparent);
   border-color: color-mix(in srgb, var(--normal-green) 42%, transparent);
   color: var(--normal-green);
+}
+
+/* ==========================================================================
+   v18.0 Courses, Outlook Webview Host, Gmail Reader, GitHub Repos & Help
+   ========================================================================== */
+
+.course-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--course-tag-color, var(--accent-cyan));
+  background: color-mix(in srgb, var(--course-tag-color, var(--accent-cyan)) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--course-tag-color, var(--accent-cyan)) 38%, transparent);
+  vertical-align: middle;
+}
+
+.edim-courses-pop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 200px;
+  overflow-y: auto;
+  padding-top: 6px;
+  border-top: 1px solid var(--glass-edge);
+}
+
+.edim-course-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: var(--glass-sheet-subtle);
+  border: 1px solid var(--glass-edge);
+  font-size: 12px;
+}
+
+.edim-course-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.edim-course-row-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.edim-course-select {
+  max-width: 112px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-sheet-subtle);
+  color: var(--text-muted);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.edim-course-select:focus {
+  outline: none;
+  border-color: var(--accent-cyan);
+  color: var(--text-main);
+}
+
+.linked-provider-stage {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+#outlookWebviewSlot {
+  margin-top: 14px;
+}
+
+.edim-webview-slot {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Sign-In Help (?) Badge & Tooltip */
+.linked-signin-help-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.linked-help-q {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-muted);
+  background: var(--glass-sheet-subtle);
+  border: 1px solid var(--glass-edge);
+  cursor: help;
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+
+.linked-signin-help-wrap:hover .linked-help-q,
+.linked-signin-help-wrap:focus-within .linked-help-q {
+  color: var(--accent-cyan);
+  border-color: var(--accent-cyan);
+}
+
+.linked-signin-help-pop {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 40;
+  width: 280px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--glass-sheet-elevated) 96%, var(--bg-card));
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-inset-gleam), 0 14px 32px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+
+.linked-signin-help-wrap:hover .linked-signin-help-pop,
+.linked-signin-help-wrap:focus-within .linked-signin-help-pop {
+  display: block;
+}
+
+.linked-account-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--normal-green) 12%, var(--glass-sheet-subtle));
+  border: 1px solid color-mix(in srgb, var(--normal-green) 36%, var(--glass-edge));
+}
+
+.linked-outlook-mode-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  background: var(--glass-sheet-subtle);
+  border: 1px solid var(--glass-edge);
+}
+
+/* Gmail Full Body Reader, Load More & Checked Reminder */
+.linked-item-title.is-clickable-mail {
+  cursor: pointer;
+}
+
+.linked-item-title.is-clickable-mail:hover {
+  color: var(--accent-cyan);
+}
+
+.gmail-body-viewer {
+  margin-top: 9px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: var(--glass-sheet-subtle);
+  border: 1px solid var(--glass-edge);
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.gmail-body-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--font-family);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-main);
+}
+
+.gmail-body-loading {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.linked-load-more-row {
+  display: flex;
+  justify-content: center;
+  padding-top: 6px;
+}
+
+.linked-mini-btn.is-checked {
+  color: var(--normal-green);
+  border-color: color-mix(in srgb, var(--normal-green) 42%, var(--glass-edge));
+  background: color-mix(in srgb, var(--normal-green) 14%, transparent);
+}
+
+/* GitHub Repositories & Organization Browser */
+.linked-github-repo-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.linked-gh-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 11px;
+  background: var(--glass-sheet-subtle);
+  border: 1px solid var(--glass-edge);
+}
+
+.linked-repo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 10px;
+  max-height: clamp(320px, 54vh, 580px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.linked-repo-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.linked-repo-stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 7px;
+  font-size: 11px;
+  color: var(--text-dim);
 }

@@ -97,8 +97,10 @@ const History = {
       this.renderProjects(archive.completed_projects || []);
       this.renderTasks(archive.completed_tasks || []);
       this.renderReminders(archive.inactive_reminders || []);
+      this.renderDismissedEdimension(archive.dismissed_edimension_items || []);
       this.renderAuditLog(archive.audit_log || []);
       await this.renderFocusTelemetry();
+      if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
 
       if (showFeedback && typeof App !== "undefined" && App.showToast) {
         App.showToast("History repository refreshed", "success");
@@ -310,6 +312,44 @@ const History = {
     `).join("");
   },
 
+  renderDismissedEdimension(items) {
+    const container = document.getElementById("historyDismissedEdimList");
+    const countBadge = document.getElementById("historyCountDismissedEdim");
+    if (countBadge) countBadge.textContent = `${items.length} dismissed`;
+    if (!container) return;
+
+    if (!items || items.length === 0) {
+      container.innerHTML = `
+        <div class="history-empty-box">
+          No dismissed eDimension assignments. Irrelevant assignments dismissed from eDimension can be restored here.
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = items.map(it => {
+      const courseLbl = it.tagged_course_name || it.project_name || it.course_code || "eDimension";
+      return `
+        <div class="history-item-card reminder-archive-card">
+          <div style="flex: 1; min-width: 0;">
+            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 2px; flex-wrap: wrap;">
+              <span class="linked-course-pill" style="border-color:color-mix(in srgb, ${this.escapeHtml(it.tagged_course_color || "var(--accent-cyan)")} 45%, transparent);">${this.escapeHtml(courseLbl)}</span>
+              <span class="completed-strike-title" style="font-size: 13px; font-weight: 500;">
+                ${this.escapeHtml(it.title)}
+              </span>
+            </div>
+            <div style="font-size: 11px; color: var(--text-dim);">
+              Due: ${this.escapeHtml(it.due_date_military || it.due_or_start || "Unknown")} · Dismissed: ${this.escapeHtml(it.dismissed_at_military || "Recently")}
+            </div>
+          </div>
+          <button type="button" class="action-icon-btn" onclick="History.restoreEdimensionItem(${it.id}, ${App.escapeJsAttr(it.title)})" title="Restore assignment back to eDimension upcoming list" style="font-size: 11px; font-weight: 600; white-space: nowrap; flex-shrink: 0;">
+            <i data-lucide="rotate-ccw" style="width:11px;height:11px;"></i> <span>Restore</span>
+          </button>
+        </div>
+      `;
+    }).join("");
+  },
+
   renderAuditLog(items) {
     const container = document.getElementById("historyTableContainer");
     const countBadge = document.getElementById("historyCountAudit");
@@ -461,6 +501,26 @@ const History = {
     } catch (err) {
       console.error(err);
       App.showToast("Network error restoring reminder", true);
+    }
+  },
+
+  async restoreEdimensionItem(id, title) {
+    try {
+      const res = await fetch(`/api/integrations/edimension/items/${id}/restore`, { method: "POST" });
+      if (res.ok) {
+        const ov = await res.json().catch(() => null);
+        if (ov && typeof LinkedApps !== "undefined") {
+          LinkedApps.overview = ov;
+          LinkedApps.renderOverview(ov);
+        }
+        App.showToast(`Restored eDimension item: ${title}`);
+        await this.refresh();
+      } else {
+        App.showToast("Failed to restore assignment", true);
+      }
+    } catch (err) {
+      console.error(err);
+      App.showToast("Network error restoring assignment", true);
     }
   },
 
