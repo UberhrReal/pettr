@@ -10,12 +10,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response, HTTPException, Depends, status, UploadFile, File, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
 import httpx
 from config.config import get_or_create_config, update_pin, verify_pin, get_user_profile, update_user_name, get_current_pin, save_config, get_ollama_candidate_urls
-from backend import database, auth, network, daily_intel, edimension_sync, edimension_webview, linked_providers
+from backend import database, auth, network, daily_intel, edimension_sync, edimension_webview, linked_providers, gcal_sync
 from backend.parser.pipeline import process_user_input
 from backend.backup import run_backup, backup_scheduler_loop
 
@@ -45,6 +45,7 @@ async def lifespan(app: FastAPI):
     midnight_typewriter_task = asyncio.create_task(daily_intel.midnight_typewriter_scheduler_loop())
     edimension_sync_task = asyncio.create_task(edimension_sync.edimension_sync_scheduler_loop())
     linked_providers_task = asyncio.create_task(linked_providers.linked_providers_scheduler_loop())
+    gcal_sync_task = asyncio.create_task(gcal_sync.gcal_sync_scheduler_loop())
     try:
         yield
     finally:
@@ -53,6 +54,7 @@ async def lifespan(app: FastAPI):
         midnight_typewriter_task.cancel()
         edimension_sync_task.cancel()
         linked_providers_task.cancel()
+        gcal_sync_task.cancel()
         try:
             await edimension_webview.webview_manager.stop()
         except Exception as e:
@@ -333,11 +335,31 @@ async def update_profile(req: ProfileUpdateRequest, user=Depends(auth.require_au
 
 # --- Core Ingestion Route ---
 
+def _schedule_gcal_push(entity: Optional[Dict[str, Any]]) -> None:
+    if not isinstance(entity, dict) or not entity.get("id"):
+        return
+    try:
+        asyncio.create_task(gcal_sync.push_pettr_event_to_gcal(dict(entity)))
+    except RuntimeError:
+        pass
+
+
+def _schedule_gcal_delete(gcal_event_id: str, calendar_id: str = "") -> None:
+    if not (gcal_event_id or "").strip():
+        return
+    try:
+        asyncio.create_task(gcal_sync.delete_pettr_event_from_gcal(gcal_event_id, calendar_id))
+    except RuntimeError:
+        pass
+
+
 @app.post("/api/ingest", dependencies=[Depends(auth.require_auth)])
 async def ingest_entry(req: IngestRequest, request: Request):
     """Processes natural language input through the 3-stage hybrid parsing engine."""
     client_now = get_client_now(request)
     result = await process_user_input(req.text, ref_datetime=client_now)
+    if isinstance(result, dict) and result.get("entity_type") == "event" and result.get("entity"):
+        _schedule_gcal_push(result["entity"])
     return result
 
 # --- Dashboard & Task Routes ---
@@ -563,6 +585,7 @@ async def create_event_endpoint(req: CreateEventRequest):
         project_name=req.project_name,
         recurrence=req.recurrence
     )
+    _schedule_gcal_push(created)
     return {"status": "success", "event": created}
 
 @app.patch("/api/events/{event_id}/status", dependencies=[Depends(auth.require_auth)])
@@ -583,8 +606,11 @@ async def update_event_status_endpoint(event_id: int, req: UpdateEventStatusRequ
 async def delete_event_endpoint(event_id: int):
     """Deletes an event."""
     conn = database.get_connection()
+    ev_row = conn.execute("SELECT gcal_event_id, gcal_calendar_id FROM events WHERE id = ?", (event_id,)).fetchone()
     with conn:
         conn.execute("DELETE FROM events WHERE id = ?", (event_id,))
+    if ev_row and (ev_row["gcal_event_id"] or "").strip():
+        _schedule_gcal_delete(ev_row["gcal_event_id"], ev_row["gcal_calendar_id"] or "")
     return {"status": "success"}
 
 @app.get("/api/reminders", dependencies=[Depends(auth.require_auth)])
@@ -1140,6 +1166,14 @@ async def get_entity(entity_type: str, entity_id: int):
 async def reclassify_item(req: ReclassifyRequest, request: Request):
     """Edits details or re-sorts item between Task (Focus/Trivial), Event, Reminder, Project, and Unorganised."""
     client_now = get_client_now(request)
+    prev_gcal_id = ""
+    prev_cal_id = ""
+    if req.from_type.strip().lower() == "event" and req.to_type.strip().lower() != "event":
+        conn = database.get_connection()
+        row = conn.execute("SELECT gcal_event_id, gcal_calendar_id FROM events WHERE id = ?", (req.from_id,)).fetchone()
+        if row:
+            prev_gcal_id = row["gcal_event_id"] or ""
+            prev_cal_id = row["gcal_calendar_id"] or ""
     result = database.reclassify_entity(
         from_type=req.from_type,
         from_id=req.from_id,
@@ -1159,6 +1193,10 @@ async def reclassify_item(req: ReclassifyRequest, request: Request):
         course_id=req.course_id,
         clear_course=req.clear_course,
     )
+    if prev_gcal_id:
+        _schedule_gcal_delete(prev_gcal_id, prev_cal_id)
+    if req.to_type.strip().lower() == "event" and isinstance(result, dict) and result.get("entity"):
+        _schedule_gcal_push(result["entity"])
     return result
 
 # --- Productivity & Focus Telemetry Metrics Routes ---
@@ -1228,6 +1266,111 @@ async def get_seal_status(request: Request, date: Optional[str] = None):
 @app.get("/api/timeline", dependencies=[Depends(auth.require_auth)])
 async def timeline_data(scale: str = "day", year: Optional[int] = None, month: Optional[int] = None, day: Optional[int] = None, start_date: Optional[str] = None, end_date: Optional[str] = None, days_around: Optional[int] = None):
     return database.get_timeline_data(scale=scale, year=year, month=month, day=day, start_date=start_date, end_date=end_date, days_around=days_around)
+
+
+# --- Timeline Google Calendar Sync Routes (Events ONLY — Never Tasks or Reminders) ---
+
+class GCalConfigRequest(BaseModel):
+    mode: Optional[str] = None
+    client_id: Optional[str] = None
+    client_secret: Optional[str] = None
+    ics_url: Optional[str] = None
+    calendar_id: Optional[str] = None
+    calendar_name: Optional[str] = None
+    enabled: Optional[bool] = None
+    push_enabled: Optional[bool] = None
+    sync_interval_minutes: Optional[int] = None
+
+
+class GCalSyncRequest(BaseModel):
+    ics_content: Optional[str] = None
+
+
+def _derive_gcal_redirect_uri(request: Request) -> str:
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip()
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc).split(",")[0].strip()
+    return f"{proto}://{host}/api/integrations/gcal/callback"
+
+
+@app.get("/api/integrations/gcal", dependencies=[Depends(auth.require_auth)])
+async def get_gcal_integration_status(request: Request):
+    """Returns Google Calendar Timeline sync config & connection status (no secrets)."""
+    return {
+        "status": "success",
+        "events_only": True,
+        "redirect_uri": _derive_gcal_redirect_uri(request),
+        "gcal": database.get_or_init_gcal_config(),
+    }
+
+
+@app.put("/api/integrations/gcal/config", dependencies=[Depends(auth.require_auth)])
+async def save_gcal_integration_config(req: GCalConfigRequest):
+    """Saves encrypted Google OAuth Client credentials or .ics feed config cleanly."""
+    if req.client_id is not None and req.client_secret is not None and req.client_id.strip() and req.client_secret.strip():
+        database.save_webview_credentials("gcal_oauth_client", req.client_id.strip(), req.client_secret.strip())
+    elif req.client_id is not None and req.client_id.strip():
+        existing = database.get_decrypted_webview_credentials("gcal_oauth_client")
+        if existing and existing.get("password"):
+            database.save_webview_credentials("gcal_oauth_client", req.client_id.strip(), existing["password"])
+
+    cfg = database.save_gcal_config(
+        mode=req.mode,
+        calendar_id=req.calendar_id,
+        calendar_name=req.calendar_name,
+        ics_url=req.ics_url,
+        enabled=req.enabled,
+        push_enabled=req.push_enabled,
+        sync_interval_minutes=req.sync_interval_minutes,
+    )
+    return {"status": "success", "gcal": cfg}
+
+
+@app.get("/api/integrations/gcal/auth-url", dependencies=[Depends(auth.require_auth)])
+async def get_gcal_auth_url(request: Request):
+    """Builds CSRF-protected Google OAuth 2.0 authorization URL using request origin as redirect URI."""
+    redirect_uri = _derive_gcal_redirect_uri(request)
+    res = gcal_sync.build_oauth_authorize_url(redirect_uri)
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res.get("error") or "OAuth not configured")
+    return {"status": "success", "auth_url": res["auth_url"], "redirect_uri": redirect_uri}
+
+
+@app.get("/api/integrations/gcal/callback")
+async def handle_gcal_oauth_callback(
+    request: Request,
+    code: Optional[str] = None,
+    state: Optional[str] = None,
+    error: Optional[str] = None,
+):
+    """Receives Google OAuth 2.0 callback, stores encrypted tokens, runs initial event sync & returns to Timeline."""
+    if error:
+        return RedirectResponse(url=f"/?tab=timeline&gcal=error&reason={error}")
+    if not code or not gcal_sync.consume_oauth_state(state):
+        return RedirectResponse(url="/?tab=timeline&gcal=error&reason=invalid_state")
+    redirect_uri = _derive_gcal_redirect_uri(request)
+    ex = await gcal_sync.exchange_oauth_code(code, redirect_uri)
+    if not ex.get("ok"):
+        database.record_gcal_sync_status("error", error=ex.get("error") or "OAuth exchange failed")
+        return RedirectResponse(url="/?tab=timeline&gcal=error&reason=exchange_failed")
+    await gcal_sync.sync_gcal_oauth()
+    return RedirectResponse(url="/?tab=timeline&gcal=connected")
+
+
+@app.post("/api/integrations/gcal/sync", dependencies=[Depends(auth.require_auth)])
+async def sync_gcal_timeline_now(req: Optional[GCalSyncRequest] = None):
+    """Triggers immediate Google Calendar sync into PETTR Timeline events (never creates tasks)."""
+    if req and req.ics_content and req.ics_content.strip():
+        sync_res = gcal_sync.sync_gcal_ics_text(req.ics_content.strip())
+    else:
+        sync_res = await gcal_sync.sync_google_calendar()
+    return {"status": "success", "sync": sync_res, "gcal": database.get_or_init_gcal_config()}
+
+
+@app.delete("/api/integrations/gcal", dependencies=[Depends(auth.require_auth)])
+async def disconnect_gcal_timeline(purge_imported: bool = False):
+    """Disconnects Google Calendar OAuth/.ics sync cleanly."""
+    res = database.disconnect_gcal(purge_imported=purge_imported)
+    return {"status": "success", "disconnected": res, "gcal": database.get_or_init_gcal_config()}
 
 # --- Sample Data Seeder & Purger ---
 

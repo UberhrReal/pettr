@@ -40,7 +40,39 @@ const App = {
     PinLock.init();
     this.loadProfileSettings();
     this.initHolidaySettingsUI();
+    this.handleUrlQueryParams();
     window.addEventListener("load", () => this.renderIcons());
+  },
+
+  handleUrlQueryParams() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get("tab");
+      const gcalState = params.get("gcal");
+      if (!tab && !gcalState) return;
+
+      if (tab) {
+        this.switchTab(tab);
+      }
+      if (gcalState === "connected") {
+        setTimeout(() => {
+          this.showToast("Google Calendar connected & synced (Events Only)!", "success");
+          if (typeof Timeline !== "undefined") {
+            if (Timeline.loadGcalStatus) Timeline.loadGcalStatus(true);
+            Timeline.refresh();
+          }
+        }, 250);
+      } else if (gcalState === "error") {
+        const reason = params.get("reason") || "Authorization failed";
+        setTimeout(() => {
+          this.showToast(`Google Calendar: ${reason}`, "error");
+          if (typeof Timeline !== "undefined" && Timeline.loadGcalStatus) {
+            Timeline.loadGcalStatus(true);
+          }
+        }, 250);
+      }
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } catch (_) {}
   },
 
   updateHeaderClockVisibility() {

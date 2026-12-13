@@ -230,6 +230,25 @@ def _ensure_edimension_tables(conn: sqlite3.Connection) -> None:
     CREATE INDEX IF NOT EXISTS idx_edim_courses_key ON edimension_courses(course_key, is_active);
     CREATE INDEX IF NOT EXISTS idx_edim_ann_read ON edimension_announcements(is_read, posted_at);
     CREATE INDEX IF NOT EXISTS idx_linked_items_prov ON linked_app_items(provider, is_priority DESC, occurred_at DESC);
+
+    CREATE TABLE IF NOT EXISTS gcal_sync_config (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        mode TEXT DEFAULT 'oauth',
+        calendar_id TEXT DEFAULT 'primary',
+        calendar_name TEXT DEFAULT 'Primary',
+        account_email TEXT DEFAULT '',
+        ics_url TEXT DEFAULT '',
+        sync_token TEXT DEFAULT '',
+        enabled INTEGER DEFAULT 0,
+        push_enabled INTEGER DEFAULT 1,
+        sync_interval_minutes INTEGER DEFAULT 15,
+        last_synced_at TIMESTAMP,
+        last_status TEXT DEFAULT 'idle',
+        last_error TEXT DEFAULT '',
+        events_synced_count INTEGER DEFAULT 0,
+        calendars_json TEXT DEFAULT '[]',
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
     """)
     for stmt in (
         "ALTER TABLE edimension_courses ADD COLUMN color TEXT DEFAULT ''",
@@ -650,6 +669,11 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
         for stmt in (
             "ALTER TABLE tasks ADD COLUMN course_id INTEGER REFERENCES edimension_courses(id) ON DELETE SET NULL",
             "ALTER TABLE projects ADD COLUMN course_id INTEGER REFERENCES edimension_courses(id) ON DELETE SET NULL",
+            "ALTER TABLE events ADD COLUMN gcal_event_id TEXT DEFAULT ''",
+            "ALTER TABLE events ADD COLUMN gcal_calendar_id TEXT DEFAULT ''",
+            "ALTER TABLE events ADD COLUMN gcal_etag TEXT DEFAULT ''",
+            "ALTER TABLE events ADD COLUMN sync_source TEXT DEFAULT ''",
+            "CREATE INDEX IF NOT EXISTS idx_events_gcal_id ON events(gcal_event_id)",
         ):
             try:
                 conn.execute(stmt)
@@ -6398,3 +6422,248 @@ def disconnect_linked_provider(provider: str, db_path: Optional[Path] = None) ->
             WHERE provider = ?
         """, (prov,))
     return {"ok": True, "provider": prov, "deleted_items": deleted_items}
+
+
+# --- Timeline Google Calendar Sync Storage (Events ONLY, Never Tasks or Reminders) ---
+
+def _sanitize_gcal_config_row(raw: Dict[str, Any], db_path: Optional[Path] = None) -> Dict[str, Any]:
+    row = dict(raw)
+    try:
+        cals = json.loads(row.get("calendars_json") or "[]")
+        row["calendars"] = cals if isinstance(cals, list) else []
+    except Exception:
+        row["calendars"] = []
+    row.pop("calendars_json", None)
+    # Never return raw incremental sync_token or secret URL unnecessarily, expose booleans
+    row["has_sync_token"] = bool((row.pop("sync_token", "") or "").strip())
+    raw_ics = (row.get("ics_url") or "").strip()
+    row["has_ics_url"] = bool(raw_ics)
+    row["enabled"] = bool(row.get("enabled"))
+    row["push_enabled"] = bool(row.get("push_enabled"))
+    row["next_refresh_seconds"] = _compute_next_refresh_seconds(row)
+
+    client_creds = get_webview_credentials_status("gcal_oauth_client", db_path=db_path)
+    token_creds = get_webview_credentials_status("gcal_oauth_tokens", db_path=db_path)
+    row["has_client_creds"] = bool(client_creds.get("has_credentials"))
+    row["client_id_preview"] = client_creds.get("account_label") or client_creds.get("masked_username") or ""
+    row["has_tokens"] = bool(token_creds.get("has_credentials"))
+    if not row.get("account_email") and token_creds.get("account_label"):
+        row["account_email"] = token_creds["account_label"]
+    mode = (row.get("mode") or "oauth").strip().lower()
+    row["mode"] = "ics" if mode == "ics" else "oauth"
+    row["connected"] = bool(
+        (row["mode"] == "oauth" and row["has_tokens"])
+        or (row["mode"] == "ics" and row["has_ics_url"])
+    )
+    return row
+
+
+def get_or_init_gcal_config(db_path: Optional[Path] = None, include_sync_token: bool = False) -> Dict[str, Any]:
+    conn = get_connection(db_path)
+    with conn:
+        conn.execute("INSERT OR IGNORE INTO gcal_sync_config (id) VALUES (1)")
+    row = dict(conn.execute("SELECT * FROM gcal_sync_config WHERE id = 1").fetchone())
+    tok = row.get("sync_token") or ""
+    out = _sanitize_gcal_config_row(row, db_path=db_path)
+    if include_sync_token:
+        out["sync_token"] = tok
+    return out
+
+
+def save_gcal_config(
+    mode: Optional[str] = None,
+    calendar_id: Optional[str] = None,
+    calendar_name: Optional[str] = None,
+    account_email: Optional[str] = None,
+    ics_url: Optional[str] = None,
+    sync_token: Optional[str] = None,
+    enabled: Optional[bool] = None,
+    push_enabled: Optional[bool] = None,
+    sync_interval_minutes: Optional[int] = None,
+    calendars: Optional[List[Dict[str, Any]]] = None,
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    conn = get_connection(db_path)
+    with conn:
+        conn.execute("INSERT OR IGNORE INTO gcal_sync_config (id) VALUES (1)")
+        cur = dict(conn.execute("SELECT * FROM gcal_sync_config WHERE id = 1").fetchone())
+
+        new_mode = cur.get("mode") or "oauth"
+        if mode is not None:
+            new_mode = "ics" if str(mode).strip().lower() == "ics" else "oauth"
+
+        new_cal_id = cur.get("calendar_id") or "primary"
+        if calendar_id is not None and str(calendar_id).strip():
+            new_cal_id = str(calendar_id).strip()
+            if new_cal_id != (cur.get("calendar_id") or ""):
+                # Switching calendars resets incremental sync token
+                sync_token = ""
+
+        new_cal_name = cur.get("calendar_name") or "Primary" if calendar_name is None else str(calendar_name).strip()
+        new_acct = cur.get("account_email") or "" if account_email is None else str(account_email).strip()
+        new_ics = cur.get("ics_url") or "" if ics_url is None else str(ics_url).strip()
+        new_tok = cur.get("sync_token") or "" if sync_token is None else str(sync_token).strip()
+        new_enabled = int(bool(cur.get("enabled") if enabled is None else enabled))
+        new_push = int(bool(cur.get("push_enabled", 1) if push_enabled is None else push_enabled))
+        new_int = max(5, min(720, int(cur.get("sync_interval_minutes") or 15 if sync_interval_minutes is None else sync_interval_minutes)))
+        new_cals_json = cur.get("calendars_json") or "[]" if calendars is None else json.dumps(calendars)
+
+        conn.execute("""
+            UPDATE gcal_sync_config
+            SET mode = ?, calendar_id = ?, calendar_name = ?, account_email = ?, ics_url = ?,
+                sync_token = ?, enabled = ?, push_enabled = ?, sync_interval_minutes = ?,
+                calendars_json = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = 1
+        """, (new_mode, new_cal_id, new_cal_name, new_acct, new_ics, new_tok, new_enabled, new_push, new_int, new_cals_json))
+
+    return get_or_init_gcal_config(db_path=db_path)
+
+
+def record_gcal_sync_status(
+    status: str,
+    error: str = "",
+    events_count: Optional[int] = None,
+    sync_token: Optional[str] = None,
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    get_or_init_gcal_config(db_path=db_path)
+    now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_connection(db_path)
+    with conn:
+        if sync_token is not None:
+            conn.execute("""
+                UPDATE gcal_sync_config
+                SET last_status = ?, last_error = ?,
+                    events_synced_count = COALESCE(?, events_synced_count),
+                    sync_token = ?, last_synced_at = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE id = 1
+            """, (str(status or "ok"), str(error or ""), events_count, str(sync_token), now_str))
+        else:
+            conn.execute("""
+                UPDATE gcal_sync_config
+                SET last_status = ?, last_error = ?,
+                    events_synced_count = COALESCE(?, events_synced_count),
+                    last_synced_at = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE id = 1
+            """, (str(status or "ok"), str(error or ""), events_count, now_str))
+    return get_or_init_gcal_config(db_path=db_path)
+
+
+def upsert_gcal_event_into_pettr(
+    gcal_event_id: str,
+    calendar_id: str,
+    title: str,
+    start_time: Optional[str],
+    end_time: Optional[str] = None,
+    description: str = "",
+    etag: str = "",
+    status: str = "scheduled",
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Inserts, updates, or removes a Google Calendar event strictly inside `events` (never tasks/reminders)."""
+    gid = (gcal_event_id or "").strip()
+    cal_id = (calendar_id or "primary").strip()
+    if not gid:
+        raise ValueError("gcal_event_id is required")
+
+    conn = get_connection(db_path)
+    existing = conn.execute(
+        "SELECT * FROM events WHERE gcal_event_id = ? LIMIT 1",
+        (gid,),
+    ).fetchone()
+
+    if (status or "").strip().lower() == "cancelled":
+        if existing:
+            with conn:
+                conn.execute("DELETE FROM events WHERE id = ?", (int(existing["id"]),))
+                remove_from_daily_order(int(existing["id"]), "event", db_path=db_path, conn=conn)
+            return {"action": "deleted", "event_id": int(existing["id"])}
+        return {"action": "ignored"}
+
+    if not start_time:
+        return {"action": "skipped"}
+
+    clean_title = (title or "Untitled Google Event").strip()[:240]
+    clean_desc = (description or "").strip()[:2000]
+    clean_etag = (etag or "").strip()
+
+    with conn:
+        if existing:
+            if (
+                existing["title"] == clean_title
+                and existing["start_time"] == start_time
+                and (existing["end_time"] or None) == (end_time or None)
+                and (existing["description"] or "") == clean_desc
+                and (existing["gcal_etag"] or "") == clean_etag
+            ):
+                return {"action": "unchanged", "event_id": int(existing["id"])}
+            conn.execute("""
+                UPDATE events
+                SET title = ?, description = ?, start_time = ?, end_time = ?,
+                    gcal_calendar_id = ?, gcal_etag = ?,
+                    sync_source = CASE WHEN COALESCE(sync_source, '') = '' THEN 'google_calendar' ELSE sync_source END
+                WHERE id = ?
+            """, (clean_title, clean_desc, start_time, end_time, cal_id, clean_etag, int(existing["id"])))
+            return {"action": "updated", "event_id": int(existing["id"])}
+
+        cur = conn.execute("""
+            INSERT INTO events (title, description, start_time, end_time, status, gcal_event_id, gcal_calendar_id, gcal_etag, sync_source)
+            VALUES (?, ?, ?, ?, 'scheduled', ?, ?, ?, 'google_calendar')
+        """, (clean_title, clean_desc, start_time, end_time, gid, cal_id, clean_etag))
+        return {"action": "created", "event_id": int(cur.lastrowid)}
+
+
+def mark_event_gcal_link(
+    event_id: int,
+    gcal_event_id: str,
+    calendar_id: str,
+    etag: str = "",
+    db_path: Optional[Path] = None,
+) -> None:
+    conn = get_connection(db_path)
+    with conn:
+        conn.execute("""
+            UPDATE events
+            SET gcal_event_id = ?, gcal_calendar_id = ?, gcal_etag = ?,
+                sync_source = CASE WHEN COALESCE(sync_source, '') = '' THEN 'pettr' ELSE sync_source END
+            WHERE id = ?
+        """, (str(gcal_event_id or ""), str(calendar_id or "primary"), str(etag or ""), int(event_id)))
+
+
+def list_unpushed_pettr_events(db_path: Optional[Path] = None, limit: int = 50) -> List[Dict[str, Any]]:
+    """Lists recent/upcoming PETTR events not yet linked to a Google Calendar event ID."""
+    cutoff = (datetime.date.today() - datetime.timedelta(days=7)).isoformat()
+    conn = get_connection(db_path)
+    rows = conn.execute("""
+        SELECT e.*, p.name AS project_name
+        FROM events e
+        LEFT JOIN projects p ON e.project_id = p.id
+        WHERE COALESCE(e.status, 'scheduled') != 'cancelled'
+          AND DATE(e.start_time) >= DATE(?)
+          AND COALESCE(e.gcal_event_id, '') = ''
+        ORDER BY e.start_time ASC
+        LIMIT ?
+    """, (cutoff, int(limit))).fetchall()
+    return [dict(r) for r in rows]
+
+
+def disconnect_gcal(purge_imported: bool = False, db_path: Optional[Path] = None) -> Dict[str, Any]:
+    """Clears Google Calendar OAuth tokens, .ics URL, and optionally imported Google events."""
+    delete_webview_credentials("gcal_oauth_tokens", db_path=db_path)
+    delete_webview_credentials("gcal_oauth_client", db_path=db_path)
+    conn = get_connection(db_path)
+    deleted_events = 0
+    with conn:
+        if purge_imported:
+            deleted_events = conn.execute("DELETE FROM events WHERE sync_source = 'google_calendar'").rowcount
+        else:
+            conn.execute("UPDATE events SET gcal_event_id = '', gcal_calendar_id = '', gcal_etag = '' WHERE COALESCE(gcal_event_id, '') != ''")
+        conn.execute("""
+            UPDATE gcal_sync_config
+            SET calendar_id = 'primary', calendar_name = 'Primary', account_email = '',
+                ics_url = '', sync_token = '', enabled = 0, last_status = 'idle',
+                last_error = '', last_synced_at = NULL, events_synced_count = 0,
+                calendars_json = '[]', updated_at = CURRENT_TIMESTAMP
+            WHERE id = 1
+        """)
+    return {"ok": True, "deleted_events": deleted_events}

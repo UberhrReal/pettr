@@ -23,21 +23,6 @@ const LinkedApps = {
       ],
     },
     {
-      id: "gcal",
-      name: "Google Calendar",
-      shortName: "Google Cal",
-      icon: "calendar-sync",
-      accentVar: "--normal-green",
-      statusText: "Phase 2",
-      phase: "Phase 2 · Bidirectional Timeline",
-      tagline: "Two-way Timeline synchronization for scheduled events — never personal tasks.",
-      highlights: [
-        "Bidirectional OAuth 2.0 sync strictly scoped between PETTR Timeline Events and selected Google Calendars.",
-        "Tasks, Focus/Trivial queues, Reminders, and external deadlines remain private to PETTR.",
-        "Incremental syncToken + ETag conflict safety with offline retry outbox queue.",
-      ],
-    },
-    {
       id: "github",
       name: "GitHub",
       shortName: "GitHub",
@@ -104,7 +89,7 @@ const LinkedApps = {
 
   PHASE3_IDS: ["github", "outlook", "gmail"],
 
-  selectedApp: null, // null -> Frameless Hub; "edimension" | "gcal" | "github" | "outlook" | "gmail"
+  selectedApp: null, // null -> Frameless Hub; "edimension" | "github" | "outlook" | "gmail"
   focusedHubIndex: 0,
   upcomingWindow: "14d",
   isSyncing: false,
@@ -471,13 +456,6 @@ const LinkedApps = {
     const app = this.APPS.find(a => a.id === appId);
     if (!app) return;
 
-    const tlEventsCount = (typeof Timeline !== "undefined" && Array.isArray(Timeline.cachedEvents))
-      ? Timeline.cachedEvents.length
-      : null;
-    const gcalStatLine = (appId === "gcal" && tlEventsCount !== null)
-      ? `<div class="linked-preview-stat font-mono"><i data-lucide="calendar" style="width:13px;height:13px;"></i> ${tlEventsCount} PETTR Timeline events ready for Phase 2 sync</div>`
-      : "";
-
     container.innerHTML = `
       <div class="column-card linked-preview-card">
         <div class="linked-preview-hero">
@@ -488,7 +466,6 @@ const LinkedApps = {
             <div class="linked-preview-phase font-mono">${this.escapeHtml(app.phase)}</div>
             <h3 class="linked-preview-title">${this.escapeHtml(app.name)}</h3>
             <p class="linked-preview-sub">${this.escapeHtml(app.tagline)}</p>
-            ${gcalStatLine}
           </div>
           <button type="button" class="action-icon-btn" onclick="LinkedApps.returnToHub()">
             <i data-lucide="layout-grid" style="width:13px;height:13px;"></i> Back to Hub

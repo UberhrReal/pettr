@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=18.0">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=19.0">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -690,6 +690,22 @@
             <button class="timeline-scale-btn" data-scale="month"><i data-lucide="calendar-range" style="width:11px;height:11px;display:inline-block;vertical-align:-1px;"></i> Month</button>
             <button class="timeline-scale-btn" data-scale="year"><i data-lucide="bar-chart-2" style="width:11px;height:11px;display:inline-block;vertical-align:-1px;"></i> Year</button>
           </div>
+
+          <!-- Google Calendar Two-Way Event Sync (Events Only, Never Tasks) -->
+          <div class="timeline-gcal-wrap" id="timelineGcalWrap">
+            <button type="button" class="action-icon-btn timeline-gcal-btn" id="timelineGcalBtn" onclick="Timeline.toggleGcalPopover(event)" title="Configure Google Calendar Events Sync (Events only — PETTR tasks never leave PETTR)">
+              <span class="timeline-gcal-dot is-idle" id="timelineGcalDot"></span>
+              <i data-lucide="calendar-sync" style="width:13px;height:13px;"></i>
+              <span class="timeline-gcal-label" id="timelineGcalLabel">Google Cal</span>
+            </button>
+            <button type="button" class="action-icon-btn timeline-gcal-sync-btn" id="timelineGcalSyncBtn" onclick="Timeline.syncGcalNow()" style="display:none;" title="Sync Google Calendar Events now">
+              <i data-lucide="refresh-cw" style="width:12px;height:12px;"></i>
+            </button>
+
+            <div class="timeline-gcal-popover glass-modal-surface" id="timelineGcalPopover" style="display:none;" role="dialog" aria-label="Google Calendar Sync Settings">
+              <!-- Rendered dynamically by Timeline.renderGcalPopover() -->
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1113,22 +1129,7 @@
             <div class="linked-monolith-meta font-mono" id="linkedHubMetaEdim">0 upcoming · Disconnected</div>
           </button>
 
-          <button type="button" class="linked-monolith-card is-upcoming" data-app-id="gcal" data-slot-index="1" style="--app-accent: var(--normal-green); --float-delay: 0.7s;" role="listitem" onclick="LinkedApps.selectApp('gcal')">
-            <div class="linked-monolith-glow"></div>
-            <div class="linked-monolith-top">
-              <span class="linked-monolith-icon">
-                <i data-lucide="calendar-sync" style="width:22px;height:22px;"></i>
-              </span>
-              <span class="linked-status-pill is-idle">Phase 2</span>
-            </div>
-            <div class="linked-monolith-body">
-              <div class="linked-monolith-title">Google Calendar</div>
-              <div class="linked-monolith-desc">Two-way Timeline events sync.</div>
-            </div>
-            <div class="linked-monolith-meta font-mono">Events Only · Phase 2</div>
-          </button>
-
-          <button type="button" class="linked-monolith-card is-live" data-app-id="github" data-slot-index="2" style="--app-accent: var(--focus-indigo); --float-delay: 1.4s;" role="listitem" onclick="LinkedApps.selectApp('github')">
+          <button type="button" class="linked-monolith-card is-live" data-app-id="github" data-slot-index="1" style="--app-accent: var(--focus-indigo); --float-delay: 0.7s;" role="listitem" onclick="LinkedApps.selectApp('github')">
             <div class="linked-monolith-glow"></div>
             <div class="linked-monolith-top">
               <span class="linked-monolith-icon">
@@ -1143,7 +1144,7 @@
             <div class="linked-monolith-meta font-mono" id="linkedHubMetaGithub">0 items · Reminders Only</div>
           </button>
 
-          <button type="button" class="linked-monolith-card is-live" data-app-id="outlook" data-slot-index="3" style="--app-accent: var(--accent-blue); --float-delay: 2.1s;" role="listitem" onclick="LinkedApps.selectApp('outlook')">
+          <button type="button" class="linked-monolith-card is-live" data-app-id="outlook" data-slot-index="2" style="--app-accent: var(--accent-blue); --float-delay: 1.4s;" role="listitem" onclick="LinkedApps.selectApp('outlook')">
             <div class="linked-monolith-glow"></div>
             <div class="linked-monolith-top">
               <span class="linked-monolith-icon">
@@ -1158,7 +1159,7 @@
             <div class="linked-monolith-meta font-mono" id="linkedHubMetaOutlook">Outlook Web · Reminders Only</div>
           </button>
 
-          <button type="button" class="linked-monolith-card is-live" data-app-id="gmail" data-slot-index="4" style="--app-accent: var(--urgent-orange); --float-delay: 2.8s;" role="listitem" onclick="LinkedApps.selectApp('gmail')">
+          <button type="button" class="linked-monolith-card is-live" data-app-id="gmail" data-slot-index="3" style="--app-accent: var(--urgent-orange); --float-delay: 2.1s;" role="listitem" onclick="LinkedApps.selectApp('gmail')">
             <div class="linked-monolith-glow"></div>
             <div class="linked-monolith-top">
               <span class="linked-monolith-icon">
@@ -1193,10 +1194,6 @@
               <i data-lucide="graduation-cap" style="width:13px;height:13px;"></i>
               <span>eDimension</span>
               <span class="linked-dock-dot is-live"></span>
-            </button>
-            <button type="button" class="linked-dock-pill" data-app-id="gcal" onclick="LinkedApps.selectApp('gcal')">
-              <i data-lucide="calendar-sync" style="width:13px;height:13px;"></i>
-              <span>Google Cal</span>
             </button>
             <button type="button" class="linked-dock-pill" data-app-id="github" onclick="LinkedApps.selectApp('github')">
               <i data-lucide="git-pull-request" style="width:13px;height:13px;"></i>
@@ -1814,6 +1811,17 @@ Alt+H     Toggle Horace AI companion drawer
               <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
                 • In GitHub &rarr; <strong>Settings &rarr; Developer settings &rarr; Personal access tokens</strong>, create a read-only token (classic <code>repo, read:org, notifications</code> or Fine-grained read access to <em>Metadata, Contents, Pull Requests, Issues</em>).<br>
                 • PETTR fetches your personal &amp; organization repos (filterable by org chip and search), PR reviews, assigned issues, and notifications—and keeps your connected <code>@handle</code> displayed after syncing.
+              </p>
+            </div>
+
+            <div class="guide-step-card">
+              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
+                <span class="guide-step-num">5</span> Google Calendar in Timeline (Two-Way Events Only)
+              </h4>
+              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
+                • Google Calendar lives right inside the <strong>Timeline</strong> tab via the <strong>Google Cal</strong> button in the header bar—and strictly syncs <strong>Timeline Events only</strong> (your PETTR Tasks &amp; Reminders never leave PETTR).<br>
+                • <strong>Two-Way OAuth 2.0</strong>: In Google Cloud Console create a Desktop/Web OAuth 2.0 Client ID (<code>calendar</code> + <code>userinfo.email</code> scopes), paste the shown PETTR callback URL into <em>Authorized redirect URIs</em>, enter Client ID &amp; Secret, and click <strong>Connect Google</strong>. Events created or deleted on Timeline mirror directly to your chosen Google Calendar.<br>
+                • <strong>Quick Read-Only (.ics)</strong>: For zero Google Cloud setup, paste your Google Calendar <em>Secret address in iCal format</em> to pull external events into Timeline.
               </p>
             </div>
           </div>
@@ -2915,26 +2923,26 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=18.0"></script>
-  <script src="/static/js/app.js?v=18.0"></script>
-  <script src="/static/js/drag_drop.js?v=18.0"></script>
-  <script src="/static/js/holidays.js?v=18.0"></script>
-  <script src="/static/js/world_gateway.js?v=18.0"></script>
-  <script src="/static/js/world_deepblue.js?v=18.0"></script>
-  <script src="/static/js/wave_canvas.js?v=18.0"></script>
-  <script src="/static/js/tactile.js?v=18.0"></script>
-  <script src="/static/js/entity_modal.js?v=18.0"></script>
-  <script src="/static/js/timeline.js?v=18.0"></script>
-  <script src="/static/js/mindmap.js?v=18.0"></script>
-  <script src="/static/js/dashboard.js?v=18.0"></script>
-  <script src="/static/js/exploded.js?v=18.0"></script>
-  <script src="/static/js/notes.js?v=18.0"></script>
-  <script src="/static/js/history.js?v=18.0"></script>
-  <script src="/static/js/edimension_webview.js?v=18.0"></script>
-  <script src="/static/js/linked_apps.js?v=18.0"></script>
-  <script src="/static/js/command_palette.js?v=18.0"></script>
-  <script src="/static/js/focus_cockpit.js?v=18.0"></script>
-  <script src="/static/js/evening_debrief.js?v=18.0"></script>
-  <script src="/static/js/horace_chat.js?v=18.0"></script>
+  <script src="/static/js/pin_lock.js?v=19.0"></script>
+  <script src="/static/js/app.js?v=19.0"></script>
+  <script src="/static/js/drag_drop.js?v=19.0"></script>
+  <script src="/static/js/holidays.js?v=19.0"></script>
+  <script src="/static/js/world_gateway.js?v=19.0"></script>
+  <script src="/static/js/world_deepblue.js?v=19.0"></script>
+  <script src="/static/js/wave_canvas.js?v=19.0"></script>
+  <script src="/static/js/tactile.js?v=19.0"></script>
+  <script src="/static/js/entity_modal.js?v=19.0"></script>
+  <script src="/static/js/timeline.js?v=19.0"></script>
+  <script src="/static/js/mindmap.js?v=19.0"></script>
+  <script src="/static/js/dashboard.js?v=19.0"></script>
+  <script src="/static/js/exploded.js?v=19.0"></script>
+  <script src="/static/js/notes.js?v=19.0"></script>
+  <script src="/static/js/history.js?v=19.0"></script>
+  <script src="/static/js/edimension_webview.js?v=19.0"></script>
+  <script src="/static/js/linked_apps.js?v=19.0"></script>
+  <script src="/static/js/command_palette.js?v=19.0"></script>
+  <script src="/static/js/focus_cockpit.js?v=19.0"></script>
+  <script src="/static/js/evening_debrief.js?v=19.0"></script>
+  <script src="/static/js/horace_chat.js?v=19.0"></script>
 </body>
 </html>

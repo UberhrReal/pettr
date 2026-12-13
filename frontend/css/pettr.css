@@ -15843,9 +15843,10 @@ body.edim-dragging #dailyOrderContainer {
   position: relative;
   z-index: 2;
   width: 100%;
+  max-width: 1120px;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
   perspective: 1100px;
   align-items: stretch;
 }
@@ -15888,13 +15889,10 @@ body.edim-dragging #dailyOrderContainer {
 
 @media (min-width: 1161px) {
   .linked-monolith-card[data-slot-index="0"],
-  .linked-monolith-card[data-slot-index="4"] {
-    --arc-y: -14px;
+  .linked-monolith-card[data-slot-index="3"] {
+    --arc-y: -12px;
   }
   .linked-monolith-card[data-slot-index="1"],
-  .linked-monolith-card[data-slot-index="3"] {
-    --arc-y: -5px;
-  }
   .linked-monolith-card[data-slot-index="2"] {
     --arc-y: 4px;
   }
@@ -16440,7 +16438,7 @@ body.edim-dragging #dailyOrderContainer {
 
 @media (max-width: 1160px) {
   .linked-monolith-deck {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .linked-monolith-card {
     min-height: 185px;
@@ -16470,6 +16468,310 @@ body.edim-dragging #dailyOrderContainer {
   }
   .edim-wv-url-pill {
     max-width: 160px;
+  }
+}
+
+/* ============================================================================
+   Google Calendar Timeline Sync (v19.0 — Events Only)
+   ============================================================================ */
+.timeline-gcal-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.timeline-gcal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 999px;
+}
+
+.timeline-gcal-btn.is-connected {
+  border-color: color-mix(in srgb, var(--normal-green) 42%, var(--glass-edge));
+  background: color-mix(in srgb, var(--normal-green) 12%, var(--glass-sheet-subtle));
+}
+
+.timeline-gcal-btn.is-pending {
+  border-color: color-mix(in srgb, var(--urgent-orange) 42%, var(--glass-edge));
+}
+
+.timeline-gcal-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.timeline-gcal-dot.is-idle {
+  background: var(--text-muted);
+  opacity: 0.65;
+}
+
+.timeline-gcal-dot.is-connected {
+  background: var(--normal-green);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--normal-green) 70%, transparent);
+}
+
+.timeline-gcal-dot.is-warn {
+  background: var(--urgent-orange);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--urgent-orange) 65%, transparent);
+}
+
+.timeline-gcal-sync-btn {
+  padding: 6px 8px;
+  border-radius: 999px;
+}
+
+.timeline-gcal-sync-btn.is-spinning svg {
+  animation: timelineSpin 0.9s linear infinite;
+}
+
+@keyframes timelineSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.timeline-gcal-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 356px;
+  max-width: calc(100vw - 24px);
+  max-height: min(620px, calc(100vh - 245px));
+  overflow-y: auto;
+  padding: 14px 16px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--glass-edge) 100%, rgba(255, 255, 255, 0.16));
+  background: color-mix(in srgb, var(--bg-primary, #0b1322) 94%, var(--glass-sheet-elevated));
+  backdrop-filter: blur(28px) saturate(175%);
+  -webkit-backdrop-filter: blur(28px) saturate(175%);
+  box-shadow: var(--glass-inset-gleam), 0 22px 54px rgba(0, 0, 0, 0.48);
+  z-index: 1200;
+  text-align: left;
+}
+
+.timeline-gcal-pop-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.timeline-gcal-pop-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.timeline-gcal-events-pill {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: var(--normal-green);
+  border: 1px solid color-mix(in srgb, var(--normal-green) 42%, transparent);
+  background: color-mix(in srgb, var(--normal-green) 12%, transparent);
+  white-space: nowrap;
+}
+
+.timeline-gcal-help-btn,
+.timeline-gcal-close-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 999px;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.timeline-gcal-help-box {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--glass-sheet-subtle) 85%, transparent);
+  border: 1px solid var(--glass-edge);
+  border-radius: 12px;
+  padding: 9px 11px;
+  margin-bottom: 10px;
+}
+
+.timeline-gcal-help-box ol {
+  margin: 5px 0 0 16px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.timeline-gcal-status-box {
+  border-radius: 11px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  font-size: 11.5px;
+  border: 1px solid var(--glass-edge);
+  background: color-mix(in srgb, var(--normal-green) 10%, transparent);
+}
+
+.timeline-gcal-status-box.is-error {
+  border-color: color-mix(in srgb, var(--urgent-orange) 45%, transparent);
+  background: color-mix(in srgb, var(--urgent-orange) 12%, transparent);
+}
+
+.timeline-gcal-status-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-main);
+}
+
+.timeline-gcal-status-meta {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+.timeline-gcal-error {
+  font-size: 10px;
+  color: var(--urgent-orange);
+  margin-top: 4px;
+  word-break: break-word;
+}
+
+.timeline-gcal-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 3px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--glass-sheet-subtle) 80%, transparent);
+  border: 1px solid var(--glass-edge);
+  margin-bottom: 10px;
+}
+
+.timeline-gcal-mode-tab {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.timeline-gcal-mode-tab.active {
+  background: color-mix(in srgb, var(--normal-green) 20%, var(--glass-sheet-elevated));
+  color: var(--text-main);
+}
+
+.timeline-gcal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.timeline-gcal-field-label {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+
+.timeline-gcal-popover .timeline-gcal-input {
+  width: 100%;
+  font-size: 11.5px;
+  padding: 7px 10px;
+  min-height: 32px;
+  border-radius: 9px;
+}
+
+.timeline-gcal-copy-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.timeline-gcal-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 2px;
+}
+
+.timeline-gcal-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.timeline-gcal-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.timeline-gcal-primary-btn {
+  flex: 1;
+  justify-content: center;
+  background: color-mix(in srgb, var(--normal-green) 18%, var(--glass-sheet-subtle));
+  border-color: color-mix(in srgb, var(--normal-green) 42%, var(--glass-edge));
+  color: var(--text-main);
+  font-weight: 600;
+}
+
+.timeline-gcal-danger-btn {
+  color: var(--urgent-orange);
+  border-color: color-mix(in srgb, var(--urgent-orange) 38%, var(--glass-edge));
+}
+
+.timeline-gcal-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 999px;
+  color: var(--normal-green);
+  border: 1px solid color-mix(in srgb, var(--normal-green) 40%, transparent);
+  background: color-mix(in srgb, var(--normal-green) 12%, transparent);
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
+
+.timeline-gcal-loading {
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 10px 4px;
+  text-align: center;
+}
+
+@media (max-width: 720px) {
+  .timeline-gcal-popover {
+    position: fixed;
+    top: 72px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+    max-height: calc(100vh - 90px);
+  }
+  .timeline-gcal-popover .timeline-gcal-input {
+    font-size: 12px !important;
+    padding: 7px 10px !important;
+    min-height: 34px !important;
   }
 }
 

@@ -11,9 +11,16 @@ const Timeline = {
   currentDay: new Date().getDate(),
   lastHapticSlot: -1,
   currentTimeInterval: null,
+  gcalStatus: null,
+  gcalPopoverOpen: false,
+  gcalHelpOpen: false,
+  gcalSyncing: false,
+  gcalModeDraft: null,
+  _gcalControlsBound: false,
 
   async init() {
     this.bindControls();
+    this.initGcalControls();
     await this.refresh();
   },
 
@@ -400,6 +407,7 @@ const Timeline = {
             <div style="display:flex; align-items:center; gap:5px;">
               <span class="priority-num-badge" title="Priority rank #${idx + 1}">${rankStr}</span>
               <span class="ut-time-tag">📅 ${timePart}</span>
+              ${this.renderEventSourceBadge(e)}
             </div>
             ${this.renderProjectTag(e.project_name, e.project_color, "font-size:9.5px; padding:1px 6px;")}
           </div>
@@ -748,6 +756,7 @@ const Timeline = {
               <div style="display:flex; align-items:center; gap:5px;">
                 <span class="priority-num-badge" title="Priority rank #${idx + 1}">${rankStr}</span>
                 <span class="ut-time-tag">📅 ${timePart}</span>
+                ${this.renderEventSourceBadge(e)}
               </div>
               ${this.renderProjectTag(e.project_name, e.project_color, "font-size:9.5px; padding:1px 6px;")}
             </div>
@@ -931,7 +940,7 @@ const Timeline = {
               const tc = e.project_name ? resolveTagColors(e.project_name, e.project_color) : null;
               return `
                 <div class="tl-detail-card is-event" onclick="EntityModal.open('event', ${e.id})">
-                  <div class="tl-detail-title">📅 ${this.escapeHtml(e.title)}</div>
+                  <div class="tl-detail-title">📅 ${this.escapeHtml(e.title)} ${this.renderEventSourceBadge(e)}</div>
                   ${e.project_name ? `<div class="tl-detail-meta"><span class="project-tag" data-raw-tag-color="${this.escapeHtml(tc.rawColor)}" style="--tag-color:${this.escapeHtml(tc.safeColor)};">${this.escapeHtml(e.project_name)}</span></div>` : ''}
                 </div>
               `;
@@ -1081,6 +1090,455 @@ const Timeline = {
     });
 
     container.appendChild(grid);
+  },
+
+  /* --- Google Calendar Events Sync Controls (Events Only, Never Tasks) --- */
+
+  renderEventSourceBadge(eventObj) {
+    if (!eventObj) return "";
+    if (eventObj.sync_source !== "google_calendar" && !eventObj.gcal_event_id) return "";
+    const calName = eventObj.gcal_calendar_id || "Google Calendar";
+    return `<span class="timeline-gcal-pill font-mono" title="Synced with Google Calendar (${this.escapeHtml(calName)})">GCal</span>`;
+  },
+
+  initGcalControls() {
+    if (this._gcalControlsBound) return;
+    this._gcalControlsBound = true;
+
+    document.addEventListener("pointerdown", (ev) => {
+      if (!this.gcalPopoverOpen) return;
+      const wrap = document.getElementById("timelineGcalWrap");
+      if (wrap && !wrap.contains(ev.target)) {
+        this.closeGcalPopover();
+      }
+    });
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && this.gcalPopoverOpen) {
+        this.closeGcalPopover();
+      }
+    });
+
+    this.loadGcalStatus(true);
+  },
+
+  async loadGcalStatus(quiet = true) {
+    try {
+      const res = await fetch("/api/integrations/gcal");
+      if (!res.ok) return null;
+      const data = await res.json();
+      const st = data.gcal || data || {};
+      if (data.redirect_uri) st.redirect_uri = data.redirect_uri;
+      this.gcalStatus = st;
+      if (!this.gcalModeDraft) {
+        this.gcalModeDraft = st.mode || "oauth";
+      }
+      this.updateGcalHeaderBadge();
+      if (this.gcalPopoverOpen) {
+        this.renderGcalPopover();
+      }
+      return st;
+    } catch (err) {
+      if (!quiet) console.error("Failed loading GCal status:", err);
+      return null;
+    }
+  },
+
+  updateGcalHeaderBadge() {
+    const btn = document.getElementById("timelineGcalBtn");
+    const dot = document.getElementById("timelineGcalDot");
+    const label = document.getElementById("timelineGcalLabel");
+    const syncBtn = document.getElementById("timelineGcalSyncBtn");
+    if (!btn || !dot || !label) return;
+
+    const st = this.gcalStatus || {};
+    dot.classList.remove("is-idle", "is-connected", "is-warn");
+    btn.classList.remove("is-connected", "is-pending");
+
+    if (st.connected) {
+      dot.classList.add("is-connected");
+      btn.classList.add("is-connected");
+      const shortWho = st.mode === "ics"
+        ? "GCal (.ics)"
+        : (st.account_email ? st.account_email.split("@")[0] : "GCal Synced");
+      label.textContent = shortWho;
+      if (syncBtn) syncBtn.style.display = "inline-flex";
+    } else if (st.mode === "oauth" && st.has_client_creds) {
+      dot.classList.add("is-warn");
+      btn.classList.add("is-pending");
+      label.textContent = "Connect GCal";
+      if (syncBtn) syncBtn.style.display = "none";
+    } else {
+      dot.classList.add("is-idle");
+      label.textContent = "Google Cal";
+      if (syncBtn) syncBtn.style.display = "none";
+    }
+    if (syncBtn) {
+      syncBtn.classList.toggle("is-spinning", Boolean(this.gcalSyncing));
+    }
+  },
+
+  async toggleGcalPopover(ev) {
+    if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+    this.gcalPopoverOpen = !this.gcalPopoverOpen;
+    const pop = document.getElementById("timelineGcalPopover");
+    if (!pop) return;
+
+    if (!this.gcalPopoverOpen) {
+      pop.style.display = "none";
+      return;
+    }
+
+    pop.style.display = "block";
+    if (!this.gcalStatus) {
+      pop.innerHTML = `<div class="timeline-gcal-loading font-mono">Loading Google Calendar settings...</div>`;
+      await this.loadGcalStatus(true);
+    } else {
+      this.gcalModeDraft = this.gcalStatus.mode || "oauth";
+      this.renderGcalPopover();
+      this.loadGcalStatus(true);
+    }
+  },
+
+  closeGcalPopover() {
+    this.gcalPopoverOpen = false;
+    const pop = document.getElementById("timelineGcalPopover");
+    if (pop) pop.style.display = "none";
+  },
+
+  toggleGcalHelp() {
+    this.gcalHelpOpen = !this.gcalHelpOpen;
+    this.renderGcalPopover();
+  },
+
+  setGcalMode(mode) {
+    this.gcalModeDraft = mode === "ics" ? "ics" : "oauth";
+    this.renderGcalPopover();
+  },
+
+  renderGcalPopover() {
+    const pop = document.getElementById("timelineGcalPopover");
+    if (!pop) return;
+    const st = this.gcalStatus || {};
+    const mode = this.gcalModeDraft || st.mode || "oauth";
+    const calendars = Array.isArray(st.calendars) ? st.calendars : [];
+    const selectedCal = st.calendar_id || "primary";
+    const pushEnabled = st.push_enabled !== false;
+    const autoSyncEnabled = st.enabled !== false;
+    const lastSyncText = st.last_synced_at
+      ? `${st.last_synced_at.slice(0, 16).replace("T", " ")} (${st.last_status || "ok"})`
+      : "Never synced";
+
+    const statusBanner = st.connected
+      ? `
+        <div class="timeline-gcal-status-box is-connected">
+          <div class="timeline-gcal-status-row">
+            <span class="timeline-gcal-dot is-connected"></span>
+            <strong>${st.mode === "ics" ? "Connected via Private .ics" : this.escapeHtml(st.account_email || "Google OAuth Connected")}</strong>
+          </div>
+          <div class="timeline-gcal-status-meta font-mono">
+            Last: ${this.escapeHtml(lastSyncText)} · ${Number(st.events_synced_count || 0)} synced
+          </div>
+          ${st.last_error ? `<div class="timeline-gcal-error font-mono">${this.escapeHtml(st.last_error)}</div>` : ""}
+        </div>`
+      : (st.last_error
+        ? `<div class="timeline-gcal-status-box is-error"><div class="timeline-gcal-error font-mono">${this.escapeHtml(st.last_error)}</div></div>`
+        : "");
+
+    const helpDrawer = this.gcalHelpOpen
+      ? `
+        <div class="timeline-gcal-help-box">
+          <strong>Setup Guide (Events Only)</strong>
+          <ol>
+            <li><strong>Two-Way OAuth:</strong> In Google Cloud Console create an OAuth 2.0 Client ID (<code>Web application</code>), add the Redirect URI below under <em>Authorized redirect URIs</em>, and enable the <em>Google Calendar API</em>.</li>
+            <li><strong>Privacy boundary:</strong> Only Timeline <strong>Events</strong> sync. PETTR Tasks, Focus queues &amp; Reminders stay strictly inside PETTR.</li>
+            <li><strong>Zero-OAuth Option:</strong> Switch to <em>Quick .ics</em> and paste Google Calendar's <em>Secret address in iCal format</em> for one-way pull.</li>
+          </ol>
+        </div>`
+      : "";
+
+    let bodyHtml = "";
+    if (mode === "oauth") {
+      const calField = calendars.length > 0
+        ? `
+          <select id="gcalCalendarSelect" class="modal-input timeline-gcal-input">
+            ${calendars.map(c => `<option value="${this.escapeHtml(c.id)}" ${c.id === selectedCal ? "selected" : ""}>${this.escapeHtml(c.summary || c.id)}${c.primary ? " (Primary)" : ""}</option>`).join("")}
+          </select>`
+        : `<input type="text" id="gcalCalendarSelect" class="modal-input timeline-gcal-input font-mono" value="${this.escapeHtml(selectedCal)}" placeholder="primary">`;
+
+      bodyHtml = `
+        <div class="timeline-gcal-field">
+          <label class="timeline-gcal-field-label">Authorized Redirect URI</label>
+          <div class="timeline-gcal-copy-row">
+            <input type="text" id="gcalRedirectUriInput" class="modal-input timeline-gcal-input font-mono" readonly value="${this.escapeHtml(st.redirect_uri || (window.location.origin + "/api/integrations/gcal/callback"))}">
+            <button type="button" class="action-icon-btn" onclick="Timeline.copyGcalRedirectUri()" title="Copy Redirect URI">
+              <i data-lucide="copy" style="width:12px;height:12px;"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="timeline-gcal-field">
+          <label class="timeline-gcal-field-label">Google OAuth Client ID</label>
+          <input type="text" id="gcalClientIdInput" class="modal-input timeline-gcal-input font-mono" value="${this.escapeHtml(st.client_id_preview || "")}" placeholder="123456-abc.apps.googleusercontent.com" autocomplete="off">
+        </div>
+
+        <div class="timeline-gcal-field">
+          <label class="timeline-gcal-field-label">Google OAuth Client Secret</label>
+          <input type="password" id="gcalClientSecretInput" class="modal-input timeline-gcal-input font-mono" value="" placeholder="${st.has_client_creds ? "Saved securely (leave blank to keep)" : "GOCSPX-..."}" autocomplete="new-password">
+        </div>
+
+        <div class="timeline-gcal-field">
+          <label class="timeline-gcal-field-label">Target Calendar</label>
+          ${calField}
+        </div>
+
+        <div class="timeline-gcal-toggles">
+          <label class="timeline-gcal-check">
+            <input type="checkbox" id="gcalPushToggle" ${pushEnabled ? "checked" : ""}>
+            <span>Push PETTR events two-way</span>
+          </label>
+          <label class="timeline-gcal-check">
+            <input type="checkbox" id="gcalAutoSyncToggle" ${autoSyncEnabled ? "checked" : ""}>
+            <span>Auto-sync every 5 min</span>
+          </label>
+        </div>
+
+        <div class="timeline-gcal-actions">
+          <button type="button" class="action-icon-btn timeline-gcal-primary-btn" onclick="Timeline.connectGcalOAuth()">
+            <i data-lucide="${st.connected ? "refresh-cw" : "log-in"}" style="width:12px;height:12px;"></i>
+            <span>${st.connected ? "Save Settings" : "Connect Google"}</span>
+          </button>
+          ${st.connected ? `
+            <button type="button" class="action-icon-btn" onclick="Timeline.syncGcalNow()">
+              <i data-lucide="arrow-left-right" style="width:12px;height:12px;"></i>
+              <span>${this.gcalSyncing ? "Syncing..." : "Sync Now"}</span>
+            </button>` : ""}
+          ${(st.connected || st.has_client_creds) ? `
+            <button type="button" class="action-icon-btn timeline-gcal-danger-btn" onclick="Timeline.disconnectGcal()" title="Disconnect Google Calendar">
+              <i data-lucide="unlink" style="width:12px;height:12px;"></i>
+            </button>` : ""}
+        </div>
+      `;
+    } else {
+      bodyHtml = `
+        <div class="timeline-gcal-field">
+          <label class="timeline-gcal-field-label">Google Secret iCal (.ics) URL</label>
+          <input type="url" id="gcalIcsUrlInput" class="modal-input timeline-gcal-input font-mono" value="${this.escapeHtml(st.ics_url || "")}" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics" autocomplete="off">
+        </div>
+        <div class="timeline-gcal-toggles">
+          <label class="timeline-gcal-check">
+            <input type="checkbox" id="gcalAutoSyncToggle" ${autoSyncEnabled ? "checked" : ""}>
+            <span>Auto-pull every 10 min</span>
+          </label>
+        </div>
+        <div class="timeline-gcal-actions">
+          <button type="button" class="action-icon-btn timeline-gcal-primary-btn" onclick="Timeline.saveAndSyncGcalIcs()">
+            <i data-lucide="download-cloud" style="width:12px;height:12px;"></i>
+            <span>${this.gcalSyncing ? "Syncing..." : "Save & Pull Events"}</span>
+          </button>
+          ${st.connected ? `
+            <button type="button" class="action-icon-btn timeline-gcal-danger-btn" onclick="Timeline.disconnectGcal()" title="Disconnect">
+              <i data-lucide="unlink" style="width:12px;height:12px;"></i>
+            </button>` : ""}
+        </div>
+      `;
+    }
+
+    pop.innerHTML = `
+      <div class="timeline-gcal-pop-header">
+        <div style="display:flex; align-items:center; gap:7px; min-width:0;">
+          <i data-lucide="calendar-sync" style="width:15px;height:15px;color:var(--normal-green);flex-shrink:0;"></i>
+          <span class="timeline-gcal-pop-title">Google Calendar</span>
+          <span class="timeline-gcal-events-pill font-mono">Events Only</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:4px;">
+          <button type="button" class="action-icon-btn timeline-gcal-help-btn ${this.gcalHelpOpen ? "active" : ""}" onclick="Timeline.toggleGcalHelp()" title="How Google Calendar sync works">?</button>
+          <button type="button" class="action-icon-btn timeline-gcal-close-btn" onclick="Timeline.closeGcalPopover()" title="Close">&times;</button>
+        </div>
+      </div>
+
+      ${helpDrawer}
+      ${statusBanner}
+
+      <div class="timeline-gcal-mode-tabs">
+        <button type="button" class="timeline-gcal-mode-tab ${mode === "oauth" ? "active" : ""}" onclick="Timeline.setGcalMode('oauth')">Two-Way OAuth</button>
+        <button type="button" class="timeline-gcal-mode-tab ${mode === "ics" ? "active" : ""}" onclick="Timeline.setGcalMode('ics')">Quick .ics (Pull)</button>
+      </div>
+
+      <div class="timeline-gcal-form">
+        ${bodyHtml}
+      </div>
+    `;
+
+    if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+  },
+
+  copyGcalRedirectUri() {
+    const input = document.getElementById("gcalRedirectUriInput");
+    if (!input) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(input.value).then(() => {
+        App.showToast("Redirect URI copied!", "success");
+      }).catch(() => {});
+    } else {
+      input.select();
+      document.execCommand("copy");
+      App.showToast("Redirect URI copied!", "success");
+    }
+  },
+
+  async connectGcalOAuth() {
+    const st = this.gcalStatus || {};
+    const clientIdVal = (document.getElementById("gcalClientIdInput")?.value || "").trim();
+    const clientSecretVal = (document.getElementById("gcalClientSecretInput")?.value || "").trim();
+    const calendarIdVal = (document.getElementById("gcalCalendarSelect")?.value || "primary").trim();
+    const pushEnabled = Boolean(document.getElementById("gcalPushToggle")?.checked);
+    const autoSync = Boolean(document.getElementById("gcalAutoSyncToggle")?.checked);
+
+    const payload = {
+      mode: "oauth",
+      calendar_id: calendarIdVal || "primary",
+      push_enabled: pushEnabled,
+      enabled: autoSync,
+    };
+
+    // Only send raw client_id/secret if the user typed non-masked credentials
+    const isMaskedPlaceholder = st.has_client_creds && (clientIdVal === st.client_id_preview || clientIdVal.includes("...") || clientIdVal.includes("***"));
+    if (clientIdVal && !isMaskedPlaceholder) {
+      payload.client_id = clientIdVal;
+    }
+    if (clientSecretVal) {
+      payload.client_secret = clientSecretVal;
+    }
+
+    if (!st.has_client_creds && (!payload.client_id || !payload.client_secret)) {
+      App.showToast("Enter your Google OAuth Client ID and Client Secret first.", "error");
+      return;
+    }
+
+    try {
+      const saveRes = await fetch("/api/integrations/gcal/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!saveRes.ok) {
+        const errData = await saveRes.json().catch(() => ({}));
+        throw new Error(errData.detail || "Failed saving OAuth config");
+      }
+      const saveJson = await saveRes.json();
+      const updated = saveJson.gcal || saveJson;
+      if (st.redirect_uri) updated.redirect_uri = st.redirect_uri;
+      this.gcalStatus = updated;
+      this.updateGcalHeaderBadge();
+
+      if (updated.connected && !payload.client_id && !payload.client_secret) {
+        App.showToast("Google Calendar settings saved", "success");
+        await this.syncGcalNow();
+        return;
+      }
+
+      const authRes = await fetch("/api/integrations/gcal/auth-url");
+      if (!authRes.ok) {
+        const errData = await authRes.json().catch(() => ({}));
+        throw new Error(errData.detail || "Could not start Google OAuth flow");
+      }
+      const authData = await authRes.json();
+      if (authData.auth_url) {
+        window.location.href = authData.auth_url;
+      }
+    } catch (err) {
+      console.error(err);
+      App.showToast(err.message || "Google Calendar OAuth failed", "error");
+    }
+  },
+
+  async saveAndSyncGcalIcs() {
+    const icsUrl = (document.getElementById("gcalIcsUrlInput")?.value || "").trim();
+    const autoSync = Boolean(document.getElementById("gcalAutoSyncToggle")?.checked);
+    if (!icsUrl) {
+      App.showToast("Paste your Google Calendar .ics URL first.", "error");
+      return;
+    }
+    try {
+      const saveRes = await fetch("/api/integrations/gcal/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "ics",
+          ics_url: icsUrl,
+          enabled: autoSync,
+        }),
+      });
+      if (!saveRes.ok) {
+        const errData = await saveRes.json().catch(() => ({}));
+        throw new Error(errData.detail || "Failed saving .ics URL");
+      }
+      await this.syncGcalNow();
+    } catch (err) {
+      console.error(err);
+      App.showToast(err.message || "Could not save Google .ics feed", "error");
+    }
+  },
+
+  async syncGcalNow() {
+    if (this.gcalSyncing) return;
+    this.gcalSyncing = true;
+    this.updateGcalHeaderBadge();
+    if (this.gcalPopoverOpen) this.renderGcalPopover();
+    try {
+      const res = await fetch("/api/integrations/gcal/sync", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || "Google Calendar sync failed");
+      }
+      const syncInfo = data.sync || data || {};
+      if (data.gcal) {
+        if (this.gcalStatus?.redirect_uri) data.gcal.redirect_uri = this.gcalStatus.redirect_uri;
+        this.gcalStatus = data.gcal;
+      }
+      if (syncInfo.ok === false) {
+        throw new Error(syncInfo.error || "Google Calendar sync failed");
+      }
+      const pulled = Number(syncInfo.pulled ?? ((syncInfo.created || 0) + (syncInfo.updated || 0)));
+      const pushed = Number(syncInfo.pushed || 0);
+      App.showToast(`Google Calendar synced (+${pulled} pulled, ↑${pushed} pushed)`, "success");
+      await this.refresh();
+      if (typeof Dashboard !== "undefined" && Dashboard.refresh) Dashboard.refresh();
+    } catch (err) {
+      console.error(err);
+      App.showToast(err.message || "Google Calendar sync failed", "error");
+      await this.loadGcalStatus(true);
+    } finally {
+      this.gcalSyncing = false;
+      this.updateGcalHeaderBadge();
+      if (this.gcalPopoverOpen) this.renderGcalPopover();
+    }
+  },
+
+  async disconnectGcal() {
+    const ok = await App.confirmAction({
+      title: "Disconnect Google Calendar?",
+      sub: "Clears OAuth tokens / .ics URL. Existing PETTR Timeline events stay intact.",
+      confirmLabel: "Disconnect",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const res = await fetch("/api/integrations/gcal", { method: "DELETE" });
+      if (!res.ok) throw new Error("Disconnect failed");
+      const data = await res.json();
+      const st = data.gcal || data || {};
+      if (this.gcalStatus?.redirect_uri) st.redirect_uri = this.gcalStatus.redirect_uri;
+      this.gcalStatus = st;
+      this.gcalModeDraft = this.gcalStatus.mode || "oauth";
+      this.updateGcalHeaderBadge();
+      if (this.gcalPopoverOpen) this.renderGcalPopover();
+      App.showToast("Google Calendar disconnected", "info");
+    } catch (err) {
+      console.error(err);
+      App.showToast("Could not disconnect Google Calendar", "error");
+    }
   },
 
   async seedSampleData() {
