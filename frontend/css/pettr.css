@@ -15678,19 +15678,19 @@ body.edim-dragging #dailyOrderContainer {
 
 .linked-hub-stage {
   position: relative;
-  min-height: clamp(500px, 70vh, 760px);
+  min-height: clamp(510px, 70vh, 740px);
   border-radius: 26px;
-  padding: 28px 26px 22px;
+  padding: 22px 26px 22px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   align-items: center;
-  gap: 24px;
+  gap: 18px;
   overflow: hidden;
   background: radial-gradient(
-    ellipse 78% 58% at 50% 18%,
-    color-mix(in srgb, var(--accent-cyan) 12%, var(--glass-sheet-elevated)),
-    color-mix(in srgb, var(--glass-sheet) 92%, transparent) 72%
+    ellipse 74% 52% at 50% 34%,
+    color-mix(in srgb, var(--accent-cyan) 10%, var(--glass-sheet-elevated)),
+    color-mix(in srgb, var(--glass-sheet) 94%, transparent) 72%
   );
   border: 1px solid var(--glass-edge);
   box-shadow: var(--glass-inset-gleam), var(--shadow-floating);
@@ -15721,41 +15721,41 @@ body.edim-dragging #dailyOrderContainer {
 
 .linked-tether-path {
   fill: none;
-  stroke: color-mix(in srgb, var(--accent-cyan) 22%, var(--glass-edge));
+  stroke: color-mix(in srgb, var(--tether-accent, var(--accent-cyan)) 22%, var(--glass-edge));
   stroke-width: 1.5;
   transition: stroke 0.25s ease, stroke-width 0.25s ease;
 }
 
 .linked-tether-pulse {
   fill: none;
-  stroke: var(--accent-cyan);
+  stroke: var(--tether-accent, var(--accent-cyan));
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-dasharray: 12 180;
-  opacity: 0.32;
+  opacity: 0.34;
   animation: linkedTetherFlow 5.4s linear infinite;
   transition: opacity 0.25s ease, stroke-width 0.25s ease;
 }
 
 .linked-tether-anchor {
-  fill: color-mix(in srgb, var(--accent-cyan) 42%, var(--glass-edge));
-  opacity: 0.5;
-  transition: fill 0.25s ease, r 0.25s ease, opacity 0.25s ease;
+  fill: color-mix(in srgb, var(--tether-accent, var(--accent-cyan)) 55%, var(--glass-edge));
+  opacity: 0.55;
+  transition: fill 0.25s ease, opacity 0.25s ease;
 }
 
 .linked-tether-group.is-active .linked-tether-path {
-  stroke: color-mix(in srgb, var(--accent-cyan) 68%, transparent);
-  stroke-width: 2.2;
+  stroke: color-mix(in srgb, var(--tether-accent, var(--accent-cyan)) 72%, transparent);
+  stroke-width: 2.3;
 }
 
 .linked-tether-group.is-active .linked-tether-pulse {
-  opacity: 0.96;
-  stroke-width: 2.8;
-  animation-duration: 2.1s;
+  opacity: 0.98;
+  stroke-width: 2.9;
+  animation-duration: 2.0s;
 }
 
 .linked-tether-group.is-active .linked-tether-anchor {
-  fill: var(--accent-cyan);
+  fill: var(--tether-accent, var(--accent-cyan));
   opacity: 1;
 }
 
@@ -15764,32 +15764,95 @@ body.edim-dragging #dailyOrderContainer {
   to { stroke-dashoffset: 0; }
 }
 
-.linked-hub-header {
+.linked-hub-topbar {
   position: relative;
-  z-index: 2;
+  z-index: 3;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--glass-edge) 55%, transparent);
+}
+
+.linked-hub-title-group {
   display: flex;
   flex-direction: column;
+  gap: 3px;
+}
+
+.linked-hub-topbar-actions {
+  display: inline-flex;
   align-items: center;
-  text-align: center;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.linked-hub-count-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--glass-sheet-subtle);
+  border: 1px solid var(--glass-edge);
+  color: var(--text-muted);
+}
+
+.linked-hub-core-arena {
+  position: relative;
+  z-index: 2;
+  width: 116px;
+  height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 2px 0;
+}
+
+.linked-core-halo {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, var(--accent-cyan) 26%, transparent);
+  pointer-events: none;
+}
+
+.linked-core-halo.is-outer {
+  width: 92px;
+  height: 92px;
+  opacity: 0.55;
+  animation: linkedCoreSpin 28s linear infinite;
+}
+
+.linked-core-halo.is-inner {
+  width: 64px;
+  height: 64px;
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--focus-indigo) 24%, transparent);
+  opacity: 0.7;
+}
+
+@keyframes linkedCoreSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 .linked-core-node {
   position: relative;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 2px;
 }
 
 .linked-core-ring {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 1.5px solid color-mix(in srgb, var(--accent-cyan) 48%, transparent);
-  background: radial-gradient(circle, color-mix(in srgb, var(--accent-cyan) 22%, transparent), transparent 72%);
+  border: 1.5px solid color-mix(in srgb, var(--accent-cyan) 54%, transparent);
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent-cyan) 24%, transparent), transparent 72%);
   animation: linkedCorePulse 3.6s ease-in-out infinite;
 }
 
@@ -15798,17 +15861,17 @@ body.edim-dragging #dailyOrderContainer {
   height: 12px;
   border-radius: 50%;
   background: var(--accent-cyan);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--accent-cyan) 80%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent-cyan) 85%, transparent);
 }
 
 @keyframes linkedCorePulse {
-  0%, 100% { transform: scale(0.95); opacity: 0.72; }
+  0%, 100% { transform: scale(0.95); opacity: 0.76; }
   50% { transform: scale(1.1); opacity: 1; }
 }
 
 .linked-hub-title {
   margin: 0;
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.025em;
   color: var(--text-main);
@@ -15816,7 +15879,7 @@ body.edim-dragging #dailyOrderContainer {
 
 .linked-hub-sub {
   margin: 0;
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--text-muted);
 }
 
@@ -15842,10 +15905,11 @@ body.edim-dragging #dailyOrderContainer {
   align-items: flex-start;
   text-align: left;
   gap: 12px;
-  min-height: 240px;
+  min-height: 224px;
   padding: 20px 18px;
   border-radius: 20px;
-  border: 1px solid var(--glass-edge);
+  border: 1px solid color-mix(in srgb, var(--app-accent, var(--glass-edge)) 22%, var(--glass-edge));
+  border-top: 2px solid color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 48%, var(--glass-edge));
   background: linear-gradient(
     160deg,
     color-mix(in srgb, var(--glass-sheet-elevated) 92%, transparent),
@@ -15869,7 +15933,7 @@ body.edim-dragging #dailyOrderContainer {
   pointer-events: none;
   background: radial-gradient(
     circle 190px at var(--glare-x) var(--glare-y),
-    color-mix(in srgb, var(--accent-cyan) 16%, transparent),
+    color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 18%, transparent),
     transparent 70%
   );
   opacity: 0;
@@ -15879,8 +15943,8 @@ body.edim-dragging #dailyOrderContainer {
 .linked-monolith-card:hover,
 .linked-monolith-card:focus-visible,
 .linked-monolith-card.is-focused {
-  border-color: color-mix(in srgb, var(--accent-cyan) 62%, var(--glass-edge));
-  box-shadow: var(--glass-inset-gleam), 0 18px 36px color-mix(in srgb, var(--accent-cyan) 16%, rgba(0, 0, 0, 0.28));
+  border-color: color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 68%, var(--glass-edge));
+  box-shadow: var(--glass-inset-gleam), 0 18px 36px color-mix(in srgb, var(--app-accent, var(--accent-cyan)) 18%, rgba(0, 0, 0, 0.28));
   transform: rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) translateY(-8px) scale(1.025);
   z-index: 4;
 }

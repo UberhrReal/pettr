@@ -1743,12 +1743,6 @@ const App = {
       return dismiss();
     }
 
-    const edimReader = document.getElementById("edimensionAnnReaderModal");
-    if (edimReader && edimReader.style.display !== "none" && typeof LinkedApps !== "undefined") {
-      LinkedApps.closeAnnouncementReader();
-      return dismiss();
-    }
-
     const sessionsModal = document.getElementById("focusSessionsModal");
     if (sessionsModal && sessionsModal.style.display !== "none" && typeof History !== "undefined") {
       History.toggleFocusSessionsModal();

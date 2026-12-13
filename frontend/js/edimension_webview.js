@@ -1,10 +1,10 @@
 /**
  * PETTR Embedded eDimension Webview Client
  *
- * Streams live JPEG frames from PETTR's server-side Chromium CDP engine over
- * `/ws/webview/edimension`, forwards pointer/wheel/keyboard/paste events, manages the
- * Fernet-encrypted Login Vault popover, and synchronizes active PETTR world & diurnal
- * palette tokens strictly onto `edimension.sutd.edu.sg`.
+ * Receives binary JPEG screencast frames over `/ws/webview/edimension`, decodes them
+ * off-main-thread via `createImageBitmap` with latest-frame coalescing, batches high-rate
+ * wheel/pointer events per animation frame, manages the encrypted SUTD Network ID Login
+ * Vault popover, and synchronizes smart dark/light theme matching onto `edimension.sutd.edu.sg`.
  */
 const EdimensionWebview = {
   ws: null,
@@ -18,6 +18,12 @@ const EdimensionWebview = {
   _frameW: 1180,
   _frameH: 740,
   _img: null,
+  _decoding: false,
+  _pendingPacket: null,
+  _wheelAccumX: 0,
+  _wheelAccumY: 0,
+  _wheelLastPt: { x: 0, y: 0 },
+  _wheelRaf: null,
   _eventsBound: false,
   _resizeObserver: null,
   _resizeTimer: null,
@@ -57,7 +63,7 @@ const EdimensionWebview = {
     canvas.addEventListener("pointermove", (e) => {
       if (!this.status?.running || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
       const now = performance.now();
-      if (now - this._lastMoveSent < 32) return;
+      if (now - this._lastMoveSent < 28) return;
       this._lastMoveSent = now;
       const pt = toRemoteCoords(e);
       this.sendWs({ type: "mouse", event: "move", x: pt.x, y: pt.y });
@@ -83,8 +89,28 @@ const EdimensionWebview = {
     canvas.addEventListener("wheel", (e) => {
       if (!this.status?.running || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
       e.preventDefault();
-      const pt = toRemoteCoords(e);
-      this.sendWs({ type: "mouse", event: "wheel", x: pt.x, y: pt.y, deltaX: e.deltaX, deltaY: e.deltaY });
+      this._wheelLastPt = toRemoteCoords(e);
+      this._wheelAccumX += e.deltaX;
+      this._wheelAccumY += e.deltaY;
+      if (!this._wheelRaf) {
+        this._wheelRaf = requestAnimationFrame(() => {
+          this._wheelRaf = null;
+          const dx = Math.round(this._wheelAccumX);
+          const dy = Math.round(this._wheelAccumY);
+          this._wheelAccumX = 0;
+          this._wheelAccumY = 0;
+          if (dx !== 0 || dy !== 0) {
+            this.sendWs({
+              type: "mouse",
+              event: "wheel",
+              x: this._wheelLastPt.x,
+              y: this._wheelLastPt.y,
+              deltaX: dx,
+              deltaY: dy,
+            });
+          }
+        });
+      }
     }, { passive: false });
 
     const getModMask = (e) => (
@@ -97,8 +123,8 @@ const EdimensionWebview = {
     viewport.addEventListener("keydown", (e) => {
       if (!this.status?.running || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
       if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
-      if (e.key === "Escape") return; // Let Escape return to Hub if desired
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") return; // Let paste event handle clipboard text
+      if (e.key === "Escape") return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "v") return;
 
       e.preventDefault();
       e.stopPropagation();
@@ -145,7 +171,7 @@ const EdimensionWebview = {
       this._resizeObserver = new ResizeObserver(() => {
         if (!this.visible || !this.status?.running) return;
         clearTimeout(this._resizeTimer);
-        this._resizeTimer = setTimeout(() => this.syncViewportSize(), 220);
+        this._resizeTimer = setTimeout(() => this.syncViewportSize(), 240);
       });
       this._resizeObserver.observe(viewport);
     }
@@ -155,8 +181,8 @@ const EdimensionWebview = {
     const viewport = document.getElementById("edimWebviewViewport");
     if (!viewport || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
     const rect = viewport.getBoundingClientRect();
-    const w = Math.max(420, Math.min(1680, Math.round(rect.width || 1100)));
-    const h = Math.max(380, Math.min(1080, Math.round(rect.height || 660)));
+    const w = Math.max(420, Math.min(1280, Math.round(rect.width || 1100)));
+    const h = Math.max(380, Math.min(820, Math.round(rect.height || 660)));
     this.sendWs({ type: "resize", width: w, height: h });
   },
 
@@ -188,6 +214,7 @@ const EdimensionWebview = {
     const wsUrl = `${proto}//${window.location.host}/ws/webview/edimension`;
     try {
       const sock = new WebSocket(wsUrl);
+      sock.binaryType = "arraybuffer";
       this.ws = sock;
 
       sock.onopen = () => {
@@ -199,10 +226,14 @@ const EdimensionWebview = {
       };
 
       sock.onmessage = (evt) => {
+        if (evt.data instanceof ArrayBuffer) {
+          this.enqueueBinaryFrame(evt.data);
+          return;
+        }
         try {
           const msg = JSON.parse(evt.data);
           if (msg.type === "frame" && msg.data) {
-            this.drawFrame(msg.data, msg.width, msg.height);
+            this.drawBase64Frame(msg.data, msg.width, msg.height);
           } else if (msg.type === "state" && msg.status) {
             this.status = msg.status;
             this.renderStatus();
@@ -236,7 +267,84 @@ const EdimensionWebview = {
     }
   },
 
-  drawFrame(b64, w, h) {
+  enqueueBinaryFrame(buf) {
+    if (!buf || buf.byteLength <= 4) return;
+    const view = new DataView(buf);
+    const w = view.getUint16(0);
+    const h = view.getUint16(2);
+    const blob = new Blob([buf.slice(4)], { type: "image/jpeg" });
+    this._pendingPacket = { blob, w, h };
+    if (!this._decoding) {
+      this._pumpBitmapQueue();
+    }
+  },
+
+  async _pumpBitmapQueue() {
+    if (this._decoding) return;
+    this._decoding = true;
+    try {
+      while (this._pendingPacket) {
+        const next = this._pendingPacket;
+        this._pendingPacket = null;
+        const canvas = document.getElementById("edimWebviewCanvas");
+        if (!canvas) break;
+        if (next.w && next.h) {
+          this._frameW = next.w;
+          this._frameH = next.h;
+        }
+        if (typeof createImageBitmap === "function") {
+          const bmp = await createImageBitmap(next.blob);
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            const tw = bmp.width || this._frameW;
+            const th = bmp.height || this._frameH;
+            if (canvas.width !== tw || canvas.height !== th) {
+              canvas.width = tw;
+              canvas.height = th;
+            }
+            ctx.drawImage(bmp, 0, 0, tw, th);
+            const overlay = document.getElementById("edimWebviewOverlay");
+            if (overlay) overlay.style.display = "none";
+          }
+          if (bmp.close) bmp.close();
+        } else {
+          const url = URL.createObjectURL(next.blob);
+          await new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => {
+              const ctx = canvas.getContext("2d");
+              if (ctx) {
+                const tw = img.naturalWidth || this._frameW;
+                const th = img.naturalHeight || this._frameH;
+                if (canvas.width !== tw || canvas.height !== th) {
+                  canvas.width = tw;
+                  canvas.height = th;
+                }
+                ctx.drawImage(img, 0, 0, tw, th);
+                const overlay = document.getElementById("edimWebviewOverlay");
+                if (overlay) overlay.style.display = "none";
+              }
+              URL.revokeObjectURL(url);
+              resolve();
+            };
+            img.onerror = () => {
+              URL.revokeObjectURL(url);
+              resolve();
+            };
+            img.src = url;
+          });
+        }
+      }
+    } catch (_) {
+    } finally {
+      this._decoding = false;
+      if (this._pendingPacket) {
+        this._pumpBitmapQueue();
+      }
+    }
+  },
+
+  drawBase64Frame(b64, w, h) {
     const canvas = document.getElementById("edimWebviewCanvas");
     if (!canvas) return;
     if (w && h) {
@@ -296,31 +404,27 @@ const EdimensionWebview = {
       sleepBtn.style.opacity = st.running ? "1" : "0.45";
     }
 
-    if (overlay) {
-      if (st.running) {
-        // Keep overlay hidden once frames arrive; show only subtle waking state before first frame
+    if (overlay && !st.running) {
+      overlay.style.display = "flex";
+      if (st.available === false) {
+        if (overlayTitle) overlayTitle.textContent = "Embedded Chromium Unavailable on Host";
+        if (overlaySub) overlaySub.textContent = "Rebuild the Docker container with updated Dockerfile or launch via Open External.";
+        if (wakeBtn) wakeBtn.style.display = "none";
       } else {
-        overlay.style.display = "flex";
-        if (st.available === false) {
-          if (overlayTitle) overlayTitle.textContent = "Embedded Chromium Unavailable on Host";
-          if (overlaySub) overlaySub.textContent = "Rebuild the Docker container with updated Dockerfile or launch via Open External.";
-          if (wakeBtn) wakeBtn.style.display = "none";
-        } else {
-          if (overlayTitle) overlayTitle.textContent = st.last_error ? "Session Paused" : "eDimension Webview Ready";
-          if (overlaySub) {
-            overlaySub.textContent = st.last_error
-              ? st.last_error
-              : "Starts an isolated persistent Chromium session (keeps 2FA cookies across reloads, sleeps when idle).";
-          }
-          if (wakeBtn) wakeBtn.style.display = "inline-flex";
+        if (overlayTitle) overlayTitle.textContent = st.last_error ? "Session Paused" : "eDimension Webview Ready";
+        if (overlaySub) {
+          overlaySub.textContent = st.last_error
+            ? st.last_error
+            : "Starts an isolated persistent Chromium session (keeps 2FA cookies across reloads, sleeps when idle).";
         }
+        if (wakeBtn) wakeBtn.style.display = "inline-flex";
       }
     }
 
     const creds = st.credentials || {};
     if (vaultBadge) {
       vaultBadge.textContent = creds.has_credentials
-        ? `Saved: ${creds.masked_username || "SUTD Account"}`
+        ? `ID: ${creds.masked_username || "Saved"}`
         : "Not configured";
       vaultBadge.classList.toggle("is-saved", Boolean(creds.has_credentials));
     }
@@ -329,8 +433,8 @@ const EdimensionWebview = {
     }
     if (autofillBtn) {
       autofillBtn.title = creds.has_credentials
-        ? `Autofill Microsoft SSO (${creds.masked_username}) & pause at 2FA`
-        : "Save your SUTD email & password in Login Vault first";
+        ? `Autofill SUTD Network ID (${creds.masked_username}) & pause at 2FA`
+        : "Save your SUTD Network ID & password in Login Vault first";
     }
 
     if (typeof LinkedApps !== "undefined" && LinkedApps.updateWebviewMonolithBadge) {
@@ -342,8 +446,8 @@ const EdimensionWebview = {
     this.connectWs();
     const viewport = document.getElementById("edimWebviewViewport");
     const rect = viewport ? viewport.getBoundingClientRect() : { width: 1100, height: 660 };
-    const w = Math.max(420, Math.min(1680, Math.round(rect.width || 1100)));
-    const h = Math.max(380, Math.min(1080, Math.round(rect.height || 660)));
+    const w = Math.max(420, Math.min(1280, Math.round(rect.width || 1100)));
+    const h = Math.max(380, Math.min(820, Math.round(rect.height || 660)));
     const wakeBtn = document.getElementById("edimWakeBtn");
     if (wakeBtn) wakeBtn.disabled = true;
     try {
@@ -419,12 +523,14 @@ const EdimensionWebview = {
     window.open(url, "_blank", "noopener,noreferrer");
   },
 
-  /* --- Encrypted Login Vault & Autofill --- */
+  /* --- Encrypted Login Vault & SUTD Network ID Autofill --- */
 
   toggleVaultPopover(forceState) {
     const pop = document.getElementById("edimVaultPopover");
     if (!pop) return;
-    const next = typeof forceState === "boolean" ? forceState : pop.style.display === "none" || !pop.classList.contains("is-open");
+    const isCurrentlyOpen = pop.style.display === "block";
+    const next = typeof forceState === "boolean" ? forceState : !isCurrentlyOpen;
+    this.vaultOpen = next;
     pop.classList.toggle("is-open", next);
     pop.style.display = next ? "block" : "none";
     if (next && typeof LinkedApps !== "undefined") {
@@ -440,7 +546,7 @@ const EdimensionWebview = {
     const username = (uEl?.value || "").trim();
     const password = pEl?.value || "";
     if (!username || !password) {
-      if (typeof App !== "undefined" && App.showToast) App.showToast("Enter both SUTD email and password", true);
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Enter both SUTD Network ID and password", true);
       return;
     }
     try {
@@ -460,7 +566,7 @@ const EdimensionWebview = {
       this.status = data;
       this.renderStatus();
       this.toggleVaultPopover(false);
-      if (typeof App !== "undefined" && App.showToast) App.showToast("Saved encrypted login details locally");
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Saved encrypted SUTD Network ID locally");
     } catch (_) {
       if (typeof App !== "undefined" && App.showToast) App.showToast("Failed to save credentials", true);
     }
@@ -469,7 +575,7 @@ const EdimensionWebview = {
   async clearCredentials() {
     if (typeof App !== "undefined" && App.confirmAction) {
       const ok = await App.confirmAction({
-        title: "Clear saved SUTD login details?",
+        title: "Clear saved SUTD Network ID details?",
         confirmLabel: "Clear Vault",
         danger: true,
       });
@@ -488,7 +594,7 @@ const EdimensionWebview = {
   async triggerAutofill() {
     if (!this.status?.credentials?.has_credentials) {
       this.toggleVaultPopover(true);
-      if (typeof App !== "undefined" && App.showToast) App.showToast("Save your SUTD email & password in Login Vault first");
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Save your SUTD Network ID & password in Login Vault first");
       return;
     }
     if (!this.status?.running) {
@@ -497,8 +603,8 @@ const EdimensionWebview = {
     const data = await this.action("autofill");
     if (!data) return;
     if (typeof App !== "undefined" && App.showToast) {
-      if (data.stage === "submitted_password_awaiting_2fa") {
-        App.showToast("Credentials filled — complete Microsoft 2FA in the view");
+      if (data.stage === "submitted_credentials_awaiting_2fa" || data.stage === "submitted_password_awaiting_2fa") {
+        App.showToast("Network ID & password filled — complete 2FA in the view");
       } else if (data.stage === "already_signed_in") {
         App.showToast("Already signed in to eDimension");
       } else {
@@ -522,12 +628,9 @@ const EdimensionWebview = {
       cleanChrome: this.cleanChrome,
       bg: pick("--bg-primary", isDark ? "#0b1220" : "#f8fafc"),
       surface: pick("--card-bg", isDark ? "rgba(18, 28, 46, 0.94)" : "#ffffff"),
-      surfaceAlt: pick("--bg-secondary", isDark ? "#17233b" : "#f1f5f9"),
       border: pick("--card-border", isDark ? "rgba(148, 163, 184, 0.25)" : "rgba(15, 23, 42, 0.14)"),
       text: pick("--text-main", isDark ? "#e2e8f0" : "#0f172a"),
-      muted: pick("--text-muted", isDark ? "#94a3b8" : "#475569"),
       accent: pick("--accent-cyan", "#38bdf8"),
-      accent2: pick("--focus-indigo", "#6366f1"),
     };
   },
 
@@ -550,7 +653,7 @@ const EdimensionWebview = {
     this.updateThemeToggleButtons();
     this.syncThemeToRemote(true);
     if (typeof App !== "undefined" && App.showToast) {
-      App.showToast(this.themeMatch ? "eDimension matched to PETTR theme" : "Restored original eDimension styling");
+      App.showToast(this.themeMatch ? "Smart dark/light eDimension matching enabled" : "Restored original eDimension styling");
     }
   },
 

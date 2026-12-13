@@ -5526,6 +5526,23 @@ def get_edimension_overview(db_path: Optional[Path] = None, window_days: int = 1
     later_count = sum(1 for x in all_upcoming_items if not x.get("within_14d"))
     unimported_upcoming = sum(1 for x in upcoming_deadlines + upcoming_classes if not x.get("is_imported"))
 
+    # Compute timezone-safe next refresh countdown in seconds from host clock
+    next_refresh_seconds = None
+    if feed.get("enabled") and (feed.get("feed_url") or "").strip():
+        interval_mins = max(5, int(feed.get("sync_interval_minutes") or 30))
+        last_raw = feed.get("last_synced_at")
+        if last_raw:
+            try:
+                last_dt = datetime.datetime.fromisoformat(str(last_raw).replace("T", " ").split(".")[0])
+                elapsed_s = (datetime.datetime.now() - last_dt).total_seconds()
+                next_refresh_seconds = max(0, int(interval_mins * 60 - elapsed_s))
+            except Exception:
+                next_refresh_seconds = interval_mins * 60
+        else:
+            next_refresh_seconds = interval_mins * 60
+    feed = dict(feed)
+    feed["next_refresh_seconds"] = next_refresh_seconds
+
     return {
         "feed": feed,
         "counts": {

@@ -9,11 +9,13 @@ at 2FA), and auto-sleeps after 10 minutes of inactivity (0 MB idle RAM).
 """
 
 import asyncio
+import base64
 import json
 import os
 import re
 import shutil
 import socket
+import struct
 import subprocess
 import time
 from pathlib import Path
@@ -120,19 +122,16 @@ def _sanitize_css_value(raw: Any, fallback: str) -> str:
 
 
 def build_edimension_theme_css(tokens: Optional[Dict[str, Any]] = None) -> str:
-    """Generates PETTR-matched stylesheet scoped to Blackboard Learn UI elements."""
+    """Generates smart hue-preserving dark mode & PETTR accent polish strictly for eDimension."""
     t = tokens or {}
     is_dark = bool(t.get("isDark", True))
     clean_chrome = bool(t.get("cleanChrome", False))
 
     bg = _sanitize_css_value(t.get("bg"), "#0b1220" if is_dark else "#f8fafc")
     surface = _sanitize_css_value(t.get("surface"), "rgba(18, 28, 46, 0.94)" if is_dark else "rgba(255, 255, 255, 0.96)")
-    surface_alt = _sanitize_css_value(t.get("surfaceAlt"), "rgba(26, 39, 64, 0.92)" if is_dark else "rgba(241, 245, 249, 0.95)")
-    border = _sanitize_css_value(t.get("border"), "rgba(148, 163, 184, 0.24)" if is_dark else "rgba(15, 23, 42, 0.14)")
-    text = _sanitize_css_value(t.get("text"), "#e2e8f0" if is_dark else "#0f172a")
-    muted = _sanitize_css_value(t.get("muted"), "#94a3b8" if is_dark else "#475569")
+    border = _sanitize_css_value(t.get("border"), "rgba(148, 163, 184, 0.34)" if is_dark else "rgba(15, 23, 42, 0.16)")
     accent = _sanitize_css_value(t.get("accent"), "#38bdf8" if is_dark else "#0284c7")
-    accent2 = _sanitize_css_value(t.get("accent2"), "#818cf8" if is_dark else "#4f46e5")
+    text = _sanitize_css_value(t.get("text"), "#e2e8f0" if is_dark else "#0f172a")
     scheme = "dark" if is_dark else "light"
 
     clean_css = ""
@@ -147,62 +146,34 @@ def build_edimension_theme_css(tokens: Optional[Dict[str, Any]] = None) -> str:
         }
         """
 
+    dark_filter_css = ""
+    if is_dark:
+        dark_filter_css = """
+    html {
+        filter: invert(0.91) hue-rotate(180deg) brightness(0.97) contrast(0.96) !important;
+        background-color: #ffffff !important;
+    }
+    img, video, picture, canvas, iframe, svg image {
+        filter: invert(1) hue-rotate(180deg) !important;
+    }
+        """
+
     return f"""
     :root {{
         color-scheme: {scheme} !important;
         --pettr-edim-bg: {bg};
         --pettr-edim-surface: {surface};
-        --pettr-edim-surface-alt: {surface_alt};
         --pettr-edim-border: {border};
         --pettr-edim-text: {text};
-        --pettr-edim-muted: {muted};
         --pettr-edim-accent: {accent};
-        --pettr-edim-accent2: {accent2};
     }}
-    html, body, #main-content, .bb-page, .base-navigation-wrapper, .off-canvas-content {{
-        background-color: var(--pettr-edim-bg) !important;
-        color: var(--pettr-edim-text) !important;
-    }}
-    .base-navigation, nav.base-navigation, .base-navigation-menu, .panel-content,
-    .element-card, .course-card, .course-org-list .course-element-card,
-    .announcement-list-item, .stream-item-container, .bb-accordion,
-    #content_listContainer > li, .vtbgef, .containerPortal, .module,
-    [role="dialog"], [aria-modal="true"], .modal-content, .reveal, .bb-modal, .privacy-disclosure,
-    .ui-dialog, .ui-widget-content, .loginBody, #loginBox, .portlet, .contentBox, .shadowBox, .lb-content {{
-        background-color: var(--pettr-edim-surface) !important;
-        color: var(--pettr-edim-text) !important;
-        border-color: var(--pettr-edim-border) !important;
-    }}
-    .element-card:hover, .course-element-card:hover, .stream-item-container:hover,
-    .bb-button-bar, .global-nav-bar, .actionBar, #actionbar {{
-        background-color: var(--pettr-edim-surface-alt) !important;
-        border-color: var(--pettr-edim-border) !important;
-    }}
-    h1, h2, h3, h4, h5, p, span, li, td, th, label, .course-title, .item-title {{
-        color: var(--pettr-edim-text) !important;
-    }}
-    .secondary-text, .muted, small, .date-label, .course-id, .timestamp {{
-        color: var(--pettr-edim-muted) !important;
-    }}
-    a, .bb-link, button.link, .active .nav-link {{
-        color: var(--pettr-edim-accent) !important;
-    }}
-    button.button-1, .button.primary, button[type="submit"].primary {{
-        background-color: var(--pettr-edim-accent2) !important;
-        border-color: var(--pettr-edim-accent) !important;
-        color: #ffffff !important;
-    }}
-    input, textarea, select {{
-        background-color: var(--pettr-edim-surface-alt) !important;
-        color: var(--pettr-edim-text) !important;
-        border-color: var(--pettr-edim-border) !important;
-    }}
+    {dark_filter_css}
     ::-webkit-scrollbar {{
         width: 8px;
         height: 8px;
     }}
     ::-webkit-scrollbar-thumb {{
-        background: var(--pettr-edim-border);
+        background: {border};
         border-radius: 999px;
     }}
     {clean_css}
@@ -263,6 +234,8 @@ class EdimensionWebviewManager:
         self._cmd_id = 0
         self._pending: Dict[int, asyncio.Future] = {}
         self._clients: Set[Any] = set()
+        self._frame_sending: Set[Any] = set()
+        self._frame_latest: Dict[Any, bytes] = {}
 
         self.viewport_w = 1180
         self.viewport_h = 740
@@ -315,6 +288,8 @@ class EdimensionWebviewManager:
 
     async def unregister_client(self, ws_client: Any) -> None:
         self._clients.discard(ws_client)
+        self._frame_sending.discard(ws_client)
+        self._frame_latest.pop(ws_client, None)
 
     async def _send_client_state(self, ws_client: Any) -> None:
         try:
@@ -323,7 +298,7 @@ class EdimensionWebviewManager:
                 "status": self.get_status(),
             })
         except Exception:
-            self._clients.discard(ws_client)
+            await self.unregister_client(ws_client)
 
     async def _broadcast_json(self, payload: Dict[str, Any]) -> None:
         if not self._clients:
@@ -335,7 +310,31 @@ class EdimensionWebviewManager:
             except Exception:
                 dead.append(client)
         for c in dead:
-            self._clients.discard(c)
+            await self.unregister_client(c)
+
+    async def _pump_client_frames(self, client: Any) -> None:
+        try:
+            while client in self._clients:
+                packet = self._frame_latest.pop(client, None)
+                if not packet:
+                    break
+                await client.send_bytes(packet)
+        except Exception:
+            await self.unregister_client(client)
+        finally:
+            self._frame_sending.discard(client)
+            if client in self._frame_latest and client in self._clients and client not in self._frame_sending:
+                self._frame_sending.add(client)
+                asyncio.create_task(self._pump_client_frames(client))
+
+    def _broadcast_frame_bytes(self, packet: bytes) -> None:
+        if not self._clients:
+            return
+        for client in list(self._clients):
+            self._frame_latest[client] = packet
+            if client not in self._frame_sending:
+                self._frame_sending.add(client)
+                asyncio.create_task(self._pump_client_frames(client))
 
     async def _cdp(self, method: str, params: Optional[Dict[str, Any]] = None, timeout: float = 10.0) -> Dict[str, Any]:
         if not self._ws:
@@ -390,9 +389,9 @@ class EdimensionWebviewManager:
             pass
         await self._cdp("Page.startScreencast", {
             "format": "jpeg",
-            "quality": 78,
-            "maxWidth": int(self.viewport_w),
-            "maxHeight": int(self.viewport_h),
+            "quality": 68,
+            "maxWidth": min(1280, int(self.viewport_w)),
+            "maxHeight": min(820, int(self.viewport_h)),
             "everyNthFrame": 1,
         })
 
@@ -463,13 +462,15 @@ class EdimensionWebviewManager:
                     b64 = params.get("data") or ""
                     meta = params.get("metadata") or {}
                     await self._cdp_fire("Page.screencastFrameAck", {"sessionId": session_id})
-                    if b64:
-                        asyncio.create_task(self._broadcast_json({
-                            "type": "frame",
-                            "data": b64,
-                            "width": meta.get("deviceWidth") or self.viewport_w,
-                            "height": meta.get("deviceHeight") or self.viewport_h,
-                        }))
+                    if b64 and self._clients:
+                        try:
+                            jpeg_bytes = base64.b64decode(b64)
+                            w = max(1, min(65535, int(meta.get("deviceWidth") or self.viewport_w)))
+                            h = max(1, min(65535, int(meta.get("deviceHeight") or self.viewport_h)))
+                            packet = struct.pack(">HH", w, h) + jpeg_bytes
+                            self._broadcast_frame_bytes(packet)
+                        except Exception:
+                            pass
                 elif method == "Page.frameNavigated":
                     frame = params.get("frame") or {}
                     if not frame.get("parentId"):
@@ -759,10 +760,10 @@ class EdimensionWebviewManager:
             pass
 
     async def trigger_autofill(self, db_path: Optional[Path] = None) -> Dict[str, Any]:
-        """Fills saved SUTD email & password into Microsoft SSO login forms, pausing cleanly at 2FA."""
+        """Fills saved SUTD Network ID & password into SUTD portal / Microsoft SSO forms, stopping at 2FA."""
         creds = database.get_decrypted_webview_credentials("edimension", db_path=db_path)
         if not creds:
-            return {"ok": False, "stage": "no_credentials", "error": "No saved login credentials in Login Vault"}
+            return {"ok": False, "stage": "no_credentials", "error": "No saved SUTD Network ID in Login Vault"}
 
         if not self.is_running():
             started = await self.start()
@@ -774,10 +775,22 @@ class EdimensionWebviewManager:
         username = creds["username"]
         password = creds["password"]
 
-        # Step 1: Try clicking eDimension SSO button or filling Microsoft email field
+        # Auto-dismiss Blackboard privacy notice if covering the sign-in screen
+        try:
+            dismiss_res = await self._cdp("Runtime.evaluate", {
+                "expression": "(function(){ var b = document.getElementById('agree_button'); if (b && b.offsetParent !== null) { b.click(); return 'dismissed'; } return 'none'; })()",
+                "returnByValue": True,
+            }, timeout=3.0)
+            if ((dismiss_res.get("result") or {}).get("result") or {}).get("value") == "dismissed":
+                await asyncio.sleep(0.35)
+        except Exception:
+            pass
+
+        # Step 1: Single-page Network ID + Password fast path OR 2-step SSO username/ID submit
         step1_js = f"""
         (function() {{
             var u = {json.dumps(username)};
+            var p = {json.dumps(password)};
             function setVal(el, val) {{
                 var proto = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');
                 if (proto && proto.set) proto.set.call(el, val);
@@ -785,15 +798,55 @@ class EdimensionWebviewManager:
                 el.dispatchEvent(new Event('input', {{ bubbles: true }}));
                 el.dispatchEvent(new Event('change', {{ bubbles: true }}));
             }}
-            var passEl = document.querySelector('input[type="password"], input[name="passwd"]');
-            if (passEl && passEl.offsetParent !== null) return 'password_ready';
+            function isVis(el) {{
+                return !!(el && el.offsetParent !== null && !el.disabled);
+            }}
+            var userEl = [
+                'input#userNameInput',
+                'input[name="UserName"]',
+                'input#user_id',
+                'input[name="user_id"]',
+                'input[name="username"]',
+                'input[name="j_username"]',
+                'input[type="email"]',
+                'input[name="loginfmt"]',
+                'form input[type="text"]:not([type="hidden"])'
+            ].map(function(sel) {{ return document.querySelector(sel); }}).find(isVis);
 
-            var emailEl = document.querySelector('input[type="email"], input[name="loginfmt"], input#user_id');
-            if (emailEl && emailEl.offsetParent !== null) {{
-                setVal(emailEl, u);
-                var nextBtn = document.querySelector('#idSIButton9, input[type="submit"], button[type="submit"]');
-                if (nextBtn) setTimeout(function() {{ nextBtn.click(); }}, 80);
-                return 'submitted_email';
+            var passEl = [
+                'input#passwordInput',
+                'input[name="Password"]',
+                'input#password',
+                'input[name="passwd"]',
+                'input[name="j_password"]',
+                'input[type="password"]'
+            ].map(function(sel) {{ return document.querySelector(sel); }}).find(isVis);
+
+            var submitBtn = [
+                '#submitButton',
+                '#idSIButton9',
+                '#entry-login',
+                'button[type="submit"]',
+                'input[type="submit"]'
+            ].map(function(sel) {{ return document.querySelector(sel); }}).find(isVis);
+
+            if (userEl && passEl) {{
+                setVal(userEl, u);
+                setVal(passEl, p);
+                if (submitBtn) setTimeout(function() {{ submitBtn.click(); }}, 80);
+                return 'submitted_credentials_awaiting_2fa';
+            }}
+
+            if (passEl) {{
+                setVal(passEl, p);
+                if (submitBtn) setTimeout(function() {{ submitBtn.click(); }}, 80);
+                return 'submitted_password_awaiting_2fa';
+            }}
+
+            if (userEl) {{
+                setVal(userEl, u);
+                if (submitBtn) setTimeout(function() {{ submitBtn.click(); }}, 80);
+                return 'submitted_id';
             }}
 
             var ssoLinks = Array.from(document.querySelectorAll('a, button')).filter(function(el) {{
@@ -810,10 +863,13 @@ class EdimensionWebviewManager:
         """
         r1 = await self._cdp("Runtime.evaluate", {"expression": step1_js, "returnByValue": True})
         stage1 = ((r1.get("result") or {}).get("result") or {}).get("value") or "checking"
+        if stage1 in ("submitted_credentials_awaiting_2fa", "submitted_password_awaiting_2fa"):
+            return {"ok": True, "stage": stage1, "status": self.get_status()}
 
-        # Step 2: Poll briefly (up to 4s) for Microsoft password input, fill & submit, then STOP before 2FA
+        # Step 2: Poll briefly (up to 4s) for redirected password/single-page form, fill & submit, then STOP before 2FA
         step2_js = f"""
         (function() {{
+            var u = {json.dumps(username)};
             var p = {json.dumps(password)};
             function setVal(el, val) {{
                 var proto = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value');
@@ -822,10 +878,25 @@ class EdimensionWebviewManager:
                 el.dispatchEvent(new Event('input', {{ bubbles: true }}));
                 el.dispatchEvent(new Event('change', {{ bubbles: true }}));
             }}
-            var passEl = document.querySelector('input[type="password"], input[name="passwd"], input#password');
-            if (passEl && passEl.offsetParent !== null) {{
+            function isVis(el) {{
+                return !!(el && el.offsetParent !== null && !el.disabled);
+            }}
+            var userEl = [
+                'input#userNameInput', 'input[name="UserName"]', 'input#user_id',
+                'input[name="user_id"]', 'input[name="username"]', 'input[name="j_username"]',
+                'input[type="email"]', 'input[name="loginfmt"]'
+            ].map(function(sel) {{ return document.querySelector(sel); }}).find(isVis);
+            var passEl = [
+                'input#passwordInput', 'input[name="Password"]', 'input#password',
+                'input[name="passwd"]', 'input[name="j_password"]', 'input[type="password"]'
+            ].map(function(sel) {{ return document.querySelector(sel); }}).find(isVis);
+            var signInBtn = [
+                '#submitButton', '#idSIButton9', '#entry-login', 'button[type="submit"]', 'input[type="submit"]'
+            ].map(function(sel) {{ return document.querySelector(sel); }}).find(isVis);
+
+            if (passEl) {{
+                if (userEl && !userEl.value) setVal(userEl, u);
                 setVal(passEl, p);
-                var signInBtn = document.querySelector('#idSIButton9, input[type="submit"], button[type="submit"]');
                 if (signInBtn) setTimeout(function() {{ signInBtn.click(); }}, 80);
                 return 'submitted_password_awaiting_2fa';
             }}
