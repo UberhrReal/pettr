@@ -10,5 +10,10 @@ scratch/
 .git/
 .gitignore
 *.sqlite*
-backups/*.zip
+backups/
 data/
+**/.webview_key
+config/.webview_key
+config/*.json
+config/*.conf
+config/*.key
