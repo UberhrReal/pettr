@@ -7,10 +7,10 @@
  */
 const LinkedApps = {
   BRAND_SVGS: {
-    edimension: '<svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3L2.5 8L12 13L21.5 8L12 3Z" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/><path d="M6 10.2V15.4C6 17.3 8.7 19 12 19C15.3 19 18 17.3 18 15.4V10.2" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><path d="M20.5 9.2V15.2" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><circle cx="20.5" cy="16.4" r="1.15" fill="currentColor"/></svg>',
-    github: '<svg class="linked-brand-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.77.11 3.06.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.15v3.19c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>',
-    outlook: '<svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="8.5" y="4.5" width="12.5" height="15" rx="2.2" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.6"/><path d="M9 8.5L15.2 12.8L21 8.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="2.2" y="6.2" width="11.2" height="11.6" rx="2.4" fill="currentColor"/><circle cx="7.8" cy="12" r="2.8" stroke="#ffffff" stroke-width="1.8" fill="none"/></svg>',
-    gmail: '<svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.2 6.8C3.2 5.7 4.45 5.05 5.35 5.7L12 10.65L18.65 5.7C19.55 5.05 20.8 5.7 20.8 6.8V17.4C20.8 18.28 20.08 19 19.2 19H17.2V11.2L12 15.1L6.8 11.2V19H4.8C3.92 19 3.2 18.28 3.2 17.4V6.8Z" fill="currentColor" fill-opacity="0.32" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M3.2 7.2L12 13.7L20.8 7.2" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    edimension: '<svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3L2.2 8.1L12 13.2L21.8 8.1L12 3Z" fill="#ffffff" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.8 10.6V15.5C5.8 17.4 8.6 19.1 12 19.1C15.4 19.1 18.2 17.4 18.2 15.5V10.6" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/><path d="M20.4 9.2V15.3" stroke="#fbbf24" stroke-width="1.9" stroke-linecap="round"/><circle cx="20.4" cy="16.5" r="1.4" fill="#fbbf24"/></svg>',
+    github: '<svg class="linked-brand-svg" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.77.11 3.06.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.15v3.19c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>',
+    outlook: '<svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="8.8" y="4.4" width="12.8" height="15.2" rx="2.2" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.2"/><path d="M9.2 8.2L15.2 12.6L21.2 8.2" stroke="#ffffff" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/><rect x="2" y="6.2" width="11.2" height="11.6" rx="2.4" fill="#0284c7" stroke="#bae6fd" stroke-width="1.1"/><circle cx="7.6" cy="12" r="2.8" stroke="#ffffff" stroke-width="1.9" fill="none"/></svg>',
+    gmail: '<svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 7.4C2.5 6.2 3.85 5.5 4.85 6.2L7 7.8V18.2H4.2C3.26 18.2 2.5 17.44 2.5 16.5V7.4Z" fill="#4285F4"/><path d="M21.5 7.4C21.5 6.2 20.15 5.5 19.15 6.2L17 7.8V18.2H19.8C20.74 18.2 21.5 17.44 21.5 16.5V7.4Z" fill="#34A853"/><path d="M17 7.8L12 11.55L7 7.8V12.55L12 16.3L17 12.55V7.8Z" fill="#EA4335"/><path d="M2.5 7.4L7 10.8V7.8L4.85 6.2C3.85 5.5 2.5 6.2 2.5 7.4Z" fill="#C5221F"/><path d="M21.5 7.4L17 10.8V7.8L19.15 6.2C20.15 5.5 21.5 6.2 21.5 7.4Z" fill="#FBBC05"/></svg>',
   },
 
   APPS: [
@@ -132,6 +132,9 @@ const LinkedApps = {
   _outsideBound: false,
   _hubBound: false,
   _hubResizeObserver: null,
+  _hubLeaveTimer: null,
+  _lastHoveredHubIndex: -1,
+  _settlingTimer: null,
   _refreshPillTimer: null,
   _overviewReceivedAt: 0,
   _phase3ReceivedAt: 0,
@@ -245,16 +248,36 @@ const LinkedApps = {
     if (!hub || !deck) return;
     this._hubBound = true;
 
+    const slots = Array.from(deck.querySelectorAll(".linked-slate-slot"));
     const bays = Array.from(deck.querySelectorAll(".linked-slate-bay"));
     const cards = Array.from(deck.querySelectorAll(".linked-monolith-card"));
+    const tiltResetters = [];
+
+    const clearPendingLeave = () => {
+      if (this._hubLeaveTimer) {
+        clearTimeout(this._hubLeaveTimer);
+        this._hubLeaveTimer = null;
+      }
+    };
+
+    const scheduleDeckReset = () => {
+      clearPendingLeave();
+      this._hubLeaveTimer = setTimeout(() => {
+        this._hubLeaveTimer = null;
+        tiltResetters.forEach((fn) => fn());
+        this.setHoveredHubIndex(-1);
+      }, 95);
+    };
+
     cards.forEach((card, idx) => {
       const bay = bays[idx] || card.closest(".linked-slate-bay") || card;
+      const slot = slots[idx] || bay;
       const tiltState = { tx: 0, ty: 0, gx: 50, gy: 30, curTx: 0, curTy: 0, curGx: 50, curGy: 30, rafId: 0 };
       const tickTilt = () => {
-        tiltState.curTx += (tiltState.tx - tiltState.curTx) * 0.16;
-        tiltState.curTy += (tiltState.ty - tiltState.curTy) * 0.16;
-        tiltState.curGx += (tiltState.gx - tiltState.curGx) * 0.18;
-        tiltState.curGy += (tiltState.gy - tiltState.curGy) * 0.18;
+        tiltState.curTx += (tiltState.tx - tiltState.curTx) * 0.18;
+        tiltState.curTy += (tiltState.ty - tiltState.curTy) * 0.18;
+        tiltState.curGx += (tiltState.gx - tiltState.curGx) * 0.2;
+        tiltState.curGy += (tiltState.gy - tiltState.curGy) * 0.2;
         card.style.setProperty("--tilt-x", `${tiltState.curTx.toFixed(2)}deg`);
         card.style.setProperty("--tilt-y", `${tiltState.curTy.toFixed(2)}deg`);
         card.style.setProperty("--glare-x", `${tiltState.curGx.toFixed(1)}%`);
@@ -274,22 +297,6 @@ const LinkedApps = {
         if (!tiltState.rafId) tiltState.rafId = requestAnimationFrame(tickTilt);
       };
 
-      card.addEventListener("pointermove", (e) => {
-        const rect = card.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-        const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-        tiltState.ty = (px - 0.5) * 9;
-        tiltState.tx = (0.5 - py) * 8;
-        tiltState.gx = px * 100;
-        tiltState.gy = py * 100;
-        scheduleTilt();
-      });
-
-      const activateHighlight = () => {
-        this.focusedHubIndex = idx;
-        this.setHoveredHubIndex(idx);
-      };
       const resetCard = () => {
         tiltState.tx = 0;
         tiltState.ty = 0;
@@ -297,19 +304,44 @@ const LinkedApps = {
         tiltState.gy = 30;
         scheduleTilt();
       };
+      tiltResetters.push(resetCard);
 
-      // Attach pointerenter/leave to the stationary slot bay so pull-out animation never jitters
-      bay.addEventListener("pointerenter", activateHighlight);
+      const activateHighlight = () => {
+        clearPendingLeave();
+        this.focusedHubIndex = idx;
+        tiltResetters.forEach((fn, i) => {
+          if (i !== idx) fn();
+        });
+        this.setHoveredHubIndex(idx);
+      };
+
+      // Measure against the stationary slot wrapper so 3D rotation/pull never feeds back into pointermove math
+      slot.addEventListener("pointermove", (e) => {
+        const rect = slot.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        tiltState.ty = (px - 0.5) * 9;
+        tiltState.tx = (0.5 - py) * 7.5;
+        tiltState.gx = px * 100;
+        tiltState.gy = py * 100;
+        scheduleTilt();
+      });
+
+      slot.addEventListener("pointerenter", activateHighlight);
       card.addEventListener("focus", activateHighlight);
-      bay.addEventListener("pointerleave", () => {
+      slot.addEventListener("pointerleave", () => {
         resetCard();
-        this.setHoveredHubIndex(-1);
       });
       card.addEventListener("blur", () => {
         resetCard();
-        this.setHoveredHubIndex(-1);
+        scheduleDeckReset();
       });
     });
+
+    // Keep pull-out state alive while sweeping horizontally/diagonally from card to card
+    deck.addEventListener("pointerenter", clearPendingLeave);
+    deck.addEventListener("pointerleave", scheduleDeckReset);
 
     hub.addEventListener("keydown", (e) => {
       if (this.selectedApp !== null) return;
@@ -346,17 +378,35 @@ const LinkedApps = {
   setHoveredHubIndex(idx) {
     const hub = document.getElementById("linkedAppsHub");
     const deck = document.getElementById("linkedMonolithDeck");
+    const prevIdx = this._lastHoveredHubIndex;
+    if (prevIdx === idx && ((idx >= 0 && deck?.dataset.hoveredIndex === String(idx)) || (idx < 0 && !deck?.dataset.hoveredIndex))) {
+      return;
+    }
+    this._lastHoveredHubIndex = idx;
+
+    if (this._settlingTimer) {
+      clearTimeout(this._settlingTimer);
+      this._settlingTimer = null;
+    }
     if (deck) {
       if (idx >= 0) deck.dataset.hoveredIndex = String(idx);
       else delete deck.dataset.hoveredIndex;
     }
     const bays = Array.from(document.querySelectorAll(".linked-slate-bay"));
     bays.forEach((el, i) => {
+      const wasPrev = prevIdx >= 0 && i === prevIdx && i !== idx;
+      el.classList.toggle("is-settling", wasPrev);
       el.classList.toggle("is-pulled", idx >= 0 && i === idx);
       el.classList.toggle("is-shift-left", idx >= 0 && i < idx);
       el.classList.toggle("is-shift-right", idx >= 0 && i > idx);
       el.classList.toggle("is-receded", idx >= 0 && i !== idx);
     });
+    if (prevIdx >= 0 && prevIdx !== idx) {
+      this._settlingTimer = setTimeout(() => {
+        bays.forEach((el) => el.classList.remove("is-settling"));
+        this._settlingTimer = null;
+      }, 460);
+    }
     document.querySelectorAll(".linked-monolith-card").forEach((el, i) => {
       el.classList.toggle("is-focused", idx >= 0 && i === idx);
     });
@@ -364,11 +414,13 @@ const LinkedApps = {
       if (idx >= 0 && bays[idx]) {
         const appId = bays[idx].dataset.appId || "";
         const appObj = this.APPS.find(a => a.id === appId);
-        if (appObj?.accentVar) {
+        if (appObj?.accentColor) {
+          hub.style.setProperty("--shelf-active-accent", appObj.accentColor);
+        } else if (appObj?.accentVar) {
           hub.style.setProperty("--shelf-active-accent", `var(${appObj.accentVar})`);
         }
       } else {
-        hub.style.setProperty("--shelf-active-accent", "var(--accent-cyan)");
+        hub.style.setProperty("--shelf-active-accent", "#14b8a6");
       }
     }
   },
@@ -457,9 +509,10 @@ const LinkedApps = {
     expander.style.top = `${startRect.top}px`;
     expander.style.width = `${startRect.width}px`;
     expander.style.height = `${startRect.height}px`;
+    const iconCls = appObj?.id === "edimension" ? "is-edim" : `is-${appObj?.id || "edim"}`;
     expander.innerHTML = `
       <div class="linked-slate-expander-head">
-        <span class="linked-monolith-icon">${brandIconHtml}</span>
+        <span class="linked-monolith-icon ${iconCls}">${brandIconHtml}</span>
         <span class="linked-slate-expander-title">${this.escapeHtml(appObj?.name || "")}</span>
       </div>
     `;
@@ -689,11 +742,29 @@ const LinkedApps = {
     return raw || creds.masked_username || "";
   },
 
+  _renderHubPreview(elId, rows, fallbackText) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    const valid = Array.isArray(rows) ? rows.filter(r => r && r.text).slice(0, 2) : [];
+    if (valid.length === 0) {
+      el.innerHTML = `<div class="linked-preview-empty">${this.escapeHtml(fallbackText || "No recent updates")}</div>`;
+      return;
+    }
+    el.innerHTML = valid.map(r => `
+      <div class="linked-preview-item">
+        <span class="linked-preview-dot" aria-hidden="true"></span>
+        <span class="linked-preview-text">${this.escapeHtml(r.text)}</span>
+        ${r.tag ? `<span class="linked-preview-time font-mono">${this.escapeHtml(r.tag)}</span>` : ""}
+      </div>
+    `).join("");
+  },
+
   updateProviderHubBadges() {
     for (const prov of this.PHASE3_IDS) {
       const st = this.computeProviderStatus(prov);
       const pdata = this.phase3Overview?.[prov] || {};
       const counts = pdata.counts || {};
+      const items = Array.isArray(pdata.items) ? pdata.items : [];
       const acct = this.getProviderAccountLabel(prov);
       const cap = prov.charAt(0).toUpperCase() + prov.slice(1);
       const badgeEl = document.getElementById(`linkedHubBadge${cap}`);
@@ -705,14 +776,31 @@ const LinkedApps = {
       }
       if (metaEl) {
         if (prov === "outlook" && !pdata.credentials?.has_credentials) {
-          metaEl.textContent = "Outlook Web · Reminders Only";
+          const cnt = Number(counts.total || 0);
+          metaEl.textContent = cnt > 0 ? `M365 · ${cnt} update${cnt === 1 ? "" : "s"}` : "Outlook Web · Ready";
+        } else if (!pdata.credentials?.has_credentials) {
+          metaEl.textContent = prov === "github" ? "Connect token for updates" : "Sign in for inbox preview";
         } else {
           const itemCnt = Number(counts.total || 0);
-          metaEl.textContent = acct
-            ? `${acct} · ${itemCnt} item${itemCnt === 1 ? "" : "s"}`
-            : `${itemCnt} items · ${Number(counts.reminded || 0)} reminded`;
+          const remCnt = Number(counts.reminded || 0);
+          const countLabel = `${itemCnt} item${itemCnt === 1 ? "" : "s"}${remCnt > 0 ? ` · ${remCnt} reminded` : ""}`;
+          metaEl.textContent = acct ? `${acct} · ${countLabel}` : countLabel;
         }
       }
+      const rows = items.slice(0, 2).map((it) => {
+        let tag = "";
+        if (it.is_reminded) tag = "Reminded";
+        else if (it.category === "pr_review") tag = "PR";
+        else if (it.category === "repo") tag = "Repo";
+        else if (it.category === "assigned") tag = "Issue";
+        else if (it.category === "notification") tag = "Alert";
+        else if (it.subtitle) tag = String(it.subtitle).split("@")[0].trim().slice(0, 12);
+        return { text: it.title || it.subtitle || "", tag };
+      });
+      const fallback = (prov === "outlook" && !pdata.credentials?.has_credentials)
+        ? "Open persistent Outlook Webview portal"
+        : (pdata.credentials?.has_credentials ? "No recent updates" : `Connect ${cap} to preview live updates`);
+      this._renderHubPreview(`linkedHubPreview${cap}`, rows, fallback);
       if (dockDot) {
         dockDot.classList.toggle("is-live", st.connected);
       }
@@ -1337,8 +1425,26 @@ const LinkedApps = {
     const totalUpcoming = Number(counts.all_upcoming ?? ((counts.deadlines || 0) + (counts.classes || 0)));
     const hubMetaEdim = document.getElementById("linkedHubMetaEdim");
     if (hubMetaEdim) {
-      hubMetaEdim.textContent = `${totalUpcoming} upcoming · ${status.text}`;
+      hubMetaEdim.textContent = totalUpcoming > 0
+        ? `${totalUpcoming} upcoming · ${status.text}`
+        : `Up to date · ${status.text}`;
     }
+
+    const deadlines = Array.isArray(this.overview?.upcoming_deadlines) ? this.overview.upcoming_deadlines : [];
+    const classes = Array.isArray(this.overview?.upcoming_classes) ? this.overview.upcoming_classes : [];
+    const allItems = Array.isArray(this.overview?.all_upcoming_items) ? this.overview.all_upcoming_items : [];
+    const upcomingSource = deadlines.length > 0 ? deadlines : (classes.length > 0 ? classes : allItems);
+    const previewRows = upcomingSource.slice(0, 2).map((it) => {
+      const dueStr = it.due_date ? String(it.due_date).trim().slice(5, 10) : "";
+      return {
+        text: it.title || it.course_code || "Upcoming event",
+        tag: dueStr || (it.course_code ? String(it.course_code) : ""),
+      };
+    });
+    const fallback = (this.overview?.feed?.feed_url || "").trim()
+      ? "No upcoming deadlines"
+      : "Link Blackboard .ics or open portal";
+    this._renderHubPreview("linkedHubPreviewEdim", previewRows, fallback);
   },
 
   updateWebviewMonolithBadge(wvStatus) {
