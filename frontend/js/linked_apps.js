@@ -326,24 +326,25 @@ const LinkedApps = {
         this.setHoveredHubIndex(idx);
       };
 
-      // Measure against the stationary slot wrapper so 3D rotation/pull never feeds back into pointermove math
-      slot.addEventListener("pointermove", (e) => {
+      // Bind pointer tracking directly on the bay (slots are pointer-events:none so overlapping cards pull out cleanly)
+      bay.addEventListener("pointermove", (e) => {
         if (this._isLaunchingApp || hub.classList.contains("is-launching")) return;
-        const rect = slot.getBoundingClientRect();
+        const rect = bay.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
         const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
         const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-        tiltState.ty = (px - 0.5) * 3;
+        tiltState.ty = 0;
         tiltState.tx = 0;
         tiltState.gx = px * 100;
         tiltState.gy = py * 100;
         scheduleTilt();
       });
 
-      slot.addEventListener("pointerenter", activateHighlight);
+      bay.addEventListener("pointerenter", activateHighlight);
       card.addEventListener("focus", activateHighlight);
-      slot.addEventListener("pointerleave", () => {
+      bay.addEventListener("pointerleave", () => {
         resetCard();
+        scheduleDeckReset();
       });
       card.addEventListener("blur", () => {
         resetCard();
@@ -474,7 +475,7 @@ const LinkedApps = {
     const appObj = this.APPS.find(a => a.id === appId);
     const cardEl = sourceEl || document.querySelector(`.linked-monolith-card[data-app-id="${appId}"]`);
     const reduceMotion = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const isFlatGrid = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 760px), (hover: none)").matches;
+    const isFlatGrid = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 820px), (hover: none)").matches;
 
     if (fromHub && cardEl && !reduceMotion && !isFlatGrid && cardEl.offsetWidth > 40 && cardEl.offsetHeight > 40) {
       this._clearExpandTimers();
@@ -883,6 +884,10 @@ const LinkedApps = {
       this._renderHubPreview(`linkedHubPreview${cap}`, rows, fallback);
       if (dockDot) {
         dockDot.classList.toggle("is-live", st.connected);
+      }
+      const slotDot = document.getElementById(`linkedSlotDot${cap}`);
+      if (slotDot) {
+        slotDot.classList.toggle("is-live", st.connected);
       }
     }
     if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
@@ -1818,6 +1823,10 @@ const LinkedApps = {
     if (badgeEl) {
       badgeEl.textContent = wvStatus?.running ? "Live · Streaming" : "Live";
       badgeEl.classList.toggle("is-connected", Boolean(wvStatus?.running));
+    }
+    const slotDotEdim = document.getElementById("linkedSlotDotEdim");
+    if (slotDotEdim) {
+      slotDotEdim.classList.toggle("is-live", true);
     }
     this.updateSyncStatusPill();
   },

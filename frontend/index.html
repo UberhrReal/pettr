@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=20.1">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=20.2">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1120,6 +1120,16 @@
                       <span class="linked-book-edge is-top" aria-hidden="true"></span>
                       <span class="linked-book-edge is-bottom" aria-hidden="true"></span>
                       <span class="linked-book-back" aria-hidden="true"></span>
+                      <span class="linked-glass-slice is-back" style="--slice-z: -14px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -12px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -10px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -8px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -6px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -4px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -2px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: 0px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: 2px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: 4px;" aria-hidden="true"></span>
                       <div class="linked-book-face">
                         <div class="linked-aurora-wash" aria-hidden="true"></div>
                         <div class="linked-glass-grain" aria-hidden="true"></div>
@@ -1130,10 +1140,22 @@
                         <div class="linked-slate-watermark" aria-hidden="true">
                           <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none"><path d="M12 3L2.5 8L12 13L21.5 8L12 3Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M6 10.2V15.4C6 17.3 8.7 19 12 19C15.3 19 18 17.3 18 15.4V10.2" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M20.5 9.2V15.2" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><circle cx="20.5" cy="16.4" r="1.15" fill="currentColor"/></svg>
                         </div>
+                        <div class="linked-card-motif is-edim" aria-hidden="true">
+                          <svg viewBox="0 0 220 320" fill="none">
+                            <circle cx="152" cy="118" r="78" stroke="currentColor" stroke-width="1.1" stroke-dasharray="4 6" opacity="0.55"/>
+                            <circle cx="152" cy="118" r="50" stroke="currentColor" stroke-width="1.2" opacity="0.65"/>
+                            <circle cx="152" cy="118" r="24" stroke="currentColor" stroke-width="1.2" opacity="0.8"/>
+                            <path d="M98 118H206M152 64V172" stroke="currentColor" stroke-width="0.9" stroke-dasharray="2 5" opacity="0.4"/>
+                            <circle cx="187" cy="83" r="4" fill="currentColor" opacity="0.9"/>
+                            <circle cx="116" cy="146" r="3" fill="currentColor" opacity="0.75"/>
+                            <circle cx="152" cy="196" r="2.8" fill="currentColor" opacity="0.6"/>
+                          </svg>
+                        </div>
                         <div class="linked-slate-spine">
                           <span class="linked-monolith-icon is-edim">
                             <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3L2.2 8.1L12 13.2L21.8 8.1L12 3Z" fill="#ffffff" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.8 10.6V15.5C5.8 17.4 8.6 19.1 12 19.1C15.4 19.1 18.2 17.4 18.2 15.5V10.6" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/><path d="M20.4 9.2V15.3" stroke="#fbbf24" stroke-width="1.9" stroke-linecap="round"/><circle cx="20.4" cy="16.5" r="1.4" fill="#fbbf24"/></svg>
                           </span>
+                          <span class="linked-slot-dot is-live" id="linkedSlotDotEdim" aria-hidden="true"></span>
                           <span class="linked-status-pill is-connected" id="linkedHubBadgeEdim">Live</span>
                         </div>
                         <div class="linked-title-lockup">
@@ -1162,6 +1184,16 @@
                       <span class="linked-book-edge is-top" aria-hidden="true"></span>
                       <span class="linked-book-edge is-bottom" aria-hidden="true"></span>
                       <span class="linked-book-back" aria-hidden="true"></span>
+                      <span class="linked-glass-slice is-back" style="--slice-z: -14px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -12px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -10px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -8px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -6px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -4px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -2px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: 0px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: 2px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: 4px;" aria-hidden="true"></span>
                       <div class="linked-book-face">
                         <div class="linked-aurora-wash" aria-hidden="true"></div>
                         <div class="linked-glass-grain" aria-hidden="true"></div>
@@ -1172,10 +1204,23 @@
                         <div class="linked-slate-watermark" aria-hidden="true">
                           <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.77.11 3.06.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.15v3.19c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
                         </div>
+                        <div class="linked-card-motif is-github" aria-hidden="true">
+                          <svg viewBox="0 0 220 320" fill="none">
+                            <path d="M134 52V208" stroke="currentColor" stroke-width="1.5" opacity="0.65"/>
+                            <path d="M134 156C134 130 176 130 176 102V78" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.72"/>
+                            <path d="M134 188C134 168 102 166 102 142V118" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 4" stroke-linecap="round" opacity="0.5"/>
+                            <circle cx="134" cy="64" r="5" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.6"/>
+                            <circle cx="176" cy="78" r="5.5" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.6"/>
+                            <circle cx="134" cy="156" r="5" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.6"/>
+                            <circle cx="102" cy="118" r="4.2" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.4"/>
+                            <circle cx="134" cy="198" r="4.5" fill="currentColor" opacity="0.8"/>
+                          </svg>
+                        </div>
                         <div class="linked-slate-spine">
                           <span class="linked-monolith-icon is-github">
                             <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.77.11 3.06.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.15v3.19c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
                           </span>
+                          <span class="linked-slot-dot" id="linkedSlotDotGithub" aria-hidden="true"></span>
                           <span class="linked-status-pill is-idle" id="linkedHubBadgeGithub">Disconnected</span>
                         </div>
                         <div class="linked-title-lockup">
@@ -1204,6 +1249,16 @@
                       <span class="linked-book-edge is-top" aria-hidden="true"></span>
                       <span class="linked-book-edge is-bottom" aria-hidden="true"></span>
                       <span class="linked-book-back" aria-hidden="true"></span>
+                      <span class="linked-glass-slice is-back" style="--slice-z: -14px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -12px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -10px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -8px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -6px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -4px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -2px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: 0px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: 2px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: 4px;" aria-hidden="true"></span>
                       <div class="linked-book-face">
                         <div class="linked-aurora-wash" aria-hidden="true"></div>
                         <div class="linked-glass-grain" aria-hidden="true"></div>
@@ -1214,10 +1269,19 @@
                         <div class="linked-slate-watermark" aria-hidden="true">
                           <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none"><rect x="8.5" y="4.5" width="12.5" height="15" rx="2.2" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.6"/><path d="M9 8.5L15.2 12.8L21 8.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="2.2" y="6.2" width="11.2" height="11.6" rx="2.4" fill="currentColor" fill-opacity="0.72"/><circle cx="7.8" cy="12" r="2.8" stroke="#ffffff" stroke-width="1.75" fill="none"/></svg>
                         </div>
+                        <div class="linked-card-motif is-outlook" aria-hidden="true">
+                          <svg viewBox="0 0 220 320" fill="none">
+                            <rect x="96" y="68" width="96" height="64" rx="10" stroke="currentColor" stroke-width="1.2" opacity="0.62"/>
+                            <path d="M98 76L144 108L190 76" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity="0.72"/>
+                            <rect x="116" y="148" width="76" height="16" rx="5" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1" opacity="0.58"/>
+                            <rect x="132" y="172" width="60" height="16" rx="5" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1" opacity="0.45"/>
+                          </svg>
+                        </div>
                         <div class="linked-slate-spine">
                           <span class="linked-monolith-icon is-outlook">
                             <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="8.8" y="4.4" width="12.8" height="15.2" rx="2.2" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.2"/><path d="M9.2 8.2L15.2 12.6L21.2 8.2" stroke="#ffffff" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/><rect x="2" y="6.2" width="11.2" height="11.6" rx="2.4" fill="#0284c7" stroke="#bae6fd" stroke-width="1.1"/><circle cx="7.6" cy="12" r="2.8" stroke="#ffffff" stroke-width="1.9" fill="none"/></svg>
                           </span>
+                          <span class="linked-slot-dot is-live" id="linkedSlotDotOutlook" aria-hidden="true"></span>
                           <span class="linked-status-pill is-connected" id="linkedHubBadgeOutlook">Webview</span>
                         </div>
                         <div class="linked-title-lockup">
@@ -1246,6 +1310,16 @@
                       <span class="linked-book-edge is-top" aria-hidden="true"></span>
                       <span class="linked-book-edge is-bottom" aria-hidden="true"></span>
                       <span class="linked-book-back" aria-hidden="true"></span>
+                      <span class="linked-glass-slice is-back" style="--slice-z: -14px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -12px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -10px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -8px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -6px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -4px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: -2px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: 0px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: 2px;" aria-hidden="true"></span>
+                      <span class="linked-glass-slice" style="--slice-z: 4px;" aria-hidden="true"></span>
                       <div class="linked-book-face">
                         <div class="linked-aurora-wash" aria-hidden="true"></div>
                         <div class="linked-glass-grain" aria-hidden="true"></div>
@@ -1256,6 +1330,14 @@
                         <div class="linked-slate-watermark" aria-hidden="true">
                           <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none"><path d="M3.2 6.8C3.2 5.7 4.45 5.05 5.35 5.7L12 10.65L18.65 5.7C19.55 5.05 20.8 5.7 20.8 6.8V17.4C20.8 18.28 20.08 19 19.2 19H17.2V11.2L12 15.1L6.8 11.2V19H4.8C3.92 19 3.2 18.28 3.2 17.4V6.8Z" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M3.2 7.2L12 13.7L20.8 7.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         </div>
+                        <div class="linked-card-motif is-gmail" aria-hidden="true">
+                          <svg viewBox="0 0 220 320" fill="none">
+                            <path d="M96 80L148 122L200 80" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
+                            <path d="M96 80V154C96 161.7 102.3 168 110 168H186C193.7 168 200 161.7 200 154V80" stroke="currentColor" stroke-width="1.15" opacity="0.48"/>
+                            <path d="M122 142A36 36 0 0 1 174 142" stroke="currentColor" stroke-width="1" stroke-dasharray="3 5" opacity="0.45"/>
+                            <circle cx="148" cy="122" r="3.5" fill="currentColor" opacity="0.82"/>
+                          </svg>
+                        </div>
                         <div class="linked-slate-spine">
                           <span class="linked-monolith-icon is-gmail">
                             <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -1263,9 +1345,10 @@
                               <path d="M21.5 7.4C21.5 6.2 20.15 5.5 19.15 6.2L17 7.8V18.2H19.8C20.74 18.2 21.5 17.44 21.5 16.5V7.4Z" fill="#34A853"/>
                               <path d="M17 7.8L12 11.55L7 7.8V12.55L12 16.3L17 12.55V7.8Z" fill="#EA4335"/>
                               <path d="M2.5 7.4L7 10.8V7.8L4.85 6.2C3.85 5.5 2.5 6.2 2.5 7.4Z" fill="#C5221F"/>
-                              <path d="M21.5 7.4L17 10.8V7.8L19.15 6.2C20.15 5.5 21.5 6.2 21.5 7.4Z" fill="#FBBC05"/>
+                              <path d="M21.5 7.4L17 10.8V7.8L19.15 6.2C20.15 5.5 2.5 6.2 21.5 7.4Z" fill="#FBBC05"/>
                             </svg>
                           </span>
+                          <span class="linked-slot-dot" id="linkedSlotDotGmail" aria-hidden="true"></span>
                           <span class="linked-status-pill is-idle" id="linkedHubBadgeGmail">Disconnected</span>
                         </div>
                         <div class="linked-title-lockup">
@@ -3054,26 +3137,26 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=20.1"></script>
-  <script src="/static/js/app.js?v=20.1"></script>
-  <script src="/static/js/drag_drop.js?v=20.1"></script>
-  <script src="/static/js/holidays.js?v=20.1"></script>
-  <script src="/static/js/world_gateway.js?v=20.1"></script>
-  <script src="/static/js/world_deepblue.js?v=20.1"></script>
-  <script src="/static/js/wave_canvas.js?v=20.1"></script>
-  <script src="/static/js/tactile.js?v=20.1"></script>
-  <script src="/static/js/entity_modal.js?v=20.1"></script>
-  <script src="/static/js/timeline.js?v=20.1"></script>
-  <script src="/static/js/mindmap.js?v=20.1"></script>
-  <script src="/static/js/dashboard.js?v=20.1"></script>
-  <script src="/static/js/exploded.js?v=20.1"></script>
-  <script src="/static/js/notes.js?v=20.1"></script>
-  <script src="/static/js/history.js?v=20.1"></script>
-  <script src="/static/js/edimension_webview.js?v=20.1"></script>
-  <script src="/static/js/linked_apps.js?v=20.1"></script>
-  <script src="/static/js/command_palette.js?v=20.1"></script>
-  <script src="/static/js/focus_cockpit.js?v=20.1"></script>
-  <script src="/static/js/evening_debrief.js?v=20.1"></script>
-  <script src="/static/js/horace_chat.js?v=20.1"></script>
+  <script src="/static/js/pin_lock.js?v=20.2"></script>
+  <script src="/static/js/app.js?v=20.2"></script>
+  <script src="/static/js/drag_drop.js?v=20.2"></script>
+  <script src="/static/js/holidays.js?v=20.2"></script>
+  <script src="/static/js/world_gateway.js?v=20.2"></script>
+  <script src="/static/js/world_deepblue.js?v=20.2"></script>
+  <script src="/static/js/wave_canvas.js?v=20.2"></script>
+  <script src="/static/js/tactile.js?v=20.2"></script>
+  <script src="/static/js/entity_modal.js?v=20.2"></script>
+  <script src="/static/js/timeline.js?v=20.2"></script>
+  <script src="/static/js/mindmap.js?v=20.2"></script>
+  <script src="/static/js/dashboard.js?v=20.2"></script>
+  <script src="/static/js/exploded.js?v=20.2"></script>
+  <script src="/static/js/notes.js?v=20.2"></script>
+  <script src="/static/js/history.js?v=20.2"></script>
+  <script src="/static/js/edimension_webview.js?v=20.2"></script>
+  <script src="/static/js/linked_apps.js?v=20.2"></script>
+  <script src="/static/js/command_palette.js?v=20.2"></script>
+  <script src="/static/js/focus_cockpit.js?v=20.2"></script>
+  <script src="/static/js/evening_debrief.js?v=20.2"></script>
+  <script src="/static/js/horace_chat.js?v=20.2"></script>
 </body>
 </html>
