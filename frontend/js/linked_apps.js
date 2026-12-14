@@ -256,10 +256,19 @@ const LinkedApps = {
     if (!hub || !deck) return;
     this._hubBound = true;
 
+    this.initKineticHubTitles();
+    this.layoutKineticHubTitles();
+    this.renderHubTicker();
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => this.layoutKineticHubTitles());
+    }
+
     const slots = Array.from(deck.querySelectorAll(".linked-slate-slot"));
     const bays = Array.from(deck.querySelectorAll(".linked-slate-bay"));
     const cards = Array.from(deck.querySelectorAll(".linked-monolith-card"));
+    const faces = cards.map((card, i) => card.querySelector(".linked-book-face") || bays[i] || card);
     const tiltResetters = [];
+    const bayPointerControllers = [];
 
     const clearPendingLeave = () => {
       if (this._hubLeaveTimer) {
@@ -280,14 +289,13 @@ const LinkedApps = {
     };
 
     cards.forEach((card, idx) => {
-      const bay = bays[idx] || card.closest(".linked-slate-bay") || card;
-      const slot = slots[idx] || bay;
+      const hitTarget = faces[idx] || bays[idx] || card;
       const tiltState = { tx: 0, ty: 0, gx: 50, gy: 30, curTx: 0, curTy: 0, curGx: 50, curGy: 30, rafId: 0 };
       const tickTilt = () => {
-        tiltState.curTx += (tiltState.tx - tiltState.curTx) * 0.18;
-        tiltState.curTy += (tiltState.ty - tiltState.curTy) * 0.18;
-        tiltState.curGx += (tiltState.gx - tiltState.curGx) * 0.2;
-        tiltState.curGy += (tiltState.gy - tiltState.curGy) * 0.2;
+        tiltState.curTx += (tiltState.tx - tiltState.curTx) * 0.14;
+        tiltState.curTy += (tiltState.ty - tiltState.curTy) * 0.14;
+        tiltState.curGx += (tiltState.gx - tiltState.curGx) * 0.18;
+        tiltState.curGy += (tiltState.gy - tiltState.curGy) * 0.18;
         card.style.setProperty("--tilt-x", `${tiltState.curTx.toFixed(2)}deg`);
         card.style.setProperty("--tilt-y", `${tiltState.curTy.toFixed(2)}deg`);
         card.style.setProperty("--glare-x", `${tiltState.curGx.toFixed(1)}%`);
@@ -316,6 +324,19 @@ const LinkedApps = {
       };
       tiltResetters.push(resetCard);
 
+      const updatePointerOnBay = (clientX, clientY) => {
+        const rect = hitTarget.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const px = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const py = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+        tiltState.ty = (px - 0.5) * 14;
+        tiltState.tx = (0.5 - py) * 10;
+        tiltState.gx = px * 100;
+        tiltState.gy = py * 100;
+        scheduleTilt();
+      };
+      bayPointerControllers.push(updatePointerOnBay);
+
       const activateHighlight = () => {
         if (this._isLaunchingApp || hub.classList.contains("is-launching")) return;
         clearPendingLeave();
@@ -326,33 +347,53 @@ const LinkedApps = {
         this.setHoveredHubIndex(idx);
       };
 
-      // Bind pointer tracking directly on the bay (slots are pointer-events:none so overlapping cards pull out cleanly)
-      bay.addEventListener("pointermove", (e) => {
-        if (this._isLaunchingApp || hub.classList.contains("is-launching")) return;
-        const rect = bay.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-        const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-        tiltState.ty = 0;
-        tiltState.tx = 0;
-        tiltState.gx = px * 100;
-        tiltState.gy = py * 100;
-        scheduleTilt();
-      });
-
-      bay.addEventListener("pointerenter", activateHighlight);
       card.addEventListener("focus", activateHighlight);
-      bay.addEventListener("pointerleave", () => {
-        resetCard();
-        scheduleDeckReset();
-      });
       card.addEventListener("blur", () => {
         resetCard();
         scheduleDeckReset();
       });
     });
 
-    // Keep pull-out state alive while sweeping horizontally/diagonally from card to card
+    const hitInRect = (rect, cx, cy, pad = 0) =>
+      rect && rect.width > 10 && cx >= rect.left - pad && cx <= rect.right + pad && cy >= rect.top - pad && cy <= rect.bottom + pad;
+
+    // Unified feedback-free deck pointer controller measuring exact 3D-projected card faces
+    deck.addEventListener("pointermove", (e) => {
+      if (this._isLaunchingApp || hub.classList.contains("is-launching")) return;
+      clearPendingLeave();
+      const cx = e.clientX;
+      const cy = e.clientY;
+      const curIdx = typeof this._lastHoveredHubIndex === "number" ? this._lastHoveredHubIndex : -1;
+
+      if (curIdx >= 0 && faces[curIdx]) {
+        const curRect = faces[curIdx].getBoundingClientRect();
+        if (hitInRect(curRect, cx, cy, 2)) {
+          bayPointerControllers[curIdx]?.(cx, cy);
+          return;
+        }
+      }
+
+      let hitIdx = -1;
+      for (let i = faces.length - 1; i >= 0; i--) {
+        if (i === curIdx) continue;
+        if (hitInRect(faces[i].getBoundingClientRect(), cx, cy, 0)) {
+          hitIdx = i;
+          break;
+        }
+      }
+
+      if (hitIdx >= 0) {
+        this.focusedHubIndex = hitIdx;
+        tiltResetters.forEach((fn, i) => {
+          if (i !== hitIdx) fn();
+        });
+        this.setHoveredHubIndex(hitIdx);
+        bayPointerControllers[hitIdx]?.(cx, cy);
+      } else {
+        scheduleDeckReset();
+      }
+    });
+
     deck.addEventListener("pointerenter", clearPendingLeave);
     deck.addEventListener("pointerleave", scheduleDeckReset);
 
@@ -381,11 +422,54 @@ const LinkedApps = {
     if (typeof ResizeObserver !== "undefined" && !this._hubResizeObserver) {
       this._hubResizeObserver = new ResizeObserver(() => {
         if (this.selectedApp === null) {
-          requestAnimationFrame(() => this.layoutConstellation());
+          requestAnimationFrame(() => {
+            this.layoutConstellation();
+            this.layoutKineticHubTitles();
+          });
         }
       });
       this._hubResizeObserver.observe(hub);
     }
+  },
+
+  initKineticHubTitles() {
+    document.querySelectorAll("#linkedMonolithDeck .linked-monolith-title").forEach((titleEl) => {
+      if (titleEl.dataset.kineticInit === "1") return;
+      const raw = (titleEl.textContent || "").trim();
+      titleEl.dataset.kineticInit = "1";
+      titleEl.dataset.rawTitle = raw;
+      titleEl.setAttribute("aria-label", raw);
+      titleEl.innerHTML = "";
+      Array.from(raw).forEach((ch) => {
+        const span = document.createElement("span");
+        span.className = "linked-title-ch";
+        span.setAttribute("aria-hidden", "true");
+        span.textContent = ch === " " ? "\u00A0" : ch;
+        titleEl.appendChild(span);
+      });
+    });
+  },
+
+  layoutKineticHubTitles() {
+    const titles = Array.from(document.querySelectorAll("#linkedMonolithDeck .linked-monolith-title"));
+    if (titles.length === 0) return;
+    titles.forEach((titleEl) => {
+      const spans = Array.from(titleEl.querySelectorAll(".linked-title-ch"));
+      if (spans.length === 0) return;
+      const n = spans.length;
+      const colCenterX = 21;
+      const stepY = n >= 9 ? 19 : 22;
+      spans.forEach((ch, idx) => {
+        const w = ch.offsetWidth || 12;
+        const cx = (ch.offsetLeft || idx * 12) + w * 0.5;
+        const vx = Math.round((colCenterX - cx) * 10) / 10;
+        const vy = Math.round((16 + idx * stepY) * 10) / 10;
+        ch.style.setProperty("--vx", `${vx}px`);
+        ch.style.setProperty("--vy", `${vy}px`);
+        ch.style.setProperty("--ch-delay", `${idx * 18}ms`);
+        ch.style.setProperty("--ch-rev-delay", `${(n - 1 - idx) * 14}ms`);
+      });
+    });
   },
 
   setHoveredHubIndex(idx) {
@@ -407,6 +491,8 @@ const LinkedApps = {
     }
     const slots = Array.from(document.querySelectorAll(".linked-slate-slot"));
     slots.forEach((el, i) => {
+      const wasPrev = prevIdx >= 0 && i === prevIdx && i !== idx;
+      el.classList.toggle("is-settling-slot", wasPrev);
       el.classList.toggle("is-active-slot", idx >= 0 && i === idx);
     });
     const bays = Array.from(document.querySelectorAll(".linked-slate-bay"));
@@ -421,8 +507,9 @@ const LinkedApps = {
     if (prevIdx >= 0 && prevIdx !== idx) {
       this._settlingTimer = setTimeout(() => {
         bays.forEach((el) => el.classList.remove("is-settling"));
+        slots.forEach((el) => el.classList.remove("is-settling-slot"));
         this._settlingTimer = null;
-      }, 460);
+      }, 480);
     }
     document.querySelectorAll(".linked-monolith-card").forEach((el, i) => {
       el.classList.toggle("is-focused", idx >= 0 && i === idx);
@@ -456,21 +543,25 @@ const LinkedApps = {
     const hub = document.getElementById("linkedAppsHub");
     if (hub) hub.classList.remove("is-launching");
     document.querySelectorAll(".linked-slate-bay").forEach(el => {
-      el.classList.remove("is-pivoting", "is-dimmed-launch");
+      el.classList.remove("is-pivoting", "is-dimmed-launch", "is-settling");
     });
     document.querySelectorAll(".linked-slate-slot").forEach(el => {
-      el.classList.remove("is-pivoting-slot", "is-active-slot");
+      el.classList.remove("is-pivoting-slot", "is-active-slot", "is-settling-slot");
     });
-    document.querySelectorAll(".linked-draw-overlay, .linked-slate-expander").forEach(el => el.remove());
+    document.querySelectorAll(".linked-draw-overlay, .linked-slate-expander, .linked-slide-viewport").forEach(el => el.remove());
     const stage = document.getElementById("linkedAppStage");
     if (stage) {
       stage.classList.remove("is-drawing-panels", "is-revealing-content", "is-expanding-in");
+      stage.style.transition = "";
+      stage.style.transform = "";
+      stage.style.opacity = "";
     }
   },
 
   selectApp(appId, sourceEl = null) {
     const valid = this.APPS.some(a => a.id === appId);
     if (!valid) return;
+    if (this.selectedApp === appId) return;
     const fromHub = this.selectedApp === null;
     const appObj = this.APPS.find(a => a.id === appId);
     const cardEl = sourceEl || document.querySelector(`.linked-monolith-card[data-app-id="${appId}"]`);
@@ -518,12 +609,72 @@ const LinkedApps = {
       return;
     }
 
+    if (!fromHub && !reduceMotion) {
+      const prevIdx = this.APPS.findIndex(a => a.id === this.selectedApp);
+      const nextIdx = this.APPS.findIndex(a => a.id === appId);
+      const dir = (nextIdx >= 0 && prevIdx >= 0 && nextIdx >= prevIdx) ? 1 : -1;
+      this._clearExpandTimers();
+      this._animateAppSlide(dir, () => this._commitAppSelection(appId, appObj, cardEl, null));
+      if (typeof App !== "undefined" && App.haptic) App.haptic("light");
+      return;
+    }
+
     this._clearExpandTimers();
     const startRect = (fromHub && cardEl && !reduceMotion && cardEl.offsetWidth > 40 && cardEl.offsetHeight > 40)
       ? cardEl.getBoundingClientRect()
       : null;
     this._commitAppSelection(appId, appObj, cardEl, startRect);
     if (typeof App !== "undefined" && App.haptic) App.haptic("light");
+  },
+
+  _animateAppSlide(dir, commitFn) {
+    const stage = document.getElementById("linkedAppStage");
+    const r = stage ? stage.getBoundingClientRect() : null;
+    if (!stage || !r || r.width < 60 || r.height < 60) {
+      commitFn();
+      return;
+    }
+
+    const viewport = document.createElement("div");
+    viewport.className = "linked-slide-viewport";
+    viewport.style.left = `${r.left}px`;
+    viewport.style.top = `${r.top}px`;
+    viewport.style.width = `${r.width}px`;
+    viewport.style.height = `${r.height}px`;
+
+    const ghost = document.createElement("div");
+    ghost.className = "linked-slide-ghost";
+    const stageClone = stage.cloneNode(true);
+    stageClone.removeAttribute("id");
+    stageClone.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+    ghost.appendChild(stageClone);
+    viewport.appendChild(ghost);
+    document.body.appendChild(viewport);
+
+    commitFn();
+
+    stage.style.transition = "none";
+    stage.style.transform = `translate3d(${dir * 100}%, 0, 0)`;
+    stage.style.opacity = "0.35";
+    void stage.offsetWidth;
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        ghost.style.transform = `translate3d(${-dir * 100}%, 0, 0)`;
+        ghost.style.opacity = "0.12";
+        stage.style.transition = "transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.34s ease";
+        stage.style.transform = "translate3d(0, 0, 0)";
+        stage.style.opacity = "1";
+      });
+    });
+
+    this._expandTimers = this._expandTimers || [];
+    this._expandTimers.push(setTimeout(() => {
+      viewport.remove();
+      stage.style.transition = "";
+      stage.style.transform = "";
+      stage.style.opacity = "";
+    }, 410));
   },
 
   _commitAppSelection(appId, appObj, cardEl, startRect = null) {
@@ -697,6 +848,9 @@ const LinkedApps = {
     if (hub) {
       hub.style.display = hasApp ? "none" : "flex";
       hub.setAttribute("aria-hidden", hasApp ? "true" : "false");
+      if (!hasApp) {
+        requestAnimationFrame(() => this.layoutKineticHubTitles());
+      }
     }
     if (dock) {
       dock.style.display = hasApp ? "flex" : "none";
@@ -890,7 +1044,122 @@ const LinkedApps = {
         slotDot.classList.toggle("is-live", st.connected);
       }
     }
+    this.renderHubTicker();
     if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+  },
+
+  renderHubTicker() {
+    const track = document.getElementById("linkedHubTickerTrack");
+    if (!track) return;
+    const briefs = [];
+
+    // 1. eDimension upcoming items
+    const deadlines = Array.isArray(this.overview?.upcoming_deadlines) ? this.overview.upcoming_deadlines : [];
+    const classes = Array.isArray(this.overview?.upcoming_classes) ? this.overview.upcoming_classes : [];
+    const edimSrc = deadlines.length > 0 ? deadlines : classes;
+    if (edimSrc.length > 0) {
+      edimSrc.slice(0, 2).forEach((it) => {
+        const tag = it.due_date ? String(it.due_date).trim().slice(5, 10) : (it.course_code || "Due");
+        briefs.push({
+          appId: "edimension",
+          appName: "eDimension",
+          color: "#14b8a6",
+          text: it.title || it.course_code || "Upcoming deadline",
+          tag,
+        });
+      });
+    } else {
+      briefs.push({
+        appId: "edimension",
+        appName: "eDimension",
+        color: "#14b8a6",
+        text: (this.overview?.feed?.feed_url || "").trim() ? "Calendar synced · Up to date" : "Link .ics or launch portal",
+        tag: "Live",
+      });
+    }
+
+    // 2. GitHub notifications & repos
+    const ghItems = Array.isArray(this.phase3Overview?.github?.items) ? this.phase3Overview.github.items : [];
+    const ghPriority = ghItems.filter((it) => it.category !== "repo");
+    const ghPick = [...ghPriority.slice(0, 2), ...ghItems.filter((it) => it.category === "repo").slice(0, 1)];
+    if (ghPick.length > 0) {
+      ghPick.slice(0, 2).forEach((it) => {
+        const tag = it.category === "repo" ? "Repo" : (it.category === "pr_review" ? "PR" : "Alert");
+        briefs.push({
+          appId: "github",
+          appName: "GitHub",
+          color: "#8b5cf6",
+          text: it.title || it.subtitle || "Repository activity",
+          tag,
+        });
+      });
+    } else {
+      briefs.push({
+        appId: "github",
+        appName: "GitHub",
+        color: "#8b5cf6",
+        text: "Connect token for repo & alert briefs",
+        tag: "Idle",
+      });
+    }
+
+    // 3. Outlook status / synced items
+    const olItems = Array.isArray(this.phase3Overview?.outlook?.items) ? this.phase3Overview.outlook.items : [];
+    if (olItems.length > 0) {
+      olItems.slice(0, 1).forEach((it) => {
+        briefs.push({
+          appId: "outlook",
+          appName: "Outlook",
+          color: "#0ea5e9",
+          text: it.title || "M365 mail update",
+          tag: "Mail",
+        });
+      });
+    } else {
+      briefs.push({
+        appId: "outlook",
+        appName: "Outlook",
+        color: "#0ea5e9",
+        text: "Outlook Webview ready",
+        tag: "M365",
+      });
+    }
+
+    // 4. Gmail unread / recent mail
+    const gmItems = Array.isArray(this.phase3Overview?.gmail?.items) ? this.phase3Overview.gmail.items : [];
+    if (gmItems.length > 0) {
+      gmItems.slice(0, 2).forEach((it) => {
+        const isUnread = Boolean(it.extra?.is_unread || it.category === "unread");
+        const sender = it.subtitle ? String(it.subtitle).split("@")[0].trim().slice(0, 12) : "Inbox";
+        briefs.push({
+          appId: "gmail",
+          appName: "Gmail",
+          color: "#f43f5e",
+          text: it.title || it.subtitle || "New email",
+          tag: isUnread ? "Unread" : sender,
+        });
+      });
+    } else {
+      briefs.push({
+        appId: "gmail",
+        appName: "Gmail",
+        color: "#f43f5e",
+        text: "Connect Gmail for unread briefs",
+        tag: "Idle",
+      });
+    }
+
+    const renderChip = (b) => `
+      <button type="button" class="linked-ticker-item" style="--ticker-accent:${b.color};" onclick="LinkedApps.selectApp('${b.appId}')">
+        <span class="linked-ticker-dot" aria-hidden="true"></span>
+        <span class="linked-ticker-app font-mono">${this.escapeHtml(b.appName)}</span>
+        <span class="linked-ticker-text">${this.escapeHtml(b.text)}</span>
+        ${b.tag ? `<span class="linked-ticker-tag font-mono">${this.escapeHtml(b.tag)}</span>` : ""}
+      </button>
+    `;
+    const loopItems = briefs.length > 0 ? [...briefs, ...briefs] : [];
+    track.innerHTML = loopItems.map(renderChip).join("");
+    track.style.setProperty("--ticker-dur", `${Math.max(20, briefs.length * 6)}s`);
   },
 
   buildSignInHelpBadge(prov) {
@@ -1816,6 +2085,7 @@ const LinkedApps = {
       ? "No upcoming deadlines"
       : "Link .ics or open portal";
     this._renderHubPreview("linkedHubPreviewEdim", previewRows, fallback);
+    this.renderHubTicker();
   },
 
   updateWebviewMonolithBadge(wvStatus) {
