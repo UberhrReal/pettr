@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=19.5">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=20.0">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1288,34 +1288,34 @@
         </div>
 
         <div class="linked-hub-hint font-mono">
-          Hover to draw out · <kbd>←</kbd> <kbd>→</kbd> + <kbd>Enter</kbd> or click · <kbd>Esc</kbd> returns
+          <kbd>←</kbd> <kbd>→</kbd> · <kbd>Enter</kbd> · <kbd>Esc</kbd>
         </div>
       </div>
 
       <!-- State 2: Morphing Slim Top App Switcher Dock -->
       <div id="linkedAppsDock" class="linked-app-dock" style="display:none;">
         <div class="linked-dock-left">
-          <button type="button" class="action-icon-btn linked-dock-hub-btn" onclick="LinkedApps.returnToHub()" title="Return to Linked Apps Constellation Hub (Esc)">
+          <button type="button" class="action-icon-btn linked-dock-hub-btn" onclick="LinkedApps.returnToHub()" title="Hub (Esc)">
             <i data-lucide="layout-grid" style="width:14px;height:14px;"></i>
             <span>Hub</span>
           </button>
           <div class="linked-dock-pills" role="tablist" aria-label="Linked App Switcher">
-            <button type="button" class="linked-dock-pill" data-app-id="edimension" onclick="LinkedApps.selectApp('edimension')">
+            <button type="button" class="linked-dock-pill" data-app-id="edimension" onclick="LinkedApps.selectApp('edimension')" style="--pill-accent: #14b8a6;">
               <i data-lucide="graduation-cap" style="width:13px;height:13px;"></i>
               <span>eDimension</span>
               <span class="linked-dock-dot is-live"></span>
             </button>
-            <button type="button" class="linked-dock-pill" data-app-id="github" onclick="LinkedApps.selectApp('github')">
+            <button type="button" class="linked-dock-pill" data-app-id="github" onclick="LinkedApps.selectApp('github')" style="--pill-accent: #8b5cf6;">
               <i data-lucide="git-pull-request" style="width:13px;height:13px;"></i>
               <span>GitHub</span>
               <span class="linked-dock-dot" id="linkedDockDotGithub"></span>
             </button>
-            <button type="button" class="linked-dock-pill" data-app-id="outlook" onclick="LinkedApps.selectApp('outlook')">
+            <button type="button" class="linked-dock-pill" data-app-id="outlook" onclick="LinkedApps.selectApp('outlook')" style="--pill-accent: #0ea5e9;">
               <i data-lucide="mail" style="width:13px;height:13px;"></i>
               <span>Outlook</span>
               <span class="linked-dock-dot" id="linkedDockDotOutlook"></span>
             </button>
-            <button type="button" class="linked-dock-pill" data-app-id="gmail" onclick="LinkedApps.selectApp('gmail')">
+            <button type="button" class="linked-dock-pill" data-app-id="gmail" onclick="LinkedApps.selectApp('gmail')" style="--pill-accent: #f43f5e;">
               <i data-lucide="inbox" style="width:13px;height:13px;"></i>
               <span>Gmail</span>
               <span class="linked-dock-dot" id="linkedDockDotGmail"></span>
@@ -1382,7 +1382,7 @@
                 <div class="linked-toggles-grid">
                   <label class="linked-toggle-row">
                     <input type="checkbox" id="edimEnabledToggle">
-                    <span>Auto-sync calendar in background</span>
+                    <span>Background sync</span>
                   </label>
                   <div class="linked-interval-row">
                     <label for="edimIntervalSelect">Cadence</label>
@@ -1395,7 +1395,7 @@
                   </div>
                   <label class="linked-toggle-row">
                     <input type="checkbox" id="edimAutoRemToggle" checked>
-                    <span>24h reminder when pulled to Dashboard</span>
+                    <span>24h Dashboard reminder</span>
                   </label>
                 </div>
                 <div class="linked-btn-row">
@@ -1428,38 +1428,38 @@
                 <button type="button" class="action-icon-btn edim-wv-icon-btn" onclick="EdimensionWebview.action('reload')" title="Reload">
                   <i data-lucide="rotate-cw" style="width:13px;height:13px;"></i>
                 </button>
-                <div class="edim-wv-url-pill font-mono" id="edimWebviewUrlLabel" title="Embedded persistent Chromium session">Webview Sleeping (0 MB RAM)</div>
+                <div class="edim-wv-url-pill font-mono" id="edimWebviewUrlLabel" title="Persistent Chromium session">Sleeping</div>
               </div>
 
               <div class="edim-wv-actions-group">
-                <button type="button" class="action-icon-btn linked-mini-btn edim-only-nav" onclick="EdimensionWebview.navigatePreset('courses')" title="Open eDimension Courses">
+                <button type="button" class="action-icon-btn linked-mini-btn edim-only-nav" onclick="EdimensionWebview.navigatePreset('courses')" title="Courses">
                   <i data-lucide="book-open" style="width:12px;height:12px;"></i> Courses
                 </button>
-                <button type="button" class="action-icon-btn linked-mini-btn edim-only-nav" onclick="EdimensionWebview.navigatePreset('announcements')" title="Open Activity Stream / Announcements">
+                <button type="button" class="action-icon-btn linked-mini-btn edim-only-nav" onclick="EdimensionWebview.navigatePreset('announcements')" title="Activity Stream">
                   <i data-lucide="megaphone" style="width:12px;height:12px;"></i> Stream
                 </button>
-                <button type="button" class="action-icon-btn linked-mini-btn outlook-only-nav" onclick="EdimensionWebview.navigatePreset('outlook')" style="display:none;" title="Open Outlook Mail">
+                <button type="button" class="action-icon-btn linked-mini-btn outlook-only-nav" onclick="EdimensionWebview.navigatePreset('outlook')" style="display:none;" title="Inbox">
                   <i data-lucide="inbox" style="width:12px;height:12px;"></i> Inbox
                 </button>
-                <button type="button" class="action-icon-btn linked-mini-btn outlook-only-nav" onclick="EdimensionWebview.navigatePreset('outlook_calendar')" style="display:none;" title="Open Outlook Calendar">
+                <button type="button" class="action-icon-btn linked-mini-btn outlook-only-nav" onclick="EdimensionWebview.navigatePreset('outlook_calendar')" style="display:none;" title="Calendar">
                   <i data-lucide="calendar" style="width:12px;height:12px;"></i> Calendar
                 </button>
-                <button type="button" class="action-icon-btn linked-mini-btn is-accent" id="edimAutofillBtn" onclick="EdimensionWebview.triggerAutofill()" title="Autofill SUTD Network ID & password in remote portal (pauses at 2FA)">
+                <button type="button" class="action-icon-btn linked-mini-btn is-accent" id="edimAutofillBtn" onclick="EdimensionWebview.triggerAutofill()" title="Autofill credentials & pause at 2FA">
                   <i data-lucide="key-round" style="width:12px;height:12px;"></i> Autofill
                 </button>
-                <button type="button" class="action-icon-btn linked-mini-btn" id="edimVaultTriggerBtn" onclick="EdimensionWebview.toggleVaultPopover()" title="Manage encrypted SUTD login details">
-                  <i data-lucide="shield-check" style="width:12px;height:12px;"></i> Vault
+                <button type="button" class="action-icon-btn linked-mini-btn" id="edimVaultTriggerBtn" onclick="EdimensionWebview.toggleVaultPopover()" title="Login Vault">
+                  <i data-lucide="shield-check" style="width:12px;height:12px;"></i> Vault <span class="edim-vault-trigger-dot" id="edimVaultTriggerDot" aria-hidden="true"></span>
                 </button>
-                <button type="button" class="action-icon-btn linked-mini-btn edim-theme-toggle-btn active edim-only-nav" id="edimThemeMatchBtn" onclick="EdimensionWebview.toggleThemeMatch()" title="Match eDimension appearance to PETTR world & theme">
+                <button type="button" class="action-icon-btn linked-mini-btn edim-theme-toggle-btn active edim-only-nav" id="edimThemeMatchBtn" onclick="EdimensionWebview.toggleThemeMatch()" title="Match PETTR theme">
                   <i data-lucide="palette" style="width:12px;height:12px;"></i>
                 </button>
-                <button type="button" class="action-icon-btn linked-mini-btn edim-theme-toggle-btn edim-only-nav" id="edimCleanChromeBtn" onclick="EdimensionWebview.toggleCleanChrome()" title="Clean Chrome mode (hide Blackboard footer/banners)">
+                <button type="button" class="action-icon-btn linked-mini-btn edim-theme-toggle-btn edim-only-nav" id="edimCleanChromeBtn" onclick="EdimensionWebview.toggleCleanChrome()" title="Clean chrome">
                   <i data-lucide="sparkles" style="width:12px;height:12px;"></i>
                 </button>
-                <button type="button" class="action-icon-btn edim-wv-icon-btn" onclick="EdimensionWebview.openExternal()" title="Open in external tab">
+                <button type="button" class="action-icon-btn edim-wv-icon-btn" onclick="EdimensionWebview.openExternal()" title="Open external tab">
                   <i data-lucide="external-link" style="width:12px;height:12px;"></i>
                 </button>
-                <button type="button" class="action-icon-btn edim-wv-icon-btn" id="edimSleepBtn" onclick="EdimensionWebview.action('sleep')" title="Power down browser session (free RAM, keep 2FA cookies)">
+                <button type="button" class="action-icon-btn edim-wv-icon-btn" id="edimSleepBtn" onclick="EdimensionWebview.action('sleep')" title="Sleep browser">
                   <i data-lucide="power" style="width:12px;height:12px;"></i>
                 </button>
               </div>
@@ -1469,27 +1469,47 @@
             <div id="edimVaultPopover" class="edim-popover-panel edim-vault-popover" style="display:none;">
               <div class="edim-popover-head">
                 <div style="display:flex; align-items:center; gap:7px;">
-                  <i data-lucide="lock" style="width:13px;height:13px;color:var(--accent-cyan);"></i>
-                  <span>Encrypted Login Vault</span>
+                  <i data-lucide="lock" style="width:13px;height:13px;color:var(--linked-theme-accent, var(--accent-cyan));"></i>
+                  <span>Login Vault</span>
                   <span class="linked-signin-help-wrap" tabindex="0">
                     <span class="linked-help-q">?</span>
                     <span class="linked-signin-help-pop">
-                      Save your numeric SUTD Network ID &amp; SSO password once. Autofill enters it only into the remote portal and pauses at 2FA.
-                      <button type="button" class="action-icon-btn linked-mini-btn is-accent" style="margin-top:6px;" onclick="App.openLinkedAppsGuide()">Open User Guide &rarr;</button>
+                      Fernet-encrypted locally on host (excluded from backups &amp; git). Autofill enters your numeric SUTD Network ID &amp; SSO password and pauses at 2FA.
+                      <button type="button" class="action-icon-btn linked-mini-btn is-accent" style="margin-top:6px;" onclick="App.openLinkedAppsGuide()">User Guide &rarr;</button>
                     </span>
                   </span>
                 </div>
-                <span class="edim-vault-badge font-mono" id="edimVaultSavedBadge">Not configured</span>
+                <span class="edim-vault-badge font-mono" id="edimVaultSavedBadge">Not set</span>
               </div>
-              <p class="edim-vault-note">
-                Encrypted locally on host with Fernet (excluded from git &amp; backups). Autofill enters your SUTD Network ID + password and stops cleanly at 2FA.
-              </p>
-              <form onsubmit="EdimensionWebview.saveCredentials(event)" class="edim-vault-form" autocomplete="off">
+
+              <!-- Locked-in credentials summary card -->
+              <div id="edimVaultSavedCard" class="edim-vault-saved-card" style="display:none;">
+                <div class="edim-vault-saved-rows">
+                  <div class="edim-vault-saved-row">
+                    <span class="edim-vault-saved-k font-mono">Network ID</span>
+                    <span class="edim-vault-saved-v font-mono" id="edimVaultSavedIdText">—</span>
+                  </div>
+                  <div class="edim-vault-saved-row">
+                    <span class="edim-vault-saved-k font-mono">Password</span>
+                    <span class="edim-vault-saved-v font-mono">•••••••••••• <span class="edim-vault-lock-chip">Locked in</span></span>
+                  </div>
+                </div>
+                <div class="linked-btn-row" style="margin-top:8px;">
+                  <button type="button" class="action-icon-btn linked-mini-btn is-accent" id="edimVaultEditBtn" onclick="EdimensionWebview.enterVaultEditMode()">Update</button>
+                  <button type="button" class="action-icon-btn" id="edimClearCredsBtn" onclick="EdimensionWebview.clearCredentials()" style="color:var(--urgent-orange);">Clear</button>
+                  <button type="button" class="action-icon-btn" onclick="EdimensionWebview.toggleVaultPopover(false)" style="margin-left:auto;">Close</button>
+                </div>
+              </div>
+
+              <form id="edimVaultForm" onsubmit="EdimensionWebview.saveCredentials(event)" class="edim-vault-form" autocomplete="off">
+                <div id="edimVaultEditBanner" class="edim-vault-edit-banner font-mono" style="display:none;">
+                  Updating saved details · leave blank to keep current
+                </div>
                 <input type="text" id="edimVaultEmailInput" name="edim_vault_sutd_id" class="modal-input font-mono" placeholder="SUTD Network ID (e.g. 1007890)" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true">
                 <input type="text" id="edimVaultPasswordInput" name="edim_vault_sutd_secret" class="modal-input font-mono pettr-secret-mask" placeholder="SUTD SSO Password" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true">
                 <div class="linked-btn-row">
-                  <button type="submit" class="action-icon-btn linked-save-btn">Save Encrypted</button>
-                  <button type="button" class="action-icon-btn" id="edimClearCredsBtn" onclick="EdimensionWebview.clearCredentials()" style="display:none; color:var(--urgent-orange);">Clear</button>
+                  <button type="submit" id="edimVaultSaveBtn" class="action-icon-btn linked-save-btn">Save</button>
+                  <button type="button" id="edimVaultCancelEditBtn" class="action-icon-btn" onclick="EdimensionWebview.cancelVaultEditMode()" style="display:none;">Back</button>
                   <button type="button" class="action-icon-btn" onclick="EdimensionWebview.toggleVaultPopover(false)" style="margin-left:auto;">Close</button>
                 </div>
               </form>
@@ -1501,13 +1521,13 @@
               <div class="edim-webview-overlay" id="edimWebviewOverlay">
                 <div class="edim-overlay-card">
                   <div class="edim-overlay-icon">
-                    <i data-lucide="monitor-smartphone" style="width:26px;height:26px;color:var(--accent-cyan);"></i>
+                    <i data-lucide="monitor-smartphone" style="width:26px;height:26px;color:var(--linked-theme-accent, var(--accent-cyan));"></i>
                   </div>
-                  <h4 id="edimOverlayTitle">eDimension Webview Ready</h4>
-                  <p id="edimOverlaySub">Starts an isolated persistent Chromium session (keeps 2FA cookies across reloads, sleeps when idle).</p>
+                  <h4 id="edimOverlayTitle">eDimension</h4>
+                  <p id="edimOverlaySub">Persistent 2FA session.</p>
                   <div class="edim-overlay-actions">
                     <button type="button" class="quick-submit-btn edim-wake-btn" id="edimWakeBtn" onclick="EdimensionWebview.wakeAndStream()">
-                      <i data-lucide="play" style="width:14px;height:14px;"></i> Launch Live eDimension
+                      <i data-lucide="play" style="width:14px;height:14px;"></i> Launch eDimension
                     </button>
                     <button type="button" class="action-icon-btn" onclick="EdimensionWebview.openExternal()">
                       Open External ↗
@@ -1910,7 +1930,7 @@ Alt+H     Toggle Horace AI companion drawer
               </h4>
               <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
                 • Because standard Google account passwords are blocked for IMAP, visit <strong>Google Account &rarr; Security &rarr; 2-Step Verification &rarr; App passwords</strong>, create an App Password named <code>PETTR</code>, and enter your full <code>@gmail.com</code> address + the 16-character App Password.<br>
-                • Click any email to read its full text, use <strong>Load More</strong> to fetch older threads, and click <strong>+ Reminder / Reminded</strong> to toggle Dashboard reminders.<br>
+                • Click any email card to read its full message—PETTR syncs its unread status automatically both locally and in Gmail (<code>\Seen</code>). Use <strong>Load More</strong> to fetch older threads and <strong>+ Remind / Reminded</strong> to toggle Dashboard reminders.<br>
                 • Automatic reminders only consider priority emails from the <strong>last 7 days</strong> and Linked Apps <strong>never spawn PETTR tasks automatically</strong>.
               </p>
             </div>
@@ -1921,7 +1941,7 @@ Alt+H     Toggle Horace AI companion drawer
               </h4>
               <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
                 • In GitHub &rarr; <strong>Settings &rarr; Developer settings &rarr; Personal access tokens</strong>, create a read-only token (classic <code>repo, read:org, notifications</code> or Fine-grained read access to <em>Metadata, Contents, Pull Requests, Issues</em>).<br>
-                • PETTR fetches your personal &amp; organization repos (filterable by org chip and search), PR reviews, assigned issues, and notifications—and keeps your connected <code>@handle</code> displayed after syncing.
+                • Click any repository card to inspect commits, open PRs, open issues, and README inside PETTR, or click any PR review, assigned issue, or alert card to view comments inline and mark notifications read.
               </p>
             </div>
 
@@ -3034,26 +3054,26 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=19.5"></script>
-  <script src="/static/js/app.js?v=19.5"></script>
-  <script src="/static/js/drag_drop.js?v=19.5"></script>
-  <script src="/static/js/holidays.js?v=19.5"></script>
-  <script src="/static/js/world_gateway.js?v=19.5"></script>
-  <script src="/static/js/world_deepblue.js?v=19.5"></script>
-  <script src="/static/js/wave_canvas.js?v=19.5"></script>
-  <script src="/static/js/tactile.js?v=19.5"></script>
-  <script src="/static/js/entity_modal.js?v=19.5"></script>
-  <script src="/static/js/timeline.js?v=19.5"></script>
-  <script src="/static/js/mindmap.js?v=19.5"></script>
-  <script src="/static/js/dashboard.js?v=19.5"></script>
-  <script src="/static/js/exploded.js?v=19.5"></script>
-  <script src="/static/js/notes.js?v=19.5"></script>
-  <script src="/static/js/history.js?v=19.5"></script>
-  <script src="/static/js/edimension_webview.js?v=19.5"></script>
-  <script src="/static/js/linked_apps.js?v=19.5"></script>
-  <script src="/static/js/command_palette.js?v=19.5"></script>
-  <script src="/static/js/focus_cockpit.js?v=19.5"></script>
-  <script src="/static/js/evening_debrief.js?v=19.5"></script>
-  <script src="/static/js/horace_chat.js?v=19.5"></script>
+  <script src="/static/js/pin_lock.js?v=20.0"></script>
+  <script src="/static/js/app.js?v=20.0"></script>
+  <script src="/static/js/drag_drop.js?v=20.0"></script>
+  <script src="/static/js/holidays.js?v=20.0"></script>
+  <script src="/static/js/world_gateway.js?v=20.0"></script>
+  <script src="/static/js/world_deepblue.js?v=20.0"></script>
+  <script src="/static/js/wave_canvas.js?v=20.0"></script>
+  <script src="/static/js/tactile.js?v=20.0"></script>
+  <script src="/static/js/entity_modal.js?v=20.0"></script>
+  <script src="/static/js/timeline.js?v=20.0"></script>
+  <script src="/static/js/mindmap.js?v=20.0"></script>
+  <script src="/static/js/dashboard.js?v=20.0"></script>
+  <script src="/static/js/exploded.js?v=20.0"></script>
+  <script src="/static/js/notes.js?v=20.0"></script>
+  <script src="/static/js/history.js?v=20.0"></script>
+  <script src="/static/js/edimension_webview.js?v=20.0"></script>
+  <script src="/static/js/linked_apps.js?v=20.0"></script>
+  <script src="/static/js/command_palette.js?v=20.0"></script>
+  <script src="/static/js/focus_cockpit.js?v=20.0"></script>
+  <script src="/static/js/evening_debrief.js?v=20.0"></script>
+  <script src="/static/js/horace_chat.js?v=20.0"></script>
 </body>
 </html>

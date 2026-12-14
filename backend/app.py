@@ -1728,10 +1728,13 @@ async def get_edimension_webview_status():
 @app.put("/api/integrations/edimension/webview/credentials", dependencies=[Depends(auth.require_auth)])
 async def save_edimension_webview_credentials(req: WebviewCredentialsRequest):
     """Stores Fernet-encrypted SUTD login details locally for 1-click SSO autofill before 2FA."""
-    username = (req.username or "").strip()
+    existing = database.get_decrypted_webview_credentials("edimension") or {}
+    username = (req.username or "").strip() or (existing.get("username") or "").strip()
     password = req.password or ""
+    if not password.strip():
+        password = existing.get("password") or ""
     if not username or not password:
-        raise HTTPException(status_code=400, detail="Email/username and password are required")
+        raise HTTPException(status_code=400, detail="Network ID and password are required")
     creds = database.save_webview_credentials("edimension", username, password)
     return {"status": "success", "credentials": creds, **edimension_webview.webview_manager.get_status()}
 
@@ -1888,10 +1891,60 @@ async def sync_phase3_linked_provider(provider: str, req: Optional[LinkedSyncReq
 
 @app.get("/api/linked/items/{item_id}/body", dependencies=[Depends(auth.require_auth)])
 async def get_phase3_linked_item_body(item_id: int):
-    """Fetches/caches full readable body text for a Gmail or linked feed item."""
-    res = await linked_providers.fetch_gmail_item_body(item_id)
+    """Fetches/caches full readable body text for a Gmail or linked feed item and marks unread items read."""
+    res = await linked_providers.fetch_gmail_item_body(item_id, mark_read=True)
     if not res.get("ok"):
         raise HTTPException(status_code=400, detail=res.get("error") or "Could not fetch email body")
+    return {"status": "success", **res, "providers": database.get_linked_apps_overview()}
+
+
+@app.post("/api/linked/items/{item_id}/read", dependencies=[Depends(auth.require_auth)])
+async def mark_phase3_linked_item_read(item_id: int):
+    """Marks a Gmail email or GitHub notification as read both locally and upstream when possible."""
+    item = database.get_linked_app_item(item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Linked app item not found")
+    prov = (item.get("provider") or "").lower()
+    if prov == "github":
+        await linked_providers.mark_github_notification_read(item_id)
+    elif prov == "gmail":
+        was_unread = (str(item.get("category") or "").lower() == "unread") or bool((item.get("extra") or {}).get("is_unread"))
+        database.mark_linked_item_read(item_id)
+        if was_unread:
+            imap_uid = linked_providers._resolve_gmail_imap_uid(item)
+            creds = database.get_decrypted_webview_credentials("gmail")
+            if imap_uid and creds and creds.get("username") and creds.get("password"):
+                try:
+                    await asyncio.to_thread(
+                        linked_providers._mark_imap_message_seen_sync,
+                        "imap.gmail.com",
+                        993,
+                        creds["username"],
+                        creds["password"],
+                        imap_uid,
+                    )
+                except Exception:
+                    pass
+    else:
+        database.mark_linked_item_read(item_id)
+    return {"status": "success", "item_id": item_id, "providers": database.get_linked_apps_overview()}
+
+
+@app.get("/api/linked/github/repo/{owner}/{repo}", dependencies=[Depends(auth.require_auth)])
+async def get_github_repo_quick_view(owner: str, repo: str):
+    """Returns read-only quick reference data for a GitHub repo (commits, PRs, issues, README)."""
+    res = await linked_providers.fetch_github_repo_overview(owner, repo)
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res.get("error") or "Could not inspect repository")
+    return {"status": "success", **res}
+
+
+@app.get("/api/linked/items/{item_id}/detail", dependencies=[Depends(auth.require_auth)])
+async def get_github_item_quick_detail(item_id: int):
+    """Returns inline details and recent comments for a GitHub PR review, issue, or notification."""
+    res = await linked_providers.fetch_github_item_detail(item_id)
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res.get("error") or "Could not inspect GitHub item")
     return {"status": "success", **res}
 
 

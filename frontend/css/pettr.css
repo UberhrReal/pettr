@@ -16710,24 +16710,25 @@ body.edim-dragging #dailyOrderContainer {
   gap: 6px;
   padding: 5px 11px;
   border-radius: 9px;
-  border: none;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 
 .linked-dock-pill:hover {
   color: var(--text-main);
-  background: color-mix(in srgb, var(--glass-sheet-elevated) 55%, transparent);
+  background: color-mix(in srgb, var(--pill-accent, var(--accent-cyan)) 10%, var(--glass-sheet-elevated));
 }
 
 .linked-dock-pill.active {
   color: var(--text-main);
-  background: color-mix(in srgb, var(--accent-cyan) 18%, var(--glass-sheet-elevated));
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+  border-color: color-mix(in srgb, var(--linked-theme-accent, var(--pill-accent, var(--accent-cyan))) 46%, transparent);
+  background: color-mix(in srgb, var(--linked-theme-accent, var(--pill-accent, var(--accent-cyan))) 18%, var(--glass-sheet-elevated));
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--linked-theme-accent, var(--pill-accent, var(--accent-cyan))) 18%, rgba(0, 0, 0, 0.14));
 }
 
 .linked-dock-dot {
@@ -16829,9 +16830,9 @@ body.edim-dragging #dailyOrderContainer {
 }
 
 .edim-theme-toggle-btn.active {
-  color: var(--accent-cyan);
-  border-color: color-mix(in srgb, var(--accent-cyan) 48%, transparent);
-  background: color-mix(in srgb, var(--accent-cyan) 14%, transparent);
+  color: var(--linked-theme-text, var(--accent-cyan));
+  border-color: color-mix(in srgb, var(--linked-theme-accent, var(--accent-cyan)) 48%, transparent);
+  background: color-mix(in srgb, var(--linked-theme-accent, var(--accent-cyan)) 14%, transparent);
 }
 
 .edim-vault-popover {
@@ -17680,11 +17681,11 @@ body.edim-dragging #dailyOrderContainer {
   font-weight: 600;
 }
 
-body:not(.theme-light) select {
+:is([data-theme="dark"], [data-theme="evening"]) select {
   color-scheme: dark;
 }
 
-body.theme-light select {
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) select {
   color-scheme: light;
 }
 
@@ -17699,7 +17700,7 @@ body.theme-light select {
   cursor: pointer;
 }
 
-body.theme-light .edim-course-select {
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .edim-course-select {
   background: color-mix(in srgb, rgba(255, 255, 255, 0.92) 94%, transparent);
   color: var(--text-main);
 }
@@ -17710,15 +17711,15 @@ body.theme-light .edim-course-select {
   color: var(--text-main, #f1f5f9);
 }
 
-body.theme-light .edim-course-select option,
-body.theme-light .modal-input option {
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .edim-course-select option,
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .modal-input option {
   background-color: #ffffff;
   color: #0f172a;
 }
 
 .edim-course-select:focus {
   outline: none;
-  border-color: var(--accent-cyan);
+  border-color: var(--linked-theme-accent, var(--accent-cyan));
   color: var(--text-main);
 }
 
@@ -17909,4 +17910,377 @@ body.theme-light .modal-input option {
   margin-top: 7px;
   font-size: 11px;
   color: var(--text-dim);
+}
+
+/* ============================================================================
+   v20.0 Diurnal Per-App Theming, Vault Saved State & Inline Readers/Inspectors
+   ============================================================================ */
+#tabLinked[data-active-app="edimension"] {
+  --linked-theme-accent: #14b8a6;
+  --linked-theme-accent-2: #38bdf8;
+  --linked-theme-text: #5eead4;
+}
+
+#tabLinked[data-active-app="github"] {
+  --linked-theme-accent: #8b5cf6;
+  --linked-theme-accent-2: #e879f9;
+  --linked-theme-text: #c4b5fd;
+}
+
+#tabLinked[data-active-app="outlook"] {
+  --linked-theme-accent: #0ea5e9;
+  --linked-theme-accent-2: #67e8f9;
+  --linked-theme-text: #7dd3fc;
+}
+
+#tabLinked[data-active-app="gmail"] {
+  --linked-theme-accent: #f43f5e;
+  --linked-theme-accent-2: #fbbf24;
+  --linked-theme-text: #fda4af;
+}
+
+/* Diurnal adaptation for bright daytime / morning / afternoon themes */
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) #tabLinked[data-active-app="edimension"] {
+  --linked-theme-accent: #0d9488;
+  --linked-theme-accent-2: #0284c7;
+  --linked-theme-text: #0f766e;
+}
+
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) #tabLinked[data-active-app="github"] {
+  --linked-theme-accent: #6d28d9;
+  --linked-theme-accent-2: #a21caf;
+  --linked-theme-text: #5b21b6;
+}
+
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) #tabLinked[data-active-app="outlook"] {
+  --linked-theme-accent: #0284c7;
+  --linked-theme-accent-2: #2563eb;
+  --linked-theme-text: #0369a1;
+}
+
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) #tabLinked[data-active-app="gmail"] {
+  --linked-theme-accent: #e11d48;
+  --linked-theme-accent-2: #d97706;
+  --linked-theme-text: #be123c;
+}
+
+#tabLinked[data-active-app]:not([data-active-app=""]) .linked-app-dock {
+  border-color: color-mix(in srgb, var(--linked-theme-accent) 34%, var(--glass-edge));
+}
+
+#tabLinked[data-active-app]:not([data-active-app=""]) .linked-feed-card,
+#tabLinked[data-active-app]:not([data-active-app=""]) .edim-webview-shell,
+#tabLinked[data-active-app]:not([data-active-app=""]) .linked-provider-card {
+  border-color: color-mix(in srgb, var(--linked-theme-accent) 32%, var(--glass-edge));
+  box-shadow:
+    inset 0 2px 0 color-mix(in srgb, var(--linked-theme-accent) 72%, transparent),
+    var(--shadow-floating);
+}
+
+#tabLinked[data-active-app]:not([data-active-app=""]) .edim-range-btn.active {
+  color: var(--linked-theme-text);
+  border-color: color-mix(in srgb, var(--linked-theme-accent) 52%, transparent);
+  background: color-mix(in srgb, var(--linked-theme-accent) 16%, transparent);
+}
+
+#tabLinked[data-active-app]:not([data-active-app=""]) .linked-save-btn,
+#tabLinked[data-active-app]:not([data-active-app=""]) .edim-wake-btn,
+#tabLinked[data-active-app]:not([data-active-app=""]) .edim-wake-btn.quick-submit-btn {
+  background: linear-gradient(135deg, var(--linked-theme-accent), color-mix(in srgb, var(--linked-theme-accent-2) 72%, var(--linked-theme-accent))) !important;
+  border-color: color-mix(in srgb, var(--linked-theme-accent) 65%, transparent) !important;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--linked-theme-accent) 32%, transparent);
+  color: #ffffff !important;
+}
+
+#tabLinked[data-active-app]:not([data-active-app=""]) .linked-mini-btn.is-accent {
+  color: var(--linked-theme-text);
+  border-color: color-mix(in srgb, var(--linked-theme-accent) 44%, var(--glass-edge));
+  background: color-mix(in srgb, var(--linked-theme-accent) 13%, transparent);
+}
+
+#tabLinked[data-active-app]:not([data-active-app=""]) .linked-mini-btn.is-accent:hover {
+  background: color-mix(in srgb, var(--linked-theme-accent) 22%, transparent);
+}
+
+#tabLinked[data-active-app]:not([data-active-app=""]) .edim-popover-panel {
+  border-color: color-mix(in srgb, var(--linked-theme-accent) 44%, var(--glass-edge));
+}
+
+#tabLinked[data-active-app]:not([data-active-app=""]) .linked-course-pill {
+  color: var(--linked-theme-text);
+  border-color: color-mix(in srgb, var(--linked-theme-accent) 42%, transparent);
+  background: color-mix(in srgb, var(--linked-theme-accent) 12%, transparent);
+}
+
+#tabLinked[data-active-app]:not([data-active-app=""]) .linked-help-q:hover,
+#tabLinked[data-active-app]:not([data-active-app=""]) .linked-signin-help-wrap:focus-within .linked-help-q {
+  color: var(--linked-theme-text);
+  border-color: var(--linked-theme-accent);
+}
+
+/* Vault Trigger Indicator & Saved / Update States */
+.edim-vault-trigger-dot {
+  display: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--normal-green);
+  box-shadow: 0 0 6px var(--normal-green);
+}
+
+.edim-vault-trigger-dot.is-saved {
+  display: inline-block;
+}
+
+.action-icon-btn.has-saved-creds {
+  border-color: color-mix(in srgb, var(--normal-green) 42%, var(--glass-edge));
+}
+
+.edim-vault-saved-card {
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--normal-green) 8%, var(--glass-sheet-subtle));
+  border: 1px solid color-mix(in srgb, var(--normal-green) 36%, var(--glass-edge));
+}
+
+.edim-vault-saved-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.edim-vault-saved-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11.5px;
+}
+
+.edim-vault-saved-k {
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.edim-vault-saved-v {
+  color: var(--text-main);
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.edim-vault-lock-chip {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: var(--normal-green);
+  background: color-mix(in srgb, var(--normal-green) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--normal-green) 36%, transparent);
+}
+
+.edim-vault-edit-banner {
+  padding: 6px 9px;
+  border-radius: 9px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--linked-theme-text, var(--accent-cyan));
+  background: color-mix(in srgb, var(--linked-theme-accent, var(--accent-cyan)) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--linked-theme-accent, var(--accent-cyan)) 36%, transparent);
+}
+
+.modal-input.has-saved-value {
+  border-color: color-mix(in srgb, var(--normal-green) 42%, var(--glass-edge));
+  background: color-mix(in srgb, var(--normal-green) 6%, var(--glass-sheet-subtle));
+}
+
+/* Click-to-Read Cards (Gmail & GitHub Items/Repos) */
+.linked-item-card.is-gmail-card,
+.linked-item-card.is-repo-clickable,
+.linked-item-card.is-gh-clickable {
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.linked-item-card.is-gmail-card:hover,
+.linked-item-card.is-repo-clickable:hover,
+.linked-item-card.is-gh-clickable:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--linked-theme-accent, var(--accent-cyan)) 48%, var(--glass-edge));
+}
+
+.linked-item-card.is-unread {
+  border-left: 3px solid var(--linked-theme-accent, var(--accent-cyan));
+  background: color-mix(in srgb, var(--linked-theme-accent, var(--accent-cyan)) 7%, var(--glass-sheet-subtle));
+}
+
+.linked-item-card.is-expanded {
+  border-color: color-mix(in srgb, var(--linked-theme-accent, var(--accent-cyan)) 55%, var(--glass-edge));
+}
+
+.linked-unread-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--linked-theme-accent, var(--accent-cyan));
+  box-shadow: 0 0 8px color-mix(in srgb, var(--linked-theme-accent, var(--accent-cyan)) 75%, transparent);
+  flex-shrink: 0;
+}
+
+/* GitHub In-App Quick Repo & Alert Inspector */
+.gh-repo-inspector {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--glass-sheet-subtle);
+  border: 1px solid color-mix(in srgb, var(--linked-theme-accent, #8b5cf6) 36%, var(--glass-edge));
+}
+
+.gh-inspector-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.gh-inspector-ident {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.gh-inspector-name {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.gh-inspector-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.gh-commit-row,
+.gh-pr-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--glass-sheet-elevated) 65%, transparent);
+  border: 1px solid var(--glass-edge);
+  font-size: 12px;
+}
+
+.gh-sha {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  color: var(--linked-theme-text, #c4b5fd);
+  background: color-mix(in srgb, var(--linked-theme-accent, #8b5cf6) 16%, transparent);
+  flex-shrink: 0;
+}
+
+.gh-row-msg {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-main);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gh-row-meta {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.gh-overview-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gh-subhead {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--linked-theme-text, var(--text-muted));
+  margin-bottom: 6px;
+}
+
+.gh-readme-pre {
+  margin: 0;
+  padding: 12px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--bg-primary, #0b1220) 78%, transparent);
+  border: 1px solid var(--glass-edge);
+  color: var(--text-main);
+  font-family: var(--font-family);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .gh-readme-pre {
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.github-detail-viewer {
+  margin-top: 9px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--glass-sheet-subtle);
+  border: 1px solid color-mix(in srgb, var(--linked-theme-accent, #8b5cf6) 32%, var(--glass-edge));
+}
+
+.gh-detail-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.gh-comments-wrap {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--glass-edge);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gh-comment-item {
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--glass-sheet-elevated) 55%, transparent);
+  border: 1px solid var(--glass-edge);
+}
+
+.gh-comment-body {
+  font-size: 11.8px;
+  color: var(--text-main);
+  line-height: 1.45;
+  margin-top: 2px;
+  white-space: pre-wrap;
+  word-break: break-word;
 }

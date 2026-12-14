@@ -120,6 +120,14 @@ const LinkedApps = {
   expandedEmailId: null,
   loadingEmailId: null,
   emailBodies: {},
+  activeGithubRepo: null,
+  githubRepoCache: {},
+  githubRepoLoading: false,
+  githubRepoError: "",
+  githubRepoTab: "overview",
+  expandedGithubItemId: null,
+  githubDetailCache: {},
+  loadingGithubDetailId: null,
   providerSettingsOpen: false,
   providerQuickRemindOpen: false,
   coursesOpen: false,
@@ -456,6 +464,9 @@ const LinkedApps = {
     this.providerCategoryFilter = appId === "github" ? "repo" : "all";
     this.githubOrgFilter = "all";
     this.githubQuery = "";
+    this.activeGithubRepo = null;
+    this.githubRepoTab = "overview";
+    this.expandedGithubItemId = null;
     this.providerSettingsOpen = false;
     this.providerQuickRemindOpen = false;
     this.coursesOpen = false;
@@ -583,6 +594,8 @@ const LinkedApps = {
   returnToHub() {
     this._clearExpandTimers();
     this.selectedApp = null;
+    this.activeGithubRepo = null;
+    this.expandedGithubItemId = null;
     this.providerSettingsOpen = false;
     this.providerQuickRemindOpen = false;
     this.setHoveredHubIndex(-1);
@@ -608,6 +621,7 @@ const LinkedApps = {
 
     if (pane) {
       pane.dataset.state = hasApp ? "app" : "hub";
+      pane.dataset.activeApp = this.selectedApp || "";
       if (animate) {
         pane.classList.add("is-morphing");
         setTimeout(() => pane.classList.remove("is-morphing"), 340);
@@ -848,6 +862,7 @@ const LinkedApps = {
 
   setProviderCategoryFilter(cat) {
     this.providerCategoryFilter = cat || "all";
+    this.activeGithubRepo = null;
     if (this.PHASE3_IDS.includes(this.selectedApp)) {
       this.renderProviderWorkspace(this.selectedApp);
     }
@@ -893,6 +908,9 @@ const LinkedApps = {
       : (cfg.extra?.handle || "");
 
     const filtered = items.filter(it => {
+      if (prov === "gmail" && Number(this.expandedEmailId) === Number(it.id)) {
+        return true;
+      }
       if (this.providerCategoryFilter !== "all" && (it.category || "").toLowerCase() !== this.providerCategoryFilter) {
         return false;
       }
@@ -913,7 +931,7 @@ const LinkedApps = {
 
     // Build GitHub Organization / Owner chips for repository scrolling
     let githubRepoControlsHtml = "";
-    if (prov === "github" && this.providerCategoryFilter === "repo") {
+    if (prov === "github" && this.providerCategoryFilter === "repo" && !this.activeGithubRepo) {
       const owners = new Set();
       if (cfg.extra?.handle) owners.add(cfg.extra.handle);
       if (Array.isArray(cfg.extra?.orgs)) {
@@ -930,7 +948,7 @@ const LinkedApps = {
         <div class="linked-github-repo-bar">
           <div class="linked-gh-search-wrap">
             <i data-lucide="search" style="width:12px;height:12px;color:var(--text-muted);flex-shrink:0;"></i>
-            <input type="text" id="githubRepoSearchInput" class="edim-picker-search-input" placeholder="Search personal or org repos..." value="${this.escapeHtml(this.githubQuery)}" oninput="LinkedApps.setGithubQuery(this.value)" autocomplete="off" data-lpignore="true">
+            <input type="text" id="githubRepoSearchInput" class="edim-picker-search-input" placeholder="Filter repos..." value="${this.escapeHtml(this.githubQuery)}" oninput="LinkedApps.setGithubQuery(this.value)" autocomplete="off" data-lpignore="true">
           </div>
           <div class="linked-provider-cats">
             <button type="button" class="edim-range-btn ${this.githubOrgFilter === "all" ? "active" : ""}" onclick="LinkedApps.setGithubOrgFilter('all')">All Owners</button>
@@ -944,14 +962,13 @@ const LinkedApps = {
       `;
     }
 
-    const bodySectionHtml = prov === "outlook"
-      ? `
-        <div class="linked-outlook-mode-note">
-          <i data-lucide="globe" style="width:13px;height:13px;color:var(--accent-cyan);"></i>
-          <span>Using <strong>Outlook on the Web</strong> (embedded persistent Microsoft 365 browser below — no IMAP required). Optional Graph/IMAP reminder sync stays tucked in Settings.</span>
-        </div>
-      `
-      : `
+    let bodySectionHtml = "";
+    if (prov === "outlook") {
+      bodySectionHtml = "";
+    } else if (prov === "github" && this.activeGithubRepo) {
+      bodySectionHtml = this.renderGithubRepoInspectorHtml(app, pdata);
+    } else {
+      bodySectionHtml = `
         <div class="linked-provider-cats">
           ${(app.categories || []).map(c => `
             <button type="button" class="edim-range-btn ${this.providerCategoryFilter === c.key ? "active" : ""}" onclick="LinkedApps.setProviderCategoryFilter('${c.key}')">
@@ -963,23 +980,23 @@ const LinkedApps = {
         <div class="${prov === "github" && this.providerCategoryFilter === "repo" ? "linked-repo-grid" : "linked-provider-feed"}">
           ${filtered.length === 0 ? `
             <div class="linked-empty-state" style="grid-column:1 / -1;">
-              <i data-lucide="${app.icon}" style="width:24px;height:24px;color:var(${app.accentVar});"></i>
-              <div class="linked-empty-title">${creds.has_credentials ? "No matching items synced" : `${this.escapeHtml(app.name)} Disconnected`}</div>
-              <p class="linked-empty-sub">
-                ${creds.has_credentials
-                  ? (this.providerSyncing[prov] ? "Fetching latest items..." : "Nothing matched this filter right now. Hit Sync above to refresh.")
-                  : `Click the gear icon to connect ${this.escapeHtml(app.shortName)}, check the ? guide for steps, or add a quick labelled reminder.`}
-              </p>
-              ${!creds.has_credentials ? `<button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.toggleProviderSettings(true)">Connect ${this.escapeHtml(app.shortName)}</button>` : ""}
+              <i data-lucide="${app.icon}" style="width:22px;height:22px;color:var(--linked-theme-accent, var(${app.accentVar}));"></i>
+              <div class="linked-empty-title">${creds.has_credentials ? "No matching items" : `${this.escapeHtml(app.shortName)} disconnected`}</div>
+              <button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="${creds.has_credentials ? `LinkedApps.syncProvider('${prov}')` : "LinkedApps.toggleProviderSettings(true)"}">
+                ${creds.has_credentials ? "Sync Now" : `Connect ${this.escapeHtml(app.shortName)}`}
+              </button>
             </div>
           ` : filtered.map(it => {
             if (prov === "github" && it.category === "repo") {
               const ex = it.extra || {};
+              const fullParts = String(it.title || "").split("/");
+              const ownerSlug = (fullParts.length >= 2 ? fullParts[0] : (ex.owner || "")).trim();
+              const repoSlug = (fullParts.length >= 2 ? fullParts.slice(1).join("/") : (it.title || "")).trim();
               return `
-                <article class="linked-item-card linked-repo-card">
+                <article class="linked-item-card linked-repo-card is-repo-clickable" onclick="LinkedApps.openGithubRepo('${this.escapeHtml(ownerSlug)}', '${this.escapeHtml(repoSlug)}', ${it.id})">
                   <div class="linked-item-top">
                     <div class="linked-item-badges">
-                      <span class="linked-course-pill" style="border-color:color-mix(in srgb, var(${app.accentVar}) 45%, transparent); color:var(${app.accentVar});">${ex.private ? "Private" : "Public"}</span>
+                      <span class="linked-course-pill">${ex.private ? "Private" : "Public"}</span>
                       ${ex.language ? `<span class="linked-due-chip font-mono">${this.escapeHtml(ex.language)}</span>` : ""}
                       ${it.is_reminded ? `<span class="linked-promoted-chip"><i data-lucide="bell-ring" style="width:11px;height:11px;"></i> Reminded</span>` : ""}
                     </div>
@@ -992,50 +1009,72 @@ const LinkedApps = {
                     <span>Issues: ${Number(ex.open_issues || 0)}</span>
                     <span>${this.escapeHtml(ex.default_branch || "main")}</span>
                   </div>
-                  <div class="linked-item-actions" style="margin-top:8px;">
-                    <button type="button" class="action-icon-btn linked-mini-btn ${it.is_reminded ? "is-checked" : "is-accent"}" onclick="${it.is_reminded ? `LinkedApps.unremindProviderItem(${it.id})` : `LinkedApps.remindProviderItem(${it.id})`}">
-                      <i data-lucide="${it.is_reminded ? "check-circle-2" : "bell-plus"}" style="width:12px;height:12px;"></i> ${it.is_reminded ? "Reminded (Uncheck)" : "+ Reminder"}
+                  <div class="linked-item-actions" style="margin-top:8px;" onclick="event.stopPropagation()">
+                    <button type="button" class="action-icon-btn linked-mini-btn ${it.is_reminded ? "is-checked" : "is-accent"}" onclick="event.stopPropagation(); ${it.is_reminded ? `LinkedApps.unremindProviderItem(${it.id})` : `LinkedApps.remindProviderItem(${it.id})`}">
+                      <i data-lucide="${it.is_reminded ? "check-circle-2" : "bell-plus"}" style="width:12px;height:12px;"></i> ${it.is_reminded ? "Reminded" : "+ Remind"}
                     </button>
-                    ${it.source_url ? `<a class="action-icon-btn linked-mini-btn" href="${this.escapeHtml(it.source_url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : ""}
+                    ${it.source_url ? `<a class="action-icon-btn linked-mini-btn" href="${this.escapeHtml(it.source_url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="Open on GitHub">↗</a>` : ""}
                   </div>
                 </article>
               `;
             }
 
             const isGmail = prov === "gmail";
+            const isGithubItem = prov === "github";
             const isExpanded = isGmail && Number(this.expandedEmailId) === Number(it.id);
             const isLoadingBody = isGmail && Number(this.loadingEmailId) === Number(it.id);
             const cachedBody = this.emailBodies[it.id];
+            const isUnreadMail = isGmail && ((it.category || "").toLowerCase() === "unread" || Boolean(it.extra?.is_unread));
+            const isUnreadGh = isGithubItem && (it.category || "").toLowerCase() === "notification" && !it.extra?.is_read && (it.is_priority || it.extra?.is_read === false);
+
+            const isGhExpanded = isGithubItem && Number(this.expandedGithubItemId) === Number(it.id);
+            const isLoadingGh = isGithubItem && Number(this.loadingGithubDetailId) === Number(it.id);
+            const cachedGhDetail = this.githubDetailCache[it.id];
+
+            const cardClick = isGmail
+              ? `onclick="LinkedApps.toggleEmailReader(${it.id})"`
+              : (isGithubItem ? `onclick="LinkedApps.toggleGithubItemDetail(${it.id})"` : "");
 
             return `
-              <article class="linked-item-card ${it.is_priority ? "is-unread" : ""} ${isExpanded ? "is-expanded" : ""}">
+              <article class="linked-item-card ${isGmail ? "is-gmail-card" : ""} ${isGithubItem ? "is-gh-clickable" : ""} ${(isUnreadMail || isUnreadGh) ? "is-unread" : ""} ${(isExpanded || isGhExpanded) ? "is-expanded" : ""}" ${cardClick}>
                 <div class="linked-item-top">
                   <div class="linked-item-badges">
-                    <span class="linked-course-pill" style="border-color:color-mix(in srgb, var(${app.accentVar}) 45%, transparent); color:var(${app.accentVar});">${this.escapeHtml((it.category || "general").replace("_", " "))}</span>
-                    ${it.is_priority ? `<span class="linked-due-chip font-mono">Priority</span>` : ""}
+                    ${(isUnreadMail || isUnreadGh) ? `<span class="linked-unread-dot" title="Unread"></span>` : ""}
+                    <span class="linked-course-pill">${this.escapeHtml((it.category || "general").replace("_", " "))}</span>
+                    ${it.is_priority && !isUnreadMail ? `<span class="linked-due-chip font-mono">Priority</span>` : ""}
                     ${it.is_reminded ? `<span class="linked-promoted-chip"><i data-lucide="bell-ring" style="width:11px;height:11px;"></i> Reminded</span>` : ""}
                   </div>
-                  <span class="linked-item-time font-mono">${it.occurred_at ? this.escapeHtml(this.formatDueShort(it.occurred_at)) : ""}</span>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    <span class="linked-item-time font-mono">${it.occurred_at ? this.escapeHtml(this.formatDueShort(it.occurred_at)) : ""}</span>
+                    ${(isGmail || isGithubItem) ? `<i data-lucide="${(isExpanded || isGhExpanded) ? "chevron-up" : "chevron-down"}" style="width:13px;height:13px;color:var(--text-muted);"></i>` : ""}
+                  </div>
                 </div>
-                <div class="linked-item-title ${isGmail ? "is-clickable-mail" : ""}" ${isGmail ? `onclick="LinkedApps.toggleEmailReader(${it.id})"` : ""}>${this.escapeHtml(it.title)}</div>
+                <div class="linked-item-title">${this.escapeHtml(it.title)}</div>
                 ${it.subtitle || it.snippet ? `<div class="linked-item-summary">${this.escapeHtml([it.subtitle, it.snippet].filter(Boolean).join(" · "))}</div>` : ""}
                 ${isExpanded ? `
-                  <div class="gmail-body-viewer">
+                  <div class="gmail-body-viewer" onclick="event.stopPropagation()">
                     ${isLoadingBody
-                      ? `<div class="gmail-body-loading font-mono">Loading full message via IMAP...</div>`
+                      ? `<div class="gmail-body-loading font-mono">Loading message...</div>`
                       : `<pre class="gmail-body-pre">${this.escapeHtml(cachedBody || "(No message content)")}</pre>`}
                   </div>
                 ` : ""}
-                <div class="linked-item-actions" style="margin-top:8px;">
-                  ${isGmail ? `
-                    <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.toggleEmailReader(${it.id})">
-                      <i data-lucide="${isExpanded ? "chevron-up" : "book-open"}" style="width:12px;height:12px;"></i> ${isExpanded ? "Hide Email" : "Read Email"}
+                ${isGhExpanded ? `
+                  <div class="github-detail-viewer" onclick="event.stopPropagation()">
+                    ${isLoadingGh
+                      ? `<div class="gmail-body-loading font-mono">Loading details...</div>`
+                      : this.renderGithubItemDetailHtml(cachedGhDetail, it)}
+                  </div>
+                ` : ""}
+                <div class="linked-item-actions" style="margin-top:8px;" onclick="event.stopPropagation()">
+                  <button type="button" class="action-icon-btn linked-mini-btn ${it.is_reminded ? "is-checked" : "is-accent"}" onclick="event.stopPropagation(); ${it.is_reminded ? `LinkedApps.unremindProviderItem(${it.id})` : `LinkedApps.remindProviderItem(${it.id})`}">
+                    <i data-lucide="${it.is_reminded ? "check-circle-2" : "bell-plus"}" style="width:12px;height:12px;"></i> ${it.is_reminded ? "Reminded" : "+ Remind"}
+                  </button>
+                  ${isUnreadGh ? `
+                    <button type="button" class="action-icon-btn linked-mini-btn" onclick="event.stopPropagation(); LinkedApps.markGithubNotificationRead(${it.id})">
+                      <i data-lucide="check" style="width:12px;height:12px;"></i> Mark read
                     </button>
                   ` : ""}
-                  <button type="button" class="action-icon-btn linked-mini-btn ${it.is_reminded ? "is-checked" : "is-accent"}" onclick="${it.is_reminded ? `LinkedApps.unremindProviderItem(${it.id})` : `LinkedApps.remindProviderItem(${it.id})`}">
-                    <i data-lucide="${it.is_reminded ? "check-circle-2" : "bell-plus"}" style="width:12px;height:12px;"></i> ${it.is_reminded ? "Reminded (Uncheck)" : "+ Reminder"}
-                  </button>
-                  ${it.source_url ? `<a class="action-icon-btn linked-mini-btn" href="${this.escapeHtml(it.source_url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : ""}
+                  ${it.source_url ? `<a class="action-icon-btn linked-mini-btn" href="${this.escapeHtml(it.source_url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="Open externally">↗</a>` : ""}
                 </div>
               </article>
             `;
@@ -1044,18 +1083,23 @@ const LinkedApps = {
         ${prov === "gmail" && (cfg.extra?.has_more || items.length >= 20) ? `
           <div class="linked-load-more-row">
             <button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.loadMoreGmail()" ${this.loadingMoreGmail ? "disabled" : ""}>
-              <i data-lucide="chevrons-down" style="width:12px;height:12px;"></i> ${this.loadingMoreGmail ? "Loading older emails…" : `Load More (${items.length} loaded${cfg.extra?.total_inbox ? ` of ${cfg.extra.total_inbox}` : ""})`}
+              <i data-lucide="chevrons-down" style="width:12px;height:12px;"></i> ${this.loadingMoreGmail ? "Loading..." : `Load More (${items.length}${cfg.extra?.total_inbox ? ` / ${cfg.extra.total_inbox}` : ""})`}
             </button>
           </div>
         ` : ""}
       `;
+    }
+
+    const iconCls = prov === "edimension" ? "is-edim" : `is-${prov}`;
+    const brandIconHtml = this.BRAND_SVGS[prov] || `<i data-lucide="${app.icon}" style="width:19px;height:19px;"></i>`;
+    const provActionBtnLabel = creds.has_credentials ? "Update" : "Save";
 
     dynamicHost.innerHTML = `
-      <div class="column-card history-panel linked-provider-card" style="--app-accent: var(${app.accentVar});">
+      <div class="column-card history-panel linked-provider-card" style="--app-accent: var(--linked-theme-accent, var(${app.accentVar}));">
         <div class="linked-provider-header">
           <div class="linked-provider-title-row">
-            <div class="linked-monolith-icon" style="--app-accent: var(${app.accentVar}); width:38px; height:38px;">
-              <i data-lucide="${app.icon}" style="width:19px;height:19px;"></i>
+            <div class="linked-monolith-icon ${iconCls}" style="width:40px; height:40px;">
+              ${brandIconHtml}
             </div>
             <div style="min-width:0;">
               <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -1065,23 +1109,21 @@ const LinkedApps = {
                   <span>${this.escapeHtml(st.text)}</span>
                 </span>
                 ${acctLabel ? `<span class="linked-account-pill font-mono" title="Connected account">${this.escapeHtml(acctLabel)}</span>` : ""}
-                <span class="linked-reminder-only-tag font-mono">Reminders Only · No Auto-Tasks</span>
                 ${this.buildSignInHelpBadge(prov)}
               </div>
-              <div class="linked-app-meta" style="margin-top:2px;">${this.escapeHtml(app.tagline)}</div>
             </div>
           </div>
 
           <div class="linked-provider-toolbar">
             <button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.toggleProviderQuickRemind()">
-              <i data-lucide="bell-plus" style="width:12px;height:12px;"></i> + Reminder
+              <i data-lucide="bell-plus" style="width:12px;height:12px;"></i> + Remind
             </button>
             ${prov !== "outlook" ? `
-              <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.syncProvider('${prov}')" ${this.providerSyncing[prov] ? "disabled" : ""} title="Sync now">
+              <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.syncProvider('${prov}')" ${this.providerSyncing[prov] ? "disabled" : ""} title="Sync">
                 <i data-lucide="refresh-cw" style="width:12px;height:12px;"></i> Sync
               </button>
             ` : ""}
-            <button type="button" class="action-icon-btn edim-wv-icon-btn" id="linkedProviderGearBtn" onclick="LinkedApps.toggleProviderSettings()" title="Configure ${this.escapeHtml(app.name)}">
+            <button type="button" class="action-icon-btn edim-wv-icon-btn ${creds.has_credentials ? "has-saved-creds" : ""}" id="linkedProviderGearBtn" onclick="LinkedApps.toggleProviderSettings()" title="Connection">
               <i data-lucide="settings-2" style="width:13px;height:13px;"></i>
             </button>
           </div>
@@ -1091,7 +1133,7 @@ const LinkedApps = {
         <form id="linkedProviderQuickRemindBar" class="linked-quick-remind-bar" style="display:${this.providerQuickRemindOpen ? "flex" : "none"};" onsubmit="LinkedApps.submitQuickProviderReminder(event, '${prov}')">
           <input type="text" id="linkedQuickRemTitle" class="modal-input" placeholder="Reminder for [${this.escapeHtml(app.shortName)}]..." style="flex:1 1 220px;" autocomplete="off" data-lpignore="true">
           <input type="date" id="linkedQuickRemDate" class="modal-input font-mono" value="${this.escapeHtml((typeof Dashboard !== "undefined" && Dashboard.selectedDate) ? Dashboard.selectedDate : "")}" style="width:146px;">
-          <button type="submit" class="action-icon-btn linked-save-btn">Add Reminder</button>
+          <button type="submit" class="action-icon-btn linked-save-btn">Add</button>
           <button type="button" class="action-icon-btn" onclick="LinkedApps.toggleProviderQuickRemind(false)">Cancel</button>
         </form>
 
@@ -1099,34 +1141,33 @@ const LinkedApps = {
         <div id="linkedProviderSettingsPopover" class="edim-popover-panel linked-provider-settings-pop" style="display:${this.providerSettingsOpen ? "block" : "none"};">
           <div class="edim-popover-head">
             <div style="display:flex; align-items:center; gap:7px;">
-              <span>${this.escapeHtml(app.name)} Connection</span>
+              <span>${this.escapeHtml(app.shortName)} Connection</span>
               ${this.buildSignInHelpBadge(prov)}
             </div>
             <span class="edim-vault-badge font-mono ${creds.has_credentials ? "is-saved" : ""}">
-              ${creds.has_credentials ? this.escapeHtml(acctLabel || creds.masked_username || "Saved") : "Not configured"}
+              ${creds.has_credentials ? `${this.escapeHtml(acctLabel || creds.masked_username || "Saved")} · Saved` : "Not set"}
             </span>
           </div>
-          <p class="edim-vault-note">${this.escapeHtml(app.helpText)}</p>
           <form onsubmit="LinkedApps.saveProviderConfig(event, '${prov}')" class="linked-config-form" autocomplete="off">
-            <input type="text" id="linkedProvUserInput" name="linked_prov_user_${prov}" class="modal-input font-mono" placeholder="${this.escapeHtml(app.usernamePlaceholder)}" value="${this.escapeHtml(savedInputUser)}" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true">
-            <input type="text" id="linkedProvSecretInput" name="linked_prov_secret_${prov}" class="modal-input font-mono pettr-secret-mask" placeholder="${creds.has_credentials ? "Leave blank to keep saved secret, or enter new" : this.escapeHtml(app.secretPlaceholder)}" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true">
+            <input type="text" id="linkedProvUserInput" name="linked_prov_user_${prov}" class="modal-input font-mono ${creds.has_credentials && savedInputUser ? "has-saved-value" : ""}" placeholder="${this.escapeHtml(app.usernamePlaceholder)}" value="${this.escapeHtml(savedInputUser)}" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true">
+            <input type="text" id="linkedProvSecretInput" name="linked_prov_secret_${prov}" class="modal-input font-mono pettr-secret-mask ${creds.has_credentials ? "has-saved-value" : ""}" placeholder="${creds.has_credentials ? "•••••••• (saved — enter new to update)" : this.escapeHtml(app.secretPlaceholder)}" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true">
             ${prov === "outlook" ? `
               <div class="linked-interval-row">
-                <label for="linkedOutlookModeSelect">Optional Sync</label>
+                <label for="linkedOutlookModeSelect">Sync</label>
                 <select id="linkedOutlookModeSelect" class="modal-input linked-select font-mono">
-                  <option value="graph_token" ${authMode === "graph_token" ? "selected" : ""}>Microsoft Graph Token</option>
-                  <option value="imap" ${authMode === "imap" ? "selected" : ""}>IMAP (if enabled)</option>
+                  <option value="graph_token" ${authMode === "graph_token" ? "selected" : ""}>Graph Token</option>
+                  <option value="imap" ${authMode === "imap" ? "selected" : ""}>IMAP</option>
                 </select>
               </div>
             ` : ""}
             <div class="linked-toggles-grid">
               <label class="linked-toggle-row">
                 <input type="checkbox" id="linkedProvEnabledChk" ${cfg.enabled ? "checked" : ""}>
-                <span>Auto-sync in background</span>
+                <span>Background sync</span>
               </label>
               <label class="linked-toggle-row">
                 <input type="checkbox" id="linkedProvAutoRemChk" ${cfg.auto_reminders ? "checked" : ""}>
-                <span>Auto-create labelled Reminders for recent priority items (last 7d, never tasks)</span>
+                <span>Auto-remind priority (7d)</span>
               </label>
               <div class="linked-interval-row">
                 <label for="linkedProvIntervalSel">Cadence</label>
@@ -1139,8 +1180,8 @@ const LinkedApps = {
             </div>
             ${cfg.last_error ? `<div class="linked-provider-error font-mono">${this.escapeHtml(cfg.last_error)}</div>` : ""}
             <div class="linked-btn-row">
-              <button type="submit" class="action-icon-btn linked-save-btn">Save &amp; Encrypt</button>
-              <button type="button" class="action-icon-btn" onclick="LinkedApps.syncProvider('${prov}')">Sync Now</button>
+              <button type="submit" class="action-icon-btn linked-save-btn">${provActionBtnLabel}</button>
+              <button type="button" class="action-icon-btn" onclick="LinkedApps.syncProvider('${prov}')">Sync</button>
               ${creds.has_credentials || items.length > 0 ? `
                 <button type="button" class="action-icon-btn" onclick="LinkedApps.disconnectProvider('${prov}')" style="color:var(--urgent-orange); margin-left:auto;">Disconnect</button>
               ` : ""}
@@ -1306,10 +1347,32 @@ const LinkedApps = {
       return;
     }
     this.expandedEmailId = itemId;
+    const gmItems = this.phase3Overview?.gmail?.items || [];
+    const targetItem = gmItems.find(x => Number(x.id) === Number(itemId));
+    const wasUnread = Boolean(targetItem && ((targetItem.category || "").toLowerCase() === "unread" || targetItem.extra?.is_unread));
+    if (wasUnread && targetItem) {
+      targetItem.extra = { ...(targetItem.extra || {}), is_unread: false };
+      if ((targetItem.category || "").toLowerCase() === "unread") targetItem.category = "inbox";
+      if (targetItem.snippet === "Unread in Inbox") targetItem.snippet = "Inbox thread";
+      this.updateProviderHubBadges();
+    }
+
     if (this.emailBodies[itemId]) {
       this.renderProviderWorkspace("gmail");
+      if (wasUnread) {
+        fetch(`/api/linked/items/${itemId}/read`, { method: "POST" })
+          .then(r => (r.ok ? r.json() : null))
+          .then(data => {
+            if (data?.providers) {
+              this.phase3Overview = data.providers;
+              this.updateProviderHubBadges();
+              if (this.selectedApp === "gmail") this.renderProviderWorkspace("gmail");
+            }
+          }).catch(() => {});
+      }
       return;
     }
+
     this.loadingEmailId = itemId;
     this.renderProviderWorkspace("gmail");
     try {
@@ -1317,6 +1380,10 @@ const LinkedApps = {
       const data = await res.json();
       if (res.ok && data.ok) {
         this.emailBodies[itemId] = data.body || "(Empty message)";
+        if (data.providers) {
+          this.phase3Overview = data.providers;
+          this.updateProviderHubBadges();
+        }
       } else {
         this.emailBodies[itemId] = `Could not load full email: ${data.detail || data.error || "IMAP error"}`;
       }
@@ -1326,6 +1393,239 @@ const LinkedApps = {
       this.loadingEmailId = null;
       if (this.selectedApp === "gmail") this.renderProviderWorkspace("gmail");
     }
+  },
+
+  async openGithubRepo(owner, repo, itemId = null) {
+    if (!owner || !repo) return;
+    const key = `${owner}/${repo}`;
+    const items = this.phase3Overview?.github?.items || [];
+    const matched = itemId ? items.find(x => Number(x.id) === Number(itemId)) : items.find(x => x.title === key);
+    this.activeGithubRepo = { owner, repo, key, item: matched || null };
+    this.githubRepoTab = "overview";
+    this.githubRepoError = "";
+
+    if (this.githubRepoCache[key]) {
+      this.githubRepoLoading = false;
+      this.renderProviderWorkspace("github");
+      return;
+    }
+
+    this.githubRepoLoading = true;
+    this.renderProviderWorkspace("github");
+    try {
+      const res = await fetch(`/api/linked/github/repo/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`);
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        this.githubRepoCache[key] = data;
+      } else {
+        this.githubRepoError = data.detail || data.error || "Could not load repository";
+      }
+    } catch (_) {
+      this.githubRepoError = "Network error loading repository";
+    } finally {
+      this.githubRepoLoading = false;
+      if (this.selectedApp === "github") this.renderProviderWorkspace("github");
+    }
+  },
+
+  closeGithubRepo() {
+    this.activeGithubRepo = null;
+    this.githubRepoLoading = false;
+    this.githubRepoError = "";
+    if (this.selectedApp === "github") this.renderProviderWorkspace("github");
+  },
+
+  setGithubRepoTab(tab) {
+    this.githubRepoTab = tab || "overview";
+    if (this.selectedApp === "github") this.renderProviderWorkspace("github");
+  },
+
+  renderGithubRepoInspectorHtml(app, pdata) {
+    const sel = this.activeGithubRepo;
+    if (!sel) return "";
+    const cached = this.githubRepoCache[sel.key] || null;
+    const repoMeta = cached?.repo || {};
+    const ex = sel.item?.extra || {};
+    const title = repoMeta.full_name || sel.key;
+    const desc = repoMeta.description ?? sel.item?.snippet ?? "";
+    const isPriv = repoMeta.private ?? ex.private;
+    const lang = repoMeta.language ?? ex.language ?? "";
+    const stars = repoMeta.stars ?? ex.stars ?? 0;
+    const branch = repoMeta.default_branch ?? ex.default_branch ?? "main";
+    const extUrl = repoMeta.html_url || sel.item?.source_url || `https://github.com/${sel.key}`;
+    const commits = Array.isArray(cached?.commits) ? cached.commits : [];
+    const pulls = Array.isArray(cached?.pulls) ? cached.pulls : [];
+    const issues = Array.isArray(cached?.issues) ? cached.issues : [];
+    const readme = cached?.readme || "";
+
+    let tabBody = "";
+    if (this.githubRepoLoading && !cached) {
+      tabBody = `<div class="gmail-body-loading font-mono" style="padding:18px 0;">Loading repository telemetry...</div>`;
+    } else if (this.githubRepoError && !cached) {
+      tabBody = `<div class="linked-provider-error font-mono">${this.escapeHtml(this.githubRepoError)}</div>`;
+    } else if (this.githubRepoTab === "commits") {
+      tabBody = commits.length === 0
+        ? `<div class="linked-preview-empty">No recent commits</div>`
+        : `<div class="gh-inspector-list">
+            ${commits.map(c => `
+              <div class="gh-commit-row">
+                <span class="gh-sha font-mono">${this.escapeHtml(c.sha)}</span>
+                <span class="gh-row-msg">${this.escapeHtml(c.message)}</span>
+                <span class="gh-row-meta font-mono">${this.escapeHtml([c.author, c.date ? this.formatDueShort(c.date) : ""].filter(Boolean).join(" · "))}</span>
+                ${c.html_url ? `<a class="action-icon-btn linked-mini-btn" href="${this.escapeHtml(c.html_url)}" target="_blank" rel="noopener noreferrer">↗</a>` : ""}
+              </div>
+            `).join("")}
+          </div>`;
+    } else if (this.githubRepoTab === "prs") {
+      const combined = [
+        ...pulls.map(p => ({ ...p, kind: "PR" })),
+        ...issues.map(i => ({ ...i, kind: "Issue" })),
+      ];
+      tabBody = combined.length === 0
+        ? `<div class="linked-preview-empty">No open PRs or issues</div>`
+        : `<div class="gh-inspector-list">
+            ${combined.map(x => `
+              <div class="gh-pr-row">
+                <span class="linked-course-pill">${this.escapeHtml(x.kind)} #${this.escapeHtml(String(x.number || ""))}</span>
+                <span class="gh-row-msg">${this.escapeHtml(x.title)}</span>
+                <span class="gh-row-meta font-mono">${this.escapeHtml(x.author ? `@${x.author}` : "")}</span>
+                ${x.html_url ? `<a class="action-icon-btn linked-mini-btn" href="${this.escapeHtml(x.html_url)}" target="_blank" rel="noopener noreferrer">↗</a>` : ""}
+              </div>
+            `).join("")}
+          </div>`;
+    } else {
+      tabBody = `
+        <div class="gh-overview-blocks">
+          ${commits.length > 0 ? `
+            <div class="gh-subblock">
+              <div class="gh-subhead font-mono">Latest Commits</div>
+              <div class="gh-inspector-list">
+                ${commits.slice(0, 3).map(c => `
+                  <div class="gh-commit-row">
+                    <span class="gh-sha font-mono">${this.escapeHtml(c.sha)}</span>
+                    <span class="gh-row-msg">${this.escapeHtml(c.message)}</span>
+                    <span class="gh-row-meta font-mono">${this.escapeHtml(c.author || "")}</span>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
+          ${readme ? `
+            <div class="gh-subblock">
+              <div class="gh-subhead font-mono">README</div>
+              <pre class="gh-readme-pre">${this.escapeHtml(readme)}</pre>
+            </div>
+          ` : `<div class="linked-preview-empty">No README available</div>`}
+        </div>
+      `;
+    }
+
+    return `
+      <div class="gh-repo-inspector">
+        <div class="gh-inspector-topbar">
+          <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.closeGithubRepo()">
+            <i data-lucide="arrow-left" style="width:12px;height:12px;"></i> Repos
+          </button>
+          <div class="gh-inspector-ident">
+            <span class="gh-inspector-name">${this.escapeHtml(title)}</span>
+            <span class="linked-course-pill">${isPriv ? "Private" : "Public"}</span>
+            ${lang ? `<span class="linked-due-chip font-mono">${this.escapeHtml(lang)}</span>` : ""}
+            <span class="linked-due-chip font-mono">★ ${Number(stars)}</span>
+            <span class="linked-due-chip font-mono">${this.escapeHtml(branch)}</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            ${sel.item ? `
+              <button type="button" class="action-icon-btn linked-mini-btn ${sel.item.is_reminded ? "is-checked" : "is-accent"}" onclick="${sel.item.is_reminded ? `LinkedApps.unremindProviderItem(${sel.item.id})` : `LinkedApps.remindProviderItem(${sel.item.id})`}">
+                <i data-lucide="${sel.item.is_reminded ? "check-circle-2" : "bell-plus"}" style="width:12px;height:12px;"></i> ${sel.item.is_reminded ? "Reminded" : "+ Remind"}
+              </button>
+            ` : ""}
+            <a class="action-icon-btn linked-mini-btn" href="${this.escapeHtml(extUrl)}" target="_blank" rel="noopener noreferrer">Open ↗</a>
+          </div>
+        </div>
+        ${desc ? `<div class="linked-item-summary" style="margin-bottom:8px;">${this.escapeHtml(desc)}</div>` : ""}
+        <div class="linked-provider-cats" style="margin-bottom:10px;">
+          <button type="button" class="edim-range-btn ${this.githubRepoTab === "overview" ? "active" : ""}" onclick="LinkedApps.setGithubRepoTab('overview')">Overview</button>
+          <button type="button" class="edim-range-btn ${this.githubRepoTab === "commits" ? "active" : ""}" onclick="LinkedApps.setGithubRepoTab('commits')">Commits (${commits.length})</button>
+          <button type="button" class="edim-range-btn ${this.githubRepoTab === "prs" ? "active" : ""}" onclick="LinkedApps.setGithubRepoTab('prs')">PRs &amp; Issues (${pulls.length + issues.length})</button>
+        </div>
+        ${tabBody}
+      </div>
+    `;
+  },
+
+  async toggleGithubItemDetail(itemId) {
+    if (Number(this.expandedGithubItemId) === Number(itemId)) {
+      this.expandedGithubItemId = null;
+      this.renderProviderWorkspace("github");
+      return;
+    }
+    this.expandedGithubItemId = itemId;
+    if (this.githubDetailCache[itemId]) {
+      this.renderProviderWorkspace("github");
+      return;
+    }
+    this.loadingGithubDetailId = itemId;
+    this.renderProviderWorkspace("github");
+    try {
+      const res = await fetch(`/api/linked/items/${itemId}/detail`);
+      const data = await res.json();
+      if (res.ok && data.ok && data.detail) {
+        this.githubDetailCache[itemId] = data.detail;
+      } else {
+        this.githubDetailCache[itemId] = { body: data.detail || data.error || "Could not load details", comments: [] };
+      }
+    } catch (_) {
+      this.githubDetailCache[itemId] = { body: "Network error fetching item details", comments: [] };
+    } finally {
+      this.loadingGithubDetailId = null;
+      if (this.selectedApp === "github") this.renderProviderWorkspace("github");
+    }
+  },
+
+  renderGithubItemDetailHtml(detail, item) {
+    if (!detail) return `<div class="linked-preview-empty">No inline details</div>`;
+    const stateLabel = detail.merged ? "merged" : (detail.state || "");
+    const comments = Array.isArray(detail.comments) ? detail.comments : [];
+    return `
+      <div class="gh-detail-meta">
+        ${stateLabel ? `<span class="linked-course-pill">${this.escapeHtml(stateLabel)}</span>` : ""}
+        ${detail.author ? `<span class="font-mono">@${this.escapeHtml(detail.author)}</span>` : ""}
+        ${(detail.labels || []).map(lb => `<span class="linked-due-chip font-mono">${this.escapeHtml(lb)}</span>`).join("")}
+      </div>
+      ${detail.body ? `<pre class="gmail-body-pre" style="margin-top:6px;">${this.escapeHtml(detail.body)}</pre>` : ""}
+      ${comments.length > 0 ? `
+        <div class="gh-comments-wrap">
+          ${comments.map(cm => `
+            <div class="gh-comment-item">
+              <div class="gh-row-meta font-mono">@${this.escapeHtml(cm.author || "user")} ${cm.created_at ? `· ${this.escapeHtml(this.formatDueShort(cm.created_at))}` : ""}</div>
+              <div class="gh-comment-body">${this.escapeHtml(cm.body)}</div>
+            </div>
+          `).join("")}
+        </div>
+      ` : ""}
+    `;
+  },
+
+  async markGithubNotificationRead(itemId) {
+    const items = this.phase3Overview?.github?.items || [];
+    const target = items.find(x => Number(x.id) === Number(itemId));
+    if (target) {
+      target.extra = { ...(target.extra || {}), is_read: true, is_unread: false };
+      target.is_priority = false;
+      this.updateProviderHubBadges();
+      this.renderProviderWorkspace("github");
+    }
+    try {
+      const res = await fetch(`/api/linked/items/${itemId}/read`, { method: "POST" });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.providers) {
+          this.phase3Overview = data.providers;
+          this.updateProviderHubBadges();
+          if (this.selectedApp === "github") this.renderProviderWorkspace("github");
+        }
+      }
+    } catch (_) {}
   },
 
   async loadMoreGmail() {
@@ -1482,17 +1782,18 @@ const LinkedApps = {
 
   formatDueShort(dtStr) {
     if (!dtStr) return "No due date";
-    const s = String(dtStr).trim();
+    const s = String(dtStr).trim().replace("T", " ").replace(/Z$/, "");
     const parts = s.split(" ");
     const datePart = parts[0];
     const timePart = parts[1] ? parts[1].slice(0, 5) : "";
     try {
       const [y, m, d] = datePart.split("-").map(Number);
       const dt = new Date(y, m - 1, d);
+      if (Number.isNaN(dt.getTime())) return String(dtStr).trim();
       const dayLabel = dt.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
       return timePart ? `${dayLabel} · ${timePart}` : dayLabel;
     } catch (_) {
-      return s;
+      return String(dtStr).trim();
     }
   },
 

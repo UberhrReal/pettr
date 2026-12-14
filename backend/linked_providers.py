@@ -209,6 +209,13 @@ async def sync_github(db_path: Optional[Path] = None) -> Dict[str, Any]:
                         "source_url": it.get("html_url") or "",
                         "occurred_at": _normalize_timestamp_sgt(it.get("updated_at") or it.get("created_at")),
                         "is_priority": 1,
+                        "extra": {
+                            "repo": repo_name,
+                            "number": it.get("number"),
+                            "author": (it.get("user") or {}).get("login") or "",
+                            "is_pr": True,
+                            "api_url": it.get("url") or "",
+                        },
                     }
 
             # 2. Assigned Issues & PRs
@@ -234,6 +241,13 @@ async def sync_github(db_path: Optional[Path] = None) -> Dict[str, Any]:
                         "source_url": it.get("html_url") or "",
                         "occurred_at": _normalize_timestamp_sgt(it.get("updated_at") or it.get("created_at")),
                         "is_priority": 1 if is_prio else 0,
+                        "extra": {
+                            "repo": repo_full,
+                            "number": it.get("number"),
+                            "author": (it.get("user") or {}).get("login") or "",
+                            "is_pr": bool(it.get("pull_request")),
+                            "api_url": it.get("url") or "",
+                        },
                     }
 
             # 3. Unread Notifications
@@ -257,6 +271,14 @@ async def sync_github(db_path: Optional[Path] = None) -> Dict[str, Any]:
                         "source_url": html_url,
                         "occurred_at": _normalize_timestamp_sgt(nf.get("updated_at")),
                         "is_priority": 1 if reason in ("review_requested", "mention", "assign", "ci_activity") else 0,
+                        "extra": {
+                            "repo": repo_full,
+                            "reason": reason,
+                            "subject_type": subj.get("type") or "",
+                            "subject_api_url": api_url,
+                            "thread_id": str(nf.get("id") or ""),
+                            "is_read": False,
+                        },
                     }
     except Exception as exc:
         err = str(exc)[:220]
@@ -410,11 +432,37 @@ def _fetch_imap_mailbox_sync(
     return results, has_more, total_inbox
 
 
-def _fetch_imap_message_body_sync(host: str, port: int, username: str, password: str, imap_uid: str) -> str:
+def _mark_imap_message_seen_sync(host: str, port: int, username: str, password: str, imap_uid: str) -> bool:
+    """Marks a message as \\Seen on the IMAP server so read status stays synchronized."""
+    imap = imaplib.IMAP4_SSL(host, int(port), timeout=15)
+    try:
+        imap.login(username, password)
+        status, _ = imap.select("INBOX", readonly=False)
+        if status != "OK":
+            return False
+        typ, _ = imap.uid("store", str(imap_uid).encode("ascii"), "+FLAGS", "(\\Seen)")
+        return typ == "OK"
+    finally:
+        try:
+            imap.logout()
+        except Exception:
+            pass
+
+
+def _fetch_imap_message_body_sync(
+    host: str,
+    port: int,
+    username: str,
+    password: str,
+    imap_uid: str,
+    mark_seen: bool = True,
+) -> str:
     imap = imaplib.IMAP4_SSL(host, int(port), timeout=20)
     try:
         imap.login(username, password)
-        status, _ = imap.select("INBOX", readonly=True)
+        status, _ = imap.select("INBOX", readonly=not bool(mark_seen))
+        if status != "OK" and mark_seen:
+            status, _ = imap.select("INBOX", readonly=True)
         if status != "OK":
             raise RuntimeError("Could not open INBOX via IMAP")
         ftyp, msg_data = imap.uid("fetch", str(imap_uid).encode("ascii"), "(BODY.PEEK[])")
@@ -425,6 +473,11 @@ def _fetch_imap_message_body_sync(host: str, port: int, username: str, password:
             if isinstance(part, tuple) and len(part) >= 2 and isinstance(part[1], (bytes, bytearray)):
                 raw_bytes = bytes(part[1])
                 break
+        if mark_seen:
+            try:
+                imap.uid("store", str(imap_uid).encode("ascii"), "+FLAGS", "(\\Seen)")
+            except Exception:
+                pass
         if not raw_bytes:
             return "(Empty message)"
         msg = email.message_from_bytes(raw_bytes)
@@ -436,23 +489,50 @@ def _fetch_imap_message_body_sync(host: str, port: int, username: str, password:
             pass
 
 
-async def fetch_gmail_item_body(item_id: int, db_path: Optional[Path] = None) -> Dict[str, Any]:
-    """Fetches (and caches) full readable body text for a synced Gmail item on demand."""
-    item = database.get_linked_app_item(item_id, db_path=db_path)
-    if not item:
-        return {"ok": False, "error": "Item not found"}
-    cached = (item.get("body_text") or "").strip()
-    if cached:
-        return {"ok": True, "item_id": item_id, "body": cached, "cached": True}
-
-    if (item.get("provider") or "").lower() != "gmail":
-        return {"ok": True, "item_id": item_id, "body": item.get("snippet") or item.get("subtitle") or "", "cached": True}
-
+def _resolve_gmail_imap_uid(item: Dict[str, Any]) -> str:
     imap_uid = str((item.get("extra") or {}).get("imap_uid") or "").strip()
     if not imap_uid:
         ext_uid = str(item.get("external_uid") or "")
         if ext_uid.startswith("gmail-imap-"):
             imap_uid = ext_uid[len("gmail-imap-"):]
+    return imap_uid
+
+
+async def fetch_gmail_item_body(
+    item_id: int,
+    mark_read: bool = True,
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Fetches (and caches) full readable body text for a synced Gmail item and syncs unread -> read."""
+    item = database.get_linked_app_item(item_id, db_path=db_path)
+    if not item:
+        return {"ok": False, "error": "Item not found"}
+
+    was_unread = (str(item.get("category") or "").lower() == "unread") or bool((item.get("extra") or {}).get("is_unread"))
+    cached = (item.get("body_text") or "").strip()
+    if cached:
+        marked = False
+        if mark_read and was_unread:
+            database.mark_linked_item_read(item_id, db_path=db_path)
+            marked = True
+            imap_uid = _resolve_gmail_imap_uid(item)
+            creds = database.get_decrypted_webview_credentials("gmail", db_path=db_path)
+            if imap_uid and creds and creds.get("username") and creds.get("password"):
+                async def _bg_mark_seen(u: str, p: str, uid: str) -> None:
+                    try:
+                        await asyncio.to_thread(_mark_imap_message_seen_sync, "imap.gmail.com", 993, u, p, uid)
+                    except Exception:
+                        pass
+                try:
+                    asyncio.create_task(_bg_mark_seen(creds["username"], creds["password"], imap_uid))
+                except Exception:
+                    pass
+        return {"ok": True, "item_id": item_id, "body": cached, "cached": True, "marked_read": marked}
+
+    if (item.get("provider") or "").lower() != "gmail":
+        return {"ok": True, "item_id": item_id, "body": item.get("snippet") or item.get("subtitle") or "", "cached": True, "marked_read": False}
+
+    imap_uid = _resolve_gmail_imap_uid(item)
     if not imap_uid:
         return {"ok": False, "error": "IMAP UID missing for message — sync Gmail again"}
 
@@ -468,12 +548,252 @@ async def fetch_gmail_item_body(item_id: int, db_path: Optional[Path] = None) ->
             creds["username"],
             creds["password"],
             imap_uid,
+            mark_read,
         )
     except Exception as exc:
         return {"ok": False, "error": str(exc)[:220]}
 
     database.update_linked_item_body(item_id, body_text, db_path=db_path)
-    return {"ok": True, "item_id": item_id, "body": body_text, "cached": False}
+    marked = False
+    if mark_read and was_unread:
+        database.mark_linked_item_read(item_id, db_path=db_path)
+        marked = True
+    return {"ok": True, "item_id": item_id, "body": body_text, "cached": False, "marked_read": marked}
+
+
+_GH_SLUG_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+_GH_HTML_ITEM_RE = re.compile(r"^https?://github\.com/([^/]+)/([^/]+)/(issues|pull)/(\d+)", re.IGNORECASE)
+
+
+async def fetch_github_repo_overview(
+    owner: str,
+    repo: str,
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Fetches read-only repo quick-view (metadata, commits, open PRs, open issues, README excerpt)."""
+    clean_owner = str(owner or "").strip()
+    clean_repo = str(repo or "").strip()
+    if not _GH_SLUG_RE.match(clean_owner) or not _GH_SLUG_RE.match(clean_repo):
+        return {"ok": False, "error": "Invalid repository identifier"}
+
+    creds = database.get_decrypted_webview_credentials("github", db_path=db_path)
+    token = (creds or {}).get("password") or ""
+    if not token:
+        return {"ok": False, "error": "GitHub token not saved"}
+
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "PETTR-Personal-Assistant",
+    }
+    base = f"https://api.github.com/repos/{clean_owner}/{clean_repo}"
+    try:
+        async with httpx.AsyncClient(timeout=18.0, headers=headers, trust_env=False) as client:
+            repo_req = client.get(base)
+            commits_req = client.get(f"{base}/commits", params={"per_page": 8})
+            pulls_req = client.get(f"{base}/pulls", params={"state": "open", "per_page": 6})
+            issues_req = client.get(f"{base}/issues", params={"state": "open", "per_page": 8})
+            readme_req = client.get(
+                f"{base}/readme",
+                headers={**headers, "Accept": "application/vnd.github.raw+json"},
+            )
+            r_repo, r_commits, r_pulls, r_issues, r_readme = await asyncio.gather(
+                repo_req, commits_req, pulls_req, issues_req, readme_req, return_exceptions=True
+            )
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)[:220]}
+
+    if isinstance(r_repo, Exception):
+        return {"ok": False, "error": str(r_repo)[:220]}
+    if getattr(r_repo, "status_code", 500) == 401:
+        return {"ok": False, "error": "GitHub token unauthorized (401)"}
+    if getattr(r_repo, "status_code", 500) >= 400:
+        return {"ok": False, "error": f"GitHub API error ({r_repo.status_code})"}
+
+    rj = r_repo.json() or {}
+    repo_meta = {
+        "full_name": rj.get("full_name") or f"{clean_owner}/{clean_repo}",
+        "description": str(rj.get("description") or "")[:360],
+        "default_branch": rj.get("default_branch") or "main",
+        "language": rj.get("language") or "",
+        "stars": int(rj.get("stargazers_count") or 0),
+        "forks": int(rj.get("forks_count") or 0),
+        "open_issues": int(rj.get("open_issues_count") or 0),
+        "private": bool(rj.get("private")),
+        "pushed_at": _normalize_timestamp_sgt(rj.get("pushed_at") or rj.get("updated_at")),
+        "html_url": rj.get("html_url") or f"https://github.com/{clean_owner}/{clean_repo}",
+        "topics": list(rj.get("topics") or [])[:6],
+    }
+
+    commits = []
+    if not isinstance(r_commits, Exception) and getattr(r_commits, "status_code", 500) == 200:
+        for c in (r_commits.json() or [])[:8]:
+            commit_obj = c.get("commit") or {}
+            msg_first = str(commit_obj.get("message") or "").splitlines()[0] if commit_obj.get("message") else ""
+            author_name = (
+                (c.get("author") or {}).get("login")
+                or (commit_obj.get("author") or {}).get("name")
+                or ""
+            )
+            commits.append({
+                "sha": str(c.get("sha") or "")[:7],
+                "message": msg_first[:140],
+                "author": str(author_name)[:48],
+                "date": _normalize_timestamp_sgt((commit_obj.get("author") or {}).get("date")),
+                "html_url": c.get("html_url") or "",
+            })
+
+    pulls = []
+    if not isinstance(r_pulls, Exception) and getattr(r_pulls, "status_code", 500) == 200:
+        for pr in (r_pulls.json() or [])[:6]:
+            pulls.append({
+                "number": pr.get("number"),
+                "title": str(pr.get("title") or "")[:180],
+                "author": str((pr.get("user") or {}).get("login") or ""),
+                "draft": bool(pr.get("draft")),
+                "updated_at": _normalize_timestamp_sgt(pr.get("updated_at")),
+                "html_url": pr.get("html_url") or "",
+            })
+
+    issues = []
+    if not isinstance(r_issues, Exception) and getattr(r_issues, "status_code", 500) == 200:
+        for iss in (r_issues.json() or []):
+            if iss.get("pull_request"):
+                continue
+            issues.append({
+                "number": iss.get("number"),
+                "title": str(iss.get("title") or "")[:180],
+                "author": str((iss.get("user") or {}).get("login") or ""),
+                "labels": [str(lb.get("name") or "") for lb in (iss.get("labels") or [])[:3]],
+                "updated_at": _normalize_timestamp_sgt(iss.get("updated_at")),
+                "html_url": iss.get("html_url") or "",
+            })
+            if len(issues) >= 6:
+                break
+
+    readme = ""
+    if not isinstance(r_readme, Exception) and getattr(r_readme, "status_code", 500) == 200:
+        readme = (getattr(r_readme, "text", "") or "").strip()[:4500]
+
+    return {
+        "ok": True,
+        "repo": repo_meta,
+        "commits": commits,
+        "pulls": pulls,
+        "issues": issues,
+        "readme": readme,
+    }
+
+
+async def fetch_github_item_detail(
+    item_id: int,
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Fetches inline detail (status, body, comments) for a GitHub PR review, issue, or alert."""
+    item = database.get_linked_app_item(item_id, db_path=db_path)
+    if not item or (item.get("provider") or "").lower() != "github":
+        return {"ok": False, "error": "GitHub item not found"}
+
+    extra = item.get("extra") or {}
+    api_url = str(extra.get("subject_api_url") or extra.get("api_url") or "").strip()
+    if api_url and "/pulls/" in api_url:
+        api_url = api_url.replace("/pulls/", "/issues/")
+    if not api_url:
+        m = _GH_HTML_ITEM_RE.match(str(item.get("source_url") or ""))
+        if m:
+            api_url = f"https://api.github.com/repos/{m.group(1)}/{m.group(2)}/issues/{m.group(4)}"
+
+    creds = database.get_decrypted_webview_credentials("github", db_path=db_path)
+    token = (creds or {}).get("password") or ""
+    if not api_url or not api_url.startswith("https://api.github.com/") or not token:
+        return {
+            "ok": True,
+            "item_id": item_id,
+            "detail": {
+                "title": item.get("title") or "",
+                "state": (item.get("category") or "info").replace("_", " "),
+                "merged": False,
+                "author": extra.get("author") or "",
+                "labels": [],
+                "body": item.get("snippet") or item.get("subtitle") or "No inline details available.",
+                "updated_at": item.get("occurred_at"),
+                "html_url": item.get("source_url") or "",
+                "comments": [],
+            },
+        }
+
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "PETTR-Personal-Assistant",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=18.0, headers=headers, trust_env=False) as client:
+            d_resp = await client.get(api_url)
+            if d_resp.status_code == 401:
+                return {"ok": False, "error": "GitHub token unauthorized (401)"}
+            if d_resp.status_code >= 400:
+                return {"ok": False, "error": f"GitHub API error ({d_resp.status_code})"}
+            dj = d_resp.json() or {}
+            comments = []
+            c_url = dj.get("comments_url") or ""
+            if c_url and c_url.startswith("https://api.github.com/"):
+                c_resp = await client.get(c_url, params={"per_page": 5})
+                if c_resp.status_code == 200 and isinstance(c_resp.json(), list):
+                    for cm in c_resp.json()[:5]:
+                        comments.append({
+                            "author": str((cm.get("user") or {}).get("login") or ""),
+                            "body": str(cm.get("body") or "")[:900],
+                            "created_at": _normalize_timestamp_sgt(cm.get("created_at")),
+                        })
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)[:220]}
+
+    return {
+        "ok": True,
+        "item_id": item_id,
+        "detail": {
+            "title": dj.get("title") or item.get("title") or "",
+            "state": dj.get("state") or "open",
+            "merged": bool((dj.get("pull_request") or {}).get("merged_at") or dj.get("merged")),
+            "author": str((dj.get("user") or {}).get("login") or ""),
+            "labels": [str(lb.get("name") or "") for lb in (dj.get("labels") or [])[:5]],
+            "body": str(dj.get("body") or "")[:4000],
+            "updated_at": _normalize_timestamp_sgt(dj.get("updated_at") or dj.get("created_at")),
+            "html_url": dj.get("html_url") or item.get("source_url") or "",
+            "comments": comments,
+        },
+    }
+
+
+async def mark_github_notification_read(
+    item_id: int,
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Marks a GitHub notification read locally and best-effort via GitHub Notifications API."""
+    item = database.get_linked_app_item(item_id, db_path=db_path)
+    if not item:
+        return {"ok": False, "error": "Item not found"}
+    thread_id = str((item.get("extra") or {}).get("thread_id") or "").strip()
+    database.mark_linked_item_read(item_id, db_path=db_path)
+
+    creds = database.get_decrypted_webview_credentials("github", db_path=db_path)
+    token = (creds or {}).get("password") or ""
+    if thread_id and token:
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "PETTR-Personal-Assistant",
+        }
+        try:
+            async with httpx.AsyncClient(timeout=10.0, headers=headers, trust_env=False) as client:
+                await client.patch(f"https://api.github.com/notifications/threads/{thread_id}")
+        except Exception:
+            pass
+    return {"ok": True, "item_id": item_id, "marked_read": True}
 
 
 async def sync_gmail(db_path: Optional[Path] = None, limit: int = 20, offset: int = 0) -> Dict[str, Any]:

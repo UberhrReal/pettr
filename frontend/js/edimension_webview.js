@@ -16,6 +16,7 @@ const EdimensionWebview = {
   themeMatch: true,
   cleanChrome: false,
   vaultOpen: false,
+  vaultEditing: false,
 
   _frameW: 1180,
   _frameH: 740,
@@ -441,8 +442,8 @@ const EdimensionWebview = {
     const wakeBtn = document.getElementById("edimWakeBtn");
     const urlLabel = document.getElementById("edimWebviewUrlLabel");
     const sleepBtn = document.getElementById("edimSleepBtn");
-    const vaultBadge = document.getElementById("edimVaultSavedBadge");
-    const clearCredsBtn = document.getElementById("edimClearCredsBtn");
+    const vaultTriggerBtn = document.getElementById("edimVaultTriggerBtn");
+    const vaultTriggerDot = document.getElementById("edimVaultTriggerDot");
     const autofillBtn = document.getElementById("edimAutofillBtn");
 
     if (urlLabel) {
@@ -451,7 +452,7 @@ const EdimensionWebview = {
       try {
         if (st.url) hostLabel = new URL(st.url).hostname + new URL(st.url).pathname;
       } catch (_) {}
-      urlLabel.textContent = st.running ? hostLabel : (st.available === false ? "Browser binary not found" : "Webview Sleeping (0 MB RAM)");
+      urlLabel.textContent = st.running ? hostLabel : (st.available === false ? "Browser missing" : "Sleeping");
     }
 
     if (sleepBtn) {
@@ -463,48 +464,108 @@ const EdimensionWebview = {
       const isOutlookMode = this.mode === "outlook";
       overlay.style.display = "flex";
       if (st.available === false) {
-        if (overlayTitle) overlayTitle.textContent = "Embedded Chromium Unavailable on Host";
-        if (overlaySub) overlaySub.textContent = "Rebuild the Docker container with updated Dockerfile or launch via Open External.";
+        if (overlayTitle) overlayTitle.textContent = "Browser Missing";
+        if (overlaySub) overlaySub.textContent = "Use Open External.";
         if (wakeBtn) wakeBtn.style.display = "none";
       } else {
         if (overlayTitle) {
           overlayTitle.textContent = st.last_error
-            ? "Session Paused"
-            : (isOutlookMode ? "Outlook Webview Ready" : "eDimension Webview Ready");
+            ? "Paused"
+            : (isOutlookMode ? "Outlook Web" : "eDimension");
         }
         if (overlaySub) {
           overlaySub.textContent = st.last_error
             ? st.last_error
-            : (isOutlookMode
-              ? "Opens Outlook on the Web using your persistent Microsoft 365 session (no university IMAP needed)."
-              : "Starts an isolated persistent Chromium session (keeps 2FA cookies across reloads, sleeps when idle).");
+            : "Persistent 2FA session.";
         }
         if (wakeBtn) {
           wakeBtn.style.display = "inline-flex";
-          wakeBtn.innerHTML = `<i data-lucide="play" style="width:14px;height:14px;"></i> ${isOutlookMode ? "Launch Outlook Web" : "Launch Live eDimension"}`;
+          wakeBtn.innerHTML = `<i data-lucide="play" style="width:14px;height:14px;"></i> ${isOutlookMode ? "Launch Outlook" : "Launch eDimension"}`;
         }
       }
       if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
     }
 
     const creds = st.credentials || {};
-    if (vaultBadge) {
-      vaultBadge.textContent = creds.has_credentials
-        ? `ID: ${creds.masked_username || "Saved"}`
-        : "Not configured";
-      vaultBadge.classList.toggle("is-saved", Boolean(creds.has_credentials));
+    if (vaultTriggerDot) {
+      vaultTriggerDot.classList.toggle("is-saved", Boolean(creds.has_credentials));
     }
-    if (clearCredsBtn) {
-      clearCredsBtn.style.display = creds.has_credentials ? "inline-flex" : "none";
+    if (vaultTriggerBtn) {
+      vaultTriggerBtn.classList.toggle("has-saved-creds", Boolean(creds.has_credentials));
     }
     if (autofillBtn) {
       autofillBtn.title = creds.has_credentials
-        ? `Autofill SUTD Network ID (${creds.masked_username}) & pause at 2FA`
-        : "Save your SUTD Network ID & password in Login Vault first";
+        ? `Autofill (${creds.masked_username || "Saved"})`
+        : "Save credentials in Vault first";
     }
+    this.renderVaultState();
 
     if (typeof LinkedApps !== "undefined" && LinkedApps.updateWebviewMonolithBadge) {
       LinkedApps.updateWebviewMonolithBadge(st);
+    }
+  },
+
+  renderVaultState() {
+    const creds = (this.status && this.status.credentials) || {};
+    const hasCreds = Boolean(creds.has_credentials);
+    const vaultBadge = document.getElementById("edimVaultSavedBadge");
+    const savedCard = document.getElementById("edimVaultSavedCard");
+    const savedIdText = document.getElementById("edimVaultSavedIdText");
+    const form = document.getElementById("edimVaultForm");
+    const editBanner = document.getElementById("edimVaultEditBanner");
+    const uEl = document.getElementById("edimVaultEmailInput");
+    const pEl = document.getElementById("edimVaultPasswordInput");
+    const saveBtn = document.getElementById("edimVaultSaveBtn");
+    const cancelEditBtn = document.getElementById("edimVaultCancelEditBtn");
+    const clearCredsBtn = document.getElementById("edimClearCredsBtn");
+
+    if (!hasCreds) this.vaultEditing = false;
+
+    if (vaultBadge) {
+      if (hasCreds && this.vaultEditing) {
+        vaultBadge.textContent = "Updating";
+        vaultBadge.classList.add("is-saved");
+      } else if (hasCreds) {
+        vaultBadge.textContent = "Saved";
+        vaultBadge.classList.add("is-saved");
+      } else {
+        vaultBadge.textContent = "Not set";
+        vaultBadge.classList.remove("is-saved");
+      }
+    }
+    if (savedIdText) {
+      savedIdText.textContent = creds.masked_username || "Saved";
+    }
+    if (clearCredsBtn) {
+      clearCredsBtn.style.display = hasCreds ? "inline-flex" : "none";
+    }
+    if (savedCard) {
+      savedCard.style.display = (hasCreds && !this.vaultEditing) ? "block" : "none";
+    }
+    if (form) {
+      form.style.display = (!hasCreds || this.vaultEditing) ? "flex" : "none";
+      form.classList.toggle("is-updating", hasCreds && this.vaultEditing);
+    }
+    if (editBanner) {
+      editBanner.style.display = (hasCreds && this.vaultEditing) ? "block" : "none";
+    }
+    if (cancelEditBtn) {
+      cancelEditBtn.style.display = (hasCreds && this.vaultEditing) ? "inline-flex" : "none";
+    }
+    if (uEl) {
+      uEl.classList.toggle("has-saved-value", hasCreds);
+      uEl.placeholder = hasCreds
+        ? `Current: ${creds.masked_username || "Saved"} (keep)`
+        : "SUTD Network ID (e.g. 1007890)";
+    }
+    if (pEl) {
+      pEl.classList.toggle("has-saved-value", hasCreds);
+      pEl.placeholder = hasCreds
+        ? "•••••••• (saved — enter new)"
+        : "SUTD SSO Password";
+    }
+    if (saveBtn) {
+      saveBtn.textContent = (hasCreds && this.vaultEditing) ? "Update Saved" : "Save";
     }
   },
 
@@ -618,12 +679,31 @@ const EdimensionWebview = {
     const isCurrentlyOpen = pop.style.display === "block";
     const next = typeof forceState === "boolean" ? forceState : !isCurrentlyOpen;
     this.vaultOpen = next;
+    if (!next) this.vaultEditing = false;
     pop.classList.toggle("is-open", next);
     pop.style.display = next ? "block" : "none";
-    if (next && typeof LinkedApps !== "undefined") {
-      LinkedApps.toggleFeedSettings(false);
+    if (next) {
+      this.renderVaultState();
+      if (typeof LinkedApps !== "undefined") {
+        LinkedApps.toggleFeedSettings(false);
+      }
     }
     if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+  },
+
+  enterVaultEditMode() {
+    this.vaultEditing = true;
+    this.renderVaultState();
+    document.getElementById("edimVaultEmailInput")?.focus();
+  },
+
+  cancelVaultEditMode() {
+    this.vaultEditing = false;
+    const uEl = document.getElementById("edimVaultEmailInput");
+    const pEl = document.getElementById("edimVaultPasswordInput");
+    if (uEl) uEl.value = "";
+    if (pEl) pEl.value = "";
+    this.renderVaultState();
   },
 
   async saveCredentials(event) {
@@ -632,8 +712,13 @@ const EdimensionWebview = {
     const pEl = document.getElementById("edimVaultPasswordInput");
     const username = (uEl?.value || "").trim();
     const password = pEl?.value || "";
-    if (!username || !password) {
-      if (typeof App !== "undefined" && App.showToast) App.showToast("Enter both SUTD Network ID and password", true);
+    const hasCreds = Boolean(this.status?.credentials?.has_credentials);
+    if (!hasCreds && (!username || !password)) {
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Enter Network ID and password", true);
+      return;
+    }
+    if (hasCreds && !username && !password) {
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Enter a new ID or password", true);
       return;
     }
     try {
@@ -650,10 +735,10 @@ const EdimensionWebview = {
       const data = await res.json();
       if (uEl) uEl.value = "";
       if (pEl) pEl.value = "";
+      this.vaultEditing = false;
       this.status = data;
       this.renderStatus();
-      this.toggleVaultPopover(false);
-      if (typeof App !== "undefined" && App.showToast) App.showToast("Saved encrypted SUTD Network ID locally");
+      if (typeof App !== "undefined" && App.showToast) App.showToast(hasCreds ? "Updated Login Vault" : "Saved to Login Vault");
     } catch (_) {
       if (typeof App !== "undefined" && App.showToast) App.showToast("Failed to save credentials", true);
     }
@@ -707,7 +792,10 @@ const EdimensionWebview = {
     const theme = document.documentElement.getAttribute("data-theme") || "light";
     const world = document.documentElement.getAttribute("data-world") || "nature";
     const isDark = theme === "dark" || theme === "evening";
+    const pane = document.getElementById("tabLinked");
+    const paneCs = pane ? getComputedStyle(pane) : null;
     const pick = (name, fb) => (cs.getPropertyValue(name) || "").trim() || fb;
+    const linkedAccent = paneCs ? (paneCs.getPropertyValue("--linked-theme-accent") || "").trim() : "";
     return {
       world,
       theme,
@@ -717,7 +805,7 @@ const EdimensionWebview = {
       surface: pick("--card-bg", isDark ? "rgba(18, 28, 46, 0.94)" : "#ffffff"),
       border: pick("--card-border", isDark ? "rgba(148, 163, 184, 0.25)" : "rgba(15, 23, 42, 0.14)"),
       text: pick("--text-main", isDark ? "#e2e8f0" : "#0f172a"),
-      accent: pick("--accent-cyan", "#38bdf8"),
+      accent: linkedAccent || pick("--accent-cyan", "#14b8a6"),
     };
   },
 

@@ -6325,6 +6325,46 @@ def update_linked_item_body(item_id: int, body_text: str, db_path: Optional[Path
         )
 
 
+def mark_linked_item_read(item_id: int, db_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    """Marks a synced Linked App item (e.g. Gmail email or GitHub notification) as read locally."""
+    conn = get_connection(db_path)
+    row = conn.execute("SELECT * FROM linked_app_items WHERE id = ?", (int(item_id),)).fetchone()
+    if not row:
+        return None
+    item = dict(row)
+    prov = (item.get("provider") or "").strip().lower()
+    cat = (item.get("category") or "").strip().lower()
+    snippet = item.get("snippet") or ""
+    is_priority = int(item.get("is_priority") or 0)
+
+    try:
+        extra = json.loads(item.get("extra_json") or "{}")
+        if not isinstance(extra, dict):
+            extra = {}
+    except Exception:
+        extra = {}
+
+    extra["is_unread"] = False
+    extra["read_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    if prov == "github" and cat == "notification":
+        extra["is_read"] = True
+        is_priority = 0
+
+    new_cat = "inbox" if cat == "unread" else cat
+    new_snippet = "Inbox thread" if snippet == "Unread in Inbox" else snippet
+
+    with conn:
+        conn.execute(
+            """
+            UPDATE linked_app_items
+            SET category = ?, snippet = ?, is_priority = ?, extra_json = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (new_cat, new_snippet, is_priority, json.dumps(extra), int(item_id)),
+        )
+    return get_linked_app_item(item_id, db_path=db_path)
+
+
 def unremind_linked_app_item(item_id: int, db_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
     """Unchecks/clears an active PETTR Reminder linked to a Phase 3 item."""
     conn = get_connection(db_path)
