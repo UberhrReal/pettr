@@ -398,48 +398,48 @@ def get_curated_phrases(today: datetime.date, user_name: str, milestone: Optiona
         return get_holiday_curated_phrases(holiday, user_name)
 
     wee_hours_phrases = [
-        f"past midnight already, {user_name} — the noisy part of the city's asleep.",
-        "fridge hum hits different when the rest of the street's gone dark.",
-        "still up tinkering? honestly, the quiet hours don't even feel real.",
-        f"odd hour to still be wired, {user_name}... tea or stubbornness?",
-        "ships out past the strait don't stop at 3am, neither does half the internet.",
-        "half the best fixes happen at 2am before common sense wakes up."
+        f"past midnight and the city's asleep while you're still negotiating with reality, {user_name}",
+        "fridge hum slaps different at 3am",
+        "still awake at this ungodly hour? honestly kind of impressive",
+        "your circadian rhythm just filed a missing persons report",
+        "container ships don't sleep at 3am and apparently neither does your brain",
+        "half my best bad ideas started past midnight"
     ]
 
     morning_phrases = [
-        f"kettle's boiling, {user_name} — let's knock the ugly job out first.",
-        "weird how an empty inbox looks suspiciously peaceful before ten.",
-        f"fresh air outside, fresh slate in here — alright {user_name}, pick one thing.",
-        "birds outside are weirdly loud today. must know something we don't.",
-        "you don't need a whole five-year plan, just the next twenty minutes.",
-        "coffee doesn't fix bad priorities, but honestly it gets pretty close."
+        f"coffee hasn't kicked in yet, {user_name}, handle with care",
+        "bold of today to start before the caffeine arrives",
+        "ten minutes awake and already nostalgic for unconsciousness",
+        f"alright {user_name}, let's clear one annoying thing before the day mutates",
+        "every morning email feels slightly passive-aggressive by default",
+        "running on optimism and dark roast"
     ]
 
     afternoon_phrases = [
-        f"post-lunch gravity hitting yet, {user_name}, or are you dodging it?",
-        "someone out there is writing a 40-slide deck instead of sending a two-line email.",
-        f"clouds are stacking up outside, {user_name}... decent weather for heads-down work.",
-        "funny how half an errand takes ten minutes once you actually stop dreading it.",
-        "water's right there on the desk (probably). take two sips and carry on.",
-        "planes crossing the bay look dead slow from down here, then you remember Mach 0.8."
+        f"post-lunch brain fog hitting like a brick wall yet, {user_name}?",
+        "someone out there is making a 40-slide deck instead of sending two sentences",
+        "2pm feels fake anyway, pick something small and fake momentum",
+        f"clouds rolling in again, {user_name} — decent excuse to lock in for an hour",
+        "wild how a ten-minute errand can hold your whole head hostage for days",
+        "drink some water before your organs file an HR complaint"
     ]
 
     evening_phrases = [
-        f"sun's already dipped, {user_name} — finish what's open and leave the rest.",
-        "streetlamps flickering on usually means you can stop pretending to read slides.",
-        f"not a bad haul today, {user_name}. let's close the messy tabs cleanly.",
-        "dinner's worth actual attention, not half-chewing next to a blinking cursor.",
-        "ships lit up along the horizon look way calmer than a crowded calendar.",
-        "whatever you didn't touch by dusk probably wasn't urgent anyway (mostly)."
+        f"sun's clocked out, {user_name} — finish what's open and touch grass",
+        "still squinting at open tabs in the dark? couldn't be me",
+        "dinner deserves better than chewing beside a glowing spreadsheet",
+        f"solid shift today, {user_name}. close the cursed tabs and breathe",
+        "whatever didn't happen by dusk was clearly a tomorrow problem anyway",
+        "peak golden hour and we're still negotiating with a to-do list, tragic"
     ]
 
     night_phrases = [
-        f"nearly midnight, {user_name} — one last loose thread or calling it quits?",
-        "you know you're tired when you re-read the same paragraph three times.",
-        f"stash the half-baked thoughts for tomorrow, {user_name}. sleep fixes half of 'em.",
-        "satellites pass overhead every ninety minutes whether you finish this or not.",
-        "your brain's basically running on reserve voltage right now — park it nicely.",
-        "drop the notes into tomorrow's queue and go get some real shut-eye."
+        f"nearly midnight, {user_name} — one last loose thread or rage-quit cleanly?",
+        "re-reading the same four words again? yeah, brain's cooked",
+        "dump tomorrow's nonsense into the queue and go lie horizontal",
+        "the ISS orbits overhead while you're staring at a blinking cursor",
+        f"battery at three percent, {user_name}. shut the lid before you start overthinking",
+        "sleep fixes half of this shit anyway"
     ]
 
     hour = client_hour if client_hour is not None else datetime.datetime.now().hour
@@ -456,12 +456,75 @@ def get_curated_phrases(today: datetime.date, user_name: str, milestone: Optiona
 
     return top_phrases
 
+def _build_daily_greeting_context(target_date: datetime.date, db_path: Optional[Path] = None) -> str:
+    """Safely gathers today's real tasks, events, and active projects/interests for grounded greeting banter."""
+    lines: List[str] = []
+    date_str = target_date.isoformat()
+
+    try:
+        cfg = get_or_create_config()
+        interests = cfg.get("user_interests") or cfg.get("interests")
+        if isinstance(interests, list) and interests:
+            lines.append("- Saved user interests: " + ", ".join(str(x) for x in interests[:6]))
+        elif isinstance(interests, str) and interests.strip():
+            lines.append("- Saved user interests: " + interests.strip())
+    except Exception:
+        pass
+
+    conn = None
+    try:
+        conn = database.get_connection(db_path)
+        task_rows = conn.execute(
+            """
+            SELECT title, tier FROM tasks
+            WHERE status = 'pending' AND (DATE(due_date) = DATE(?) OR due_date IS NULL)
+            ORDER BY CASE tier WHEN 'focus' THEN 0 ELSE 1 END, priority_order ASC, id DESC
+            LIMIT 5
+            """,
+            (date_str,),
+        ).fetchall()
+        if task_rows:
+            items = [f"{r['title']} ({r['tier']})" for r in task_rows if r["title"]]
+            if items:
+                lines.append("- Today's pending tasks: " + "; ".join(items))
+
+        events = database.get_events_for_day(target_date, db_path=db_path)
+        if events:
+            ev_items = []
+            for ev in events[:4]:
+                t = (ev.get("event_time") or ev.get("start_time") or "").strip()[:5]
+                title = (ev.get("title") or "").strip()
+                if title:
+                    ev_items.append(f"{title} @ {t}" if t else title)
+            if ev_items:
+                lines.append("- Today's events: " + "; ".join(ev_items))
+
+        proj_rows = conn.execute(
+            "SELECT name FROM projects WHERE status = 'active' ORDER BY id DESC LIMIT 5"
+        ).fetchall()
+        if proj_rows:
+            proj_names = [r["name"] for r in proj_rows if r["name"]]
+            if proj_names:
+                lines.append("- Active projects/interests: " + ", ".join(proj_names))
+    except Exception:
+        pass
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+    return "\n".join(lines)
+
+
 async def generate_llm_typewriter_lines(target_date: datetime.date,
                                        user_name: str,
                                        milestone_info: Optional[str] = None,
                                        timeout_seconds: float = 30.0,
                                        client_hour: Optional[int] = None,
-                                       avoid_fact: Optional[str] = None) -> Optional[Any]:
+                                       avoid_fact: Optional[str] = None,
+                                       db_path: Optional[Path] = None) -> Optional[Any]:
     """
     Prompts the configured local/remote LLM to generate fresh, date-aware typewriter greeting lines
     and a fascinating fun fact relevant to today's date in history.
@@ -506,28 +569,27 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
 
     name_words = len(user_name.split()) if user_name else 1
     tone_scope_line = (
-        f"Festive Holiday Spirit: Today is {holiday_info['name']}. Celebrate the occasion, good food, company, and holiday cheer — don't write about coursework, productivity, deadlines, or errands.\n"
+        f"Festive Holiday Spirit: Today is {holiday_info['name']}. Celebrate the occasion, good food, company, and holiday cheer with dry wit — skip work, coursework, deadlines, or errands.\n"
         if holiday_info else
-        "Peer Voice & Wider-World Scope: Write like a sharp, knowledgeable peer chatting across a desk — plainspoken, observant, lightly dry, never trying too hard. "
-        "Use natural contractions (it's, you've, don't, that's, let's) and everyday phrasing. "
-        "Expand references well beyond just watching the clock: bring in wider-world observations (weather, shipping lanes, coffee/tea, weird science quirks, crowded trains, hardware habits, books, campus life, ordinary human procrastination). "
-        "Skip throat-clearing intros and cheesy sign-offs (NO 'Good morning!', 'Remember to...', 'Here's to...', 'Sign off with...').\n"
+        "Voice & Vibe: Write like a witty, sarcastic, chill friend dropping a pithy contemporary thoughtstream — effortlessly funny, sharp, internet-native, slightly unbothered, and occasionally casually vulgar (light profanity like 'shit', 'damn', 'hell', 'fuck', 'ass' when it actually lands, never mean-spirited or try-hard).\n"
+        "Topic Scope (non-exhaustive, exercise judgement): Weave organically across the current time of day, coffee/caffeine cravings, relatable everyday human chaos, today's real tasks or events (ONLY if provided below), active projects/interests, dry sci-fi/gaming/pop-culture callbacks, and random deadpan observations.\n"
+        "Originality: Write fresh, original one-liners with that deadpan contemporary energy — do NOT copy cliché internet memes verbatim.\n"
+        "Skip ALL throat-clearing openers ('Good morning!', 'Rise and shine!') and cheesy motivational sign-offs ('You got this!', 'Let's crush it!').\n"
     )
     system_prompt = (
-        "You write crisp, natural one-line dashboard greetings for PETTR "
-        "(Personal Errands, Task Tracker & Repository), a quiet self-hosted workspace.\n"
+        "You write pithy one-line dashboard greetings for PETTR "
+        "(Personal Errands, Task Tracker & Repository), a self-hosted personal workspace.\n"
         "British English: Strictly use British English spelling throughout "
         "(e.g., prioritise, organise, recognise, summarise, categorise, customise, colour, behaviour, flavour, favour). "
         "Never use American spellings like 'prioritize' or 'customized'.\n"
         f"{tone_scope_line}"
-        "Typing Quirks & Sentence Rhythm: Vary sentence length cleanly across the 5 lines. "
-        "Use natural typing quirks where they fit — occasional lowercase openings, em-dashes (—), dry parenthetical asides like '(probably)', ellipses (...), or quick two-beat thoughts.\n"
-        "Strict Anti-Corporate Rule: NEVER use corporate or AI-slop buzzwords like 'delve', 'leverage', 'streamline', 'robust', 'synergy', 'cadence', 'bandwidth', 'velocity', 'actionable', 'elevate', 'unlock', 'cruising altitude', or 'momentum' UNLESS you are obviously mocking or using one sarcastically.\n"
-        "Time-of-Day Fit: Keep every line consistent with the active time-of-day window without making every line solely about the hour — weave diurnal atmosphere naturally while referencing the wider world.\n"
-        f"User Name Mix: Drop '{user_name}' naturally into 1 or 2 lines only (EXACT full string '{user_name}' — never shorten or split it). Leave the other lines name-free.\n"
+        "One-Liner Format & Typing Quirks: Keep every line a single crisp one-liner — no walls of text and NO rigid word minimum (anything from a punchy 2-4 word zinger up to a snappy ~115-char remark). Mix lengths naturally. Lean into casual internet typing quirks: lowercase starts, contractions, em-dashes (—), dry parenthetical asides, ellipses (...), occasional 'lol'/'lmao', no forced period at the end when casual cadence reads better.\n"
+        "Strict Anti-Corporate Rule: NEVER use corporate or AI-slop buzzwords like 'delve', 'leverage', 'streamline', 'robust', 'synergy', 'cadence', 'bandwidth', 'velocity', 'actionable', 'elevate', 'unlock', 'cruising altitude', or 'momentum' unless you are blatantly taking the piss out of them.\n"
+        "Strict Grounding: If today's tasks, events, or projects are provided below, you may riff sarcastically on 1 or 2 real ones — NEVER invent fake tasks, deadlines, meetings, or weather alerts not grounded in reality.\n"
+        "Time-of-Day Consistency: Keep every line plausible for the active diurnal window.\n"
+        f"User Name Mix: Drop '{user_name}' naturally into 1 or 2 lines only (EXACT full string '{user_name}' — never shorten or split it). Keep the remaining lines name-free.\n"
         "Your job:\n"
-        "1. Write 5 plainspoken, characterful single-line greetings "
-        f"(strictly 6 to 14 words EXCLUDING '{user_name}'; roughly 35 to 95 characters, max 110; complete single thoughts with natural punctuation — no cut-off fragments).\n"
+        "1. Write 5 sharp, original one-liner greetings matching the voice and loose single-line format above.\n"
         "2. Pick 1 genuine, verified historical milestone that occurred on this exact calendar date in a past year "
         "(formatted as 'YEAR: Description of milestone on this date'). Never provide random date-less trivia.\n"
         'Return ONLY valid JSON: {"phrases": ["line 1", "line 2", "line 3", "line 4", "line 5"], "fact": "YEAR: ..."}.'
@@ -541,6 +603,8 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
         if filtered:
             date_candidates = filtered
     candidates_list_str = "\n".join([f"- {c}" for c in date_candidates])
+    live_ctx = _build_daily_greeting_context(target_date, db_path=db_path) if not holiday_info else ""
+    live_ctx_block = f"Real Live Context (optional fodder — NEVER invent items not listed here):\n{live_ctx}\n\n" if live_ctx else ""
 
     fact_task = (
         f"Task 2 — 'On This Day in History' Fun Fact ('fact'):\n"
@@ -556,22 +620,23 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
     task1_tone_rule = (
         f"4. Holiday Celebration Focus: Today is {holiday_info['name']}. Celebrate {holiday_info['theme']} naturally with warmth and dry humour — don't push productivity, work, coursework, or errands.\n"
         if holiday_info else
-        "4. Voice, Contractions & Buzzword Ban: Sound like a sharp friend talking casually — use contractions (it's, don't, you've, let's), vary sentence length, and occasionally use everyday typing quirks (lowercase start, em-dash, dry parenthetical aside, ellipses). Skip throat-clearing intros/sign-offs. Ban corporate filler ('delve', 'leverage', 'streamline', 'robust', 'synergy', 'cadence', 'bandwidth', 'cruising altitude') unless clearly sarcastic.\n"
+        "4. Chill Thoughtstream Tone: Witty, sarcastic, sometimes casually vulgar, always contemporary and amusing. Use contractions, varied rhythm (ultra-short punchy jabs alongside dry observations), casual lowercase/punctuation quirks, and ZERO corporate buzzwords ('delve', 'leverage', 'streamline', 'robust', 'synergy', 'cadence', 'bandwidth') unless sarcastically mocking them.\n"
     )
     task1_diurnal_rule = (
-        f"5. Wider-World & Holiday Fit: Reflect {holiday_info['name']} alongside the {diurnal_period} atmosphere with zero contradictory time-of-day slips.\n"
+        f"5. Holiday & Diurnal Fit: Reflect {holiday_info['name']} alongside the {diurnal_period} atmosphere with zero contradictory time-of-day slips.\n"
         if holiday_info else
-        f"5. Wider-World References & Diurnal Fit: Make wider-world references extending beyond just the clock (weather, transit, satellites, coffee/tea, weird science, stubborn errands, life outside screens) while staying natural for {diurnal_period}. Don't write 5 repetitive lines about what hour it is.\n"
+        f"5. Topics & Diurnal Fit: Spread across the {diurnal_period} mood, coffee/caffeine, relatable everyday moments, today's actual tasks/events or projects/interests above, and dry pop-culture callbacks — keep it fresh and non-repetitive.\n"
     )
     user_prompt = (
         f"Today's date: {date_str}.\n"
         f"Current time window: {diurnal_period.capitalize()}.\n"
         f"User's name: {user_name}.\n\n"
         f"{holiday_clause}"
+        f"{live_ctx_block}"
         "Task 1 — Dashboard Typewriter Greetings ('phrases'):\n"
-        "1. Write 5 plainspoken, characterful single-line greetings like a knowledgeable peer having a quick chat.\n"
-        "2. Skip pep-talk clichés, throat-clearing openers ('Good morning!'), and sign-offs ('Stay strong!').\n"
-        f"3. Length & Flow: 6 to 14 words EXCLUDING '{user_name}' ({name_words} words, {len(user_name)} chars don't count), roughly 35 to 95 characters (max 110). Vary short punchy lines and longer observational ones.\n"
+        "1. Write 5 witty, sarcastic, chill, pithy one-liners — like a funny, unbothered mate dropping an instant thoughtstream.\n"
+        "2. Skip throat-clearing openers ('Good morning!') and pep-talk clichés.\n"
+        f"3. Loose One-Liner Length: Just keep each line a single scannable line (anywhere from a few words up to ~115 chars excluding '{user_name}'). Mix ultra-short zingers with longer dry one-liners.\n"
         f"{task1_tone_rule}"
         f"{task1_diurnal_rule}"
         "6. Strict Diurnal Consistency: Never mention contradictory times of day (no morning wake-up/dawn talk in afternoon, evening, or wee hours; no bedtime/dusk talk in morning or afternoon).\n"
@@ -603,7 +668,7 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
                 "format": "json",
                 "stream": False,
                 "options": {
-                    "temperature": 0.82,
+                    "temperature": 0.9,
                     "num_predict": 650
                 }
             }
@@ -649,10 +714,10 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
                         return text
 
                     cleaned = []
-                    max_char_len = 110 if not user_name else max(110, 95 + len(user_name))
+                    max_char_len = 130 if not user_name else max(130, 110 + len(user_name))
                     for p in raw_phrases:
                         if isinstance(p, str):
-                            s = p.strip().strip('"').strip("'")
+                            s = re.sub(r"\s+", " ", p).strip().strip('"').strip("'")
                             s = to_british_spelling(s)
                             # Repair partial name truncation from LLM if user_name has multiple words (e.g. Hong Rong -> Rong)
                             if user_name and " " in user_name:
@@ -661,19 +726,14 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
                                     if part in s and user_name not in s:
                                         s = re.sub(rf'\b{re.escape(part)}\b', user_name, s)
                             
-                            # If sentence contains multi-clauses or run-ons exceeding max length, try splitting at clean sentence boundaries
+                            # If sentence contains multi-clauses exceeding single-line cap, keep crisp first clause
                             if len(s) > max_char_len:
                                 parts = re.split(r'[\.\!\?\;]\s+', s)
-                                if parts and count_words_excluding_name(parts[0], user_name) >= 6 and len(parts[0]) <= max_char_len:
-                                    s = parts[0].strip().rstrip('.') + "."
+                                if parts and 4 <= len(parts[0].strip()) <= max_char_len:
+                                    s = parts[0].strip()
 
-                            # Ensure natural terminal punctuation (don't add '.' after ellipses or closing ')')
-                            if s and not s.endswith(('.', '!', '?', ')', '…')):
-                                if s.rstrip()[-1].isalnum() or s.rstrip()[-1] in ('"', "'"):
-                                    s = s.rstrip() + "."
-
-                            # Validate final length and word count (never slice/truncate with rsplit into incomplete sentences)
-                            if s and len(s) >= 15 and len(s) <= (max_char_len + 15) and count_words_excluding_name(s, user_name) >= 6:
+                            # Accept any natural punchy one-liner (short memes/quips down to 4 chars up to single-line max)
+                            if s and 4 <= len(s) <= (max_char_len + 15):
                                 cleaned.append(s)
 
                     if isinstance(fact_str, str):
@@ -759,7 +819,9 @@ async def get_or_generate_daily_intel(target_date: Optional[datetime.date] = Non
                 "Orbital telemetry nominal", "First coffee, then tasks", "Systems primed for takeoff",
                 "First coffee, then the deep work,", "Cruising altitude reached with steady",
                 "high-leverage focus work", "Midday checkpoint: stay locked", "cognitive bandwidth",
-                "Smooth landing underway:", "Morning diagnostics green", "Deep nocturnal velocity"
+                "Smooth landing underway:", "Morning diagnostics green", "Deep nocturnal velocity",
+                "kettle's boiling,", "post-lunch gravity hitting yet,", "past midnight already,",
+                "sun's already dipped,", "nearly midnight,"
             ]
             if stale_name_in_phrases or any(legacy in p for p in phrases_to_return for legacy in stale_markers):
                 phrases_to_return = get_curated_phrases(today, user_name, cached_fact, client_hour=effective_hour)
@@ -781,11 +843,10 @@ async def get_or_generate_daily_intel(target_date: Optional[datetime.date] = Non
                 except Exception:
                     pass
 
-            # Upgrade stale multi-clause phrases (> 95 chars for non-llm, > 120 chars for any) or short fallbacks (< 6 words)
+            # Upgrade stale oversized multi-sentence blobs (> 130 chars) while keeping crisp short one-liners intact
             needs_upgrade = (
-                any(len(p) > 120 for p in phrases_to_return) or
-                (cached.get("source") != "llm" and any(len(p) > 95 for p in phrases_to_return)) or
-                (cached.get("source") != "llm" and any(count_words_excluding_name(p, user_name) < 6 for p in phrases_to_return))
+                any(len(p) > 130 for p in phrases_to_return) or
+                (cached.get("source") != "llm" and any(len(p) > 110 for p in phrases_to_return))
             )
             if needs_upgrade:
                 phrases_to_return = get_curated_phrases(today, user_name, cached_fact, client_hour=effective_hour)
@@ -842,6 +903,8 @@ async def get_or_generate_daily_intel(target_date: Optional[datetime.date] = Non
         call_kwargs["client_hour"] = effective_hour
     if "avoid_fact" in sig.parameters and force_refresh:
         call_kwargs["avoid_fact"] = prev_fact
+    if "db_path" in sig.parameters:
+        call_kwargs["db_path"] = db_path
 
     milestone_arg = "refresh" if force_refresh else fact
     llm_res = await generate_llm_typewriter_lines(today, user_name, milestone_arg, **call_kwargs)
@@ -901,12 +964,14 @@ async def get_or_generate_daily_intel(target_date: Optional[datetime.date] = Non
         else:
             stale_upgrade_markers = [
                 "Orbital telemetry nominal", "First coffee, then tasks", "Systems primed for takeoff",
-                "First coffee, then the deep work,", "Cruising altitude reached with steady",
-                "high-leverage focus work", "Midday checkpoint: stay locked", "cognitive bandwidth",
-                "Smooth landing underway:", "Morning diagnostics green", "Deep nocturnal velocity"
+                "First coffee, then the deep work,", "Cruising altitude reached",
+                "high-leverage focus work", "Midday checkpoint:", "cognitive bandwidth",
+                "Smooth landing underway:", "Morning diagnostics green", "Deep nocturnal velocity",
+                "kettle's boiling,", "post-lunch gravity hitting yet,", "past midnight already,",
+                "sun's already dipped,", "nearly midnight,"
             ]
             is_upgrade = bool(base_cached and (
-                any(len(p) > 95 for p in base_cached.get("phrases", [])) or
+                any(len(p) > 130 for p in base_cached.get("phrases", [])) or
                 any(legacy in p for p in base_cached.get("phrases", []) for legacy in stale_upgrade_markers)
             ))
             source = "single_line_upgrade" if is_upgrade else "curated_fallback"

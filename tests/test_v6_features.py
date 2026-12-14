@@ -836,14 +836,12 @@ def test_articulate_typewriter_phrases_length_and_substance():
     for hour in [8, 14, 20, 23, 1, 3]:
         phrases = daily_intel.get_curated_phrases(today, "Hong Rong", client_hour=hour)
         assert len(phrases) >= 5
-        # Check that phrases are substantive complete thoughts (>= 6 words excluding name, <= 95 chars)
+        # Check that phrases are snappy one-liners (loosened length, no newlines)
         for p in phrases:
-            assert len(p) >= 30, f"Phrase too short: {p}"
-            assert len(p) <= 95, f"Phrase too long (must fit on single line <= 95 chars): {p}"
-            assert daily_intel.count_words_excluding_name(p, "Hong Rong") >= 6, f"Phrase lacks word depth: {p}"
-        # Average length should be comfortably articulate
+            assert 4 <= len(p) <= 130, f"Phrase out of single-line bounds: {p}"
+            assert "\n" not in p
         avg_len = sum(len(p) for p in phrases) / len(phrases)
-        assert avg_len >= 40, f"Average phrase length too low: {avg_len}"
+        assert avg_len >= 20, f"Average phrase length too low: {avg_len}"
 
 
 def test_daily_order_pruned_when_due_date_moves_to_another_day(temp_db, monkeypatch):
@@ -1412,7 +1410,7 @@ async def test_horace_chat_persistence_and_api(temp_db, monkeypatch):
     assert "horaceToggleBtn" in index_html
     assert "horacePanel" in index_html
     assert "horace_chat.js" in index_html
-    assert "Because everything needs an AI agent now" in index_html
+    assert "horace_3d.js" in index_html
 
     css_content = Path("frontend/css/pettr.css").read_text(encoding="utf-8")
     assert ".horace-panel" in css_content
@@ -1422,7 +1420,7 @@ async def test_horace_chat_persistence_and_api(temp_db, monkeypatch):
     js_content = Path("frontend/js/horace_chat.js").read_text(encoding="utf-8")
     assert "const HoraceChat =" in js_content
     assert "/api/llm/chat" in js_content
-    assert "Because everything needs an AI agent now" in js_content
+    assert "initDraggable()" in js_content
 
 
 def test_header_clock_visibility_logic_on_tab_switch():
@@ -1569,28 +1567,26 @@ async def test_horace_quick_menu_and_typewriter_single_line_regeneration(temp_db
     """Verify Horace chat has a persistent quick curated questions menu, and typewriter auto-regenerates stale long lines."""
     from backend import daily_intel
 
-    # 1. Verify frontend quick menu structure and scripts
+    # 1. Verify frontend minimal dedicated-icon dock structure and glow-gradient input bar
     index_html = Path("frontend/index.html").read_text(encoding="utf-8")
-    assert "horace-quick-menu-section" in index_html
-    assert "horaceQuickPromptsTray" in index_html
-    assert "Server Status" in index_html
-    assert "Tailscale & Network" in index_html or "Tailscale &amp; Network" in index_html
-    assert "Today's Queue" in index_html
-    assert "Pick Focus Task" in index_html
-    assert "RAM & LLM Footprint" in index_html or "RAM &amp; LLM Footprint" in index_html
-    assert "Roast Backlog" in index_html
+    assert "horace-icon-actions" in index_html
+    assert "horaceQuickServer" in index_html
+    assert "horaceQuickNetwork" in index_html
+    assert "horaceQuickRam" in index_html
+    assert "horaceQuickTask" in index_html
+    assert "horace-glow-input-wrap" in index_html
 
     chat_js = Path("frontend/js/horace_chat.js").read_text(encoding="utf-8")
-    assert "toggleQuickMenuExpanded" in chat_js
-    assert "isQuickMenuExpanded" in chat_js
+    assert "sendPresetPrompt(" in chat_js
+    assert "initDraggable()" in chat_js
 
     css_text = Path("frontend/css/pettr.css").read_text(encoding="utf-8")
-    assert ".horace-quick-menu-section" in css_text
-    assert ".horace-quick-pill" in css_text
+    assert ".horace-icon-btn" in css_text
+    assert ".horace-glow-input-wrap" in css_text
     assert ".greeting-text" in css_text
     assert "clamp(19px, 2.2vw, 26px)" in css_text
 
-    # 2. Test auto-regeneration of stale long typewriter phrases (> 46 chars) in SQLite cache
+    # 2. Test auto-regeneration of stale legacy phrases in SQLite cache
     monkeypatch.setattr(database, "DEFAULT_DB_PATH", temp_db)
     test_date = "2026-10-10"
     stale_long_phrases = [
@@ -1598,7 +1594,7 @@ async def test_horace_quick_menu_and_typewriter_single_line_regeneration(temp_db
         "Working hard or hardly working, Hong Rong? Either way, let's close out that next priority.",
         "Midday checkpoint: resist the urge to context-switch and see this focus block through, Hong Rong."
     ]
-    # Manually populate database cache with stale long lines
+    # Manually populate database cache with stale legacy lines
     database.save_daily_typewriter_cache(
         date_str=test_date,
         phrases=stale_long_phrases,
@@ -1607,22 +1603,20 @@ async def test_horace_quick_menu_and_typewriter_single_line_regeneration(temp_db
         db_path=temp_db
     )
 
-    # Fetch daily intel without force_refresh - should detect stale long multi-clause phrases (> 95 chars) and upgrade
+    # Fetch daily intel without force_refresh - should detect stale legacy phrases and upgrade
     d_obj = datetime.date(2026, 10, 10)
     intel = await daily_intel.get_or_generate_daily_intel(d_obj, "Hong Rong", force_refresh=False, client_hour=14, db_path=temp_db)
     assert intel["phrases"] is not None
     assert len(intel["phrases"]) >= 3
     for phrase in intel["phrases"]:
-        assert len(phrase) <= 95
-        assert daily_intel.count_words_excluding_name(phrase, "Hong Rong") >= 6
+        assert 4 <= len(phrase) <= 130
         assert "resist the urge to context-switch" not in phrase
 
-    # Verify SQLite cache was updated with the clean single-line phrases
+    # Verify SQLite cache was updated with clean one-liner phrases
     cached_after = database.get_daily_typewriter_cache(test_date, db_path=temp_db)
     assert cached_after["source"] == "single_line_upgrade"
     for phrase in cached_after["phrases"]:
-        assert len(phrase) <= 95
-        assert daily_intel.count_words_excluding_name(phrase, "Hong Rong") >= 6
+        assert 4 <= len(phrase) <= 130
 
 
 def test_scratchpad_media_folder_api_and_ui(temp_db, monkeypatch, tmp_path):
@@ -1901,13 +1895,13 @@ def test_typewriter_and_mobile_layout_enhancements():
     """Verify typewriter phrases length >= 6 words and mobile layout rules in CSS and JS."""
     from backend import daily_intel
 
-    # 1. Check curated phrases word counts (>= 6 words excluding user name)
+    # 1. Check curated one-liner phrases bounds (single scannable line)
     today = datetime.date(2026, 10, 13)
     phrases = daily_intel.get_curated_phrases(today, "Hong Rong", client_hour=14)
     assert len(phrases) >= 5
     for p in phrases:
-        word_count = daily_intel.count_words_excluding_name(p, "Hong Rong")
-        assert word_count >= 6, f"Phrase has fewer than 6 words: '{p}' (count: {word_count})"
+        assert 4 <= len(p) <= 130, f"Curated phrase out of one-liner bounds: '{p}'"
+        assert "\n" not in p
 
     # 2. Check pettr.css for mobile greeting size, scroll properties, and date navigator order
     css = Path("frontend/css/pettr.css").read_text(encoding="utf-8")
@@ -2148,10 +2142,10 @@ async def test_llm_prompt_enforces_diurnal_window_and_date_specific_facts(monkey
     prompt = payload["prompt"]
     system = payload["system"]
 
-    # Verify diurnal guidance & plainspoken wider-world prompt
+    # Verify diurnal guidance & casual witty one-liner prompt
     assert "Current time window: Morning" in prompt
-    assert "Wider-World References & Diurnal Fit:" in prompt
-    assert "Don't write 5 repetitive lines about what hour it is." in prompt
+    assert "Topics & Diurnal Fit:" in prompt
+    assert "Loose One-Liner Length:" in prompt
     assert "Strict Diurnal Consistency: Never mention contradictory times of day" in prompt
 
     # Verify Task 2 strictly enforces date match and forbids timeless trivia
@@ -2160,8 +2154,8 @@ async def test_llm_prompt_enforces_diurnal_window_and_date_specific_facts(monkey
     assert "October 13" in prompt
     assert "NO Random Trivia: Do NOT provide general or timeless trivia (no random biology facts, no animal trivia" in prompt
 
-    # Verify system prompt plainspoken diurnal awareness
-    assert "Time-of-Day Fit: Keep every line consistent with the active time-of-day window" in system
+    # Verify system prompt witty diurnal awareness
+    assert "Time-of-Day Consistency: Keep every line plausible for the active diurnal window." in system
     assert "Never provide random date-less trivia" in system
 
 
@@ -2472,14 +2466,13 @@ def test_greeting_lines_multiword_name_and_no_premature_cutoff():
     # Check word count excluding name
     assert daily_intel.count_words_excluding_name(long_sentence, user_name) >= 6
 
-    # 3. Verify curated phrases for all diurnal windows are complete and properly bounded
+    # 3. Verify curated phrases for all diurnal windows are clean single-line thoughts
     for hour in [2, 9, 14, 19, 23]:
         phrases = daily_intel.get_curated_phrases(datetime.date.today(), user_name, client_hour=hour)
         assert len(phrases) >= 5
         for p in phrases:
-            assert p.endswith((".", "!", "?")), f"Phrase does not end with terminal punctuation: {p}"
-            assert daily_intel.count_words_excluding_name(p, user_name) >= 6
-            assert len(p) <= 110
+            assert "\n" not in p
+            assert 4 <= len(p) <= 130
 
 
 def test_entity_modal_script_syntax_and_methods():
@@ -3840,10 +3833,10 @@ def test_v10_0_snapshot_lock_in_briefing_and_mobile_ergonomics(temp_db, monkeypa
     assert 'it.tier === "trivial" ? "Trivial"' in dash_js
 
     # Static cache-busters bumped to v13.0
-    assert "pettr.css?v=20.6" in index_html
-    assert "dashboard.js?v=20.6" in index_html
-    assert "entity_modal.js?v=20.6" in index_html
-    assert "app.js?v=20.6" in index_html
+    assert "pettr.css?v=21.0" in index_html
+    assert "dashboard.js?v=21.0" in index_html
+    assert "entity_modal.js?v=21.0" in index_html
+    assert "app.js?v=21.0" in index_html
 
 
 def test_v10_5_refinements():
@@ -3898,8 +3891,8 @@ def test_v10_5_refinements():
     assert "getAccessibleAccentColor(" in exploded_js
     assert "getAccessibleAccentColor(" in cockpit_js
     assert "color-mix(in srgb, var(--tag-color" in css
-    assert "history.js?v=20.6" in index_html
-    assert "timeline.js?v=20.6" in index_html
+    assert "history.js?v=21.0" in index_html
+    assert "timeline.js?v=21.0" in index_html
 
     # 8. Restored v10.3 glass shading, removed snapshot light splotches, mobile-only + Queue, bold numeric ranks, 'Items' count, Unorganised spacing & safe Unorganised Queue buttons
     assert "rgba(255, 255, 255, 0.44)" in css
@@ -4101,9 +4094,9 @@ def test_v15_1_edimension_pna_cors_and_mv3_extension_bundle(tmp_path):
     exploded_js = (root_dir / "frontend" / "js" / "exploded.js").read_text(encoding="utf-8")
 
     # Cache busters bumped to v13.0
-    assert "pettr.css?v=20.6" in index_html
-    assert "dashboard.js?v=20.6" in index_html
-    assert "notes.js?v=20.6" in index_html
+    assert "pettr.css?v=21.0" in index_html
+    assert "dashboard.js?v=21.0" in index_html
+    assert "notes.js?v=21.0" in index_html
 
     # Item 1: Safe data-* drag handler & container dropzone on #dailyOrderContainer
     assert "onBriefingRowDragStart(" in dash_js
@@ -4345,7 +4338,7 @@ def test_v11_2_tactile_motes_reactive_canvas_and_flow_glow():
     dnd_js = (root_dir / "frontend" / "js" / "drag_drop.js").read_text(encoding="utf-8")
 
     # 1. Script inclusion & Snapshot bottom flow progress + lock shimmer markup (micro-soundscape cleanly removed)
-    assert '<script src="/static/js/tactile.js?v=20.6"></script>' in index_html
+    assert '<script src="/static/js/tactile.js?v=21.0"></script>' in index_html
     assert 'id="soundFxToggleBtn"' not in index_html
     assert "AudioContext" not in tactile_js
     assert 'id="snapshotFlowProgressTrack"' in index_html
@@ -4410,8 +4403,8 @@ def test_v12_theme_worlds_gateway_and_deep_blue():
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Scripts & World Selector UI in index.html
-    assert '<script src="/static/js/world_gateway.js?v=20.6"></script>' in index_html
-    assert '<script src="/static/js/world_deepblue.js?v=20.6"></script>' in index_html
+    assert '<script src="/static/js/world_gateway.js?v=21.0"></script>' in index_html
+    assert '<script src="/static/js/world_deepblue.js?v=21.0"></script>' in index_html
     assert 'id="worldSelectorGrid"' in index_html
     assert 'data-world-option="nature"' in index_html
     assert 'data-world-option="gateway"' in index_html
@@ -4525,8 +4518,8 @@ def test_v12_2_worlds_realism_scenic_time_and_cockpit_backdrop():
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v12.6 across CSS & JS assets
-    assert '/static/css/pettr.css?v=20.6' in index_html
-    for asset in ["app.js?v=20.6", "focus_cockpit.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert '/static/css/pettr.css?v=21.0' in index_html
+    for asset in ["app.js?v=21.0", "focus_cockpit.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html, f"Missing v12.6 cache-buster for {asset}"
 
     # 2. Focus Cockpit: duplicate Return to Dashboard button removed + Universal Backdrop Frost moved to Theme Configuration Panel
@@ -4646,8 +4639,8 @@ def test_v12_4_scenic_worlds_overhaul_theme_harmony_and_mobile():
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v12.6 across CSS & all world/app assets
-    assert '/static/css/pettr.css?v=20.6' in index_html
-    for asset in ["app.js?v=20.6", "wave_canvas.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert '/static/css/pettr.css?v=21.0' in index_html
+    for asset in ["app.js?v=21.0", "wave_canvas.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html, f"Missing v12.6 cache-buster for {asset}"
 
     # 2. Gateway v12.4 scenic realism, infrastructure, scale, military/liner craft & offshore F9 pad
@@ -4719,8 +4712,8 @@ def test_v12_5_gateway_infrastructure_container_ships_and_deepblue_design():
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v12.6
-    assert '/static/css/pettr.css?v=20.6' in index_html
-    for asset in ["world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert '/static/css/pettr.css?v=21.0' in index_html
+    for asset in ["world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html, f"Missing v12.6 cache-buster for {asset}"
 
     # 2. Gateway v12.5 upgrades
@@ -4759,8 +4752,8 @@ def test_v12_6_gateway_fh_megaliner_deepblue_hex_leviathan_and_ui_streamlining()
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v12.6 across all assets
-    assert '/static/css/pettr.css?v=20.6' in index_html
-    for asset in ["app.js?v=20.6", "focus_cockpit.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert '/static/css/pettr.css?v=21.0' in index_html
+    for asset in ["app.js?v=21.0", "focus_cockpit.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html, f"Missing v12.6 cache-buster for {asset}"
 
     # 2. UI streamlining: Appearance/World, Blur & Dim split, heavier drawer blur, draggable Cockpit & recentre
@@ -4820,8 +4813,8 @@ def test_v12_7_gateway_perspectives_deluge_rail_megaliner_and_deepblue_wildlife_
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v12.7 across index.html
-    assert '/static/css/pettr.css?v=20.6' in index_html
-    for asset in ["app.js?v=20.6", "focus_cockpit.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert '/static/css/pettr.css?v=21.0' in index_html
+    for asset in ["app.js?v=21.0", "focus_cockpit.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html, f"Missing v12.7 cache-buster for {asset}"
 
     # 2. Gateway v12.7 Tokens
@@ -4868,8 +4861,8 @@ def test_v12_8_gateway_polish_heavy_heli_and_deepblue_shipwreck_expansion():
     gateway_js = (root_dir / "frontend" / "js" / "world_gateway.js").read_text(encoding="utf-8")
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
-    assert '/static/css/pettr.css?v=20.6' in index_html
-    for asset in ["app.js?v=20.6", "focus_cockpit.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert '/static/css/pettr.css?v=21.0' in index_html
+    for asset in ["app.js?v=21.0", "focus_cockpit.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html, f"Missing v12.8 cache-buster for {asset}"
 
     for token in [
@@ -4904,8 +4897,8 @@ def test_v12_9_gateway_flyover_bridge_chinook_deepblue_director_wreck_subs_mobil
     gateway_js = (root_dir / "frontend" / "js" / "world_gateway.js").read_text(encoding="utf-8")
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    for asset in ["app.js?v=20.6", "focus_cockpit.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    for asset in ["app.js?v=21.0", "focus_cockpit.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html, f"Missing v13.0 cache-buster for {asset}"
 
     # Focus Cockpit triggers world pulse on completeCurrentTask
@@ -4967,8 +4960,8 @@ def test_v13_0_defaults_cockpit_unhide_triggers_stunts_skycrane_megagate_wildlif
     wave_js = (root_dir / "frontend" / "js" / "wave_canvas.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.0 + holidays.js inclusion
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    for asset in ["holidays.js?v=20.6", "app.js?v=20.6", "focus_cockpit.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6", "wave_canvas.js?v=20.6"]:
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    for asset in ["holidays.js?v=21.0", "app.js?v=21.0", "focus_cockpit.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0", "wave_canvas.js?v=21.0"]:
         assert asset in index_html, f"Missing v13.0 cache-buster for {asset}"
 
     # 2. Per-theme backdrop defaults
@@ -5067,8 +5060,8 @@ def test_v13_1_bwb_megaliner_drogues_cleaning_station_los_angeles_ssn():
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.1
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    for asset in ["world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    for asset in ["world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html, f"Missing v13.1 cache-buster for {asset}"
 
     # 2. Gateway: Blended-wing Mega-Liner + preserved double-deck + larger triple-canopy drogue chutes
@@ -5114,8 +5107,8 @@ def test_v13_2_gateway_8s_liveries_nature_large_2d_deepblue_surrounding_reef_opa
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.2
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    for asset in ["wave_canvas.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    for asset in ["wave_canvas.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html, f"Missing v13.2 cache-buster for {asset}"
 
     # 2. Gateway: 6 randomised liveries, ~8s formation timing, C2 smooth5 maneuvering & ribbon trails
@@ -5175,8 +5168,8 @@ def test_v13_3_nature_diurnal_shaded_gateway_night_port_deepblue_manta_leviathan
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.3
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    for asset in ["wave_canvas.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    for asset in ["wave_canvas.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html, f"Missing v13.3 cache-buster for {asset}"
 
     # 2. Nature: C2 smooth5 transitions across multi-species thermal flock phenomena
@@ -5233,8 +5226,8 @@ def test_v13_4_holiday_crest_theming_and_diurnal_celestial_lighting():
     deepblue_js = (root_dir / "frontend" / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.4
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    for asset in ["holidays.js?v=20.6", "dashboard.js?v=20.6", "app.js?v=20.6", "wave_canvas.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    for asset in ["holidays.js?v=21.0", "dashboard.js?v=21.0", "app.js?v=21.0", "wave_canvas.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html, f"Missing v13.4 cache-buster for {asset}"
 
     # 2. Stylised Holiday Crest Badge & Deep Festive World Overlays
@@ -5297,8 +5290,8 @@ def test_v13_5_fixed_crest_wildlife_rework_compact_gateway_port_and_manta_cycle(
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.5
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    for asset in ["holidays.js?v=20.6", "dashboard.js?v=20.6", "app.js?v=20.6", "wave_canvas.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    for asset in ["holidays.js?v=21.0", "dashboard.js?v=21.0", "app.js?v=21.0", "wave_canvas.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html, f"Missing v13.5 cache-buster for {asset}"
 
     # 2. Fixed crest plaque layout (does not slide with typewriter text)
@@ -5358,8 +5351,8 @@ def test_v13_6_holiday_funfacts_gateway_6angle_port_mobile_deepblue_manta_leviat
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.6
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    for asset in ["holidays.js?v=20.6", "dashboard.js?v=20.6", "app.js?v=20.6", "wave_canvas.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    for asset in ["holidays.js?v=21.0", "dashboard.js?v=21.0", "app.js?v=21.0", "wave_canvas.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html, f"Missing v13.6 cache-buster for {asset}"
 
     # 2. General: Holiday fun-fact popup & full-screen celebration canvas
@@ -5428,9 +5421,9 @@ def test_v13_7_dashboard_holiday_layer_nature_phenomena_gateway_peninsula_flight
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.7 + dashboard holiday canvas DOM element
-    assert "/static/css/pettr.css?v=20.6" in index_html
+    assert "/static/css/pettr.css?v=21.0" in index_html
     assert 'id="dashboardHolidayCanvas"' in index_html
-    for asset in ["holidays.js?v=20.6", "dashboard.js?v=20.6", "app.js?v=20.6", "wave_canvas.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    for asset in ["holidays.js?v=21.0", "dashboard.js?v=21.0", "app.js?v=21.0", "wave_canvas.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html, f"Missing v13.7 cache-buster for {asset}"
 
     # 2. General: Dashboard-scoped Holiday Layer hidden when Dashboard is hidden
@@ -5486,14 +5479,14 @@ def test_v13_8_nature_species_flock_gateway_pier_taxi_climb_deepblue_3d_manta_wr
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.8
-    assert "/static/css/pettr.css?v=20.6" in index_html
+    assert "/static/css/pettr.css?v=21.0" in index_html
     for asset in [
-        "holidays.js?v=20.6",
-        "dashboard.js?v=20.6",
-        "app.js?v=20.6",
-        "wave_canvas.js?v=20.6",
-        "world_gateway.js?v=20.6",
-        "world_deepblue.js?v=20.6",
+        "holidays.js?v=21.0",
+        "dashboard.js?v=21.0",
+        "app.js?v=21.0",
+        "wave_canvas.js?v=21.0",
+        "world_gateway.js?v=21.0",
+        "world_deepblue.js?v=21.0",
     ]:
         assert asset in index_html, f"Missing v13.8 cache-buster for {asset}"
 
@@ -5551,14 +5544,14 @@ def test_v13_9_deepblue_manta_clear_hunt_reefs_gateway_cranes_lights_wakes_natur
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster v13.9
-    assert "/static/css/pettr.css?v=20.6" in index_html
+    assert "/static/css/pettr.css?v=21.0" in index_html
     for asset in [
-        "holidays.js?v=20.6",
-        "dashboard.js?v=20.6",
-        "app.js?v=20.6",
-        "wave_canvas.js?v=20.6",
-        "world_gateway.js?v=20.6",
-        "world_deepblue.js?v=20.6",
+        "holidays.js?v=21.0",
+        "dashboard.js?v=21.0",
+        "app.js?v=21.0",
+        "wave_canvas.js?v=21.0",
+        "world_gateway.js?v=21.0",
+        "world_deepblue.js?v=21.0",
     ]:
         assert asset in index_html, f"Missing v14.0 cache-buster for {asset}"
 
@@ -5620,8 +5613,8 @@ def test_v14_0_visual_streamlining():
     hist_js = (frontend_dir / "js" / "history.js").read_text(encoding="utf-8")
 
     # 1. Asset cache-busters bumped to v14.0
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    for js_file in ["app.js?v=20.6", "dashboard.js?v=20.6", "entity_modal.js?v=20.6", "notes.js?v=20.6", "history.js?v=20.6", "focus_cockpit.js?v=20.6", "horace_chat.js?v=20.6"]:
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    for js_file in ["app.js?v=21.0", "dashboard.js?v=21.0", "entity_modal.js?v=21.0", "notes.js?v=21.0", "history.js?v=21.0", "focus_cockpit.js?v=21.0", "horace_chat.js?v=21.0"]:
         assert js_file in index_html
 
     # 2. PIN Lock brand splash with full acronym; main header drops .brand-full-name
@@ -5673,8 +5666,8 @@ def test_v14_1_streamlining_and_gateway_flight():
     gateway_js = (frontend_dir / "js" / "world_gateway.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster bumped to v14.1
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    assert "world_gateway.js?v=20.6" in index_html
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    assert "world_gateway.js?v=21.0" in index_html
 
     # 2. Theme drawer removes redundant Light/Dark block and keeps compact Auto chip by Solar Time
     drawer_start = index_html.index('id="themeSliderDrawer"')
@@ -5718,8 +5711,8 @@ def test_v14_2_polish_and_worlds_realism():
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster bumped to v14.2
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    for asset in ["dashboard.js?v=20.6", "history.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    for asset in ["dashboard.js?v=21.0", "history.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html
 
     # 2. Unqueued tasks modal removes redundant Launch Focus button while keeping Notes (events) & Sequence
@@ -5762,8 +5755,8 @@ def test_v14_3_viewport_crop_cockpit_settings_tower_radar():
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster bumped to v14.3
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    for asset in ["app.js?v=20.6", "wave_canvas.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    for asset in ["app.js?v=21.0", "wave_canvas.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html
 
     # 2. Viewport-clamped cropping in Gateway & Deep Blue + resize cache check in WaveCanvas
@@ -5804,8 +5797,8 @@ def test_v14_4_holidays_gateway_deepblue_polish():
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster bumped to v14.4
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    for asset in ["holidays.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    for asset in ["holidays.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html
 
     # 2. Holidays: every MAJOR_HOLIDAYS & MOVABLE_HOLIDAYS entry has >= 8 facts, dates extend through 2032, popup has counter & Next Fact
@@ -5848,8 +5841,8 @@ def test_v14_5_recommended_upgrades():
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster bumped to v14.5
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    for asset in ["app.js?v=20.6", "holidays.js?v=20.6", "wave_canvas.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    for asset in ["app.js?v=21.0", "holidays.js?v=21.0", "wave_canvas.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html
 
     # 2. Gateway: 24/7 runway hot wig-wags + crimson stop-bar + live gate VDGS & waving marshalling wands
@@ -5887,8 +5880,8 @@ def test_v14_6_world_cleanup_backups_stats_responsive():
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster bumped to v14.6
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    for asset in ["app.js?v=20.6", "focus_cockpit.js?v=20.6", "history.js?v=20.6", "wave_canvas.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    for asset in ["app.js?v=21.0", "focus_cockpit.js?v=21.0", "history.js?v=21.0", "wave_canvas.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert asset in index_html
 
     # 2. Gateway: 2.5D cleanup, Ground Station north clamp & 2.5D dishes, HIF behind Star Terminal, south foreground occlusion
@@ -6009,8 +6002,8 @@ def test_v14_7_rollover_completion_backups_gateway_deepblue(temp_db, monkeypatch
     gateway_js = (frontend_dir / "js" / "world_gateway.js").read_text(encoding="utf-8")
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    for js_file in ["history.js?v=20.6", "world_gateway.js?v=20.6", "world_deepblue.js?v=20.6"]:
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    for js_file in ["history.js?v=21.0", "world_gateway.js?v=21.0", "world_deepblue.js?v=21.0"]:
         assert js_file in index_html
 
     # Daily task completion breakdown & compact settings grid
@@ -6093,8 +6086,8 @@ def test_v14_8_daily_order_commitment_weekly_progression_day_inspector(temp_db, 
     css = (frontend_dir / "css" / "pettr.css").read_text(encoding="utf-8")
     history_js = (frontend_dir / "js" / "history.js").read_text(encoding="utf-8")
 
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    assert "history.js?v=20.6" in index_html
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    assert "history.js?v=21.0" in index_html
     for tok in ['id="focusKpiBacklogNote"', 'id="taskCompDayDrawer"', ">Task Completion</th>"]:
         assert tok in index_html
     for tok in ["toggleCompletionDayDetail(", "renderCompletionDayDrawer(", "pinned_daily_order", "untracked_undated_count"]:
@@ -6111,8 +6104,8 @@ def test_v14_9_unified_3d_subs_dawn_footer_compact_settings():
     deepblue_js = (frontend_dir / "js" / "world_deepblue.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster bumped to v14.9
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    assert "world_deepblue.js?v=20.6" in index_html
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    assert "world_deepblue.js?v=21.0" in index_html
 
     # 2. Unified 3D submarine model inside _renderBuoyantSub (no 2D/3D swap!)
     render_sub_fn = deepblue_js[deepblue_js.index("  _renderBuoyantSub("):deepblue_js.index("  _updateAndDrawSubmersible(")]
@@ -6139,8 +6132,8 @@ def test_v14_10_unified_stats_panels_and_geist_mono():
     history_js = (frontend_dir / "js" / "history.js").read_text(encoding="utf-8")
 
     # 1. Cache-buster bumped to v14.10
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    assert "history.js?v=20.6" in index_html
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    assert "history.js?v=21.0" in index_html
 
     # 2. Geist Mono replaces JetBrains Mono everywhere
     assert "family=Geist+Mono:wght@400;500;600;700" in css
@@ -6176,8 +6169,8 @@ def test_v14_11_subtle_dawn_footer_deepblue_harmony_and_animated_horace():
     horace_js = (frontend_dir / "js" / "horace_chat.js").read_text(encoding="utf-8")
 
     # 1. Cache-busters bumped to v14.11
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    assert "horace_chat.js?v=20.6" in index_html
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    assert "horace_chat.js?v=21.0" in index_html
 
     # 2. Unboxed subtle footer across Dawn/Light worlds
     footer_block = css[css.index("/* Site Footer */"):css.index("/* --- Exploded View Pool Header Cards")]
@@ -6202,13 +6195,15 @@ def test_v14_11_subtle_dawn_footer_deepblue_harmony_and_animated_horace():
         start = css.index(sel)
         assert "--urgent-orange-bg" in css[start:css.index("}", start)]
 
-    # 4. Horace animated glassmorphic panel & SVG mascot
-    for tok in ['data-mood="idle"', 'horaceAvatarBtn', 'horace-bot-svg', 'horace-eq-bars']:
+    # 4. Horace embodied 3D companion & minimal free-drag frosted dock
+    horace_3d_js = (frontend_dir / "js" / "horace_3d.js").read_text(encoding="utf-8")
+    for tok in ['data-mood="idle"', 'horaceStage3D', 'horace3DCanvas', 'horaceDragHandle']:
         assert tok in index_html
-    for tok in ['border-radius: 22px;', '@keyframes horaceBlink', '@keyframes horaceEqWave', '@keyframes horaceOrbit']:
+    for tok in ['border-radius: 22px;', '@keyframes horaceEqWave', '@keyframes horaceGlowFlow']:
         assert tok in css
-    for tok in ['renderBotSvg(', 'setMood(', 'boopAvatar(', 'IDLE_QUIPS', 'THINKING_QUIPS']:
+    for tok in ['renderBotSvg(', 'setMood(', 'boopAvatar(', 'BUSY_ANIMATIONS', 'initDraggable(']:
         assert tok in horace_js
+    assert "const Horace3D =" in horace_3d_js
 
 
 def test_v15_0_edimension_sync_linked_apps_and_horace_integration(tmp_path):
@@ -6341,11 +6336,11 @@ def test_v15_0_edimension_sync_linked_apps_and_horace_integration(tmp_path):
         app_js = (frontend_dir / "js" / "app.js").read_text(encoding="utf-8")
         linked_js = (frontend_dir / "js" / "linked_apps.js").read_text(encoding="utf-8")
 
-        assert "/static/css/pettr.css?v=20.6" in index_html
-        assert "/static/js/linked_apps.js?v=20.6" in index_html
+        assert "/static/css/pettr.css?v=21.0" in index_html
+        assert "/static/js/linked_apps.js?v=21.0" in index_html
         assert 'data-tab="linked"' in index_html
         assert 'id="tabLinked"' in index_html
-        assert "School & eDimension" in index_html or "School &amp; eDimension" in index_html
+        assert "askAboutSchool()" in (frontend_dir / "js" / "horace_chat.js").read_text(encoding="utf-8") or "School &amp; eDimension" in index_html
         assert 'LinkedApps.refresh()' in app_js
         assert "const LinkedApps =" in linked_js
         assert ".linked-workspace-grid" in css and ".nav-tab-badge" in css
@@ -6889,9 +6884,9 @@ def test_v16_0_linked_apps_constellation_hub_and_edimension_webview(tmp_path, mo
         linked_js = (frontend_dir / "js" / "linked_apps.js").read_text(encoding="utf-8")
         wv_js = (frontend_dir / "js" / "edimension_webview.js").read_text(encoding="utf-8")
 
-        assert "/static/css/pettr.css?v=20.6" in index_html
-        assert "/static/js/edimension_webview.js?v=20.6" in index_html
-        assert "/static/js/linked_apps.js?v=20.6" in index_html
+        assert "/static/css/pettr.css?v=21.0" in index_html
+        assert "/static/js/edimension_webview.js?v=21.0" in index_html
+        assert "/static/js/linked_apps.js?v=21.0" in index_html
 
         for html_tok in [
             'id="linkedAppsHub"',
@@ -6980,7 +6975,7 @@ def test_v16_1_hub_cohesion_numeric_id_smart_theme_and_binary_stream(tmp_path, m
         linked_js = (frontend_dir / "js" / "linked_apps.js").read_text(encoding="utf-8")
         wv_js = (frontend_dir / "js" / "edimension_webview.js").read_text(encoding="utf-8")
 
-        assert "/static/css/pettr.css?v=20.6" in index_html
+        assert "/static/css/pettr.css?v=21.0" in index_html
         assert 'id="linkedAppsHub"' in index_html
         assert 'class="linked-shelf-scene"' in index_html
         assert 'data-subview="courses"' not in index_html
@@ -7453,8 +7448,8 @@ def test_v18_0_courses_dismissal_outlook_webview_gmail_reader_github_repos(tmp_p
         wv_js = (frontend_dir / "js" / "edimension_webview.js").read_text(encoding="utf-8")
         css = (frontend_dir / "css" / "pettr.css").read_text(encoding="utf-8")
 
-        assert "/static/css/pettr.css?v=20.6" in index_html
-        assert "/static/js/linked_apps.js?v=20.6" in index_html
+        assert "/static/css/pettr.css?v=21.0" in index_html
+        assert "/static/js/linked_apps.js?v=21.0" in index_html
 
         q_idx = index_html.index('id="quickInput"')
         q_slice = index_html[q_idx:q_idx + 420]
@@ -7683,8 +7678,8 @@ def test_v19_0_google_calendar_timeline_two_way_events_only(tmp_path, monkeypatc
         timeline_js = (frontend_dir / "js" / "timeline.js").read_text(encoding="utf-8")
         css = (frontend_dir / "css" / "pettr.css").read_text(encoding="utf-8")
 
-        assert "/static/css/pettr.css?v=20.6" in index_html
-        assert "/static/js/timeline.js?v=20.6" in index_html
+        assert "/static/css/pettr.css?v=21.0" in index_html
+        assert "/static/js/timeline.js?v=21.0" in index_html
         assert 'data-app-id="gcal"' not in index_html
         for hub_app in ['data-app-id="edimension"', 'data-app-id="github"', 'data-app-id="outlook"', 'data-app-id="gmail"']:
             assert hub_app in index_html
@@ -7765,8 +7760,8 @@ def test_v19_1_course_colors_dropdown_and_glass_slate_hub(tmp_path, monkeypatch)
         linked_js = (frontend_dir / "js" / "linked_apps.js").read_text(encoding="utf-8")
         css = (frontend_dir / "css" / "pettr.css").read_text(encoding="utf-8")
 
-        assert "/static/css/pettr.css?v=20.6" in index_html
-        assert "/static/js/linked_apps.js?v=20.6" in index_html
+        assert "/static/css/pettr.css?v=21.0" in index_html
+        assert "/static/js/linked_apps.js?v=21.0" in index_html
         assert 'id="edimCourseShuffleColorBtn"' in index_html
         assert "linked-slate-rack" in index_html
         assert "linked-glass-slate" in index_html
@@ -7796,8 +7791,8 @@ def test_v19_2_3d_bookshelf_hub_and_panel_draw_animation():
     linked_js = (frontend_dir / "js" / "linked_apps.js").read_text(encoding="utf-8")
     css = (frontend_dir / "css" / "pettr.css").read_text(encoding="utf-8")
 
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    assert "/static/js/linked_apps.js?v=20.6" in index_html
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    assert "/static/js/linked_apps.js?v=21.0" in index_html
     for html_tok in [
         'class="linked-shelf-scene"',
         'class="linked-book-edge is-left"',
@@ -7843,8 +7838,8 @@ def test_v19_3_quick_input_autofill_immunity():
     app_js = (frontend_dir / "js" / "app.js").read_text(encoding="utf-8")
     css = (frontend_dir / "css" / "pettr.css").read_text(encoding="utf-8")
 
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    assert "/static/js/app.js?v=20.6" in index_html
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    assert "/static/js/app.js?v=21.0" in index_html
 
     for src in (index_html, linked_js, timeline_js):
         assert 'type="password"' not in src
@@ -7878,8 +7873,8 @@ def test_v19_4_polished_glass_hub_brand_icons_and_colors():
     linked_js = (frontend_dir / "js" / "linked_apps.js").read_text(encoding="utf-8")
     css = (frontend_dir / "css" / "pettr.css").read_text(encoding="utf-8")
 
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    assert "/static/js/linked_apps.js?v=20.6" in index_html
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    assert "/static/js/linked_apps.js?v=21.0" in index_html
 
     hub_start = index_html.index('id="linkedAppsHub"')
     hub_end = index_html.index('id="linkedAppStage"', hub_start)
@@ -7917,8 +7912,8 @@ def test_v19_5_volumetric_3d_hub_shifting_gradients_and_live_previews():
     linked_js = (frontend_dir / "js" / "linked_apps.js").read_text(encoding="utf-8")
     css = (frontend_dir / "css" / "pettr.css").read_text(encoding="utf-8")
 
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    assert "/static/js/linked_apps.js?v=20.6" in index_html
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    assert "/static/js/linked_apps.js?v=21.0" in index_html
 
     hub_start = index_html.index('id="linkedAppsHub"')
     hub_end = index_html.index('id="linkedAppStage"', hub_start)
@@ -8136,8 +8131,8 @@ def test_v20_0_linked_apps_polish_gmail_read_vault_github_inspector_and_theming(
         wv_js = (frontend_dir / "js" / "edimension_webview.js").read_text(encoding="utf-8")
         css = (frontend_dir / "css" / "pettr.css").read_text(encoding="utf-8")
 
-        assert "/static/css/pettr.css?v=20.6" in index_html
-        assert "/static/js/linked_apps.js?v=20.6" in index_html
+        assert "/static/css/pettr.css?v=21.0" in index_html
+        assert "/static/js/linked_apps.js?v=21.0" in index_html
         assert 'id="edimVaultSavedCard"' in index_html
         assert 'id="edimVaultEditBanner"' in index_html
         assert 'class="edim-vault-note"' not in index_html
@@ -8173,8 +8168,8 @@ def test_v20_1_minimal_glass_hub_uniform_spacing_and_pivot_expand():
     linked_js = (frontend_dir / "js" / "linked_apps.js").read_text(encoding="utf-8")
     css = (frontend_dir / "css" / "pettr.css").read_text(encoding="utf-8")
 
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    assert "/static/js/linked_apps.js?v=20.6" in index_html
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    assert "/static/js/linked_apps.js?v=21.0" in index_html
 
     # 1. CSS: Per-slot perspective (none on shared scene), upright rotateY(30deg) without rotateX tilt, architectural glass corners & pivot classes
     scene_start = css.index(".linked-shelf-scene {")
@@ -8232,8 +8227,8 @@ def test_v20_2_overlapping_frosted_slates_curved_3d_extrusion_and_vertical_title
     linked_js = (frontend_dir / "js" / "linked_apps.js").read_text(encoding="utf-8")
     css = (frontend_dir / "css" / "pettr.css").read_text(encoding="utf-8")
 
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    assert "/static/js/linked_apps.js?v=20.6" in index_html
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    assert "/static/js/linked_apps.js?v=21.0" in index_html
 
     # 1. HTML: 40 curved-corner extrusion slices (10 per slate) & 4 bespoke etched card artwork motifs
     assert index_html.count("linked-glass-slice") == 40
@@ -8284,8 +8279,8 @@ def test_v20_3_kinetic_titles_clear_acrylic_icon_dock_slide_and_ticker():
     linked_js = (frontend_dir / "js" / "linked_apps.js").read_text(encoding="utf-8")
     css = (frontend_dir / "css" / "pettr.css").read_text(encoding="utf-8")
 
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    assert "/static/js/linked_apps.js?v=20.6" in index_html
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    assert "/static/js/linked_apps.js?v=21.0" in index_html
 
     # 1. HTML: Acrylic rail/gloss layers, Hub ticker replacing keyboard hint, icon-only top dock with brand SVGs
     for tok in (
@@ -8443,8 +8438,8 @@ async def test_v20_5_plainspoken_greetings_and_horace_corner_popout(monkeypatch)
     assert res and len(res["phrases"]) == 5
     sys_p = captured[0]["system"]
     usr_p = captured[0]["prompt"]
-    for tok in ("contractions", "Typing Quirks", "Anti-Corporate Rule", "delve", "leverage", "streamline", "robust", "wider-world"):
-        assert tok.lower() in (sys_p + usr_p).lower(), f"Missing plainspoken prompt rule: {tok}"
+    for tok in ("contractions", "Anti-Corporate Rule", "delve", "leverage", "streamline", "robust", "One-Liner Format"):
+        assert tok.lower() in (sys_p + usr_p).lower(), f"Missing witty prompt rule: {tok}"
 
     today = datetime.date(2026, 12, 14)
     banned_corporate = ("cruising altitude", "high-leverage", "cognitive bandwidth", "midday checkpoint", "morning diagnostics")
@@ -8453,45 +8448,43 @@ async def test_v20_5_plainspoken_greetings_and_horace_corner_popout(monkeypatch)
         for p in ps:
             for b in banned_corporate:
                 assert b not in p.lower(), f"Corporate phrase leaked into curated hour {hour}: {p}"
-            assert daily_intel.count_words_excluding_name(p, "Hong Rong") >= 6
+            assert 4 <= len(p) <= 130
 
     frontend_dir = Path("frontend")
     index_html = (frontend_dir / "index.html").read_text(encoding="utf-8")
     horace_js = (frontend_dir / "js" / "horace_chat.js").read_text(encoding="utf-8")
+    horace_3d_js = (frontend_dir / "js" / "horace_3d.js").read_text(encoding="utf-8")
     css = (frontend_dir / "css" / "pettr.css").read_text(encoding="utf-8")
 
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    assert "/static/js/horace_chat.js?v=20.6" in index_html
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    assert "/static/js/horace_3d.js?v=21.0" in index_html
+    assert "/static/js/horace_chat.js?v=21.0" in index_html
     for html_tok in (
-        'class="horace-stage-avatar-wrap"',
-        'class="horace-dialog-sheet"',
-        'class="horace-bot-svg horace-corner-svg"',
-        'class="horace-eyes-track"',
-        'id="horaceBusyPill"',
-        "horace-prop-juggle",
-        "horace-prop-coffee",
-        "horace-prop-radar",
-        "horace-prop-typing",
-        "horace-prop-gears",
-        "horace-prop-book",
+        'id="horaceStage3D"',
+        'id="horace3DCanvas"',
+        'id="horaceDragHandle"',
+        'id="horaceQuickServer"',
+        'id="horaceQuickNetwork"',
+        'id="horaceQuickRam"',
+        'id="horaceQuickTask"',
+        'class="horace-glow-input-wrap"',
     ):
-        assert html_tok in index_html, f"Missing v20.5 Horace HTML token: {html_tok}"
+        assert html_tok in index_html, f"Missing Horace dock/3D HTML token: {html_tok}"
 
-    for js_tok in ("BUSY_ANIMATIONS", "pickBusyAnimation(", "clearBusyAnimation(", "_bindEyeTracking(", "horace-summoned"):
-        assert js_tok in horace_js, f"Missing v20.5 Horace JS token: {js_tok}"
+    for js_tok in ("BUSY_ANIMATIONS", "pickBusyAnimation(", "clearBusyAnimation(", "initDraggable(", "recentre("):
+        assert js_tok in horace_js, f"Missing Horace JS token: {js_tok}"
+
+    for td_tok in ("flatShading: true", "reactBoop()", "reactFlip()", "_pickRoamWaypoint", "wasRecentInteraction()", "setBusyAnim("):
+        assert td_tok in horace_3d_js, f"Missing Horace3D token: {td_tok}"
 
     for css_tok in (
         "backdrop-filter: blur(18px)",
-        ".horace-stage-avatar-wrap",
-        ".horace-dialog-sheet",
-        'data-busy-anim="juggle"',
-        'data-busy-anim="coffee"',
-        'data-busy-anim="radar"',
-        'data-busy-anim="typing"',
-        'data-busy-anim="gears"',
-        'data-busy-anim="book"',
+        ".horace-stage-3d",
+        ".horace-dock-card",
+        ".horace-glow-input-wrap",
+        "@keyframes horaceGlowFlow",
     ):
-        assert css_tok in css, f"Missing v20.5 Horace CSS token: {css_tok}"
+        assert css_tok in css, f"Missing Horace CSS token: {css_tok}"
 
 
 def test_v20_6_hub_card_polish_smooth_transitions_and_edim_refresh_pill():
@@ -8509,8 +8502,8 @@ def test_v20_6_hub_card_polish_smooth_transitions_and_edim_refresh_pill():
     linked_js = (frontend_dir / "js" / "linked_apps.js").read_text(encoding="utf-8")
 
     # 1. Version bump
-    assert "/static/css/pettr.css?v=20.6" in index_html
-    assert "/static/js/linked_apps.js?v=20.6" in index_html
+    assert "/static/css/pettr.css?v=21.0" in index_html
+    assert "/static/js/linked_apps.js?v=21.0" in index_html
 
     # 2. Preserve-3d integrity & uniform transform order
     bay_start = css.index(".linked-slate-bay {")
@@ -8556,4 +8549,99 @@ def test_v20_6_hub_card_polish_smooth_transitions_and_edim_refresh_pill():
     assert "linkedHubBadgeEdim" in sync_block
     assert "hubBadgeEdim.textContent = status.text;" in sync_block
     assert "Live · Streaming" not in sync_block
+
+
+@pytest.mark.anyio
+async def test_v21_0_horace_3d_freeroam_dock_and_witty_greetings(temp_db, monkeypatch):
+    """Verify v21.0:
+    - Live task/event/project context injection in LLM greeting prompt without fabrication.
+    - Loosened one-liner validator accepts punchy short quips (< 6 words, no forced period).
+    - Minimal free-drag Horace dock with 4 dedicated telemetry/task icon buttons + glow-gradient input bar.
+    - Embodied low-poly Three.js free-roaming Horace engine with physics drag/fling/boop/flip + 6 3D props.
+    """
+    import datetime
+    import json as _json
+    from pathlib import Path
+    from backend import daily_intel
+
+    monkeypatch.setattr(database, "DEFAULT_DB_PATH", temp_db)
+    today = datetime.date(2026, 12, 14)
+    database.create_project("Mars Rover Chassis", "school", db_path=temp_db)
+    database.create_task("Tune PID controller", tier="focus", due_date=f"{today.isoformat()} 15:00:00", project_name="Mars Rover Chassis", db_path=temp_db)
+    database.create_event("Team Lab Sync", f"{today.isoformat()} 16:30:00", db_path=temp_db)
+
+    ctx_str = daily_intel._build_daily_greeting_context(today, db_path=temp_db)
+    assert "Tune PID controller" in ctx_str
+    assert "Team Lab Sync" in ctx_str
+    assert "Mars Rover Chassis" in ctx_str
+
+    captured = []
+
+    class _MockResp:
+        status_code = 200
+        def json(self):
+            return {
+                "response": _json.dumps({
+                    "phrases": [
+                        "ya like chaos?",
+                        "coffee machine broke lol",
+                        "Tune PID controller still staring at you, Hong Rong",
+                        "brain running on 2% battery tbh",
+                        "4pm sync soon... fake a smile",
+                    ],
+                    "fact": "1903: The Wright brothers attempted their first Kitty Hawk flight test.",
+                })
+            }
+
+    class _MockClient:
+        def __init__(self, *args, **kwargs):
+            pass
+        async def __aenter__(self):
+            return self
+        async def __aexit__(self, *args):
+            pass
+        async def get(self, url):
+            return _MockResp()
+        async def post(self, url, json=None):
+            captured.append(json)
+            return _MockResp()
+
+    monkeypatch.setattr(daily_intel.httpx, "AsyncClient", _MockClient)
+    res = await daily_intel.generate_llm_typewriter_lines(
+        target_date=today,
+        user_name="Hong Rong",
+        client_hour=15,
+        db_path=temp_db,
+    )
+    assert res and "ya like chaos?" in res["phrases"]
+    assert "coffee machine broke lol" in res["phrases"]
+    assert not res["phrases"][0].endswith(".")
+    assert "Mars Rover Chassis" in captured[0]["prompt"]
+    assert "sarcastic" in captured[0]["system"].lower()
+
+    frontend_dir = Path("frontend")
+    index_html = (frontend_dir / "index.html").read_text(encoding="utf-8")
+    horace_js = (frontend_dir / "js" / "horace_chat.js").read_text(encoding="utf-8")
+    horace_3d_js = (frontend_dir / "js" / "horace_3d.js").read_text(encoding="utf-8")
+    css = (frontend_dir / "css" / "pettr.css").read_text(encoding="utf-8")
+
+    # Minimal dock has NO bloated prompt tray, welcome card, or footer caption clutter
+    assert "horaceQuickPromptsTray" not in index_html
+    assert "horace-welcome-card" not in horace_js
+    assert "horace-footer-caption" not in index_html
+    assert "horace-icon-actions" in index_html
+    assert "horace-glow-input-wrap" in index_html
+    assert 'data-lucide="server"' in index_html
+    assert 'data-lucide="wifi"' in index_html
+    assert 'data-lucide="cpu"' in index_html
+    assert 'data-lucide="crosshair"' in index_html
+    assert "horace3DCanvas" in index_html
+    assert "horaceDragHandle" in index_html
+    assert 'class="horace-panel horace-dock-card"' in index_html
+    assert "_clearArmed" in horace_js
+    assert "IcosahedronGeometry" in horace_3d_js
+    assert "_stepPhysics(" in horace_3d_js
+    assert "reactBoop(" in horace_3d_js and "reactFlip(" in horace_3d_js
+    assert ".horace-glow-input-wrap::after" in css
+
 

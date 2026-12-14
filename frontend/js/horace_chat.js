@@ -1,8 +1,8 @@
 /**
- * Horace Chat: Collapsible Side Panel Controller for Local LLM
- * 
- * Horace is the home server host running PETTR. He provides persistent chat,
- * witty/sarcastic/cheerful banter, and smart task insights.
+ * Horace Chat: Minimal Free-Drag Frosted Dock & 3D Embodied Companion Controller
+ *
+ * Manages chat state, free-drag dock choreography (Focus-Cockpit style),
+ * 4 dedicated icon quick actions, and synchronisation with Horace3D.
  */
 
 const HoraceChat = {
@@ -13,35 +13,21 @@ const HoraceChat = {
   isOnline: false,
   mood: "idle",
   _moodTimer: null,
-  _thinkingLabelTimer: null,
   _busyRotateTimer: null,
   _lastBusyAnim: "",
-  _eyeBindDone: false,
-  _quipIndex: 0,
-
-  IDLE_QUIPS: [
-    "Because everything needs an AI agent now",
-    "Keeping PETTR's SQLite tidy & caffeinated",
-    "Local silicon purring · zero cloud snooping",
-    "Watching your backlog so you don't have to",
-    "Bare-metal host · 100% unsolicited opinions"
-  ],
-
-  THINKING_QUIPS: [
-    "Spinning up local neurons...",
-    "Judging your backlog...",
-    "Consulting bare-metal silicon...",
-    "Warming up the cooling fans...",
-    "Parsing your chaotic schedule..."
-  ],
+  _clearArmTimer: null,
+  _clearArmed: false,
+  dragOffsetX: 0,
+  dragOffsetY: 0,
+  _dragActive: false,
 
   BUSY_ANIMATIONS: [
-    { id: "juggle", quip: "Juggling context tokens..." },
-    { id: "coffee", quip: "Brewing silicon espresso..." },
-    { id: "radar", quip: "Scanning your backlog..." },
-    { id: "typing", quip: "Hammering out a hot take..." },
-    { id: "gears", quip: "Overclocking three neurons..." },
-    { id: "book", quip: "Fact-checking your deadlines..." }
+    { id: "juggle", quip: "Juggling tokens..." },
+    { id: "coffee", quip: "Brewing espresso..." },
+    { id: "radar", quip: "Scanning backlog..." },
+    { id: "typing", quip: "Typing..." },
+    { id: "gears", quip: "Overclocking..." },
+    { id: "book", quip: "Checking..." }
   ],
 
   renderBotSvg(size = 24) {
@@ -68,12 +54,8 @@ const HoraceChat = {
     const panel = document.getElementById("horacePanel");
     if (panel) panel.dataset.mood = mood;
 
-    const pill = document.getElementById("horaceBusyPill");
-    if (pill && mood !== "thinking") {
-      if (mood === "happy") pill.textContent = "Sorted";
-      else if (mood === "booped") pill.textContent = "Hey!";
-      else if (mood === "offline") pill.textContent = "Standby";
-      else pill.textContent = this.isOnline ? "Standing by" : "Standby";
+    if (typeof window.Horace3D !== "undefined" && Horace3D.setMood) {
+      Horace3D.setMood(mood);
     }
 
     if (revertAfterMs > 0) {
@@ -99,11 +81,12 @@ const HoraceChat = {
     const panel = document.getElementById("horacePanel");
     if (panel) panel.dataset.busyAnim = chosen.id;
 
-    const pill = document.getElementById("horaceBusyPill");
-    if (pill) pill.textContent = chosen.quip;
-
     const typingLabel = document.getElementById("horaceTypingLabel");
     if (typingLabel) typingLabel.textContent = chosen.quip;
+
+    if (typeof window.Horace3D !== "undefined" && Horace3D.setBusyAnim) {
+      Horace3D.setBusyAnim(chosen.id);
+    }
     return chosen;
   },
 
@@ -114,43 +97,110 @@ const HoraceChat = {
     }
     const panel = document.getElementById("horacePanel");
     if (panel) delete panel.dataset.busyAnim;
+
+    if (typeof window.Horace3D !== "undefined" && Horace3D.setBusyAnim) {
+      Horace3D.setBusyAnim("");
+    }
   },
 
   init() {
     this.bindEvents();
-    this._bindEyeTracking();
+    this.initDraggable();
     this.checkStatus();
     this.loadHistory();
   },
 
-  _bindEyeTracking() {
-    if (this._eyeBindDone) return;
-    this._eyeBindDone = true;
-    const reduceMotion = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduceMotion) return;
+  applyDragPosition() {
+    const panel = document.getElementById("horacePanel");
+    if (panel) {
+      panel.style.setProperty("--horace-drag-x", `${Math.round(this.dragOffsetX)}px`);
+      panel.style.setProperty("--horace-drag-y", `${Math.round(this.dragOffsetY)}px`);
+    }
+  },
 
-    document.addEventListener("pointermove", (e) => {
-      if (!this.isOpen) return;
-      const btn = document.getElementById("horaceAvatarBtn");
-      if (!btn) return;
-      const r = btn.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      const cx = r.left + r.width * 0.5;
-      const cy = r.top + r.height * 0.45;
-      const dx = Math.max(-1, Math.min(1, (e.clientX - cx) / 260));
-      const dy = Math.max(-1, Math.min(1, (e.clientY - cy) / 260));
-      btn.style.setProperty("--eye-x", `${(dx * 3.1).toFixed(2)}px`);
-      btn.style.setProperty("--eye-y", `${(dy * 2.5).toFixed(2)}px`);
+  recentre() {
+    const panel = document.getElementById("horacePanel");
+    this.dragOffsetX = 0;
+    this.dragOffsetY = 0;
+    if (panel) {
+      panel.classList.add("is-recentering");
+      this.applyDragPosition();
+      window.setTimeout(() => panel.classList.remove("is-recentering"), 260);
+    }
+  },
+
+  initDraggable() {
+    const handle = document.getElementById("horaceDragHandle");
+    if (!handle || handle.dataset.dragBound === "1") return;
+    handle.dataset.dragBound = "1";
+
+    let startX = 0;
+    let startY = 0;
+    let baseX = 0;
+    let baseY = 0;
+    let minDx = -9999;
+    let maxDx = 9999;
+    let minDy = -9999;
+    let maxDy = 9999;
+
+    const onMove = (e) => {
+      if (!this._dragActive) return;
+      const rawDx = baseX + (e.clientX - startX);
+      const rawDy = baseY + (e.clientY - startY);
+      this.dragOffsetX = Math.max(minDx, Math.min(maxDx, rawDx));
+      this.dragOffsetY = Math.max(minDy, Math.min(maxDy, rawDy));
+      this.applyDragPosition();
+    };
+
+    const onUp = () => {
+      if (!this._dragActive) return;
+      this._dragActive = false;
+      const panel = document.getElementById("horacePanel");
+      if (panel) panel.classList.remove("is-dragging");
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+
+    handle.addEventListener("pointerdown", (e) => {
+      if (e.button !== undefined && e.button !== 0 && e.pointerType === "mouse") return;
+      if (e.target && e.target.closest("button, a, input, textarea")) return;
+      const panel = document.getElementById("horacePanel");
+      if (!panel) return;
+
+      const rect = panel.getBoundingClientRect();
+      const naturalLeft = rect.left - this.dragOffsetX;
+      const naturalTop = rect.top - this.dragOffsetY;
+      const pad = 16;
+      minDx = pad - naturalLeft;
+      maxDx = Math.max(minDx, (window.innerWidth - pad) - (naturalLeft + rect.width));
+      minDy = pad - naturalTop;
+      maxDy = Math.max(minDy, (window.innerHeight - pad) - (naturalTop + rect.height));
+
+      this._dragActive = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      baseX = this.dragOffsetX;
+      baseY = this.dragOffsetY;
+      panel.classList.remove("is-recentering");
+      panel.classList.add("is-dragging");
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+      if (e.cancelable) e.preventDefault();
+    });
+
+    handle.addEventListener("dblclick", (e) => {
+      if (e.target && e.target.closest("button")) return;
+      this.recentre();
     });
   },
 
   bindEvents() {
-    // Escape key closes panel
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && this.isOpen) {
         this.close();
       }
-      // Shortcut: Alt+H or Cmd/Ctrl+Shift+H to toggle Horace
       if ((e.altKey && e.key.toLowerCase() === "h") || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "h")) {
         e.preventDefault();
         this.toggle();
@@ -175,25 +225,9 @@ const HoraceChat = {
 
   updateStatusUI() {
     const dot = document.getElementById("horaceStatusDot");
-    const badge = document.getElementById("horaceModelBadge");
-    const footerModel = document.getElementById("horaceFooterModel");
-    const sub = document.getElementById("horaceStatusSubtitle");
-
     if (dot) {
       dot.className = `horace-status-dot ${this.isOnline ? "online" : "offline"}`;
       dot.title = this.isOnline ? `Horace online · ${this.activeModel}` : "Horace offline (Ollama unreachable on port 11434)";
-    }
-    if (badge) {
-      badge.textContent = this.isOnline ? this.activeModel : "Offline Mode";
-      badge.className = `horace-badge ${this.isOnline ? "online" : "offline"}`;
-    }
-    if (footerModel) {
-      footerModel.textContent = this.isOnline ? `Local ${this.activeModel}` : "Bare-metal fallback";
-    }
-    if (sub && this.mood !== "booped") {
-      sub.textContent = this.isOnline
-        ? this.IDLE_QUIPS[this._quipIndex % this.IDLE_QUIPS.length]
-        : "Ollama offline · Standby fallback";
     }
     if (!this.isSending && (this.mood === "idle" || this.mood === "offline")) {
       this.setMood(this.isOnline ? "idle" : "offline");
@@ -226,19 +260,14 @@ const HoraceChat = {
     }
   },
 
-  boopAvatar() {
+  boopAvatar(from3D = false) {
     if (this.isSending) {
       this.pickBusyAnimation();
       return;
     }
     this.setMood("booped", 1100);
-    this._quipIndex = (this._quipIndex + 1) % this.IDLE_QUIPS.length;
-    const sub = document.getElementById("horaceStatusSubtitle");
-    if (sub) {
-      sub.classList.remove("horace-sub-swap");
-      void sub.offsetWidth;
-      sub.textContent = this.IDLE_QUIPS[this._quipIndex];
-      sub.classList.add("horace-sub-swap");
+    if (!from3D && typeof window.Horace3D !== "undefined" && Horace3D.reactBoop) {
+      Horace3D.reactBoop();
     }
   },
 
@@ -250,12 +279,17 @@ const HoraceChat = {
 
     document.body.classList.add("horace-summoned");
     if (panel) {
+      this.applyDragPosition();
       panel.style.display = "flex";
       void panel.offsetWidth;
       panel.classList.add("open");
     }
     if (backdrop) backdrop.classList.add("open");
     if (btn) btn.classList.add("active");
+
+    if (typeof window.Horace3D !== "undefined" && Horace3D.summon) {
+      Horace3D.summon();
+    }
 
     try {
       localStorage.setItem("pettr_horace_open", "true");
@@ -280,18 +314,16 @@ const HoraceChat = {
     const panel = document.getElementById("horacePanel");
     const backdrop = document.getElementById("horaceBackdrop");
     const btn = document.getElementById("horaceToggleBtn");
-    const avatarBtn = document.getElementById("horaceAvatarBtn");
 
     document.body.classList.remove("horace-summoned");
-    if (avatarBtn) {
-      avatarBtn.style.setProperty("--eye-x", "0px");
-      avatarBtn.style.setProperty("--eye-y", "0px");
+    if (typeof window.Horace3D !== "undefined" && Horace3D.dismiss) {
+      Horace3D.dismiss();
     }
     if (panel) {
-      panel.classList.remove("open");
+      panel.classList.remove("open", "is-dragging");
       setTimeout(() => {
         if (!this.isOpen) panel.style.display = "none";
-      }, 320);
+      }, 280);
     }
     if (backdrop) backdrop.classList.remove("open");
     if (btn) btn.classList.remove("active");
@@ -305,7 +337,7 @@ const HoraceChat = {
     if (!dateStr) return "";
     try {
       const d = new Date(dateStr.endsWith("Z") ? dateStr : dateStr + "Z");
-      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+      return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
     } catch (e) {
       return "";
     }
@@ -313,37 +345,16 @@ const HoraceChat = {
 
   renderMessages() {
     const container = document.getElementById("horaceMessages");
+    const panel = document.getElementById("horacePanel");
     if (!container) return;
 
-    if (!this.messages || this.messages.length === 0) {
-      const userName = (typeof Dashboard !== "undefined" && Dashboard.userName) || localStorage.getItem("pettr_user_name") || "there";
-      const statusPillText = this.isOnline ? `${this.escapeHtml(this.activeModel)} ready` : "Fallback standby";
-      container.innerHTML = `
-        <div class="horace-welcome-card">
-          <div class="horace-welcome-title">Yo ${this.escapeHtml(userName)} — what are we looking at?</div>
-          <div class="horace-welcome-pills">
-            <span class="horace-mini-stat ${this.isOnline ? 'is-online' : 'is-offline'}">${statusPillText}</span>
-            <span class="horace-mini-stat">Local &amp; Private</span>
-          </div>
-          <p class="horace-welcome-text">
-            I'm the box keeping PETTR alive. Ask about today's queue, get a quick reality check on what's overdue, or check how your server telemetry's holding up.
-          </p>
-          <div class="horace-suggestion-chips">
-            <button class="horace-chip" style="--chip-idx: 0" onclick="HoraceChat.sendPresetPrompt('How\\'s the server doing, Horace?')">
-              How's the server doing?
-            </button>
-            <button class="horace-chip" style="--chip-idx: 1" onclick="HoraceChat.sendPresetPrompt('What\\'s on my plate today, Horace?')">
-              What's on my plate today?
-            </button>
-            <button class="horace-chip" style="--chip-idx: 2" onclick="HoraceChat.sendPresetPrompt('Help me pick and conquer my #1 Focus task.')">
-              Help me pick my Focus task
-            </button>
-            <button class="horace-chip" style="--chip-idx: 3" onclick="HoraceChat.sendPresetPrompt('Roast my task list and tell me what I\\'m putting off.')">
-              Roast my task list
-            </button>
-          </div>
-        </div>
-      `;
+    const hasMsgs = Array.isArray(this.messages) && this.messages.length > 0;
+    if (panel) {
+      panel.classList.toggle("has-messages", hasMsgs || this.isSending);
+    }
+
+    if (!hasMsgs) {
+      container.innerHTML = "";
       if (window.lucide) window.lucide.createIcons();
       return;
     }
@@ -367,14 +378,10 @@ const HoraceChat = {
         const isNew = msg._isNew ? " just-arrived" : "";
         html += `
           <div class="horace-msg-row assistant">
-            <div class="horace-msg-avatar" title="Horace (${msg.model || 'Local'})">
+            <div class="horace-msg-avatar" title="Horace (${this.escapeHtml(msg.model || "Local")})">
               ${this.renderBotSvg(18)}
             </div>
             <div class="horace-msg-bubble assistant${isNew}">
-              <div class="horace-msg-sender">
-                <span class="horace-msg-name">Horace</span>
-                <span class="horace-msg-model-tag">${this.escapeHtml(msg.model || this.activeModel)}</span>
-              </div>
               <div class="horace-msg-content markdown-body">${formattedContent}</div>
               ${timeStr ? `<div class="horace-msg-time">${timeStr}</div>` : ""}
             </div>
@@ -411,46 +418,32 @@ const HoraceChat = {
     if (!text) return "";
     let s = this.escapeHtml(text);
 
-    // Multiline Code Blocks: ```lang ... ```
     s = s.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (match, lang, code) => {
-      return `<pre class="horace-code-block"><div class="code-header"><span>${lang || 'code'}</span><button class="code-copy-btn" onclick="HoraceChat.copyCode(this)">Copy</button></div><code>${code.trim()}</code></pre>`;
+      return `<pre class="horace-code-block"><div class="code-header"><span>${lang || "code"}</span><button class="code-copy-btn" onclick="HoraceChat.copyCode(this)">Copy</button></div><code>${code.trim()}</code></pre>`;
     });
 
-    // Inline Code: `code`
     s = s.replace(/`([^`]+)`/g, '<code class="horace-inline-code">$1</code>');
-
-    // Bold: **text** or __text__
-    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-
-    // Italic: *text* or _text_
-    s = s.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-
-    // Headers: ### Header
+    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
     s = s.replace(/^### (.*$)/gim, '<h4 class="horace-md-h4">$1</h4>');
     s = s.replace(/^## (.*$)/gim, '<h3 class="horace-md-h3">$1</h3>');
-
-    // Unordered Lists: - item or * item
     s = s.replace(/^\s*[-*]\s+(.*$)/gim, '<li class="horace-md-li">$1</li>');
     s = s.replace(/(<li class="horace-md-li">[\s\S]*?<\/li>)/g, '<ul class="horace-md-ul">$1</ul>');
-    // Consolidate adjacent ul tags
-    s = s.replace(/<\/ul>\s*<ul class="horace-md-ul">/g, '');
-
-    // Numbered lists
+    s = s.replace(/<\/ul>\s*<ul class="horace-md-ul">/g, "");
     s = s.replace(/^\s*(\d+)\.\s+(.*$)/gim, '<li class="horace-md-li-num"><strong>$1.</strong> $2</li>');
     s = s.replace(/(<li class="horace-md-li-num">[\s\S]*?<\/li>)/g, '<ol class="horace-md-ol">$1</ol>');
-    s = s.replace(/<\/ol>\s*<ol class="horace-md-ol">/g, '');
+    s = s.replace(/<\/ol>\s*<ol class="horace-md-ol">/g, "");
 
-    // Convert double linebreaks to paragraphs, single linebreaks to <br>
     const paras = s.split(/\n{2,}/);
     if (paras.length > 1) {
       s = paras.map(p => {
         p = p.trim();
         if (!p) return "";
         if (p.startsWith("<pre") || p.startsWith("<ul") || p.startsWith("<ol") || p.startsWith("<h")) return p;
-        return `<p class="horace-md-p">${p.replace(/\n/g, '<br>')}</p>`;
+        return `<p class="horace-md-p">${p.replace(/\n/g, "<br>")}</p>`;
       }).filter(Boolean).join("");
     } else {
-      s = s.replace(/\n/g, '<br>');
+      s = s.replace(/\n/g, "<br>");
     }
 
     return s;
@@ -466,29 +459,7 @@ const HoraceChat = {
     });
   },
 
-  isQuickMenuExpanded: false,
-
-  toggleQuickMenuExpanded() {
-    this.isQuickMenuExpanded = !this.isQuickMenuExpanded;
-    const tray = document.getElementById("horaceQuickPromptsTray");
-    const chevron = document.getElementById("horaceQuickMenuChevron");
-    const label = document.getElementById("horaceQuickMenuToggleLabel");
-
-    if (tray) {
-      tray.classList.toggle("expanded", this.isQuickMenuExpanded);
-    }
-    if (chevron) {
-      chevron.style.transform = this.isQuickMenuExpanded ? "rotate(180deg)" : "rotate(0deg)";
-    }
-    if (label) {
-      label.textContent = this.isQuickMenuExpanded ? "Hide" : "Prompts";
-    }
-  },
-
   sendPresetPrompt(promptText) {
-    if (this.isQuickMenuExpanded) {
-      this.toggleQuickMenuExpanded();
-    }
     const input = document.getElementById("horaceInput");
     if (input) input.value = promptText;
     this.handleSubmit();
@@ -499,6 +470,9 @@ const HoraceChat = {
     textarea.style.height = "auto";
     const newHeight = Math.min(textarea.scrollHeight, 130);
     textarea.style.height = `${newHeight}px`;
+    if (typeof window.Horace3D !== "undefined" && Horace3D.notifyUserTyping && textarea.value.trim()) {
+      Horace3D.notifyUserTyping();
+    }
   },
 
   handleKeyDown(event) {
@@ -518,12 +492,10 @@ const HoraceChat = {
     const message = input.value.trim();
     if (!message) return;
 
-    // Reset input
     input.value = "";
     input.style.height = "auto";
     this.isSending = true;
 
-    // Optimistically append user message to UI
     const nowIso = new Date().toISOString();
     this.messages.push({
       role: "user",
@@ -532,14 +504,14 @@ const HoraceChat = {
     });
     this.renderMessages();
 
-    // Show typing indicator & trigger animated randomised busy/thinking state
     const panel = document.getElementById("horacePanel");
-    if (panel) panel.classList.add("thinking");
+    if (panel) {
+      panel.classList.add("thinking", "has-messages");
+    }
     this.setMood("thinking");
     this.pickBusyAnimation();
 
     const typing = document.getElementById("horaceTypingIndicator");
-    if (this._thinkingLabelTimer) clearInterval(this._thinkingLabelTimer);
     if (this._busyRotateTimer) clearInterval(this._busyRotateTimer);
     this._busyRotateTimer = setInterval(() => {
       if (this.isSending) this.pickBusyAnimation();
@@ -578,7 +550,6 @@ const HoraceChat = {
           this.updateStatusUI();
         }
       } else {
-        const errText = await res.text();
         this.messages.push({
           role: "assistant",
           content: "Shit, something crashed on the backend route. Check server logs.",
@@ -599,10 +570,6 @@ const HoraceChat = {
       this.updateStatusUI();
     } finally {
       this.isSending = false;
-      if (this._thinkingLabelTimer) {
-        clearInterval(this._thinkingLabelTimer);
-        this._thinkingLabelTimer = null;
-      }
       this.clearBusyAnimation();
       if (panel) panel.classList.remove("thinking");
       if (typing) typing.style.display = "none";
@@ -617,21 +584,44 @@ const HoraceChat = {
   },
 
   async clearChat() {
-    const ok = await App.confirmAction({
-      title: "Clear chat history?",
-      confirmLabel: "Clear",
-      danger: true
-    });
-    if (!ok) return;
+    if (!this.messages || this.messages.length === 0) return;
+    const clearBtn = document.getElementById("horaceClearBtn");
+    if (!this._clearArmed) {
+      this._clearArmed = true;
+      if (clearBtn) {
+        clearBtn.classList.add("is-armed");
+        clearBtn.title = "Click again to clear";
+      }
+      if (this._clearArmTimer) clearTimeout(this._clearArmTimer);
+      this._clearArmTimer = setTimeout(() => {
+        this._clearArmed = false;
+        if (clearBtn) {
+          clearBtn.classList.remove("is-armed");
+          clearBtn.title = "Clear chat";
+        }
+      }, 3000);
+      return;
+    }
+
+    this._clearArmed = false;
+    if (this._clearArmTimer) {
+      clearTimeout(this._clearArmTimer);
+      this._clearArmTimer = null;
+    }
+    if (clearBtn) {
+      clearBtn.classList.remove("is-armed");
+      clearBtn.title = "Clear chat";
+    }
+
     try {
       const res = await fetch("/api/llm/chat/history", { method: "DELETE" });
       if (res.ok) {
         this.messages = [];
         this.renderMessages();
-        App.showToast("Chat history cleared");
+        if (typeof App !== "undefined" && App.showToast) App.showToast("Chat history cleared");
       }
     } catch (e) {
-      App.showToast("Could not clear chat", true);
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Could not clear chat", true);
     }
   }
 };

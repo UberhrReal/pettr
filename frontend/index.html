@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=20.6">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=21.0">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -2904,215 +2904,87 @@ WS   /ws                  Real-time multi-device dashboard sync
     </div>
   </div>
 
-  <!-- Horace Corner Pop-Out Reactive Companion & Frosted Dialogue -->
-  <aside class="horace-panel" id="horacePanel" data-mood="idle" aria-label="Horace Local LLM Chat" style="display:none;">
-    <!-- Corner Pop-Out Animated Mascot -->
-    <div class="horace-stage-avatar-wrap">
-      <button type="button" class="horace-avatar horace-corner-avatar" id="horaceAvatarBtn" onclick="HoraceChat.boopAvatar()" title="Tap Horace" aria-label="Boop Horace avatar">
-        <span class="horace-avatar-glow" aria-hidden="true"></span>
-        <span class="horace-avatar-orbit" aria-hidden="true"></span>
-        <svg class="horace-bot-svg horace-corner-svg" viewBox="-14 -22 148 154" width="106" height="106" fill="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="horaceVisorSheen" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stop-color="#ffffff" stop-opacity="0.34"/>
-              <stop offset="48%" stop-color="#ffffff" stop-opacity="0.04"/>
-              <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
-            </linearGradient>
-          </defs>
+  <!-- Embodied 3D Free-Roaming Low-Poly Horace Viewport Stage -->
+  <div id="horaceStage3D" class="horace-stage-3d" aria-hidden="true">
+    <canvas id="horace3DCanvas"></canvas>
+    <div id="horace3DEmote" class="horace-3d-emote font-mono"></div>
+  </div>
 
-          <!-- Busy Prop 3: Radar Sonar Rings (around antenna) -->
-          <g class="horace-prop horace-prop-radar">
-            <circle class="horace-radar-ring-1" cx="60" cy="14" r="9" stroke="#38bdf8" stroke-width="2.2" fill="none"/>
-            <circle class="horace-radar-ring-2" cx="60" cy="14" r="9" stroke="#34d399" stroke-width="2" fill="none"/>
-          </g>
+  <!-- Horace Minimal Free-Drag Frosted Dock -->
+  <aside class="horace-panel horace-dock-card" id="horacePanel" data-mood="idle" aria-label="Horace Local LLM Chat" style="display:none;">
+    <div class="horace-thinking-bar" id="horaceThinkingBar"></div>
 
-          <!-- Busy Prop 5: Overhead Interlocking Cogwheels -->
-          <g class="horace-prop horace-prop-gears">
-            <g class="horace-gear-1">
-              <path d="M40 2 L43 2 L44 6.5 A8.5 8.5 0 0 1 47 8 L51 5.5 L53 7.5 L50.5 11.5 A8.5 8.5 0 0 1 51.5 14.5 L56 15.5 L56 18.5 L51.5 19.5 A8.5 8.5 0 0 1 50 22.5 L52.5 26.5 L50.5 28.5 L46.5 26 A8.5 8.5 0 0 1 43.5 27 L42.5 31.5 L39.5 31.5 L38.5 27 A8.5 8.5 0 0 1 35.5 25.5 L31.5 28 L29.5 26 L32 22 A8.5 8.5 0 0 1 31 19 L26.5 18 L26.5 15 L31 14 A8.5 8.5 0 0 1 32.5 11 L30 7 L32 5 L36 7.5 A8.5 8.5 0 0 1 39 6.5 Z" fill="#38bdf8" fill-opacity="0.28" stroke="#38bdf8" stroke-width="1.8" stroke-linejoin="round"/>
-              <circle cx="41.5" cy="17" r="4" fill="#0f172a" stroke="#38bdf8" stroke-width="1.8"/>
-            </g>
-            <g class="horace-gear-2">
-              <path d="M78 5 L80.5 5 L81.2 8.8 A6.8 6.8 0 0 1 83.8 10 L87 7.8 L88.8 9.6 L86.6 12.8 A6.8 6.8 0 0 1 87.5 15.5 L91.2 16.2 L91.2 18.8 L87.5 19.5 A6.8 6.8 0 0 1 86.2 22 L88.4 25.2 L86.6 27 L83.4 24.8 A6.8 6.8 0 0 1 80.8 25.6 L80 29.4 L77.4 29.4 L76.6 25.6 A6.8 6.8 0 0 1 74 24.4 L70.8 26.6 L69 24.8 L71.2 21.6 A6.8 6.8 0 0 1 70.4 18.8 L66.6 18 L66.6 15.4 L70.4 14.6 A6.8 6.8 0 0 1 71.6 12 L69.4 8.8 L71.2 7 L74.4 9.2 A6.8 6.8 0 0 1 77.2 8.4 Z" fill="#fbbf24" fill-opacity="0.28" stroke="#fbbf24" stroke-width="1.7" stroke-linejoin="round"/>
-              <circle cx="79" cy="17.2" r="3.2" fill="#0f172a" stroke="#fbbf24" stroke-width="1.6"/>
-            </g>
-          </g>
-
-          <!-- Antenna -->
-          <line class="horace-antenna-stem" x1="60" y1="30" x2="60" y2="17" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
-          <circle class="horace-antenna-tip" cx="60" cy="14" r="4.8" fill="currentColor"/>
-
-          <!-- Sculpted Frosted Head Chassis -->
-          <rect class="horace-head-shell" x="22" y="30" width="76" height="62" rx="22" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="2.8"/>
-          <!-- Side Ear Nodes -->
-          <rect x="14.5" y="51" width="6.5" height="20" rx="3.2" fill="currentColor" fill-opacity="0.34" stroke="currentColor" stroke-width="1.8"/>
-          <rect x="99" y="51" width="6.5" height="20" rx="3.2" fill="currentColor" fill-opacity="0.34" stroke="currentColor" stroke-width="1.8"/>
-
-          <!-- Glossy Visor Faceplate -->
-          <rect x="31" y="40" width="58" height="32" rx="13" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-opacity="0.32" stroke-width="1.4"/>
-          <rect x="32" y="41" width="56" height="30" rx="12" fill="url(#horaceVisorSheen)"/>
-
-          <!-- Busy Prop 3b: Radar Visor Scan Sweep -->
-          <g class="horace-prop horace-prop-radar">
-            <rect class="horace-radar-beam" x="34" y="43" width="13" height="26" rx="5" fill="#34d399" fill-opacity="0.46"/>
-          </g>
-
-          <!-- Cursor-Tracked Expressive Eyes & Mouth -->
-          <g class="horace-eyes-track">
-            <ellipse class="horace-eye-l" cx="47.5" cy="56" rx="4.8" ry="5.4" fill="currentColor"/>
-            <ellipse class="horace-eye-r" cx="72.5" cy="56" rx="4.8" ry="5.4" fill="currentColor"/>
-          </g>
-          <path class="horace-mouth" d="M49 79.5 Q60 85.5 71 79.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
-
-          <!-- Offline Sleep Zs -->
-          <text class="horace-sleep-z" x="88" y="33" font-size="13" font-weight="800" fill="currentColor">z</text>
-
-          <!-- Floating Expressive Servo Hands -->
-          <circle class="horace-hand-l" cx="10" cy="84" r="7.2" fill="currentColor" fill-opacity="0.26" stroke="currentColor" stroke-width="2.3"/>
-          <circle class="horace-hand-r" cx="110" cy="84" r="7.2" fill="currentColor" fill-opacity="0.26" stroke="currentColor" stroke-width="2.3"/>
-
-          <!-- Busy Prop 1: Juggling Context Orbs -->
-          <g class="horace-prop horace-prop-juggle">
-            <circle class="horace-orb horace-orb-1" cx="60" cy="14" r="6.4" fill="#38bdf8" stroke="#ffffff" stroke-opacity="0.7" stroke-width="1.4"/>
-            <circle class="horace-orb horace-orb-2" cx="38" cy="18" r="5.6" fill="#34d399" stroke="#ffffff" stroke-opacity="0.7" stroke-width="1.4"/>
-            <circle class="horace-orb horace-orb-3" cx="82" cy="18" r="5.6" fill="#fbbf24" stroke="#ffffff" stroke-opacity="0.7" stroke-width="1.4"/>
-          </g>
-
-          <!-- Busy Prop 2: Steaming Silicon Espresso Mug -->
-          <g class="horace-prop horace-prop-coffee">
-            <path class="horace-steam-1" d="M104 64 Q100 56 105 48 Q109 41 104 34" stroke="#fde68a" stroke-width="2.4" stroke-linecap="round"/>
-            <path class="horace-steam-2" d="M113 62 Q117 54 112 46 Q108 39 113 32" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/>
-            <rect x="96" y="69" width="24" height="24" rx="5.5" fill="#fbbf24" fill-opacity="0.32" stroke="#fbbf24" stroke-width="2.3"/>
-            <line x1="99" y1="74" x2="117" y2="74" stroke="#fde68a" stroke-width="2.2" stroke-linecap="round"/>
-            <path d="M120 74 H125 C128 74 128 86 125 86 H120" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/>
-          </g>
-
-          <!-- Busy Prop 4: Floating Holo-Keyboard & Pips -->
-          <g class="horace-prop horace-prop-typing">
-            <rect class="horace-holo-kb" x="18" y="97" width="84" height="20" rx="6.5" fill="#38bdf8" fill-opacity="0.24" stroke="#38bdf8" stroke-width="2.1"/>
-            <circle class="horace-kb-pip horace-pip-1" cx="34" cy="107" r="3" fill="#34d399"/>
-            <circle class="horace-kb-pip horace-pip-2" cx="51" cy="107" r="3" fill="#38bdf8"/>
-            <circle class="horace-kb-pip horace-pip-3" cx="69" cy="107" r="3" fill="#fbbf24"/>
-            <circle class="horace-kb-pip horace-pip-4" cx="86" cy="107" r="3" fill="#38bdf8"/>
-          </g>
-
-          <!-- Busy Prop 6: Floating Open Dossier / Reading -->
-          <g class="horace-prop horace-prop-book">
-            <path d="M24 95 L59 99 L59 120 L24 116 Z" fill="#38bdf8" fill-opacity="0.24" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round"/>
-            <path d="M96 95 L61 99 L61 120 L96 116 Z" fill="#34d399" fill-opacity="0.22" stroke="#34d399" stroke-width="2" stroke-linejoin="round"/>
-            <line x1="31" y1="104" x2="52" y2="106" stroke="#ffffff" stroke-opacity="0.65" stroke-width="1.6" stroke-linecap="round"/>
-            <line x1="31" y1="110" x2="50" y2="112" stroke="#ffffff" stroke-opacity="0.5" stroke-width="1.6" stroke-linecap="round"/>
-            <path class="horace-page-flip" d="M60 99 Q76 88 91 94 L91 115 Q76 109 60 119" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"/>
-          </g>
-        </svg>
-        <span class="horace-avatar-pulse"></span>
-      </button>
-      <div class="horace-busy-pill font-mono" id="horaceBusyPill">Standing by</div>
+    <!-- Minimal Drag Header -->
+    <div class="horace-panel-header horace-drag-header" id="horaceDragHandle" title="Drag to move · Double-click to recentre">
+      <div class="horace-header-info">
+        <span class="horace-status-dot offline" id="horaceStatusDot" aria-hidden="true"></span>
+        <span class="horace-dock-title">Horace</span>
+        <span class="horace-eq-bars horace-header-eq" aria-hidden="true">
+          <span class="horace-eq-bar"></span>
+          <span class="horace-eq-bar"></span>
+          <span class="horace-eq-bar"></span>
+          <span class="horace-eq-bar"></span>
+        </span>
+      </div>
+      <span class="horace-drag-pill" aria-hidden="true"></span>
+      <div class="horace-header-actions">
+        <button type="button" class="action-icon-btn horace-action-btn" id="horaceClearBtn" onclick="HoraceChat.clearChat()" title="Clear chat" aria-label="Clear chat">
+          <i data-lucide="trash-2" style="width:14px;height:14px;"></i>
+        </button>
+        <button type="button" class="action-icon-btn horace-action-btn" onclick="HoraceChat.close()" title="Close (Esc)" aria-label="Close Horace">
+          <i data-lucide="x" style="width:15px;height:15px;"></i>
+        </button>
+      </div>
     </div>
 
-    <!-- Floating Minimal Frosted-Glass Dialogue Sheet -->
-    <div class="horace-dialog-sheet">
-      <!-- Panel Header -->
-      <div class="horace-panel-header">
-        <div class="horace-header-info">
-          <div class="horace-header-text">
-            <div class="horace-header-title">
-              <span>Horace</span>
-              <span class="horace-badge online" id="horaceModelBadge">Local LLM</span>
-            </div>
-            <div class="horace-header-subtitle" id="horaceStatusSubtitle">
-              Because everything needs an AI agent now
-            </div>
-          </div>
-        </div>
-        <div class="horace-header-actions">
-          <button class="action-icon-btn horace-action-btn" onclick="HoraceChat.clearChat()" title="Clear chat">
-            <i data-lucide="trash-2" style="width:14px;height:14px;"></i>
-          </button>
-          <button class="action-icon-btn horace-action-btn" onclick="HoraceChat.close()" title="Close (Esc)">
-            <i data-lucide="x" style="width:16px;height:16px;"></i>
-          </button>
-        </div>
+    <!-- Expandable Message History (collapsed cleanly when empty) -->
+    <div class="horace-panel-body" id="horaceMessageBody">
+      <div class="horace-messages" id="horaceMessages"></div>
+      <div class="horace-typing-indicator" id="horaceTypingIndicator" style="display:none;">
+        <span class="horace-eq-bars" aria-hidden="true">
+          <span class="horace-eq-bar"></span>
+          <span class="horace-eq-bar"></span>
+          <span class="horace-eq-bar"></span>
+          <span class="horace-eq-bar"></span>
+        </span>
+        <span class="typing-label" id="horaceTypingLabel">Thinking...</span>
       </div>
-      <!-- Subtle Neural Thinking Shimmer Bar -->
-      <div class="horace-thinking-bar" id="horaceThinkingBar"></div>
+    </div>
 
-      <!-- Panel Body / Message History -->
-      <div class="horace-panel-body" id="horaceMessageBody">
-        <div class="horace-messages" id="horaceMessages">
-          <!-- Message bubbles or intro card rendered here -->
-        </div>
-        <div class="horace-typing-indicator" id="horaceTypingIndicator" style="display:none;">
-          <span class="horace-eq-bars" aria-hidden="true">
-            <span class="horace-eq-bar"></span>
-            <span class="horace-eq-bar"></span>
-            <span class="horace-eq-bar"></span>
-            <span class="horace-eq-bar"></span>
-          </span>
-          <span class="typing-label" id="horaceTypingLabel">Spinning up local neurons...</span>
-        </div>
+    <!-- Dedicated Icons + Large Animated Glow-Gradient Input Dock -->
+    <div class="horace-panel-footer horace-dock-footer">
+      <div class="horace-icon-actions" role="toolbar" aria-label="Horace quick telemetry & task actions">
+        <button type="button" class="horace-icon-btn" id="horaceQuickServer" onclick="HoraceChat.sendPresetPrompt('How\'s the server doing, Horace?')" title="Server Status" aria-label="Server Status">
+          <i data-lucide="server" style="width:16px;height:16px;"></i>
+        </button>
+        <button type="button" class="horace-icon-btn" id="horaceQuickNetwork" onclick="HoraceChat.sendPresetPrompt('Is Tailscale and the network running properly?')" title="Tailscale & Network" aria-label="Tailscale & Network">
+          <i data-lucide="wifi" style="width:16px;height:16px;"></i>
+        </button>
+        <button type="button" class="horace-icon-btn" id="horaceQuickRam" onclick="HoraceChat.sendPresetPrompt('What\'s the host RAM and LLM footprint right now?')" title="RAM & LLM Footprint" aria-label="RAM & LLM Footprint">
+          <i data-lucide="cpu" style="width:16px;height:16px;"></i>
+        </button>
+        <button type="button" class="horace-icon-btn" id="horaceQuickTask" onclick="HoraceChat.sendPresetPrompt('Help me pick and conquer my #1 Focus task.')" title="Pick Focus Task" aria-label="Pick Focus Task">
+          <i data-lucide="crosshair" style="width:16px;height:16px;"></i>
+        </button>
       </div>
 
-      <!-- Panel Footer / Input Area -->
-      <div class="horace-panel-footer">
-        <!-- Quick Menu of Curated Questions -->
-        <div class="horace-quick-menu-section" id="horaceQuickMenuSection">
-          <div class="horace-quick-menu-header">
-            <span class="horace-quick-menu-label">
-              <i data-lucide="sparkles" style="width:11px;height:11px;"></i> Prompts
-            </span>
-            <button type="button" class="horace-quick-menu-toggle-btn" id="horaceQuickMenuToggleBtn" onclick="HoraceChat.toggleQuickMenuExpanded()" title="Toggle prompts">
-              <span id="horaceQuickMenuToggleLabel">Prompts</span>
-              <i data-lucide="chevron-up" id="horaceQuickMenuChevron" style="width:12px;height:12px;"></i>
-            </button>
-          </div>
-          <div class="horace-quick-prompts-tray" id="horaceQuickPromptsTray">
-            <button type="button" class="horace-quick-pill" onclick="HoraceChat.sendPresetPrompt('What school activities, deadlines, or eDimension announcements are coming up, Horace?')">
-              School &amp; eDimension
-            </button>
-            <button type="button" class="horace-quick-pill" onclick="HoraceChat.sendPresetPrompt('How\'s the server doing, Horace?')">
-              Server Status
-            </button>
-            <button type="button" class="horace-quick-pill" onclick="HoraceChat.sendPresetPrompt('Is Tailscale and the network running properly?')">
-              Tailscale &amp; Network
-            </button>
-            <button type="button" class="horace-quick-pill" onclick="HoraceChat.sendPresetPrompt('What\'s on my plate today, Horace?')">
-              Today's Queue
-            </button>
-            <button type="button" class="horace-quick-pill" onclick="HoraceChat.sendPresetPrompt('Help me pick and conquer my #1 Focus task.')">
-              Pick Focus Task
-            </button>
-            <button type="button" class="horace-quick-pill" onclick="HoraceChat.sendPresetPrompt('What\'s the host RAM and LLM footprint right now?')">
-              RAM &amp; LLM Footprint
-            </button>
-            <button type="button" class="horace-quick-pill" onclick="HoraceChat.sendPresetPrompt('Roast my task list and tell me what I\'m putting off.')">
-              Roast Backlog
-            </button>
-            <button type="button" class="horace-quick-pill" onclick="HoraceChat.sendPresetPrompt('Review my open loops and tell me what needs triage.')">
-              Triage Open Loops
-            </button>
-          </div>
-        </div>
-
-        <form class="horace-input-form" id="horaceInputForm" onsubmit="HoraceChat.handleSubmit(event)">
-          <div class="horace-input-wrapper">
+      <form class="horace-input-form" id="horaceInputForm" onsubmit="HoraceChat.handleSubmit(event)">
+        <div class="horace-glow-input-wrap">
+          <div class="horace-input-wrapper horace-glow-input-inner">
             <textarea
               id="horaceInput"
               class="horace-textarea"
-              placeholder="Message Horace..."
+              placeholder="Ask Horace..."
               rows="1"
               onkeydown="HoraceChat.handleKeyDown(event)"
               oninput="HoraceChat.autoResizeInput(this)"
             ></textarea>
-            <button type="submit" class="horace-send-btn" id="horaceSendBtn" title="Send">
-              <i data-lucide="send" style="width:14px;height:14px;"></i>
+            <button type="submit" class="horace-send-btn" id="horaceSendBtn" title="Send" aria-label="Send message">
+              <i data-lucide="arrow-up" style="width:16px;height:16px;"></i>
             </button>
           </div>
-        </form>
-        <div class="horace-footer-caption">
-          <span id="horaceFooterModel">Local node</span> · Private · <kbd class="horace-kbd">Alt+H</kbd>
         </div>
-      </div>
+      </form>
     </div>
   </aside>
 
@@ -3169,7 +3041,7 @@ WS   /ws                  Real-time multi-device dashboard sync
   </aside>
 
   <!-- Horace Backdrop for overlay dismissal -->
-  <div class="horace-backdrop" id="horaceBackdrop" onclick="HoraceChat.close()"></div>
+  <div class="horace-backdrop" id="horaceBackdrop" onclick="if (window.Horace3D && Horace3D.wasRecentInteraction()) return; HoraceChat.close()"></div>
 
   <!-- Scratchpad Media Lightbox Modal -->
   <div class="modal-backdrop" id="notesMediaLightboxModal" style="display: none;" onclick="Notes.closeMediaLightbox(event)">
@@ -3257,26 +3129,27 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=20.6"></script>
-  <script src="/static/js/app.js?v=20.6"></script>
-  <script src="/static/js/drag_drop.js?v=20.6"></script>
-  <script src="/static/js/holidays.js?v=20.6"></script>
-  <script src="/static/js/world_gateway.js?v=20.6"></script>
-  <script src="/static/js/world_deepblue.js?v=20.6"></script>
-  <script src="/static/js/wave_canvas.js?v=20.6"></script>
-  <script src="/static/js/tactile.js?v=20.6"></script>
-  <script src="/static/js/entity_modal.js?v=20.6"></script>
-  <script src="/static/js/timeline.js?v=20.6"></script>
-  <script src="/static/js/mindmap.js?v=20.6"></script>
-  <script src="/static/js/dashboard.js?v=20.6"></script>
-  <script src="/static/js/exploded.js?v=20.6"></script>
-  <script src="/static/js/notes.js?v=20.6"></script>
-  <script src="/static/js/history.js?v=20.6"></script>
-  <script src="/static/js/edimension_webview.js?v=20.6"></script>
-  <script src="/static/js/linked_apps.js?v=20.6"></script>
-  <script src="/static/js/command_palette.js?v=20.6"></script>
-  <script src="/static/js/focus_cockpit.js?v=20.6"></script>
-  <script src="/static/js/evening_debrief.js?v=20.6"></script>
-  <script src="/static/js/horace_chat.js?v=20.6"></script>
+  <script src="/static/js/pin_lock.js?v=21.0"></script>
+  <script src="/static/js/app.js?v=21.0"></script>
+  <script src="/static/js/drag_drop.js?v=21.0"></script>
+  <script src="/static/js/holidays.js?v=21.0"></script>
+  <script src="/static/js/world_gateway.js?v=21.0"></script>
+  <script src="/static/js/world_deepblue.js?v=21.0"></script>
+  <script src="/static/js/wave_canvas.js?v=21.0"></script>
+  <script src="/static/js/tactile.js?v=21.0"></script>
+  <script src="/static/js/entity_modal.js?v=21.0"></script>
+  <script src="/static/js/timeline.js?v=21.0"></script>
+  <script src="/static/js/mindmap.js?v=21.0"></script>
+  <script src="/static/js/dashboard.js?v=21.0"></script>
+  <script src="/static/js/exploded.js?v=21.0"></script>
+  <script src="/static/js/notes.js?v=21.0"></script>
+  <script src="/static/js/history.js?v=21.0"></script>
+  <script src="/static/js/edimension_webview.js?v=21.0"></script>
+  <script src="/static/js/linked_apps.js?v=21.0"></script>
+  <script src="/static/js/command_palette.js?v=21.0"></script>
+  <script src="/static/js/focus_cockpit.js?v=21.0"></script>
+  <script src="/static/js/evening_debrief.js?v=21.0"></script>
+  <script src="/static/js/horace_3d.js?v=21.0"></script>
+  <script src="/static/js/horace_chat.js?v=21.0"></script>
 </body>
 </html>

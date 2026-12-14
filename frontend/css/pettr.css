@@ -8829,110 +8829,158 @@ body {
   box-shadow: 0 0 6px rgba(245, 158, 11, 0.5);
 }
 
-/* Horace Corner Pop-Out Stage, Reactive Avatar & Minimal Frosted Dialogue */
-.horace-panel {
+/* Embodied 3D Free-Roaming Viewport Stage & Micro-Emote */
+.horace-stage-3d {
   position: fixed;
-  left: 26px;
-  bottom: 22px;
-  max-width: calc(100vw - 40px);
-  z-index: 10000;
-  display: flex;
-  align-items: flex-end;
-  gap: 18px;
-  background: transparent;
+  inset: 0;
+  z-index: 10001;
   pointer-events: none;
-}
-
-.horace-stage-avatar-wrap {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  pointer-events: auto;
-  flex-shrink: 0;
   opacity: 0;
-  transform: translate3d(-72px, 86px, 0) scale(0.42) rotate(-14deg);
-  transform-origin: bottom left;
-  transition:
-    transform 0.48s cubic-bezier(0.34, 1.45, 0.64, 1),
-    opacity 0.28s ease;
+  transition: opacity 0.28s ease;
 }
 
-.horace-panel.open .horace-stage-avatar-wrap {
+.horace-stage-3d.is-active {
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
 }
 
-.horace-dialog-sheet {
-  position: relative;
-  width: 456px;
-  max-width: calc(100vw - 186px);
-  height: min(610px, calc(100vh - 76px));
-  border-radius: 22px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  pointer-events: auto;
-  opacity: 0;
-  transform: translate3d(-24px, 28px, 0) scale(0.92);
-  transform-origin: bottom left;
-  transition:
-    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.06s,
-    opacity 0.28s ease 0.04s;
+#horace3DCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
-.horace-panel.open .horace-dialog-sheet {
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
-}
-
-.horace-busy-pill {
-  max-width: 224px;
-  padding: 4px 11px;
+.horace-3d-emote {
+  position: fixed;
+  z-index: 10002;
+  pointer-events: none;
+  padding: 3px 10px;
   border-radius: 999px;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: var(--text-main);
-  background: color-mix(in srgb, var(--glass-sheet-elevated) 88%, transparent);
-  border: 1px solid var(--glass-edge);
-  box-shadow: var(--glass-inset-gleam), 0 8px 20px rgba(0, 0, 0, 0.22);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: center;
-  transition: border-color 0.24s ease, color 0.24s ease;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--accent-cyan);
+  background: color-mix(in srgb, var(--glass-sheet-elevated) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent-cyan) 44%, var(--glass-edge));
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  transform: translate(-50%, -100%) scale(0.86);
+  opacity: 0;
+  transition: opacity 0.18s ease, transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.horace-panel.thinking .horace-busy-pill {
-  color: var(--accent-cyan);
-  border-color: color-mix(in srgb, var(--accent-cyan) 48%, var(--glass-edge));
+.horace-3d-emote.is-visible {
+  opacity: 1;
+  transform: translate(-50%, -115%) scale(1);
+}
+
+body.horace-3d-hover .horace-backdrop {
+  cursor: grab;
+}
+
+body.horace-3d-grabbing,
+body.horace-3d-grabbing .horace-backdrop {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+/* Horace Minimal Free-Drag Frosted Dock & Animated Glow-Gradient Bar */
+.horace-panel {
+  --horace-drag-x: 0px;
+  --horace-drag-y: 0px;
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 44px);
+  z-index: 10003;
+  border-radius: 22px;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  background: var(--glass-sheet-elevated);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  border: 1px solid color-mix(in srgb, var(--focus-indigo) 28%, var(--glass-edge));
+  box-shadow:
+    var(--glass-inset-gleam),
+    0 24px 64px rgba(0, 0, 0, 0.42),
+    0 0 42px color-mix(in srgb, var(--focus-indigo) 16%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(calc(-50% + var(--horace-drag-x)), calc(var(--horace-drag-y) + 22px), 0) scale(0.96);
+  transition:
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.24s ease,
+    box-shadow 0.28s ease;
+}
+
+.horace-panel.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate3d(calc(-50% + var(--horace-drag-x)), var(--horace-drag-y), 0) scale(1);
+}
+
+.horace-panel.is-dragging {
+  transition: box-shadow 0.16s ease !important;
+  box-shadow:
+    var(--glass-inset-gleam),
+    0 30px 76px rgba(0, 0, 0, 0.54),
+    0 0 56px color-mix(in srgb, var(--accent-cyan) 22%, transparent);
+}
+
+.horace-panel.is-recentering {
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.horace-panel::before {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--accent-cyan) 54%, transparent),
+    color-mix(in srgb, var(--focus-indigo) 46%, transparent),
+    color-mix(in srgb, var(--recurrence-purple) 42%, transparent),
+    color-mix(in srgb, var(--accent-cyan) 54%, transparent)
+  );
+  background-size: 240% 240%;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.55;
+  animation: horaceGlowFlow 8s ease-in-out infinite alternate;
+}
+
+.horace-panel.thinking::before {
+  opacity: 0.95;
+  animation-duration: 2.8s;
 }
 
 .horace-backdrop {
   position: fixed;
   inset: 0;
   background: radial-gradient(
-    circle at 12% 88%,
-    color-mix(in srgb, var(--focus-indigo) 12%, rgba(6, 10, 20, 0.44)) 0%,
-    rgba(6, 10, 20, 0.48) 100%
+    circle at 50% 65%,
+    color-mix(in srgb, var(--focus-indigo) 12%, rgba(6, 10, 20, 0.42)) 0%,
+    rgba(6, 10, 20, 0.5) 100%
   );
   backdrop-filter: blur(18px) saturate(150%);
   -webkit-backdrop-filter: blur(18px) saturate(150%);
   z-index: 9999;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .horace-backdrop {
   background: radial-gradient(
-    circle at 12% 88%,
-    color-mix(in srgb, var(--focus-indigo) 10%, rgba(238, 244, 255, 0.56)) 0%,
-    rgba(232, 238, 248, 0.54) 100%
+    circle at 50% 65%,
+    color-mix(in srgb, var(--focus-indigo) 10%, rgba(238, 244, 255, 0.54)) 0%,
+    rgba(232, 238, 248, 0.52) 100%
   );
 }
 
@@ -8941,50 +8989,82 @@ body {
   pointer-events: auto;
 }
 
-/* Header with subtle ambient aurora drift */
-.horace-panel-header {
+/* Slim Drag Header */
+.horace-panel-header,
+.horace-drag-header {
   position: relative;
-  overflow: hidden;
-  padding: 15px 18px;
-  border-bottom: 1px solid color-mix(in srgb, var(--glass-edge) 72%, transparent);
+  padding: 10px 14px 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--flow-base) 11%, var(--glass-sheet)),
-    color-mix(in srgb, var(--flow-mid) 7%, var(--glass-sheet-subtle))
-  );
+  gap: 10px;
+  cursor: grab;
+  user-select: none;
+  border-radius: 22px 22px 0 0;
+  background: transparent;
+  border-bottom: 1px solid transparent;
 }
 
-.horace-panel-header::before {
-  content: "";
+.horace-panel.has-messages .horace-drag-header {
+  border-bottom-color: color-mix(in srgb, var(--glass-edge) 55%, transparent);
+}
+
+.horace-panel.is-dragging .horace-drag-header {
+  cursor: grabbing;
+}
+
+.horace-header-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.horace-dock-title {
+  font-family: var(--font-logo);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--text-main);
+}
+
+.horace-panel:not(.thinking) .horace-header-eq {
+  display: none;
+  margin-left: 2px;
+}
+
+.horace-panel.thinking .horace-header-eq {
+  display: inline-flex;
+  margin-left: 2px;
+}
+
+.horace-drag-pill {
   position: absolute;
-  inset: -40% -20%;
-  background: radial-gradient(
-    ellipse at 18% 35%,
-    color-mix(in srgb, var(--flow-mid) 22%, transparent) 0%,
-    transparent 55%
-  ),
-  radial-gradient(
-    ellipse at 85% 65%,
-    color-mix(in srgb, var(--focus-indigo) 16%, transparent) 0%,
-    transparent 55%
-  );
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-dim) 42%, transparent);
   pointer-events: none;
-  animation: horaceAuraDrift 9s ease-in-out infinite alternate;
+  transition: background-color 0.2s ease, width 0.2s ease;
 }
 
-.horace-panel-header > * {
-  position: relative;
-  z-index: 1;
+.horace-drag-header:hover .horace-drag-pill {
+  width: 44px;
+  background: color-mix(in srgb, var(--accent-cyan) 64%, var(--text-dim));
 }
 
 /* Neural Thinking Shimmer Bar */
 .horace-thinking-bar {
+  position: absolute;
+  top: 0;
+  left: 22px;
+  right: 22px;
   height: 0;
-  width: 100%;
   opacity: 0;
+  border-radius: 999px;
   overflow: hidden;
   background: linear-gradient(90deg, transparent 0%, var(--focus-indigo) 35%, var(--accent-cyan) 65%, transparent 100%);
   background-size: 200% 100%;
@@ -8992,349 +9072,14 @@ body {
 }
 
 .horace-panel.thinking .horace-thinking-bar {
-  height: 3px;
+  height: 2.5px;
   opacity: 1;
   animation: horaceThinkingShimmer 1.3s infinite linear;
 }
 
-.horace-header-info {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-/* Corner Pop-Out Interactive Mascot Avatar */
-.horace-avatar,
-.horace-corner-avatar {
-  appearance: none;
-  --eye-x: 0px;
-  --eye-y: 0px;
-  width: 118px;
-  height: 122px;
-  padding: 0;
-  flex-shrink: 0;
-  border-radius: 28px;
-  background: linear-gradient(
-    148deg,
-    color-mix(in srgb, var(--flow-base) 16%, var(--glass-sheet-elevated)),
-    color-mix(in srgb, var(--flow-mid) 10%, var(--glass-sheet))
-  );
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
-  border: 1px solid color-mix(in srgb, var(--focus-indigo) 38%, var(--glass-edge));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--focus-indigo);
-  position: relative;
-  cursor: pointer;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.32),
-    0 18px 42px color-mix(in srgb, var(--focus-indigo) 22%, rgba(0, 0, 0, 0.38));
-  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.24s ease, border-color 0.24s ease;
-  animation: horaceFloat 4.6s ease-in-out infinite;
-}
-
-.horace-avatar:hover {
-  transform: translateY(-3px) scale(1.04);
-  border-color: color-mix(in srgb, var(--accent-cyan) 60%, var(--glass-edge));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    0 22px 48px color-mix(in srgb, var(--focus-indigo) 32%, rgba(0, 0, 0, 0.42));
-}
-
-.horace-avatar:active {
-  transform: scale(0.95);
-}
-
-.horace-avatar-glow {
-  position: absolute;
-  inset: -14px;
-  border-radius: 36px;
-  background: radial-gradient(
-    circle at 50% 55%,
-    color-mix(in srgb, var(--focus-indigo) 24%, transparent) 0%,
-    transparent 68%
-  );
-  pointer-events: none;
-  z-index: -1;
-}
-
-.horace-avatar-orbit {
-  position: absolute;
-  inset: -7px;
-  border-radius: 50%;
-  border: 1.5px dashed color-mix(in srgb, var(--accent-cyan) 34%, transparent);
-  opacity: 0.42;
-  pointer-events: none;
-  animation: horaceOrbit 16s linear infinite;
-}
-
-.horace-panel.thinking .horace-avatar-orbit {
-  animation-duration: 2.2s;
-  opacity: 0.95;
-  border-color: var(--accent-cyan);
-}
-
-.horace-avatar-pulse {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 11px;
-  height: 11px;
-  background: var(--normal-green);
-  border: 2px solid var(--bg-card);
-  border-radius: 50%;
-}
-
-.horace-avatar-pulse::after {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  border-radius: 50%;
-  border: 1.5px solid var(--normal-green);
-  animation: horaceStatusPing 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
-}
-
-.horace-panel[data-mood="offline"] .horace-avatar-pulse {
-  background: var(--accent-cyan);
-}
-.horace-panel[data-mood="offline"] .horace-avatar-pulse::after {
-  animation: none;
-  opacity: 0;
-}
-
-/* Expressive Sculpted Corner Robot & 6 Randomised Busy Props */
 .horace-bot-svg {
   overflow: visible;
   display: block;
-}
-
-.horace-eyes-track {
-  transform: translate3d(var(--eye-x, 0px), var(--eye-y, 0px), 0);
-  transition: transform 0.12s ease-out;
-}
-
-.horace-eye-l,
-.horace-eye-r {
-  transform-box: fill-box;
-  transform-origin: center;
-  transition: transform 0.22s ease;
-}
-
-.horace-hand-l,
-.horace-hand-r,
-.horace-head-shell,
-.horace-gear-1,
-.horace-gear-2,
-.horace-orb,
-.horace-page-flip,
-.horace-radar-beam,
-.horace-radar-ring-1,
-.horace-radar-ring-2,
-.horace-steam-1,
-.horace-steam-2 {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.horace-prop {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.22s ease;
-}
-
-.horace-panel[data-busy-anim="juggle"] .horace-prop-juggle,
-.horace-panel[data-busy-anim="coffee"] .horace-prop-coffee,
-.horace-panel[data-busy-anim="radar"] .horace-prop-radar,
-.horace-panel[data-busy-anim="typing"] .horace-prop-typing,
-.horace-panel[data-busy-anim="gears"] .horace-prop-gears,
-.horace-panel[data-busy-anim="book"] .horace-prop-book {
-  opacity: 1;
-}
-
-/* 1. Juggling Context Tokens */
-.horace-panel[data-busy-anim="juggle"] .horace-hand-l {
-  animation: horaceHandJuggleL 0.72s ease-in-out infinite;
-}
-.horace-panel[data-busy-anim="juggle"] .horace-hand-r {
-  animation: horaceHandJuggleR 0.72s ease-in-out infinite;
-}
-.horace-panel[data-busy-anim="juggle"] .horace-orb-1 {
-  animation: horaceOrbArc 1.05s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-.horace-panel[data-busy-anim="juggle"] .horace-orb-2 {
-  animation: horaceOrbArc 1.05s cubic-bezier(0.4, 0, 0.6, 1) -0.35s infinite;
-}
-.horace-panel[data-busy-anim="juggle"] .horace-orb-3 {
-  animation: horaceOrbArc 1.05s cubic-bezier(0.4, 0, 0.6, 1) -0.7s infinite;
-}
-.horace-panel[data-busy-anim="juggle"] .horace-eye-l,
-.horace-panel[data-busy-anim="juggle"] .horace-eye-r {
-  animation: horaceLookUp 0.9s ease-in-out infinite;
-}
-
-/* 2. Steaming Silicon Espresso */
-.horace-panel[data-busy-anim="coffee"] .horace-corner-svg {
-  animation: horaceCoffeeTilt 1.9s ease-in-out infinite;
-}
-.horace-panel[data-busy-anim="coffee"] .horace-steam-1 {
-  animation: horaceSteamRise 1.6s ease-out infinite;
-}
-.horace-panel[data-busy-anim="coffee"] .horace-steam-2 {
-  animation: horaceSteamRise 1.6s ease-out 0.65s infinite;
-}
-.horace-panel[data-busy-anim="coffee"] .horace-hand-r {
-  transform: translate(-4px, -2px);
-}
-
-/* 3. Antenna Sonar & Visor Radar Sweep */
-.horace-panel[data-busy-anim="radar"] .horace-radar-ring-1 {
-  animation: horaceRadarPing 1.4s cubic-bezier(0, 0, 0.2, 1) infinite;
-}
-.horace-panel[data-busy-anim="radar"] .horace-radar-ring-2 {
-  animation: horaceRadarPing 1.4s cubic-bezier(0, 0, 0.2, 1) 0.7s infinite;
-}
-.horace-panel[data-busy-anim="radar"] .horace-radar-beam {
-  animation: horaceVisorScan 1.15s ease-in-out infinite alternate;
-}
-
-/* 4. Rapid Holo-Keyboard Typing */
-.horace-panel[data-busy-anim="typing"] .horace-hand-l {
-  animation: horaceTypeTapL 0.26s ease-in-out infinite;
-}
-.horace-panel[data-busy-anim="typing"] .horace-hand-r {
-  animation: horaceTypeTapR 0.26s ease-in-out infinite;
-}
-.horace-panel[data-busy-anim="typing"] .horace-kb-pip {
-  animation: horaceKeyGlow 0.6s ease-in-out infinite;
-}
-.horace-panel[data-busy-anim="typing"] .horace-pip-2 { animation-delay: 0.14s; }
-.horace-panel[data-busy-anim="typing"] .horace-pip-3 { animation-delay: 0.28s; }
-.horace-panel[data-busy-anim="typing"] .horace-pip-4 { animation-delay: 0.42s; }
-
-/* 5. Counter-Rotating Overhead Gears */
-.horace-panel[data-busy-anim="gears"] .horace-gear-1 {
-  animation: horaceOrbit 2.2s linear infinite;
-}
-.horace-panel[data-busy-anim="gears"] .horace-gear-2 {
-  animation: horaceGearReverse 2.2s linear infinite;
-}
-.horace-panel[data-busy-anim="gears"] .horace-hand-l {
-  transform: translate(12px, -18px);
-}
-
-/* 6. Fast Fact-Checking Dossier Read */
-.horace-panel[data-busy-anim="book"] .horace-page-flip {
-  animation: horacePageFlip 1.05s ease-in-out infinite;
-}
-.horace-panel[data-busy-anim="book"] .horace-eye-l,
-.horace-panel[data-busy-anim="book"] .horace-eye-r {
-  animation: horaceEyeRead 0.68s ease-in-out infinite;
-}
-
-.horace-antenna-tip {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: horaceLedIdle 3.2s ease-in-out infinite;
-}
-
-.horace-sleep-z {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.horace-panel[data-mood="idle"] .horace-eye-l,
-.horace-panel[data-mood="idle"] .horace-eye-r {
-  animation: horaceBlink 5.4s ease-in-out infinite;
-}
-
-.horace-panel[data-mood="thinking"] .horace-avatar {
-  animation: horaceAvatarPulse 1.6s ease-in-out infinite;
-}
-
-.horace-panel[data-mood="thinking"] .horace-eye-l,
-.horace-panel[data-mood="thinking"] .horace-eye-r {
-  animation: horaceEyeScan 1.25s ease-in-out infinite;
-}
-
-.horace-panel[data-mood="thinking"] .horace-antenna-tip {
-  animation: horaceLedFast 0.55s ease-in-out infinite;
-}
-
-.horace-panel[data-mood="happy"] .horace-avatar,
-.horace-panel[data-mood="happy"] .horace-welcome-avatar {
-  animation: horaceHappyBounce 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.horace-panel[data-mood="happy"] .horace-eye-l,
-.horace-panel[data-mood="happy"] .horace-eye-r {
-  transform: scaleY(0.45) translateY(-1px);
-}
-
-.horace-panel[data-mood="booped"] .horace-avatar,
-.horace-panel[data-mood="booped"] .horace-welcome-avatar {
-  animation: horaceBoopWiggle 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.horace-panel[data-mood="booped"] .horace-eye-l {
-  transform: scaleY(0.28);
-}
-
-.horace-panel[data-mood="offline"] .horace-eye-l,
-.horace-panel[data-mood="offline"] .horace-eye-r {
-  transform: scaleY(0.26) translateY(0.8px);
-}
-
-.horace-panel[data-mood="offline"] .horace-sleep-z {
-  animation: horaceSleepFloat 2.8s ease-in-out infinite;
-}
-
-.horace-header-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.horace-header-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--text-main);
-}
-
-.horace-badge {
-  font-size: 10px;
-  font-weight: 600;
-  font-family: var(--font-mono, monospace);
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--normal-green) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--normal-green) 36%, transparent);
-  color: var(--normal-green);
-}
-
-.horace-badge.offline {
-  background: color-mix(in srgb, var(--accent-cyan) 14%, transparent);
-  border-color: color-mix(in srgb, var(--accent-cyan) 34%, transparent);
-  color: var(--accent-cyan);
-}
-
-.horace-header-subtitle {
-  font-size: 11px;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.horace-header-subtitle.horace-sub-swap {
-  animation: horaceSubFade 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .horace-header-actions {
@@ -9360,15 +9105,26 @@ body {
   transform: translateY(-1px);
 }
 
-/* Body / Chat Stream */
+.horace-action-btn.is-armed {
+  color: var(--urgent-orange);
+  border-color: color-mix(in srgb, var(--urgent-orange) 62%, transparent);
+  background: var(--urgent-orange-bg);
+}
+
+/* Expandable Body / Chat Stream (collapsed cleanly when empty) */
 .horace-panel-body {
-  flex: 1;
+  display: none;
+  flex: 1 1 auto;
+  max-height: min(46vh, 380px);
   overflow-y: auto;
-  padding: 16px;
-  display: flex;
+  padding: 14px 16px 10px;
   flex-direction: column;
   gap: 12px;
   scroll-behavior: smooth;
+}
+
+.horace-panel.has-messages .horace-panel-body {
+  display: flex;
 }
 
 .horace-panel-body::-webkit-scrollbar {
@@ -9712,129 +9468,109 @@ body {
   color: var(--text-muted);
 }
 
-/* Footer & Composer Input */
-.horace-panel-footer {
-  padding: 12px 16px 14px;
-  border-top: 1px solid color-mix(in srgb, var(--glass-edge) 72%, transparent);
-  background: color-mix(in srgb, var(--glass-sheet) 88%, transparent);
+/* Minimal Dock Footer, Dedicated Action Icons & Animated Glow-Gradient Bar */
+.horace-panel-footer,
+.horace-dock-footer {
+  padding: 6px 14px 14px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-/* Quick Menu of Curated Questions */
-.horace-quick-menu-section {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 2px;
-}
-
-.horace-quick-menu-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 11px;
-}
-
-.horace-quick-menu-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  font-size: 10px;
-  color: var(--focus-indigo);
-}
-
-.horace-quick-menu-toggle-btn {
+  gap: 10px;
   background: transparent;
-  border: none;
-  font-size: 11px;
-  color: var(--text-muted);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 4px;
-  border-radius: 5px;
-  transition: color 0.15s ease;
 }
 
-.horace-quick-menu-toggle-btn:hover {
-  color: var(--text-main);
-}
-
-.horace-quick-prompts-tray {
+.horace-icon-actions {
   display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  padding: 2px 14px 4px 2px;
-  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
-  mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.horace-quick-prompts-tray::-webkit-scrollbar {
-  display: none;
-}
-
-.horace-quick-prompts-tray.expanded {
-  flex-wrap: wrap;
-  padding-right: 2px;
-  -webkit-mask-image: none;
-  mask-image: none;
-  max-height: 160px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-.horace-quick-pill {
-  white-space: nowrap;
-  flex-shrink: 0;
-  background: color-mix(in srgb, var(--glass-sheet-subtle) 88%, transparent);
-  border: 1px solid var(--glass-edge);
-  border-radius: 999px;
-  padding: 5px 11px;
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--text-main);
-  cursor: pointer;
-  display: inline-flex;
   align-items: center;
-  gap: 5px;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.horace-quick-pill:hover {
-  background: color-mix(in srgb, var(--focus-indigo) 14%, var(--glass-sheet));
-  border-color: color-mix(in srgb, var(--focus-indigo) 46%, transparent);
-  color: var(--text-main);
-  transform: translateY(-1px);
-  box-shadow: 0 3px 10px color-mix(in srgb, var(--focus-indigo) 14%, transparent);
-}
-
-.horace-quick-pill:active {
-  transform: translateY(0) scale(0.98);
-}
-
-.horace-input-wrapper {
-  display: flex;
-  align-items: flex-end;
   gap: 8px;
-  background: color-mix(in srgb, var(--glass-sheet-subtle) 92%, transparent);
-  border: 1px solid var(--glass-edge);
-  border-radius: 16px;
-  padding: 8px 10px;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
 }
 
-.horace-input-wrapper:focus-within {
-  border-color: color-mix(in srgb, var(--focus-indigo) 62%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-indigo) 16%, transparent);
+.horace-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--glass-edge) 80%, transparent);
+  background: color-mix(in srgb, var(--glass-sheet-subtle) 86%, transparent);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.22s ease;
+}
+
+.horace-icon-btn:hover {
+  color: var(--accent-cyan);
+  background: color-mix(in srgb, var(--accent-cyan) 12%, var(--glass-sheet));
+  border-color: color-mix(in srgb, var(--accent-cyan) 50%, var(--glass-edge));
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent-cyan) 22%, transparent);
+}
+
+.horace-icon-btn:active {
+  transform: translateY(0) scale(0.95);
+}
+
+/* Large Glow-Gradient-Animated Input Bar */
+.horace-glow-input-wrap {
+  position: relative;
+  border-radius: 18px;
+  padding: 1.5px;
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--accent-cyan) 72%, #38bdf8),
+    color-mix(in srgb, var(--focus-indigo) 78%, #6366f1),
+    color-mix(in srgb, var(--recurrence-purple) 70%, #a855f7),
+    #14b8a6,
+    color-mix(in srgb, var(--accent-cyan) 72%, #38bdf8)
+  );
+  background-size: 260% 260%;
+  animation: horaceGlowFlow 7s ease-in-out infinite alternate;
+  box-shadow:
+    0 10px 28px color-mix(in srgb, var(--focus-indigo) 20%, transparent),
+    0 0 22px color-mix(in srgb, var(--accent-cyan) 16%, transparent);
+  transition: box-shadow 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.horace-glow-input-wrap::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  background: inherit;
+  background-size: inherit;
+  animation: inherit;
+  filter: blur(16px);
+  opacity: 0.34;
+  z-index: -1;
+  pointer-events: none;
+  transition: opacity 0.24s ease;
+}
+
+.horace-glow-input-wrap:focus-within {
+  box-shadow:
+    0 12px 34px color-mix(in srgb, var(--focus-indigo) 32%, transparent),
+    0 0 32px color-mix(in srgb, var(--accent-cyan) 28%, transparent);
+}
+
+.horace-glow-input-wrap:focus-within::after,
+.horace-panel.thinking .horace-glow-input-wrap::after {
+  opacity: 0.62;
+}
+
+.horace-panel.thinking .horace-glow-input-wrap {
+  animation-duration: 2.2s;
+}
+
+.horace-input-wrapper,
+.horace-glow-input-inner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  background: color-mix(in srgb, var(--bg-secondary) 86%, var(--glass-sheet-elevated));
+  border: none;
+  border-radius: 16.5px;
+  padding: 10px 10px 10px 16px;
 }
 
 .horace-textarea {
@@ -9844,12 +9580,12 @@ body {
   outline: none;
   color: var(--text-main);
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
   resize: none;
-  max-height: 120px;
-  min-height: 22px;
-  padding: 2px 2px 0;
+  max-height: 130px;
+  min-height: 24px;
+  padding: 2px 0;
 }
 
 .horace-textarea::placeholder {
@@ -9857,10 +9593,12 @@ body {
 }
 
 .horace-send-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--flow-base), var(--flow-mid));
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--flow-base), var(--focus-indigo), var(--accent-cyan));
+  background-size: 180% 180%;
+  animation: horaceGlowFlow 6s ease-in-out infinite alternate;
   color: #fff;
   border: none;
   cursor: pointer;
@@ -9868,13 +9606,13 @@ body {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 3px 10px var(--flow-glow);
-  transition: transform 0.16s ease, filter 0.16s ease;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--focus-indigo) 36%, transparent);
+  transition: transform 0.18s ease, filter 0.18s ease;
 }
 
 .horace-send-btn:hover {
-  transform: translateY(-1px) scale(1.03);
-  filter: brightness(1.08);
+  transform: translateY(-1px) scale(1.04);
+  filter: brightness(1.1);
 }
 
 .horace-send-btn:disabled {
@@ -9887,64 +9625,20 @@ body {
   animation: horacePlaneFly 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.horace-footer-caption {
-  font-size: 10.5px;
-  color: var(--text-dim);
-  text-align: center;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-
-.horace-kbd {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  padding: 1px 5px;
-  border-radius: 5px;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--card-border);
-  color: var(--text-muted);
+@keyframes horaceGlowFlow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
 }
 
 @media (max-width: 768px) {
   .horace-panel {
-    left: 12px;
-    right: 12px;
-    bottom: 12px;
-    max-width: calc(100vw - 24px);
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-  }
-  .horace-stage-avatar-wrap {
-    flex-direction: row;
-    align-items: center;
-  }
-  .horace-avatar,
-  .horace-corner-avatar {
-    width: 74px;
-    height: 74px;
+    width: calc(100vw - 24px);
+    bottom: 16px;
     border-radius: 20px;
   }
-  .horace-corner-svg {
-    width: 60px;
-    height: 60px;
-  }
-  .horace-dialog-sheet {
-    width: 100%;
-    max-width: 100%;
-    height: min(74dvh, 560px);
-    border-radius: 20px;
-  }
-  .horace-welcome-card {
-    padding: 14px 12px;
-    gap: 7px;
-    margin: 2px 0;
-  }
-  .horace-welcome-avatar {
-    width: 44px;
-    height: 44px;
+  .horace-panel-body {
+    max-height: min(44dvh, 340px);
   }
 }
 
@@ -10202,11 +9896,11 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .horace-stage-avatar-wrap,
-  .horace-dialog-sheet,
-  .horace-avatar,
-  .horace-avatar-orbit,
-  .horace-panel .horace-prop *,
+  .horace-panel,
+  .horace-panel::before,
+  .horace-glow-input-wrap,
+  .horace-glow-input-wrap::after,
+  .horace-send-btn,
   .horace-panel[data-mood="thinking"] * {
     animation: none !important;
     transition: opacity 0.15s ease !important;
@@ -10467,7 +10161,7 @@ body {
 .pin-card,
 .cmd-palette-box,
 .mindmap-tooltip,
-.horace-dialog-sheet {
+.horace-dock-card {
   background: var(--glass-sheet-elevated) !important;
   backdrop-filter: blur(28px) saturate(165%) !important;
   -webkit-backdrop-filter: blur(28px) saturate(165%) !important;
