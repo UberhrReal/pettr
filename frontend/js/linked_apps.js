@@ -285,7 +285,7 @@ const LinkedApps = {
         if (this._isLaunchingApp || hub.classList.contains("is-launching")) return;
         tiltResetters.forEach((fn) => fn());
         this.setHoveredHubIndex(-1);
-      }, 95);
+      }, 65);
     };
 
     cards.forEach((card, idx) => {
@@ -396,6 +396,25 @@ const LinkedApps = {
           this.setHoveredHubIndex(hitIdx);
         }
         bayPointerControllers[hitIdx]?.(cx, cy);
+      } else if (this._lastHoveredHubIndex >= 0) {
+        // Keep deck engaged while pointer glides through the inter-card shift gap
+        let minL = Infinity;
+        let maxR = -Infinity;
+        let minT = Infinity;
+        let maxB = -Infinity;
+        for (let i = 0; i < faces.length; i++) {
+          const r = faces[i].getBoundingClientRect();
+          if (r.width > 10) {
+            minL = Math.min(minL, r.left);
+            maxR = Math.max(maxR, r.right);
+            minT = Math.min(minT, r.top);
+            maxB = Math.max(maxB, r.bottom);
+          }
+        }
+        const insideEnvelope = cx >= minL && cx <= maxR && cy >= minT && cy <= maxB;
+        if (!insideEnvelope) {
+          scheduleDeckReset();
+        }
       } else {
         scheduleDeckReset();
       }
@@ -2069,13 +2088,30 @@ const LinkedApps = {
     if (railStatusPill) railStatusPill.className = `linked-status-pill ${status.cls}`;
     if (railStatusLabel) railStatusLabel.textContent = status.text;
 
+    const hubBadgeEdim = document.getElementById("linkedHubBadgeEdim");
+    if (hubBadgeEdim) {
+      hubBadgeEdim.textContent = status.text;
+      hubBadgeEdim.className = `linked-status-pill ${status.cls}`;
+    }
+
+    const slotDotEdim = document.getElementById("linkedSlotDotEdim");
+    if (slotDotEdim) {
+      slotDotEdim.classList.toggle("is-live", status.cls === "is-connected" || Boolean(this._edimWebviewRunning));
+    }
+
     const counts = this.overview?.counts || {};
     const totalUpcoming = Number(counts.all_upcoming ?? ((counts.deadlines || 0) + (counts.classes || 0)));
+    const hasUrl = Boolean((this.overview?.feed?.feed_url || "").trim());
+    const portalSuffix = this._edimWebviewRunning ? " · Portal live" : "";
     const hubMetaEdim = document.getElementById("linkedHubMetaEdim");
     if (hubMetaEdim) {
-      hubMetaEdim.textContent = totalUpcoming > 0
-        ? `${totalUpcoming} upcoming · ${status.text}`
-        : `Up to date · ${status.text}`;
+      if (totalUpcoming > 0) {
+        hubMetaEdim.textContent = `${totalUpcoming} upcoming${portalSuffix}`;
+      } else if (hasUrl) {
+        hubMetaEdim.textContent = `Up to date${portalSuffix}`;
+      } else {
+        hubMetaEdim.textContent = this._edimWebviewRunning ? "Portal live · Link .ics feed" : "Link .ics feed";
+      }
     }
 
     const deadlines = Array.isArray(this.overview?.upcoming_deadlines) ? this.overview.upcoming_deadlines : [];
@@ -2089,7 +2125,7 @@ const LinkedApps = {
         tag: dueStr || (it.course_code ? String(it.course_code) : ""),
       };
     });
-    const fallback = (this.overview?.feed?.feed_url || "").trim()
+    const fallback = hasUrl
       ? "No upcoming deadlines"
       : "Link .ics or open portal";
     this._renderHubPreview("linkedHubPreviewEdim", previewRows, fallback);
@@ -2097,15 +2133,7 @@ const LinkedApps = {
   },
 
   updateWebviewMonolithBadge(wvStatus) {
-    const badgeEl = document.getElementById("linkedHubBadgeEdim");
-    if (badgeEl) {
-      badgeEl.textContent = wvStatus?.running ? "Live · Streaming" : "Live";
-      badgeEl.classList.toggle("is-connected", Boolean(wvStatus?.running));
-    }
-    const slotDotEdim = document.getElementById("linkedSlotDotEdim");
-    if (slotDotEdim) {
-      slotDotEdim.classList.toggle("is-live", true);
-    }
+    this._edimWebviewRunning = Boolean(wvStatus?.running);
     this.updateSyncStatusPill();
   },
 

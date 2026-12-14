@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=20.5">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=20.6">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1163,8 +1163,8 @@
                           <span class="linked-monolith-icon is-edim">
                             <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3L2.2 8.1L12 13.2L21.8 8.1L12 3Z" fill="#ffffff" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.8 10.6V15.5C5.8 17.4 8.6 19.1 12 19.1C15.4 19.1 18.2 17.4 18.2 15.5V10.6" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/><path d="M20.4 9.2V15.3" stroke="#fbbf24" stroke-width="1.9" stroke-linecap="round"/><circle cx="20.4" cy="16.5" r="1.4" fill="#fbbf24"/></svg>
                           </span>
-                          <span class="linked-slot-dot is-live" id="linkedSlotDotEdim" aria-hidden="true"></span>
-                          <span class="linked-status-pill is-connected" id="linkedHubBadgeEdim">Live</span>
+                          <span class="linked-slot-dot" id="linkedSlotDotEdim" aria-hidden="true"></span>
+                          <span class="linked-status-pill is-idle" id="linkedHubBadgeEdim">Disconnected</span>
                         </div>
                         <div class="linked-title-lockup">
                           <span class="linked-title-eyebrow font-mono">SUTD</span>
@@ -1172,7 +1172,7 @@
                           <span class="linked-title-rule" aria-hidden="true"></span>
                         </div>
                         <div class="linked-slate-reveal">
-                          <div class="linked-monolith-meta font-mono" id="linkedHubMetaEdim">0 upcoming · Disconnected</div>
+                          <div class="linked-monolith-meta font-mono" id="linkedHubMetaEdim">0 upcoming · Calendar</div>
                           <div class="linked-live-preview" id="linkedHubPreviewEdim"></div>
                         </div>
                       </div>
@@ -3257,26 +3257,26 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=20.5"></script>
-  <script src="/static/js/app.js?v=20.5"></script>
-  <script src="/static/js/drag_drop.js?v=20.5"></script>
-  <script src="/static/js/holidays.js?v=20.5"></script>
-  <script src="/static/js/world_gateway.js?v=20.5"></script>
-  <script src="/static/js/world_deepblue.js?v=20.5"></script>
-  <script src="/static/js/wave_canvas.js?v=20.5"></script>
-  <script src="/static/js/tactile.js?v=20.5"></script>
-  <script src="/static/js/entity_modal.js?v=20.5"></script>
-  <script src="/static/js/timeline.js?v=20.5"></script>
-  <script src="/static/js/mindmap.js?v=20.5"></script>
-  <script src="/static/js/dashboard.js?v=20.5"></script>
-  <script src="/static/js/exploded.js?v=20.5"></script>
-  <script src="/static/js/notes.js?v=20.5"></script>
-  <script src="/static/js/history.js?v=20.5"></script>
-  <script src="/static/js/edimension_webview.js?v=20.5"></script>
-  <script src="/static/js/linked_apps.js?v=20.5"></script>
-  <script src="/static/js/command_palette.js?v=20.5"></script>
-  <script src="/static/js/focus_cockpit.js?v=20.5"></script>
-  <script src="/static/js/evening_debrief.js?v=20.5"></script>
-  <script src="/static/js/horace_chat.js?v=20.5"></script>
+  <script src="/static/js/pin_lock.js?v=20.6"></script>
+  <script src="/static/js/app.js?v=20.6"></script>
+  <script src="/static/js/drag_drop.js?v=20.6"></script>
+  <script src="/static/js/holidays.js?v=20.6"></script>
+  <script src="/static/js/world_gateway.js?v=20.6"></script>
+  <script src="/static/js/world_deepblue.js?v=20.6"></script>
+  <script src="/static/js/wave_canvas.js?v=20.6"></script>
+  <script src="/static/js/tactile.js?v=20.6"></script>
+  <script src="/static/js/entity_modal.js?v=20.6"></script>
+  <script src="/static/js/timeline.js?v=20.6"></script>
+  <script src="/static/js/mindmap.js?v=20.6"></script>
+  <script src="/static/js/dashboard.js?v=20.6"></script>
+  <script src="/static/js/exploded.js?v=20.6"></script>
+  <script src="/static/js/notes.js?v=20.6"></script>
+  <script src="/static/js/history.js?v=20.6"></script>
+  <script src="/static/js/edimension_webview.js?v=20.6"></script>
+  <script src="/static/js/linked_apps.js?v=20.6"></script>
+  <script src="/static/js/command_palette.js?v=20.6"></script>
+  <script src="/static/js/focus_cockpit.js?v=20.6"></script>
+  <script src="/static/js/evening_debrief.js?v=20.6"></script>
+  <script src="/static/js/horace_chat.js?v=20.6"></script>
 </body>
 </html>
