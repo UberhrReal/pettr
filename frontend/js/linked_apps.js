@@ -270,8 +270,10 @@ const LinkedApps = {
 
     const scheduleDeckReset = () => {
       clearPendingLeave();
+      if (this._isLaunchingApp || hub.classList.contains("is-launching")) return;
       this._hubLeaveTimer = setTimeout(() => {
         this._hubLeaveTimer = null;
+        if (this._isLaunchingApp || hub.classList.contains("is-launching")) return;
         tiltResetters.forEach((fn) => fn());
         this.setHoveredHubIndex(-1);
       }, 95);
@@ -315,6 +317,7 @@ const LinkedApps = {
       tiltResetters.push(resetCard);
 
       const activateHighlight = () => {
+        if (this._isLaunchingApp || hub.classList.contains("is-launching")) return;
         clearPendingLeave();
         this.focusedHubIndex = idx;
         tiltResetters.forEach((fn, i) => {
@@ -325,12 +328,13 @@ const LinkedApps = {
 
       // Measure against the stationary slot wrapper so 3D rotation/pull never feeds back into pointermove math
       slot.addEventListener("pointermove", (e) => {
+        if (this._isLaunchingApp || hub.classList.contains("is-launching")) return;
         const rect = slot.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
         const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
         const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-        tiltState.ty = (px - 0.5) * 9;
-        tiltState.tx = (0.5 - py) * 7.5;
+        tiltState.ty = (px - 0.5) * 3;
+        tiltState.tx = 0;
         tiltState.gx = px * 100;
         tiltState.gy = py * 100;
         scheduleTilt();
@@ -400,6 +404,10 @@ const LinkedApps = {
       if (idx >= 0) deck.dataset.hoveredIndex = String(idx);
       else delete deck.dataset.hoveredIndex;
     }
+    const slots = Array.from(document.querySelectorAll(".linked-slate-slot"));
+    slots.forEach((el, i) => {
+      el.classList.toggle("is-active-slot", idx >= 0 && i === idx);
+    });
     const bays = Array.from(document.querySelectorAll(".linked-slate-bay"));
     bays.forEach((el, i) => {
       const wasPrev = prevIdx >= 0 && i === prevIdx && i !== idx;
@@ -443,6 +451,15 @@ const LinkedApps = {
       this._expandTimers.forEach(t => clearTimeout(t));
     }
     this._expandTimers = [];
+    this._isLaunchingApp = false;
+    const hub = document.getElementById("linkedAppsHub");
+    if (hub) hub.classList.remove("is-launching");
+    document.querySelectorAll(".linked-slate-bay").forEach(el => {
+      el.classList.remove("is-pivoting", "is-dimmed-launch");
+    });
+    document.querySelectorAll(".linked-slate-slot").forEach(el => {
+      el.classList.remove("is-pivoting-slot", "is-active-slot");
+    });
     document.querySelectorAll(".linked-draw-overlay, .linked-slate-expander").forEach(el => el.remove());
     const stage = document.getElementById("linkedAppStage");
     if (stage) {
@@ -457,9 +474,58 @@ const LinkedApps = {
     const appObj = this.APPS.find(a => a.id === appId);
     const cardEl = sourceEl || document.querySelector(`.linked-monolith-card[data-app-id="${appId}"]`);
     const reduceMotion = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const startRect = (fromHub && cardEl && !reduceMotion) ? cardEl.getBoundingClientRect() : null;
+    const isFlatGrid = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 760px), (hover: none)").matches;
+
+    if (fromHub && cardEl && !reduceMotion && !isFlatGrid && cardEl.offsetWidth > 40 && cardEl.offsetHeight > 40) {
+      this._clearExpandTimers();
+      if (this._hubLeaveTimer) {
+        clearTimeout(this._hubLeaveTimer);
+        this._hubLeaveTimer = null;
+      }
+      this._isLaunchingApp = true;
+      const hub = document.getElementById("linkedAppsHub");
+      const targetBay = cardEl.closest(".linked-slate-bay");
+      const targetSlot = cardEl.closest(".linked-slate-slot");
+      if (hub) hub.classList.add("is-launching");
+      document.querySelectorAll(".linked-monolith-card").forEach(c => {
+        c.style.setProperty("--tilt-x", "0deg");
+        c.style.setProperty("--tilt-y", "0deg");
+      });
+      document.querySelectorAll(".linked-slate-slot").forEach(s => {
+        s.classList.toggle("is-pivoting-slot", s === targetSlot);
+        s.classList.toggle("is-active-slot", s === targetSlot);
+      });
+      document.querySelectorAll(".linked-slate-bay").forEach(b => {
+        b.classList.remove("is-receded", "is-shift-left", "is-shift-right", "is-settling");
+        if (b === targetBay) {
+          b.classList.add("is-pulled", "is-pivoting");
+        } else {
+          b.classList.remove("is-pulled", "is-pivoting");
+          b.classList.add("is-dimmed-launch");
+        }
+      });
+
+      this._expandTimers.push(setTimeout(() => {
+        const flatRect = cardEl.getBoundingClientRect();
+        this._isLaunchingApp = false;
+        if (hub) hub.classList.remove("is-launching");
+        document.querySelectorAll(".linked-slate-bay").forEach(b => b.classList.remove("is-pivoting", "is-dimmed-launch"));
+        document.querySelectorAll(".linked-slate-slot").forEach(s => s.classList.remove("is-pivoting-slot", "is-active-slot"));
+        this._commitAppSelection(appId, appObj, cardEl, flatRect);
+      }, 280));
+      if (typeof App !== "undefined" && App.haptic) App.haptic("light");
+      return;
+    }
 
     this._clearExpandTimers();
+    const startRect = (fromHub && cardEl && !reduceMotion && cardEl.offsetWidth > 40 && cardEl.offsetHeight > 40)
+      ? cardEl.getBoundingClientRect()
+      : null;
+    this._commitAppSelection(appId, appObj, cardEl, startRect);
+    if (typeof App !== "undefined" && App.haptic) App.haptic("light");
+  },
+
+  _commitAppSelection(appId, appObj, cardEl, startRect = null) {
     this.selectedApp = appId;
     this.providerCategoryFilter = appId === "github" ? "repo" : "all";
     this.githubOrgFilter = "all";
@@ -479,7 +545,6 @@ const LinkedApps = {
     if (startRect && startRect.width > 40 && startRect.height > 40) {
       this._animateSlateExpand(appObj, cardEl, startRect);
     }
-    if (typeof App !== "undefined" && App.haptic) App.haptic("light");
   },
 
   _animateSlateExpand(appObj, cardEl, startRect) {
@@ -566,6 +631,7 @@ const LinkedApps = {
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
+        expander.classList.add("is-expanding");
         expander.style.left = `${targetLeft}px`;
         expander.style.top = `${targetTop}px`;
         expander.style.width = `${targetW}px`;
@@ -812,8 +878,8 @@ const LinkedApps = {
         return { text: it.title || it.subtitle || "", tag };
       });
       const fallback = (prov === "outlook" && !pdata.credentials?.has_credentials)
-        ? "Open persistent Outlook Webview portal"
-        : (pdata.credentials?.has_credentials ? "No recent updates" : `Connect ${cap} to preview live updates`);
+        ? "Outlook Webview ready"
+        : (pdata.credentials?.has_credentials ? "No recent updates" : `Connect ${cap} to sync`);
       this._renderHubPreview(`linkedHubPreview${cap}`, rows, fallback);
       if (dockDot) {
         dockDot.classList.toggle("is-live", st.connected);
@@ -1743,7 +1809,7 @@ const LinkedApps = {
     });
     const fallback = (this.overview?.feed?.feed_url || "").trim()
       ? "No upcoming deadlines"
-      : "Link Blackboard .ics or open portal";
+      : "Link .ics or open portal";
     this._renderHubPreview("linkedHubPreviewEdim", previewRows, fallback);
   },
 
