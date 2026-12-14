@@ -457,7 +457,7 @@ def get_curated_phrases(today: datetime.date, user_name: str, milestone: Optiona
     return top_phrases
 
 def _build_daily_greeting_context(target_date: datetime.date, db_path: Optional[Path] = None) -> str:
-    """Safely gathers today's real tasks, events, and active projects/interests for grounded greeting banter."""
+    """Safely gathers a tiny rotating sample of real context (at most 1 task, 1 event, 2 interests/projects)."""
     lines: List[str] = []
     date_str = target_date.isoformat()
 
@@ -465,7 +465,8 @@ def _build_daily_greeting_context(target_date: datetime.date, db_path: Optional[
         cfg = get_or_create_config()
         interests = cfg.get("user_interests") or cfg.get("interests")
         if isinstance(interests, list) and interests:
-            lines.append("- Saved user interests: " + ", ".join(str(x) for x in interests[:6]))
+            picked_i = random.sample(interests, min(2, len(interests)))
+            lines.append("- Saved user interests: " + ", ".join(str(x) for x in picked_i))
         elif isinstance(interests, str) and interests.strip():
             lines.append("- Saved user interests: " + interests.strip())
     except Exception:
@@ -483,29 +484,28 @@ def _build_daily_greeting_context(target_date: datetime.date, db_path: Optional[
             """,
             (date_str,),
         ).fetchall()
-        if task_rows:
-            items = [f"{r['title']} ({r['tier']})" for r in task_rows if r["title"]]
-            if items:
-                lines.append("- Today's pending tasks: " + "; ".join(items))
+        task_titles = [r["title"].strip() for r in task_rows if r["title"] and r["title"].strip()]
+        if task_titles:
+            lines.append("- 1 random pending task: " + random.choice(task_titles))
 
         events = database.get_events_for_day(target_date, db_path=db_path)
         if events:
             ev_items = []
-            for ev in events[:4]:
+            for ev in events[:5]:
                 t = (ev.get("event_time") or ev.get("start_time") or "").strip()[:5]
                 title = (ev.get("title") or "").strip()
                 if title:
                     ev_items.append(f"{title} @ {t}" if t else title)
             if ev_items:
-                lines.append("- Today's events: " + "; ".join(ev_items))
+                lines.append("- 1 scheduled event today: " + random.choice(ev_items))
 
         proj_rows = conn.execute(
             "SELECT name FROM projects WHERE status = 'active' ORDER BY id DESC LIMIT 5"
         ).fetchall()
-        if proj_rows:
-            proj_names = [r["name"] for r in proj_rows if r["name"]]
-            if proj_names:
-                lines.append("- Active projects/interests: " + ", ".join(proj_names))
+        proj_names = [r["name"].strip() for r in proj_rows if r["name"] and r["name"].strip()]
+        if proj_names:
+            picked_p = random.sample(proj_names, min(2, len(proj_names)))
+            lines.append("- Active projects/interests: " + ", ".join(picked_p))
     except Exception:
         pass
     finally:
@@ -572,7 +572,7 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
         f"Festive Holiday Spirit: Today is {holiday_info['name']}. Celebrate the occasion, good food, company, and holiday cheer with dry wit — skip work, coursework, deadlines, or errands.\n"
         if holiday_info else
         "Voice & Vibe: Write like a witty, sarcastic, chill friend dropping a pithy contemporary thoughtstream — effortlessly funny, sharp, internet-native, slightly unbothered, and occasionally casually vulgar (light profanity like 'shit', 'damn', 'hell', 'fuck', 'ass' when it actually lands, never mean-spirited or try-hard).\n"
-        "Topic Scope (non-exhaustive, exercise judgement): Weave organically across the current time of day, coffee/caffeine cravings, relatable everyday human chaos, today's real tasks or events (ONLY if provided below), active projects/interests, dry sci-fi/gaming/pop-culture callbacks, and random deadpan observations.\n"
+        "Topic Balance (CRITICAL): Do NOT fixate on tasks, deadlines, or productivity! At least 4 of the 5 lines MUST have ZERO mention of tasks, deadlines, schedules, work, or errands — reserve those lines purely for time-of-day vibes, coffee/caffeine, relatable everyday life, absurd observations, and dry sci-fi/gaming/pop-culture riffs. At MOST 1 single line may optionally poke fun at a real task/event/project listed below.\n"
         "Originality: Write fresh, original one-liners with that deadpan contemporary energy — do NOT copy cliché internet memes verbatim.\n"
         "Skip ALL throat-clearing openers ('Good morning!', 'Rise and shine!') and cheesy motivational sign-offs ('You got this!', 'Let's crush it!').\n"
     )
@@ -585,11 +585,11 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
         f"{tone_scope_line}"
         "One-Liner Format & Typing Quirks: Keep every line a single crisp one-liner — no walls of text and NO rigid word minimum (anything from a punchy 2-4 word zinger up to a snappy ~115-char remark). Mix lengths naturally. Lean into casual internet typing quirks: lowercase starts, contractions, em-dashes (—), dry parenthetical asides, ellipses (...), occasional 'lol'/'lmao', no forced period at the end when casual cadence reads better.\n"
         "Strict Anti-Corporate Rule: NEVER use corporate or AI-slop buzzwords like 'delve', 'leverage', 'streamline', 'robust', 'synergy', 'cadence', 'bandwidth', 'velocity', 'actionable', 'elevate', 'unlock', 'cruising altitude', or 'momentum' unless you are blatantly taking the piss out of them.\n"
-        "Strict Grounding: If today's tasks, events, or projects are provided below, you may riff sarcastically on 1 or 2 real ones — NEVER invent fake tasks, deadlines, meetings, or weather alerts not grounded in reality.\n"
+        "Strict Grounding: NEVER invent fake tasks, deadlines, meetings, or weather alerts not grounded in reality.\n"
         "Time-of-Day Consistency: Keep every line plausible for the active diurnal window.\n"
         f"User Name Mix: Drop '{user_name}' naturally into 1 or 2 lines only (EXACT full string '{user_name}' — never shorten or split it). Keep the remaining lines name-free.\n"
         "Your job:\n"
-        "1. Write 5 sharp, original one-liner greetings matching the voice and loose single-line format above.\n"
+        "1. Write 5 sharp, original one-liner greetings matching the 5 distinct topic slots requested.\n"
         "2. Pick 1 genuine, verified historical milestone that occurred on this exact calendar date in a past year "
         "(formatted as 'YEAR: Description of milestone on this date'). Never provide random date-less trivia.\n"
         'Return ONLY valid JSON: {"phrases": ["line 1", "line 2", "line 3", "line 4", "line 5"], "fact": "YEAR: ..."}.'
@@ -604,7 +604,10 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
             date_candidates = filtered
     candidates_list_str = "\n".join([f"- {c}" for c in date_candidates])
     live_ctx = _build_daily_greeting_context(target_date, db_path=db_path) if not holiday_info else ""
-    live_ctx_block = f"Real Live Context (optional fodder — NEVER invent items not listed here):\n{live_ctx}\n\n" if live_ctx else ""
+    live_ctx_block = (
+        f"\nOptional Line 3 fodder ONLY (ignore completely for Lines 1, 2, 4, and 5 — NEVER invent items not listed):\n{live_ctx}\n"
+        if live_ctx else ""
+    )
 
     fact_task = (
         f"Task 2 — 'On This Day in History' Fun Fact ('fact'):\n"
@@ -625,14 +628,19 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
     task1_diurnal_rule = (
         f"5. Holiday & Diurnal Fit: Reflect {holiday_info['name']} alongside the {diurnal_period} atmosphere with zero contradictory time-of-day slips.\n"
         if holiday_info else
-        f"5. Topics & Diurnal Fit: Spread across the {diurnal_period} mood, coffee/caffeine, relatable everyday moments, today's actual tasks/events or projects/interests above, and dry pop-culture callbacks — keep it fresh and non-repetitive.\n"
+        f"5. Topics & Diurnal Fit (follow these 5 slots strictly so you don't repeat task lines):\n"
+        f"   - Line 1: {diurnal_period} vibe, coffee/caffeine cravings, or relatable everyday chaos — ZERO tasks, events, projects, or work.\n"
+        f"   - Line 2: Original pop-culture, gaming, sci-fi, or internet-native deadpan quip — ZERO tasks, events, projects, or work.\n"
+        f"   - Line 3: Optional cheeky/sarcastic jab at ONE real item from the optional Line 3 fodder below (or another random non-work thought if nothing sparks a joke).\n"
+        f"   - Line 4: Ultra-short deadpan/absurd zinger (2 to 8 words) — ZERO tasks, events, projects, or work.\n"
+        f"   - Line 5: Chill human observation, wider-world riff, or {diurnal_period} mood — ZERO tasks, events, projects, or work.\n"
+        f"{live_ctx_block}"
     )
     user_prompt = (
         f"Today's date: {date_str}.\n"
         f"Current time window: {diurnal_period.capitalize()}.\n"
         f"User's name: {user_name}.\n\n"
         f"{holiday_clause}"
-        f"{live_ctx_block}"
         "Task 1 — Dashboard Typewriter Greetings ('phrases'):\n"
         "1. Write 5 witty, sarcastic, chill, pithy one-liners — like a funny, unbothered mate dropping an instant thoughtstream.\n"
         "2. Skip throat-clearing openers ('Good morning!') and pep-talk clichés.\n"
@@ -743,6 +751,46 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
                             fact_str = None
 
                     if len(cleaned) >= 3:
+                        if not holiday_info:
+                            # Guard against LLM hyper-fixating on tasks/events/schedules across every line
+                            ctx_tokens = set()
+                            for ctx_line in live_ctx.splitlines():
+                                if ":" in ctx_line:
+                                    ctx_body = ctx_line.split(":", 1)[1].lower()
+                                    for w in re.findall(r"[a-z0-9_-]{4,}", ctx_body):
+                                        ctx_tokens.add(w)
+                            if user_name:
+                                for np in user_name.lower().split():
+                                    ctx_tokens.discard(np)
+                            task_cues = (
+                                "task", "tasks", "deadline", "deadlines", "to-do", "todo",
+                                "backlog", "overdue", "queue", "focus block", "errand", "errands",
+                                "schedule", "scheduled", "pending",
+                            )
+
+                            def _is_task_line(line: str) -> bool:
+                                low = line.lower()
+                                if any(re.search(rf"\b{re.escape(cue)}\b", low) for cue in task_cues):
+                                    return True
+                                return any(re.search(rf"\b{re.escape(tok)}\b", low) for tok in ctx_tokens)
+
+                            task_lines = [ln for ln in cleaned if _is_task_line(ln)]
+                            non_task_lines = [ln for ln in cleaned if not _is_task_line(ln)]
+                            if len(task_lines) > 2:
+                                fallback_pool = [
+                                    c for c in get_curated_phrases(target_date, user_name, client_hour=client_hour)
+                                    if not _is_task_line(c) and c not in non_task_lines
+                                ]
+                                kept = list(non_task_lines[:4])
+                                if task_lines and len(kept) < 5:
+                                    insert_at = min(2, len(kept))
+                                    kept.insert(insert_at, task_lines[0])
+                                for fb in fallback_pool:
+                                    if len(kept) >= 5:
+                                        break
+                                    kept.append(fb)
+                                cleaned = kept[:5]
+
                         if client_hour is not None:
                             cleaned = filter_phrases_for_diurnal_window(cleaned, client_hour, target_date, user_name)
                         logger.info(f"Successfully generated {len(cleaned)} daily typewriter lines and fun fact via LLM ({model_name} at {ollama_url})")

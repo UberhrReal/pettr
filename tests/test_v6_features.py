@@ -2144,7 +2144,7 @@ async def test_llm_prompt_enforces_diurnal_window_and_date_specific_facts(monkey
 
     # Verify diurnal guidance & casual witty one-liner prompt
     assert "Current time window: Morning" in prompt
-    assert "Topics & Diurnal Fit:" in prompt
+    assert "Topics & Diurnal Fit" in prompt
     assert "Loose One-Liner Length:" in prompt
     assert "Strict Diurnal Consistency: Never mention contradictory times of day" in prompt
 
@@ -8617,7 +8617,47 @@ async def test_v21_0_horace_3d_freeroam_dock_and_witty_greetings(temp_db, monkey
     assert "coffee machine broke lol" in res["phrases"]
     assert not res["phrases"][0].endswith(".")
     assert "Mars Rover Chassis" in captured[0]["prompt"]
+    assert "Optional Line 3 fodder ONLY" in captured[0]["prompt"]
+    for slot in ("Line 1:", "Line 2:", "Line 3:", "Line 4:", "Line 5:"):
+        assert slot in captured[0]["prompt"]
     assert "sarcastic" in captured[0]["system"].lower()
+
+    # Regression check: if local LLM returns all task-obsessed lines, saturation guard restores non-task variety
+    class _TaskObsessedResp:
+        status_code = 200
+        def json(self):
+            return {
+                "response": _json.dumps({
+                    "phrases": [
+                        "go finish Tune PID controller right now",
+                        "don't forget your pending tasks today",
+                        "your backlog queue is judging you",
+                        "another deadline creeping up on Team Lab Sync",
+                        "overdue errands calling your name",
+                    ],
+                    "fact": "1903: The Wright brothers attempted their first Kitty Hawk flight test.",
+                })
+            }
+
+    class _TaskObsessedClient(_MockClient):
+        async def get(self, url):
+            return _TaskObsessedResp()
+        async def post(self, url, json=None):
+            return _TaskObsessedResp()
+
+    monkeypatch.setattr(daily_intel.httpx, "AsyncClient", _TaskObsessedClient)
+    balanced = await daily_intel.generate_llm_typewriter_lines(
+        target_date=today,
+        user_name="Hong Rong",
+        client_hour=15,
+        db_path=temp_db,
+    )
+    assert balanced and len(balanced["phrases"]) == 5
+    task_hits = sum(
+        1 for ln in balanced["phrases"]
+        if any(w in ln.lower() for w in ("tune pid", "task", "backlog", "deadline", "team lab", "overdue", "queue"))
+    )
+    assert task_hits <= 1, f"Greeting set still dominated by tasks: {balanced['phrases']}"
 
     frontend_dir = Path("frontend")
     index_html = (frontend_dir / "index.html").read_text(encoding="utf-8")
