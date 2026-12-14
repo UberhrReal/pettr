@@ -14,6 +14,9 @@ const HoraceChat = {
   mood: "idle",
   _moodTimer: null,
   _thinkingLabelTimer: null,
+  _busyRotateTimer: null,
+  _lastBusyAnim: "",
+  _eyeBindDone: false,
   _quipIndex: 0,
 
   IDLE_QUIPS: [
@@ -30,6 +33,15 @@ const HoraceChat = {
     "Consulting bare-metal silicon...",
     "Warming up the cooling fans...",
     "Parsing your chaotic schedule..."
+  ],
+
+  BUSY_ANIMATIONS: [
+    { id: "juggle", quip: "Juggling context tokens..." },
+    { id: "coffee", quip: "Brewing silicon espresso..." },
+    { id: "radar", quip: "Scanning your backlog..." },
+    { id: "typing", quip: "Hammering out a hot take..." },
+    { id: "gears", quip: "Overclocking three neurons..." },
+    { id: "book", quip: "Fact-checking your deadlines..." }
   ],
 
   renderBotSvg(size = 24) {
@@ -56,6 +68,14 @@ const HoraceChat = {
     const panel = document.getElementById("horacePanel");
     if (panel) panel.dataset.mood = mood;
 
+    const pill = document.getElementById("horaceBusyPill");
+    if (pill && mood !== "thinking") {
+      if (mood === "happy") pill.textContent = "Sorted";
+      else if (mood === "booped") pill.textContent = "Hey!";
+      else if (mood === "offline") pill.textContent = "Standby";
+      else pill.textContent = this.isOnline ? "Standing by" : "Standby";
+    }
+
     if (revertAfterMs > 0) {
       this._moodTimer = setTimeout(() => {
         if (!this.isSending) {
@@ -65,30 +85,63 @@ const HoraceChat = {
     }
   },
 
-  boopAvatar() {
-    this.setMood("booped", 1100);
-    this._quipIndex = (this._quipIndex + 1) % this.IDLE_QUIPS.length;
-    const sub = document.getElementById("horaceStatusSubtitle");
-    if (sub) {
-      sub.classList.remove("horace-sub-swap");
-      void sub.offsetWidth;
-      sub.textContent = this.IDLE_QUIPS[this._quipIndex];
-      sub.classList.add("horace-sub-swap");
+  pickBusyAnimation(forceId = null) {
+    const pool = this.BUSY_ANIMATIONS || [];
+    if (!pool.length) return null;
+    let chosen = forceId ? pool.find(a => a.id === forceId) : null;
+    if (!chosen) {
+      const candidates = pool.filter(a => a.id !== this._lastBusyAnim);
+      const source = candidates.length > 0 ? candidates : pool;
+      chosen = source[Math.floor(Math.random() * source.length)];
     }
+    this._lastBusyAnim = chosen.id;
+
+    const panel = document.getElementById("horacePanel");
+    if (panel) panel.dataset.busyAnim = chosen.id;
+
+    const pill = document.getElementById("horaceBusyPill");
+    if (pill) pill.textContent = chosen.quip;
+
+    const typingLabel = document.getElementById("horaceTypingLabel");
+    if (typingLabel) typingLabel.textContent = chosen.quip;
+    return chosen;
+  },
+
+  clearBusyAnimation() {
+    if (this._busyRotateTimer) {
+      clearInterval(this._busyRotateTimer);
+      this._busyRotateTimer = null;
+    }
+    const panel = document.getElementById("horacePanel");
+    if (panel) delete panel.dataset.busyAnim;
   },
 
   init() {
     this.bindEvents();
+    this._bindEyeTracking();
     this.checkStatus();
     this.loadHistory();
+  },
 
-    // Restore opened state from localStorage if user previously kept it open
-    try {
-      const savedState = localStorage.getItem("pettr_horace_open");
-      if (savedState === "true" && window.innerWidth > 900) {
-        this.open(false);
-      }
-    } catch (e) {}
+  _bindEyeTracking() {
+    if (this._eyeBindDone) return;
+    this._eyeBindDone = true;
+    const reduceMotion = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) return;
+
+    document.addEventListener("pointermove", (e) => {
+      if (!this.isOpen) return;
+      const btn = document.getElementById("horaceAvatarBtn");
+      if (!btn) return;
+      const r = btn.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const cx = r.left + r.width * 0.5;
+      const cy = r.top + r.height * 0.45;
+      const dx = Math.max(-1, Math.min(1, (e.clientX - cx) / 260));
+      const dy = Math.max(-1, Math.min(1, (e.clientY - cy) / 260));
+      btn.style.setProperty("--eye-x", `${(dx * 3.1).toFixed(2)}px`);
+      btn.style.setProperty("--eye-y", `${(dy * 2.5).toFixed(2)}px`);
+    });
   },
 
   bindEvents() {
@@ -173,15 +226,33 @@ const HoraceChat = {
     }
   },
 
+  boopAvatar() {
+    if (this.isSending) {
+      this.pickBusyAnimation();
+      return;
+    }
+    this.setMood("booped", 1100);
+    this._quipIndex = (this._quipIndex + 1) % this.IDLE_QUIPS.length;
+    const sub = document.getElementById("horaceStatusSubtitle");
+    if (sub) {
+      sub.classList.remove("horace-sub-swap");
+      void sub.offsetWidth;
+      sub.textContent = this.IDLE_QUIPS[this._quipIndex];
+      sub.classList.add("horace-sub-swap");
+    }
+  },
+
   open(focusInput = true) {
     this.isOpen = true;
     const panel = document.getElementById("horacePanel");
     const backdrop = document.getElementById("horaceBackdrop");
     const btn = document.getElementById("horaceToggleBtn");
 
+    document.body.classList.add("horace-summoned");
     if (panel) {
-      panel.classList.add("open");
       panel.style.display = "flex";
+      void panel.offsetWidth;
+      panel.classList.add("open");
     }
     if (backdrop) backdrop.classList.add("open");
     if (btn) btn.classList.add("active");
@@ -200,7 +271,7 @@ const HoraceChat = {
       setTimeout(() => {
         const input = document.getElementById("horaceInput");
         if (input) input.focus();
-      }, 150);
+      }, 180);
     }
   },
 
@@ -209,12 +280,18 @@ const HoraceChat = {
     const panel = document.getElementById("horacePanel");
     const backdrop = document.getElementById("horaceBackdrop");
     const btn = document.getElementById("horaceToggleBtn");
+    const avatarBtn = document.getElementById("horaceAvatarBtn");
 
+    document.body.classList.remove("horace-summoned");
+    if (avatarBtn) {
+      avatarBtn.style.setProperty("--eye-x", "0px");
+      avatarBtn.style.setProperty("--eye-y", "0px");
+    }
     if (panel) {
       panel.classList.remove("open");
       setTimeout(() => {
         if (!this.isOpen) panel.style.display = "none";
-      }, 300);
+      }, 320);
     }
     if (backdrop) backdrop.classList.remove("open");
     if (btn) btn.classList.remove("active");
@@ -243,32 +320,26 @@ const HoraceChat = {
       const statusPillText = this.isOnline ? `${this.escapeHtml(this.activeModel)} ready` : "Fallback standby";
       container.innerHTML = `
         <div class="horace-welcome-card">
-          <div class="horace-welcome-avatar" onclick="HoraceChat.boopAvatar()" title="Tap Horace">
-            <span class="horace-avatar-orbit" aria-hidden="true"></span>
-            ${this.renderBotSvg(34)}
-          </div>
-          <div class="horace-welcome-title">Yo ${this.escapeHtml(userName)}! I'm Horace.</div>
+          <div class="horace-welcome-title">Yo ${this.escapeHtml(userName)} — what are we looking at?</div>
           <div class="horace-welcome-pills">
             <span class="horace-mini-stat ${this.isOnline ? 'is-online' : 'is-offline'}">${statusPillText}</span>
             <span class="horace-mini-stat">Local &amp; Private</span>
           </div>
           <p class="horace-welcome-text">
-            I'm the home server machine keeping this entire PETTR rig running. 
-            PETTR is my little brother, so I keep his SQLite database tidy and his queues moving. 
-            Ask me anything about today's tasks, let me roast your backlog, or chat server telemetry.
+            I'm the box keeping PETTR alive. Ask about today's queue, get a quick reality check on what's overdue, or check how your server telemetry's holding up.
           </p>
           <div class="horace-suggestion-chips">
             <button class="horace-chip" style="--chip-idx: 0" onclick="HoraceChat.sendPresetPrompt('How\\'s the server doing, Horace?')">
-              🖥️ How's the server doing?
+              How's the server doing?
             </button>
             <button class="horace-chip" style="--chip-idx: 1" onclick="HoraceChat.sendPresetPrompt('What\\'s on my plate today, Horace?')">
-              📋 What's on my plate today?
+              What's on my plate today?
             </button>
             <button class="horace-chip" style="--chip-idx: 2" onclick="HoraceChat.sendPresetPrompt('Help me pick and conquer my #1 Focus task.')">
-              🎯 Help me pick my Focus task
+              Help me pick my Focus task
             </button>
             <button class="horace-chip" style="--chip-idx: 3" onclick="HoraceChat.sendPresetPrompt('Roast my task list and tell me what I\\'m putting off.')">
-              🔥 Roast my task list
+              Roast my task list
             </button>
           </div>
         </div>
@@ -461,20 +532,18 @@ const HoraceChat = {
     });
     this.renderMessages();
 
-    // Show typing indicator & trigger animated thinking state
+    // Show typing indicator & trigger animated randomised busy/thinking state
     const panel = document.getElementById("horacePanel");
     if (panel) panel.classList.add("thinking");
     this.setMood("thinking");
+    this.pickBusyAnimation();
 
     const typing = document.getElementById("horaceTypingIndicator");
-    const typingLabel = document.getElementById("horaceTypingLabel");
-    let tQuipIdx = 0;
-    if (typingLabel) typingLabel.textContent = this.THINKING_QUIPS[0];
     if (this._thinkingLabelTimer) clearInterval(this._thinkingLabelTimer);
-    this._thinkingLabelTimer = setInterval(() => {
-      tQuipIdx = (tQuipIdx + 1) % this.THINKING_QUIPS.length;
-      if (typingLabel) typingLabel.textContent = this.THINKING_QUIPS[tQuipIdx];
-    }, 2200);
+    if (this._busyRotateTimer) clearInterval(this._busyRotateTimer);
+    this._busyRotateTimer = setInterval(() => {
+      if (this.isSending) this.pickBusyAnimation();
+    }, 5200);
     if (typing) {
       typing.style.display = "flex";
       this.scrollToBottom();
@@ -534,6 +603,7 @@ const HoraceChat = {
         clearInterval(this._thinkingLabelTimer);
         this._thinkingLabelTimer = null;
       }
+      this.clearBusyAnimation();
       if (panel) panel.classList.remove("thinking");
       if (typing) typing.style.display = "none";
       if (sendBtn) {
