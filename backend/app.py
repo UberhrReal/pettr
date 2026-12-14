@@ -1049,7 +1049,7 @@ async def download_backup(filename: str):
 @app.get("/api/system/storage", dependencies=[Depends(auth.require_auth)])
 async def get_storage_metrics():
     """Returns real-time server storage breakdown: database, media, backups, codebase, and disk usage."""
-    return database.get_storage_breakdown()
+    return await asyncio.to_thread(database.get_storage_breakdown)
 
 # --- Network & Tailscale Live Diagnostics ---
 

@@ -261,7 +261,10 @@ const Mindmap = {
     this.isOrbiting = !this.isOrbiting;
     const btn = document.getElementById("mindmapOrbitBtn");
     if (btn) {
-      btn.textContent = this.isOrbiting ? "⏸ Pause Orbit" : "▶ Resume Orbit";
+      btn.innerHTML = this.isOrbiting
+        ? '<i data-lucide="pause" style="width:12px;height:12px;display:inline-block;vertical-align:-1px;"></i> Pause Orbit'
+        : '<i data-lucide="play" style="width:12px;height:12px;display:inline-block;vertical-align:-1px;"></i> Resume Orbit';
+      if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
     }
   },
 
@@ -641,6 +644,31 @@ const Mindmap = {
     return false;
   },
 
+  drawTorusGuides(ctx, centerX, centerY, isDark) {
+    const rings = [
+      { rad: 250, theta: 0, alpha: isDark ? 0.11 : 0.14 },
+      { rad: 250 + 85, theta: 0, alpha: isDark ? 0.055 : 0.075 },
+      { rad: 250 - 85, theta: 0, alpha: isDark ? 0.055 : 0.075 },
+    ];
+    ctx.save();
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 7]);
+    rings.forEach((ring) => {
+      ctx.beginPath();
+      const steps = 48;
+      for (let i = 0; i <= steps; i++) {
+        const phi = (i / steps) * Math.PI * 2;
+        const p = this.project3D(ring.rad * Math.cos(phi), 0, ring.rad * Math.sin(phi), centerX, centerY);
+        if (i === 0) ctx.moveTo(p.screenX, p.screenY);
+        else ctx.lineTo(p.screenX, p.screenY);
+      }
+      ctx.strokeStyle = isDark ? `rgba(148, 163, 184, ${ring.alpha})` : `rgba(51, 65, 85, ${ring.alpha})`;
+      ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    ctx.restore();
+  },
+
   draw() {
     if (!this.canvas || !this.ctx) return;
     const ctx = this.ctx;
@@ -652,10 +680,12 @@ const Mindmap = {
 
     ctx.clearRect(0, 0, width, height);
 
-    // 1. Draw 3D Torus Stardust Cloud
+    // 1. Draw 3D Torus Stardust Cloud & Guide Rings
     const isDark = this.isDarkTheme();
     const computedText = getComputedStyle(document.documentElement).getPropertyValue('--text-main').trim();
     const labelColor = isDark ? (computedText || "#f4f4f5") : (computedText || "#18181b");
+    this.drawTorusGuides(ctx, centerX, centerY, isDark);
+
     this.dustParticles.forEach(d => {
       const p = this.project3D(d.x, d.y, d.z, centerX, centerY);
       const finalAlpha = d.alpha * p.alpha;
@@ -683,6 +713,17 @@ const Mindmap = {
     const projectedMap = new Map();
     projectedNodes.forEach(item => projectedMap.set(item.node, item.p));
 
+    // Identify hover focus neighborhood so unrelated branches softly recede on inspection
+    const hovered = this.hoveredNode;
+    const focusConnected = new Set();
+    if (hovered) {
+      focusConnected.add(hovered);
+      this.links.forEach(link => {
+        if (link.from === hovered) focusConnected.add(link.to);
+        else if (link.to === hovered) focusConnected.add(link.from);
+      });
+    }
+
     // 3. Draw Constellation Links (delicate and soft)
     this.links.forEach(link => {
       if (!this.isNodeVisible(link.from) || !this.isNodeVisible(link.to)) return;
@@ -690,13 +731,15 @@ const Mindmap = {
       const p2 = projectedMap.get(link.to);
       if (!p1 || !p2) return;
 
-      const avgAlpha = ((p1.alpha + p2.alpha) / 2) * 0.7;
+      const isLinkFocused = hovered && (link.from === hovered || link.to === hovered);
+      const dimFactor = hovered ? (isLinkFocused ? 1.0 : 0.16) : 0.7;
+      const avgAlpha = ((p1.alpha + p2.alpha) / 2) * dimFactor;
       ctx.beginPath();
       ctx.moveTo(p1.screenX, p1.screenY);
       ctx.lineTo(p2.screenX, p2.screenY);
       ctx.strokeStyle = link.color;
       ctx.globalAlpha = avgAlpha;
-      ctx.lineWidth = Math.max(0.8, 1.2 * ((p1.scale + p2.scale) / 2) * this.zoom);
+      ctx.lineWidth = Math.max(0.8, (isLinkFocused ? 1.8 : 1.15) * ((p1.scale + p2.scale) / 2) * this.zoom);
       ctx.stroke();
       ctx.globalAlpha = 1.0;
     });
@@ -704,11 +747,12 @@ const Mindmap = {
     // 4. Draw Radiant Glowing Dots
     projectedNodes.forEach(({ node, p }) => {
       const isHovered = this.hoveredNode === node;
+      const isFocusNeighbor = hovered ? focusConnected.has(node) : true;
       const baseR = (node.radius || 6) * p.scale * this.zoom;
       const r = Math.max(2.5, baseR);
 
       ctx.save();
-      ctx.globalAlpha = p.alpha;
+      ctx.globalAlpha = hovered && !isFocusNeighbor ? p.alpha * 0.28 : p.alpha;
 
       // Radiant pulsing shockwave for urgent nodes
       if (node.isUrgent) {
@@ -728,9 +772,9 @@ const Mindmap = {
       }
 
       // Outer soft radiant glow aura / halo
-      const haloR = isHovered ? r * 3.6 : (node.isUrgent ? r * 3.0 : r * 2.4);
+      const haloR = isHovered ? r * 3.8 : (node.isUrgent ? r * 3.0 : r * 2.4);
       const haloGrad = ctx.createRadialGradient(p.screenX, p.screenY, 0, p.screenX, p.screenY, haloR);
-      const haloAlpha = isHovered ? "0.65" : (node.isUrgent ? "0.58" : "0.40");
+      const haloAlpha = isHovered ? "0.68" : (node.isUrgent ? "0.58" : "0.40");
 
       haloGrad.addColorStop(0, this.hexToRgba(node.color, haloAlpha));
       haloGrad.addColorStop(0.45, this.hexToRgba(node.color, (parseFloat(haloAlpha) * 0.35).toFixed(2)));
@@ -746,9 +790,7 @@ const Mindmap = {
         p.screenX, p.screenY, 0,
         p.screenX, p.screenY, r
       );
-      // Pure white energetic light at core center
       coreGrad.addColorStop(0, "rgba(255, 255, 255, 0.98)");
-      // Vibrant color transition
       coreGrad.addColorStop(0.4, node.color);
       coreGrad.addColorStop(1, node.color);
 
@@ -757,27 +799,43 @@ const Mindmap = {
       ctx.fillStyle = coreGrad;
       ctx.fill();
 
-      // Delicate crisp radiant border on hover
       if (isHovered) {
         ctx.beginPath();
-        ctx.arc(p.screenX, p.screenY, r + 1.5, 0, Math.PI * 2);
-        ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
-        ctx.lineWidth = 1.5;
+        ctx.arc(p.screenX, p.screenY, r + 2, 0, Math.PI * 2);
+        ctx.strokeStyle = isDark ? "rgba(255, 255, 255, 0.9)" : "rgba(15, 23, 42, 0.72)";
+        ctx.lineWidth = 1.6;
         ctx.stroke();
       }
 
-      // Clean label
-      const fontSize = Math.max(9, Math.round(10 * p.scale * this.zoom));
-      ctx.font = `600 ${fontSize}px var(--font-sans, 'Geist', 'Inter', sans-serif)`;
+      // Crisp pill-backed label (font string must not contain CSS var() inside Canvas 2D)
+      const fontSize = Math.max(10, Math.round(10.5 * p.scale * this.zoom));
+      ctx.font = `600 ${fontSize}px 'Geist', 'Inter', system-ui, sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
 
-      if (isHovered || (p.scale * this.zoom > 0.85 && (node.type === "project" || node.isUrgent))) {
-        const maxLen = isHovered ? 32 : 18;
+      const showLabel = isHovered || (!hovered && p.scale * this.zoom > 0.85 && (node.type === "project" || node.isUrgent)) || (hovered && isFocusNeighbor && node !== hovered);
+      if (showLabel) {
+        const maxLen = isHovered ? 34 : 20;
         let titleText = node.title || "";
         if (titleText.length > maxLen) titleText = titleText.substring(0, maxLen) + "…";
+        const tw = ctx.measureText(titleText).width;
+        const labelX = p.screenX;
+        const labelY = p.screenY + r + fontSize * 0.85 + 5;
+        const padX = 7;
+        const pillW = tw + padX * 2;
+        const pillH = fontSize + 6;
+        ctx.beginPath();
+        if (ctx.roundRect) {
+          ctx.roundRect(labelX - pillW / 2, labelY - pillH / 2, pillW, pillH, 999);
+        } else {
+          ctx.rect(labelX - pillW / 2, labelY - pillH / 2, pillW, pillH);
+        }
+        ctx.fillStyle = isDark
+          ? (isHovered ? "rgba(10, 15, 28, 0.86)" : "rgba(10, 15, 28, 0.62)")
+          : (isHovered ? "rgba(255, 255, 255, 0.92)" : "rgba(255, 255, 255, 0.76)");
+        ctx.fill();
         ctx.fillStyle = labelColor;
-        ctx.fillText(titleText, p.screenX, p.screenY + r + fontSize + 2);
+        ctx.fillText(titleText, labelX, labelY);
       }
 
       ctx.restore();
@@ -795,21 +853,21 @@ const Mindmap = {
 
     if (metaEl) {
       let typeLabel = "Item";
-      if (node.type === "project") typeLabel = "📁 Project";
-      else if (node.type === "task") typeLabel = node.tier === "focus" ? "🎯 Focus Task" : "⚡ Trivial Errand";
-      else if (node.type === "event") typeLabel = "📅 Event";
-      else if (node.type === "reminder") typeLabel = "🔔 Reminder";
-      else if (node.type === "unorganized") typeLabel = "⚠️ Unsorted";
+      if (node.type === "project") typeLabel = "Project";
+      else if (node.type === "task") typeLabel = node.tier === "focus" ? "Focus Task" : "Trivial Task";
+      else if (node.type === "event") typeLabel = "Event";
+      else if (node.type === "reminder") typeLabel = "Reminder";
+      else if (node.type === "unorganized") typeLabel = "Unsorted";
 
-      const projLabel = node.projectName ? `[${node.projectName}]` : "";
-      const statusLabel = node.status === "completed" ? "✓ Completed" : "○ Active";
-      const dueLabel = node.dueDate ? `Due: ${App.formatMilitaryTime(node.dueDate, true)}` : "";
+      const projLabel = node.projectName ? App.escapeHtml(node.projectName) : "";
+      const statusLabel = node.status === "completed" ? "Completed" : "Active";
+      const dueLabel = node.dueDate ? `Due ${App.formatMilitaryTime(node.dueDate, true)}` : "";
 
       metaEl.innerHTML = `
-        <span>${typeLabel}</span>
-        ${projLabel ? `<span>${projLabel}</span>` : ''}
-        ${node.status ? `<span>${statusLabel}</span>` : ''}
-        ${dueLabel ? `<span>${dueLabel}</span>` : ''}
+        <span class="mindmap-meta-chip">${typeLabel}</span>
+        ${projLabel ? `<span class="mindmap-meta-chip">${projLabel}</span>` : ''}
+        ${node.status ? `<span class="mindmap-meta-chip">${statusLabel}</span>` : ''}
+        ${dueLabel ? `<span class="mindmap-meta-chip">${dueLabel}</span>` : ''}
       `;
     }
 

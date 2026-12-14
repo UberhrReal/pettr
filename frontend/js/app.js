@@ -1724,8 +1724,6 @@ const App = {
       if (typeof LinkedApps.layoutConstellation === "function") {
         setTimeout(() => LinkedApps.layoutConstellation(), 50);
       }
-    } else if (typeof EdimensionWebview !== "undefined" && EdimensionWebview.onTabHidden) {
-      EdimensionWebview.onTabHidden();
     }
     else if (tabName === "settings") {
       this.loadProfileSettings();
@@ -1734,6 +1732,9 @@ const App = {
       this.loadBackupHistory();
       this.loadStorageMetrics();
       this.syncHolidaySettingsUI();
+    }
+    if (tabName !== "linked" && typeof EdimensionWebview !== "undefined" && EdimensionWebview.onTabHidden) {
+      EdimensionWebview.onTabHidden();
     }
     if (tabName !== "dashboard" && typeof LinkedApps !== "undefined" && LinkedApps.pickerOpen) {
       LinkedApps.toggleDashboardPicker(false);

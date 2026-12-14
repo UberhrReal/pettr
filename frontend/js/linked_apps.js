@@ -290,21 +290,32 @@ const LinkedApps = {
 
     cards.forEach((card, idx) => {
       const hitTarget = faces[idx] || bays[idx] || card;
-      const tiltState = { tx: 0, ty: 0, gx: 50, gy: 30, curTx: 0, curTy: 0, curGx: 50, curGy: 30, rafId: 0 };
+      const tiltState = {
+        tx: 0, ty: 0, gx: 50, gy: 30, px: 0, py: 0,
+        curTx: 0, curTy: 0, curGx: 50, curGy: 30, curPx: 0, curPy: 0,
+        rafId: 0
+      };
       const tickTilt = () => {
-        tiltState.curTx += (tiltState.tx - tiltState.curTx) * 0.14;
-        tiltState.curTy += (tiltState.ty - tiltState.curTy) * 0.14;
-        tiltState.curGx += (tiltState.gx - tiltState.curGx) * 0.18;
-        tiltState.curGy += (tiltState.gy - tiltState.curGy) * 0.18;
+        tiltState.curTx += (tiltState.tx - tiltState.curTx) * 0.16;
+        tiltState.curTy += (tiltState.ty - tiltState.curTy) * 0.16;
+        tiltState.curGx += (tiltState.gx - tiltState.curGx) * 0.22;
+        tiltState.curGy += (tiltState.gy - tiltState.curGy) * 0.22;
+        tiltState.curPx += (tiltState.px - tiltState.curPx) * 0.2;
+        tiltState.curPy += (tiltState.py - tiltState.curPy) * 0.2;
         card.style.setProperty("--tilt-x", `${tiltState.curTx.toFixed(2)}deg`);
         card.style.setProperty("--tilt-y", `${tiltState.curTy.toFixed(2)}deg`);
         card.style.setProperty("--glare-x", `${tiltState.curGx.toFixed(1)}%`);
         card.style.setProperty("--glare-y", `${tiltState.curGy.toFixed(1)}%`);
+        card.style.setProperty("--ptr-x", tiltState.curPx.toFixed(3));
+        card.style.setProperty("--ptr-y", tiltState.curPy.toFixed(3));
+        card.style.setProperty("--glare-angle", `${(120 + tiltState.curPx * 18 - tiltState.curPy * 10).toFixed(1)}deg`);
         const settled =
           Math.abs(tiltState.tx - tiltState.curTx) < 0.04 &&
           Math.abs(tiltState.ty - tiltState.curTy) < 0.04 &&
           Math.abs(tiltState.gx - tiltState.curGx) < 0.25 &&
-          Math.abs(tiltState.gy - tiltState.curGy) < 0.25;
+          Math.abs(tiltState.gy - tiltState.curGy) < 0.25 &&
+          Math.abs(tiltState.px - tiltState.curPx) < 0.01 &&
+          Math.abs(tiltState.py - tiltState.curPy) < 0.01;
         if (!settled) {
           tiltState.rafId = requestAnimationFrame(tickTilt);
         } else {
@@ -320,6 +331,8 @@ const LinkedApps = {
         tiltState.ty = 0;
         tiltState.gx = 50;
         tiltState.gy = 30;
+        tiltState.px = 0;
+        tiltState.py = 0;
         scheduleTilt();
       };
       tiltResetters.push(resetCard);
@@ -329,6 +342,8 @@ const LinkedApps = {
         if (!rect.width || !rect.height) return;
         const px = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
         const py = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+        tiltState.px = (px - 0.5) * 2;
+        tiltState.py = (py - 0.5) * 2;
         tiltState.ty = (px - 0.5) * 14;
         tiltState.tx = (0.5 - py) * 10;
         tiltState.gx = px * 100;
@@ -357,25 +372,15 @@ const LinkedApps = {
     const hitInRect = (rect, cx, cy, pad = 0) =>
       rect && rect.width > 10 && cx >= rect.left - pad && cx <= rect.right + pad && cy >= rect.top - pad && cy <= rect.bottom + pad;
 
-    // Unified feedback-free deck pointer controller measuring exact 3D-projected card faces
+    // Unified front-to-back pointer hit-test matching physical bookstack order (slot 0 < 1 < 2 < 3)
     deck.addEventListener("pointermove", (e) => {
       if (this._isLaunchingApp || hub.classList.contains("is-launching")) return;
       clearPendingLeave();
       const cx = e.clientX;
       const cy = e.clientY;
-      const curIdx = typeof this._lastHoveredHubIndex === "number" ? this._lastHoveredHubIndex : -1;
-
-      if (curIdx >= 0 && faces[curIdx]) {
-        const curRect = faces[curIdx].getBoundingClientRect();
-        if (hitInRect(curRect, cx, cy, 2)) {
-          bayPointerControllers[curIdx]?.(cx, cy);
-          return;
-        }
-      }
 
       let hitIdx = -1;
       for (let i = faces.length - 1; i >= 0; i--) {
-        if (i === curIdx) continue;
         if (hitInRect(faces[i].getBoundingClientRect(), cx, cy, 0)) {
           hitIdx = i;
           break;
@@ -383,11 +388,13 @@ const LinkedApps = {
       }
 
       if (hitIdx >= 0) {
-        this.focusedHubIndex = hitIdx;
-        tiltResetters.forEach((fn, i) => {
-          if (i !== hitIdx) fn();
-        });
-        this.setHoveredHubIndex(hitIdx);
+        if (this._lastHoveredHubIndex !== hitIdx) {
+          this.focusedHubIndex = hitIdx;
+          tiltResetters.forEach((fn, i) => {
+            if (i !== hitIdx) fn();
+          });
+          this.setHoveredHubIndex(hitIdx);
+        }
         bayPointerControllers[hitIdx]?.(cx, cy);
       } else {
         scheduleDeckReset();
@@ -458,12 +465,13 @@ const LinkedApps = {
       if (spans.length === 0) return;
       const n = spans.length;
       const colCenterX = 21;
-      const stepY = n >= 9 ? 19 : 22;
+      const stepY = n >= 9 ? 19.5 : (n >= 7 ? 24 : 28);
+      const startY = n >= 9 ? 15 : (n >= 7 ? 18 : 22);
       spans.forEach((ch, idx) => {
         const w = ch.offsetWidth || 12;
         const cx = (ch.offsetLeft || idx * 12) + w * 0.5;
         const vx = Math.round((colCenterX - cx) * 10) / 10;
-        const vy = Math.round((16 + idx * stepY) * 10) / 10;
+        const vy = Math.round((startY + idx * stepY) * 10) / 10;
         ch.style.setProperty("--vx", `${vx}px`);
         ch.style.setProperty("--vy", `${vy}px`);
         ch.style.setProperty("--ch-delay", `${idx * 18}ms`);

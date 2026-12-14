@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=20.3">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=20.4">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -611,13 +611,13 @@
           <div class="scale-switch-group" id="explodedPoolFilters" style="display: none;">
             <button class="exploded-pool-filter-btn active" onclick="Exploded.setPoolFilter('split', this)" title="Side-by-side School & External pools"><i data-lucide="columns" style="width:12px;height:12px;"></i> Split</button>
             <button class="exploded-pool-filter-btn" onclick="Exploded.setPoolFilter('all', this)">All</button>
-            <button class="exploded-pool-filter-btn" onclick="Exploded.setPoolFilter('school', this)">🎓 School</button>
-            <button class="exploded-pool-filter-btn" onclick="Exploded.setPoolFilter('external', this)">🌐 External</button>
+            <button class="exploded-pool-filter-btn" onclick="Exploded.setPoolFilter('school', this)"><i data-lucide="graduation-cap" style="width:12px;height:12px;display:inline-block;vertical-align:-1px;"></i> School</button>
+            <button class="exploded-pool-filter-btn" onclick="Exploded.setPoolFilter('external', this)"><i data-lucide="globe" style="width:12px;height:12px;display:inline-block;vertical-align:-1px;"></i> External</button>
           </div>
           <!-- Card Pool Sorting Group (visible in cards mode) -->
           <div class="scale-switch-group" id="explodedSortGroup" style="display: none;" title="Sort project cards">
-            <button class="exploded-sort-btn active" id="sortBtnSchool" onclick="Exploded.setCardSort('school_first', this)">🎓 School 1st</button>
-            <button class="exploded-sort-btn" id="sortBtnExternal" onclick="Exploded.setCardSort('external_first', this)">🌐 External 1st</button>
+            <button class="exploded-sort-btn active" id="sortBtnSchool" onclick="Exploded.setCardSort('school_first', this)">School 1st</button>
+            <button class="exploded-sort-btn" id="sortBtnExternal" onclick="Exploded.setCardSort('external_first', this)">External 1st</button>
             <button class="exploded-sort-btn" id="sortBtnAlpha" onclick="Exploded.setCardSort('name', this)">A–Z</button>
           </div>
           <div class="scale-switch-group">
@@ -639,8 +639,8 @@
           <div class="mindmap-cluster-pills-row">
             <button class="action-icon-btn cluster-filter-btn active" onclick="Mindmap.setFilter('all', this)" style="border: none; font-size: 11px;">All</button>
             <button class="action-icon-btn cluster-filter-btn" onclick="Mindmap.setFilter('projects', this)" style="border: none; font-size: 11px;">Projects</button>
-            <button class="action-icon-btn cluster-filter-btn" onclick="Mindmap.setFilter('school', this)" style="border: none; font-size: 11px;">🎓 School</button>
-            <button class="action-icon-btn cluster-filter-btn" onclick="Mindmap.setFilter('external', this)" style="border: none; font-size: 11px;">🌐 External</button>
+            <button class="action-icon-btn cluster-filter-btn" onclick="Mindmap.setFilter('school', this)" style="border: none; font-size: 11px;">School</button>
+            <button class="action-icon-btn cluster-filter-btn" onclick="Mindmap.setFilter('external', this)" style="border: none; font-size: 11px;">External</button>
             <button class="action-icon-btn cluster-filter-btn" onclick="Mindmap.setFilter('tasks', this)" style="border: none; font-size: 11px;">Tasks</button>
             <button class="action-icon-btn cluster-filter-btn" onclick="Mindmap.setFilter('events', this)" style="border: none; font-size: 11px;">Events</button>
             <button class="action-icon-btn cluster-filter-btn" onclick="Mindmap.setFilter('reminders', this)" style="border: none; font-size: 11px;">Reminders</button>
@@ -1131,7 +1131,9 @@
                       <span class="linked-glass-slice" style="--slice-z: 2px;" aria-hidden="true"></span>
                       <span class="linked-glass-slice" style="--slice-z: 4px;" aria-hidden="true"></span>
                       <div class="linked-book-face">
-                        <div class="linked-acrylic-frost-rail" aria-hidden="true"></div>
+                        <div class="linked-acrylic-frost-rail" aria-hidden="true">
+                          <span class="linked-vertical-rail-track" aria-hidden="true"></span>
+                        </div>
                         <div class="linked-aurora-wash" aria-hidden="true"></div>
                         <div class="linked-glass-grain" aria-hidden="true"></div>
                         <div class="linked-slate-sheen" aria-hidden="true"></div>
@@ -1144,14 +1146,17 @@
                         </div>
                         <div class="linked-card-motif is-edim" aria-hidden="true">
                           <svg viewBox="0 0 220 320" fill="none">
-                            <path d="M192 18H204V30M204 196V208H192" stroke="currentColor" stroke-width="1.1" opacity="0.55"/>
-                            <circle cx="148" cy="122" r="82" stroke="currentColor" stroke-width="1" stroke-dasharray="3 6" opacity="0.48"/>
-                            <circle cx="148" cy="122" r="54" stroke="currentColor" stroke-width="1.25" opacity="0.72"/>
-                            <circle cx="148" cy="122" r="26" stroke="currentColor" stroke-width="1.25" opacity="0.86"/>
-                            <path d="M88 122H208M148 62V182M106 80L190 164" stroke="currentColor" stroke-width="0.85" stroke-dasharray="2 5" opacity="0.42"/>
-                            <circle cx="186" cy="84" r="4" fill="currentColor" opacity="0.95"/>
-                            <circle cx="112" cy="150" r="3.2" fill="currentColor" opacity="0.8"/>
-                            <circle cx="148" cy="204" r="2.8" fill="currentColor" opacity="0.68"/>
+                            <path d="M192 18H206V32M206 200V214H192M94 18H84V28" stroke="currentColor" stroke-width="1" opacity="0.5"/>
+                            <circle cx="150" cy="126" r="80" stroke="currentColor" stroke-width="0.95" stroke-dasharray="2 5" opacity="0.46"/>
+                            <circle cx="150" cy="126" r="56" stroke="currentColor" stroke-width="1.25" opacity="0.72"/>
+                            <ellipse cx="150" cy="126" rx="74" ry="26" transform="rotate(-24 150 126)" stroke="currentColor" stroke-width="1" opacity="0.52"/>
+                            <circle cx="150" cy="126" r="24" stroke="currentColor" stroke-width="1.3" opacity="0.88"/>
+                            <circle cx="150" cy="126" r="7" stroke="currentColor" stroke-width="1.1" opacity="0.7"/>
+                            <path d="M90 126H210M150 66V186" stroke="currentColor" stroke-width="0.75" stroke-dasharray="2 4" opacity="0.4"/>
+                            <path d="M150 42V50M150 202V210M92 126H100M200 126H208" stroke="currentColor" stroke-width="1.2" opacity="0.75"/>
+                            <circle cx="192" cy="88" r="3.6" fill="currentColor" opacity="0.95"/>
+                            <circle cx="110" cy="154" r="3" fill="currentColor" opacity="0.82"/>
+                            <circle cx="170" cy="176" r="2.5" fill="currentColor" opacity="0.72"/>
                           </svg>
                         </div>
                         <div class="linked-slate-spine">
@@ -1198,7 +1203,9 @@
                       <span class="linked-glass-slice" style="--slice-z: 2px;" aria-hidden="true"></span>
                       <span class="linked-glass-slice" style="--slice-z: 4px;" aria-hidden="true"></span>
                       <div class="linked-book-face">
-                        <div class="linked-acrylic-frost-rail" aria-hidden="true"></div>
+                        <div class="linked-acrylic-frost-rail" aria-hidden="true">
+                          <span class="linked-vertical-rail-track" aria-hidden="true"></span>
+                        </div>
                         <div class="linked-aurora-wash" aria-hidden="true"></div>
                         <div class="linked-glass-grain" aria-hidden="true"></div>
                         <div class="linked-slate-sheen" aria-hidden="true"></div>
@@ -1211,15 +1218,19 @@
                         </div>
                         <div class="linked-card-motif is-github" aria-hidden="true">
                           <svg viewBox="0 0 220 320" fill="none">
-                            <path d="M192 18H204V30M204 196V208H192" stroke="currentColor" stroke-width="1.1" opacity="0.55"/>
-                            <path d="M132 50V210" stroke="currentColor" stroke-width="1.6" opacity="0.72"/>
-                            <path d="M132 158C132 130 176 130 176 100V76" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity="0.82"/>
-                            <path d="M132 190C132 170 100 166 100 142V116" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 4" stroke-linecap="round" opacity="0.55"/>
-                            <circle cx="132" cy="64" r="5" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="1.6"/>
-                            <circle cx="176" cy="76" r="5.5" fill="currentColor" fill-opacity="0.32" stroke="currentColor" stroke-width="1.6"/>
-                            <circle cx="132" cy="158" r="5" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="1.6"/>
-                            <circle cx="100" cy="116" r="4.2" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.4"/>
-                            <circle cx="132" cy="198" r="4.5" fill="currentColor" opacity="0.86"/>
+                            <path d="M192 18H206V32M206 200V214H192M94 18H84V28" stroke="currentColor" stroke-width="1" opacity="0.5"/>
+                            <path d="M134 46V214" stroke="currentColor" stroke-width="1.55" opacity="0.78"/>
+                            <path d="M134 156C134 128 180 128 180 96V68" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.86"/>
+                            <path d="M180 98C180 122 158 128 158 152V186" stroke="currentColor" stroke-width="1.1" stroke-dasharray="3 4" stroke-linecap="round" opacity="0.54"/>
+                            <path d="M134 190C134 170 100 166 100 140V110" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/>
+                            <path d="M98 70L92 76L98 82M112 70L118 76L112 82M107 69L103 83" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity="0.58"/>
+                            <circle cx="134" cy="60" r="5" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.55"/>
+                            <circle cx="180" cy="68" r="5.5" fill="currentColor" fill-opacity="0.34" stroke="currentColor" stroke-width="1.6"/>
+                            <circle cx="134" cy="112" r="3.4" fill="currentColor" opacity="0.82"/>
+                            <circle cx="134" cy="156" r="5.2" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="1.55"/>
+                            <circle cx="100" cy="110" r="4.2" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.35"/>
+                            <circle cx="158" cy="186" r="3.2" stroke="currentColor" stroke-width="1.2" opacity="0.72"/>
+                            <circle cx="134" cy="202" r="4.4" fill="currentColor" opacity="0.9"/>
                           </svg>
                         </div>
                         <div class="linked-slate-spine">
@@ -1266,7 +1277,9 @@
                       <span class="linked-glass-slice" style="--slice-z: 2px;" aria-hidden="true"></span>
                       <span class="linked-glass-slice" style="--slice-z: 4px;" aria-hidden="true"></span>
                       <div class="linked-book-face">
-                        <div class="linked-acrylic-frost-rail" aria-hidden="true"></div>
+                        <div class="linked-acrylic-frost-rail" aria-hidden="true">
+                          <span class="linked-vertical-rail-track" aria-hidden="true"></span>
+                        </div>
                         <div class="linked-aurora-wash" aria-hidden="true"></div>
                         <div class="linked-glass-grain" aria-hidden="true"></div>
                         <div class="linked-slate-sheen" aria-hidden="true"></div>
@@ -1279,11 +1292,14 @@
                         </div>
                         <div class="linked-card-motif is-outlook" aria-hidden="true">
                           <svg viewBox="0 0 220 320" fill="none">
-                            <path d="M192 18H204V30M204 196V208H192" stroke="currentColor" stroke-width="1.1" opacity="0.55"/>
-                            <rect x="96" y="68" width="96" height="64" rx="10" stroke="currentColor" stroke-width="1.3" opacity="0.72"/>
-                            <path d="M98 76L144 108L190 76" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity="0.82"/>
-                            <rect x="112" y="146" width="80" height="17" rx="5" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.05" opacity="0.66"/>
-                            <rect x="128" y="170" width="64" height="17" rx="5" fill="currentColor" fill-opacity="0.1" stroke="currentColor" stroke-width="1" opacity="0.52"/>
+                            <path d="M192 18H206V32M206 200V214H192M94 18H84V28" stroke="currentColor" stroke-width="1" opacity="0.5"/>
+                            <rect x="94" y="62" width="102" height="68" rx="10" stroke="currentColor" stroke-width="1.3" opacity="0.76"/>
+                            <path d="M97 72L145 106L193 72" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" opacity="0.88"/>
+                            <path d="M97 121L128 96M193 121L162 96" stroke="currentColor" stroke-width="0.95" stroke-dasharray="2 4" opacity="0.48"/>
+                            <rect x="104" y="146" width="92" height="48" rx="8" stroke="currentColor" stroke-width="1.05" opacity="0.58"/>
+                            <path d="M104 162H196M135 146V194M165 146V194" stroke="currentColor" stroke-width="0.85" opacity="0.44"/>
+                            <rect x="139" y="167" width="22" height="10" rx="3" fill="currentColor" fill-opacity="0.34" stroke="currentColor" stroke-width="0.9" opacity="0.82"/>
+                            <circle cx="145" cy="106" r="3" fill="currentColor" opacity="0.92"/>
                           </svg>
                         </div>
                         <div class="linked-slate-spine">
@@ -1330,7 +1346,9 @@
                       <span class="linked-glass-slice" style="--slice-z: 2px;" aria-hidden="true"></span>
                       <span class="linked-glass-slice" style="--slice-z: 4px;" aria-hidden="true"></span>
                       <div class="linked-book-face">
-                        <div class="linked-acrylic-frost-rail" aria-hidden="true"></div>
+                        <div class="linked-acrylic-frost-rail" aria-hidden="true">
+                          <span class="linked-vertical-rail-track" aria-hidden="true"></span>
+                        </div>
                         <div class="linked-aurora-wash" aria-hidden="true"></div>
                         <div class="linked-glass-grain" aria-hidden="true"></div>
                         <div class="linked-slate-sheen" aria-hidden="true"></div>
@@ -1343,11 +1361,13 @@
                         </div>
                         <div class="linked-card-motif is-gmail" aria-hidden="true">
                           <svg viewBox="0 0 220 320" fill="none">
-                            <path d="M192 18H204V30M204 196V208H192" stroke="currentColor" stroke-width="1.1" opacity="0.55"/>
-                            <path d="M96 80L148 122L200 80" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" opacity="0.82"/>
-                            <path d="M96 80V154C96 161.7 102.3 168 110 168H186C193.7 168 200 161.7 200 154V80" stroke="currentColor" stroke-width="1.25" opacity="0.58"/>
-                            <path d="M118 148A38 38 0 0 1 178 148" stroke="currentColor" stroke-width="1" stroke-dasharray="3 5" opacity="0.5"/>
-                            <circle cx="148" cy="122" r="3.6" fill="currentColor" opacity="0.9"/>
+                            <path d="M192 18H206V32M206 200V214H192M94 18H84V28" stroke="currentColor" stroke-width="1" opacity="0.5"/>
+                            <path d="M96 76L148 118L200 76" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.88"/>
+                            <path d="M96 76V152C96 159.7 102.3 166 110 166H186C193.7 166 200 159.7 200 152V76" stroke="currentColor" stroke-width="1.25" opacity="0.62"/>
+                            <path d="M106 88V154M190 88V154" stroke="currentColor" stroke-width="0.9" stroke-dasharray="2 4" opacity="0.45"/>
+                            <path d="M118 148A34 34 0 0 1 178 148" stroke="currentColor" stroke-width="1" stroke-dasharray="3 5" opacity="0.55"/>
+                            <path d="M148 182V200M139 191H157" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" opacity="0.7"/>
+                            <circle cx="148" cy="118" r="3.6" fill="currentColor" opacity="0.92"/>
                           </svg>
                         </div>
                         <div class="linked-slate-spine">
@@ -1581,7 +1601,7 @@
                   </div>
                   <div class="edim-vault-saved-row">
                     <span class="edim-vault-saved-k font-mono">Password</span>
-                    <span class="edim-vault-saved-v font-mono">•••••••••••• <span class="edim-vault-lock-chip">Locked in</span></span>
+                    <span class="edim-vault-saved-v font-mono">••••••••••••</span>
                   </div>
                 </div>
                 <div class="linked-btn-row" style="margin-top:8px;">
@@ -1616,7 +1636,7 @@
                   <h4 id="edimOverlayTitle">eDimension</h4>
                   <p id="edimOverlaySub">Persistent 2FA session.</p>
                   <div class="edim-overlay-actions">
-                    <button type="button" class="quick-submit-btn edim-wake-btn" id="edimWakeBtn" onclick="EdimensionWebview.wakeAndStream()">
+                    <button type="button" class="edim-wake-btn" id="edimWakeBtn" onclick="EdimensionWebview.wakeAndStream()">
                       <i data-lucide="play" style="width:14px;height:14px;"></i> Launch eDimension
                     </button>
                     <button type="button" class="action-icon-btn" onclick="EdimensionWebview.openExternal()">
@@ -2062,7 +2082,7 @@ Alt+H     Toggle Horace AI companion drawer
 backend/app.py         FastAPI REST + WebSocket broadcast (/ws)
 backend/database.py    SQLite WAL schema, backups, focus telemetry &amp; config
 backend/daily_intel.py Deterministic parser + Ollama LLM / Horace endpoints
-frontend/index.html    Single-page app shell (6 workspace tabs + modals)
+frontend/index.html    Single-page app shell (7 workspace tabs + modals)
 frontend/css/pettr.css Diurnal CSS tokens, frosted glass &amp; mobile layout
 frontend/js/           Modular UI (dashboard, timeline, exploded, notes, history, worlds)
               </div>
@@ -2170,8 +2190,8 @@ echo -e '[Service]\nEnvironment="OLLAMA_HOST=0.0.0.0:11434"\nEnvironment="OLLAMA
 sudo systemctl daemon-reload &amp;&amp; sudo systemctl restart ollama
 ollama pull llama3.2:3b
 
-# Deploy / update container
-git pull &amp;&amp; docker compose up -d --build
+# Quick deploy / rebuild container on server updates
+cd ~/pettr &amp;&amp; git pull origin main &amp;&amp; COMPOSE_BAKE=false DOCKER_BUILDKIT=0 docker compose up -d --build
               </div>
               <p style="font-size: 12.5px; color: var(--text-muted);">
                 Bind-mounted volumes <code>./data</code>, <code>./config</code>, and <code>./backups</code> persist across rebuilds; Tailscale exposes <code>http://&lt;host&gt;:8000</code> cleanly to your devices.
@@ -2643,7 +2663,7 @@ WS   /ws                  Real-time multi-device dashboard sync
           <span class="cockpit-drag-grip" aria-hidden="true"><i data-lucide="grip-horizontal" style="width:13px;height:13px;"></i></span>
           <span class="cockpit-live-dot"></span>
           <span class="cockpit-badge-title">FOCUS COCKPIT</span>
-          <span class="cockpit-weekly-badge font-mono" id="cockpitWeeklyHoursBadge" onclick="App.switchTab('history'); Dashboard.scrollToYourStats(); FocusCockpit.minimize();" title="Click to view Your Stats">⚡ This Week: 0.0h</span>
+          <span class="cockpit-weekly-badge font-mono" id="cockpitWeeklyHoursBadge" onclick="App.switchTab('history'); Dashboard.scrollToYourStats(); FocusCockpit.minimize();" title="Click to view Your Stats"><i data-lucide="zap" style="width:11px;height:11px;color:var(--focus-indigo);"></i> <span id="cockpitWeeklyHoursText">This Week: 0.0h</span></span>
         </div>
         <div class="cockpit-header-actions">
           <button type="button" class="action-icon-btn cockpit-recentre-btn" id="cockpitRecentreBtn" onclick="FocusCockpit.recentre()" title="Recentre Focus Cockpit" aria-label="Recentre Focus Cockpit"><i data-lucide="locate-fixed" style="width:14px;height:14px;"></i></button>
@@ -3144,26 +3164,26 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=20.3"></script>
-  <script src="/static/js/app.js?v=20.3"></script>
-  <script src="/static/js/drag_drop.js?v=20.3"></script>
-  <script src="/static/js/holidays.js?v=20.3"></script>
-  <script src="/static/js/world_gateway.js?v=20.3"></script>
-  <script src="/static/js/world_deepblue.js?v=20.3"></script>
-  <script src="/static/js/wave_canvas.js?v=20.3"></script>
-  <script src="/static/js/tactile.js?v=20.3"></script>
-  <script src="/static/js/entity_modal.js?v=20.3"></script>
-  <script src="/static/js/timeline.js?v=20.3"></script>
-  <script src="/static/js/mindmap.js?v=20.3"></script>
-  <script src="/static/js/dashboard.js?v=20.3"></script>
-  <script src="/static/js/exploded.js?v=20.3"></script>
-  <script src="/static/js/notes.js?v=20.3"></script>
-  <script src="/static/js/history.js?v=20.3"></script>
-  <script src="/static/js/edimension_webview.js?v=20.3"></script>
-  <script src="/static/js/linked_apps.js?v=20.3"></script>
-  <script src="/static/js/command_palette.js?v=20.3"></script>
-  <script src="/static/js/focus_cockpit.js?v=20.3"></script>
-  <script src="/static/js/evening_debrief.js?v=20.3"></script>
-  <script src="/static/js/horace_chat.js?v=20.3"></script>
+  <script src="/static/js/pin_lock.js?v=20.4"></script>
+  <script src="/static/js/app.js?v=20.4"></script>
+  <script src="/static/js/drag_drop.js?v=20.4"></script>
+  <script src="/static/js/holidays.js?v=20.4"></script>
+  <script src="/static/js/world_gateway.js?v=20.4"></script>
+  <script src="/static/js/world_deepblue.js?v=20.4"></script>
+  <script src="/static/js/wave_canvas.js?v=20.4"></script>
+  <script src="/static/js/tactile.js?v=20.4"></script>
+  <script src="/static/js/entity_modal.js?v=20.4"></script>
+  <script src="/static/js/timeline.js?v=20.4"></script>
+  <script src="/static/js/mindmap.js?v=20.4"></script>
+  <script src="/static/js/dashboard.js?v=20.4"></script>
+  <script src="/static/js/exploded.js?v=20.4"></script>
+  <script src="/static/js/notes.js?v=20.4"></script>
+  <script src="/static/js/history.js?v=20.4"></script>
+  <script src="/static/js/edimension_webview.js?v=20.4"></script>
+  <script src="/static/js/linked_apps.js?v=20.4"></script>
+  <script src="/static/js/command_palette.js?v=20.4"></script>
+  <script src="/static/js/focus_cockpit.js?v=20.4"></script>
+  <script src="/static/js/evening_debrief.js?v=20.4"></script>
+  <script src="/static/js/horace_chat.js?v=20.4"></script>
 </body>
 </html>

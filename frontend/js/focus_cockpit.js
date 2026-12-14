@@ -1273,7 +1273,12 @@ const FocusCockpit = {
     const badge = document.getElementById("cockpitWeeklyHoursBadge");
     if (badge) {
       const hrs = data.this_week_hours || 0;
-      badge.textContent = `⚡ This Week: ${hrs}h`;
+      const textEl = document.getElementById("cockpitWeeklyHoursText");
+      if (textEl) {
+        textEl.textContent = `This Week: ${hrs}h`;
+      } else {
+        badge.textContent = `This Week: ${hrs}h`;
+      }
       badge.title = `Total focus time logged this week: ${hrs} hours (${data.this_week_sessions || 0} sessions). Click to view breakdown in History.`;
     }
   },
