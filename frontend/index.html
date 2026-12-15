@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=25.2">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=25.3">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -3081,6 +3081,9 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div id="horaceStage3D" class="horace-stage-3d" aria-hidden="true">
     <canvas id="horace3DCanvas"></canvas>
     <div id="horace3DEmote" class="horace-3d-emote font-mono"></div>
+    <div id="horace3DThought" class="horace-3d-thought" aria-hidden="true">
+      <span class="horace-thought-text" id="horace3DThoughtText"></span>
+    </div>
   </div>
 
   <!-- Horace Minimal Free-Drag Frosted Dock -->
@@ -3092,6 +3095,7 @@ WS   /ws                  Real-time multi-device dashboard sync
       <div class="horace-header-info">
         <span class="horace-status-dot offline" id="horaceStatusDot" aria-hidden="true"></span>
         <span class="horace-dock-title">Horace</span>
+        <span class="horace-header-whisper" id="horaceHeaderWhisper">Ready when you are</span>
         <span class="horace-eq-bars horace-header-eq" aria-hidden="true">
           <span class="horace-eq-bar"></span>
           <span class="horace-eq-bar"></span>
@@ -3124,21 +3128,29 @@ WS   /ws                  Real-time multi-device dashboard sync
       </div>
     </div>
 
-    <!-- Dedicated Icons + Large Animated Glow-Gradient Input Dock -->
+    <!-- Dedicated Icons + Play Triggers + Warm Animated Input Dock -->
     <div class="horace-panel-footer horace-dock-footer">
-      <div class="horace-icon-actions" role="toolbar" aria-label="Horace quick telemetry & task actions">
+      <div class="horace-icon-actions" role="toolbar" aria-label="Horace quick telemetry, task & play actions">
         <button type="button" class="horace-icon-btn" id="horaceQuickServer" onclick="HoraceChat.sendPresetPrompt('How\'s the server doing, Horace?')" title="Server Status" aria-label="Server Status">
-          <i data-lucide="server" style="width:16px;height:16px;"></i>
+          <i data-lucide="server" style="width:15px;height:15px;"></i><span class="horace-icon-label">Server</span>
         </button>
         <button type="button" class="horace-icon-btn" id="horaceQuickNetwork" onclick="HoraceChat.sendPresetPrompt('Is Tailscale and the network running properly?')" title="Tailscale & Network" aria-label="Tailscale & Network">
-          <i data-lucide="wifi" style="width:16px;height:16px;"></i>
+          <i data-lucide="wifi" style="width:15px;height:15px;"></i><span class="horace-icon-label">Network</span>
         </button>
         <button type="button" class="horace-icon-btn" id="horaceQuickRam" onclick="HoraceChat.sendPresetPrompt('What\'s the host RAM and LLM footprint right now?')" title="RAM & LLM Footprint" aria-label="RAM & LLM Footprint">
-          <i data-lucide="cpu" style="width:16px;height:16px;"></i>
+          <i data-lucide="cpu" style="width:15px;height:15px;"></i><span class="horace-icon-label">RAM</span>
         </button>
         <button type="button" class="horace-icon-btn" id="horaceQuickTask" onclick="HoraceChat.sendPresetPrompt('Help me pick and conquer my #1 Focus task.')" title="Pick Focus Task" aria-label="Pick Focus Task">
-          <i data-lucide="crosshair" style="width:16px;height:16px;"></i>
+          <i data-lucide="crosshair" style="width:15px;height:15px;"></i><span class="horace-icon-label">Focus</span>
         </button>
+        <div class="horace-play-actions">
+          <button type="button" class="horace-icon-btn horace-play-btn" id="horaceToyBallBtn" onclick="Horace3D.tossBall()" title="Toss a ball for Horace" aria-label="Toss a ball for Horace">
+            <i data-lucide="circle-dot" style="width:15px;height:15px;"></i><span class="horace-icon-label">Ball</span>
+          </button>
+          <button type="button" class="horace-icon-btn horace-play-btn" id="horaceToyPounceBtn" onclick="Horace3D.triggerPounce()" title="Spawn a firefly to pounce" aria-label="Spawn a firefly to pounce">
+            <i data-lucide="sparkles" style="width:15px;height:15px;"></i><span class="horace-icon-label">Pounce</span>
+          </button>
+        </div>
       </div>
 
       <form class="horace-input-form" id="horaceInputForm" onsubmit="HoraceChat.handleSubmit(event)">
@@ -3147,7 +3159,7 @@ WS   /ws                  Real-time multi-device dashboard sync
             <textarea
               id="horaceInput"
               class="horace-textarea"
-              placeholder="Ask Horace..."
+              placeholder="Ask Horace anything, or just say hey..."
               rows="1"
               onkeydown="HoraceChat.handleKeyDown(event)"
               oninput="HoraceChat.autoResizeInput(this)"
@@ -3216,7 +3228,7 @@ WS   /ws                  Real-time multi-device dashboard sync
   </aside>
 
   <!-- Horace Backdrop for overlay dismissal -->
-  <div class="horace-backdrop" id="horaceBackdrop" onclick="if (window.Horace3D && (Horace3D.wasRecentInteraction() || Horace3D.isPointNearFox(event.clientX, event.clientY))) return; HoraceChat.close()"></div>
+  <div class="horace-backdrop" id="horaceBackdrop" onclick="if (window.Horace3D && (Horace3D.wasRecentInteraction() || Horace3D.isPointNearFox(event.clientX, event.clientY) || (Horace3D.isPointNearToy && Horace3D.isPointNearToy(event.clientX, event.clientY)))) return; HoraceChat.close()"></div>
 
   <!-- Scratchpad Media Lightbox Modal -->
   <div class="modal-backdrop" id="notesMediaLightboxModal" style="display: none;" onclick="Notes.closeMediaLightbox(event)">
@@ -3304,27 +3316,27 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=25.2"></script>
-  <script src="/static/js/app.js?v=25.2"></script>
-  <script src="/static/js/drag_drop.js?v=25.2"></script>
-  <script src="/static/js/holidays.js?v=25.2"></script>
-  <script src="/static/js/world_gateway.js?v=25.2"></script>
-  <script src="/static/js/world_deepblue.js?v=25.2"></script>
-  <script src="/static/js/wave_canvas.js?v=25.2"></script>
-  <script src="/static/js/tactile.js?v=25.2"></script>
-  <script src="/static/js/entity_modal.js?v=25.2"></script>
-  <script src="/static/js/timeline.js?v=25.2"></script>
-  <script src="/static/js/mindmap.js?v=25.2"></script>
-  <script src="/static/js/dashboard.js?v=25.2"></script>
-  <script src="/static/js/exploded.js?v=25.2"></script>
-  <script src="/static/js/notes.js?v=25.2"></script>
-  <script src="/static/js/history.js?v=25.2"></script>
-  <script src="/static/js/edimension_webview.js?v=25.2"></script>
-  <script src="/static/js/linked_apps.js?v=25.2"></script>
-  <script src="/static/js/command_palette.js?v=25.2"></script>
-  <script src="/static/js/focus_cockpit.js?v=25.2"></script>
-  <script src="/static/js/evening_debrief.js?v=25.2"></script>
-  <script src="/static/js/horace_3d.js?v=25.2"></script>
-  <script src="/static/js/horace_chat.js?v=25.2"></script>
+  <script src="/static/js/pin_lock.js?v=25.3"></script>
+  <script src="/static/js/app.js?v=25.3"></script>
+  <script src="/static/js/drag_drop.js?v=25.3"></script>
+  <script src="/static/js/holidays.js?v=25.3"></script>
+  <script src="/static/js/world_gateway.js?v=25.3"></script>
+  <script src="/static/js/world_deepblue.js?v=25.3"></script>
+  <script src="/static/js/wave_canvas.js?v=25.3"></script>
+  <script src="/static/js/tactile.js?v=25.3"></script>
+  <script src="/static/js/entity_modal.js?v=25.3"></script>
+  <script src="/static/js/timeline.js?v=25.3"></script>
+  <script src="/static/js/mindmap.js?v=25.3"></script>
+  <script src="/static/js/dashboard.js?v=25.3"></script>
+  <script src="/static/js/exploded.js?v=25.3"></script>
+  <script src="/static/js/notes.js?v=25.3"></script>
+  <script src="/static/js/history.js?v=25.3"></script>
+  <script src="/static/js/edimension_webview.js?v=25.3"></script>
+  <script src="/static/js/linked_apps.js?v=25.3"></script>
+  <script src="/static/js/command_palette.js?v=25.3"></script>
+  <script src="/static/js/focus_cockpit.js?v=25.3"></script>
+  <script src="/static/js/evening_debrief.js?v=25.3"></script>
+  <script src="/static/js/horace_3d.js?v=25.3"></script>
+  <script src="/static/js/horace_chat.js?v=25.3"></script>
 </body>
 </html>

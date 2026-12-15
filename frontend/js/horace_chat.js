@@ -30,6 +30,19 @@ const HoraceChat = {
     { id: "book", quip: "Checking..." }
   ],
 
+  HEADER_WHISPERS: [
+    "Ready when you are",
+    "What's on your mind?",
+    "Need a hand, or just hanging out?",
+    "Pick a task, check stats, or toss a ball"
+  ],
+
+  INPUT_PLACEHOLDERS: [
+    "Ask Horace anything, or just say hey...",
+    "What are we tackling today?",
+    "Check server health, pick a task, or chat..."
+  ],
+
   renderBotSvg(size = 24) {
     return `
       <svg class="horace-bot-svg" viewBox="0 0 36 36" width="${size}" height="${size}" fill="none" aria-hidden="true">
@@ -301,6 +314,15 @@ const HoraceChat = {
     this.checkStatus();
     this.setMood(this.isOnline ? "happy" : "offline", 1400);
     this.scrollToBottom();
+
+    const whisperEl = document.getElementById("horaceHeaderWhisper");
+    if (whisperEl && this.HEADER_WHISPERS?.length) {
+      whisperEl.textContent = this.HEADER_WHISPERS[Math.floor(Math.random() * this.HEADER_WHISPERS.length)];
+    }
+    const inputEl = document.getElementById("horaceInput");
+    if (inputEl && this.INPUT_PLACEHOLDERS?.length) {
+      inputEl.placeholder = this.INPUT_PLACEHOLDERS[Math.floor(Math.random() * this.INPUT_PLACEHOLDERS.length)];
+    }
 
     if (window.lucide) window.lucide.createIcons();
 

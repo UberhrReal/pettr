@@ -9038,6 +9038,69 @@ body {
   transform: translate(-50%, -115%) scale(1);
 }
 
+/* Occasional Horace Thought Bubble */
+.horace-3d-thought {
+  position: fixed;
+  z-index: 10002;
+  pointer-events: none;
+  max-width: min(230px, calc(100vw - 36px));
+  padding: 8px 13px;
+  border-radius: 18px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.38;
+  color: var(--text-main);
+  background: color-mix(in srgb, #fffbeb 10%, var(--glass-sheet-elevated));
+  border: 1px solid color-mix(in srgb, #f59e0b 38%, var(--glass-edge));
+  box-shadow:
+    var(--glass-inset-gleam),
+    0 12px 28px rgba(0, 0, 0, 0.28),
+    0 0 22px color-mix(in srgb, #fb923c 18%, transparent);
+  backdrop-filter: blur(16px) saturate(155%);
+  -webkit-backdrop-filter: blur(16px) saturate(155%);
+  transform: translate(-18%, -100%) scale(0.88);
+  opacity: 0;
+  transition: opacity 0.28s ease, transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.horace-3d-thought::before,
+.horace-3d-thought::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: inherit;
+  border: inherit;
+  pointer-events: none;
+}
+
+.horace-3d-thought::before {
+  width: 9px;
+  height: 9px;
+  left: 16px;
+  bottom: -12px;
+}
+
+.horace-3d-thought::after {
+  width: 5.5px;
+  height: 5.5px;
+  left: 9px;
+  bottom: -20px;
+}
+
+.horace-3d-thought.is-visible {
+  opacity: 1;
+  transform: translate(-18%, -106%) scale(1);
+}
+
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .horace-3d-thought {
+  background: rgba(255, 253, 248, 0.92);
+  border-color: rgba(245, 158, 11, 0.34);
+  color: #292524;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 12px 28px rgba(120, 53, 15, 0.12);
+}
+
 body.horace-3d-hover .horace-backdrop {
   cursor: grab;
 }
@@ -9048,28 +9111,30 @@ body.horace-3d-grabbing .horace-backdrop {
   user-select: none;
 }
 
-/* Horace Minimal Free-Drag Frosted Dock & Animated Glow-Gradient Bar */
+/* Horace Minimal Free-Drag Warm Frosted Dock & Animated Glow-Gradient Bar */
 .horace-panel {
   --horace-drag-x: 0px;
   --horace-drag-y: 0px;
   position: fixed;
   left: 50%;
   bottom: 28px;
-  width: min(560px, calc(100vw - 32px));
+  width: min(580px, calc(100vw - 32px));
   max-height: calc(100vh - 44px);
   z-index: 10003;
   border-radius: 22px;
   overflow: visible;
   display: flex;
   flex-direction: column;
-  background: var(--glass-sheet-elevated);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(251, 146, 60, 0.12), transparent 62%),
+    color-mix(in srgb, #fff7ed 5%, var(--glass-sheet-elevated));
   backdrop-filter: blur(28px) saturate(165%);
   -webkit-backdrop-filter: blur(28px) saturate(165%);
-  border: 1px solid color-mix(in srgb, var(--focus-indigo) 28%, var(--glass-edge));
+  border: 1px solid color-mix(in srgb, #f59e0b 30%, var(--glass-edge));
   box-shadow:
     var(--glass-inset-gleam),
     0 24px 64px rgba(0, 0, 0, 0.42),
-    0 0 42px color-mix(in srgb, var(--focus-indigo) 16%, transparent);
+    0 0 44px color-mix(in srgb, #f59e0b 14%, transparent);
   opacity: 0;
   pointer-events: none;
   transform: translate3d(calc(-50% + var(--horace-drag-x)), calc(var(--horace-drag-y) + 22px), 0) scale(0.96);
@@ -9077,6 +9142,17 @@ body.horace-3d-grabbing .horace-backdrop {
     transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
     opacity 0.24s ease,
     box-shadow 0.28s ease;
+}
+
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .horace-panel {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(251, 191, 36, 0.14), transparent 64%),
+    rgba(255, 251, 245, 0.88);
+  border-color: rgba(245, 158, 11, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 20px 56px rgba(120, 53, 15, 0.14),
+    0 0 36px rgba(251, 146, 60, 0.14);
 }
 
 .horace-panel.open {
@@ -9105,10 +9181,11 @@ body.horace-3d-grabbing .horace-backdrop {
   padding: 1.5px;
   background: linear-gradient(
     115deg,
-    color-mix(in srgb, var(--accent-cyan) 54%, transparent),
-    color-mix(in srgb, var(--focus-indigo) 46%, transparent),
-    color-mix(in srgb, var(--recurrence-purple) 42%, transparent),
-    color-mix(in srgb, var(--accent-cyan) 54%, transparent)
+    color-mix(in srgb, #fbbf24 58%, transparent),
+    color-mix(in srgb, #fb923c 52%, transparent),
+    color-mix(in srgb, #fb7185 44%, transparent),
+    color-mix(in srgb, #38bdf8 44%, transparent),
+    color-mix(in srgb, #fbbf24 58%, transparent)
   );
   background-size: 240% 240%;
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
@@ -9183,6 +9260,7 @@ body.horace-3d-grabbing .horace-backdrop {
   align-items: center;
   gap: 8px;
   min-width: 0;
+  max-width: calc(50% - 30px);
 }
 
 .horace-dock-title {
@@ -9191,6 +9269,24 @@ body.horace-3d-grabbing .horace-backdrop {
   font-weight: 700;
   letter-spacing: -0.015em;
   color: var(--text-main);
+  flex-shrink: 0;
+}
+
+.horace-header-whisper {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--text-muted);
+  opacity: 0.85;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-left: 2px;
+  transition: opacity 0.22s ease;
+}
+
+.horace-panel.has-messages .horace-header-whisper,
+.horace-panel.thinking .horace-header-whisper {
+  opacity: 0.45;
 }
 
 .horace-panel:not(.thinking) .horace-header-eq {
@@ -9463,15 +9559,15 @@ body.horace-3d-grabbing .horace-backdrop {
 }
 
 .horace-msg-bubble.user {
-  background: linear-gradient(135deg, var(--flow-base), var(--flow-mid));
+  background: linear-gradient(135deg, #f59e0b, #f97316, #ec4899);
   color: #ffffff;
   border-radius: 16px 16px 4px 16px;
-  box-shadow: 0 4px 14px var(--flow-glow);
+  box-shadow: 0 4px 14px rgba(249, 115, 22, 0.26);
 }
 
 .horace-msg-bubble.assistant {
-  background: color-mix(in srgb, var(--glass-sheet-subtle) 92%, transparent);
-  border: 1px solid var(--glass-edge);
+  background: color-mix(in srgb, #fff7ed 6%, var(--glass-sheet-subtle));
+  border: 1px solid color-mix(in srgb, #f59e0b 24%, var(--glass-edge));
   border-radius: 16px 16px 16px 4px;
   color: var(--text-main);
   box-shadow: var(--glass-inset-gleam), var(--shadow-sm);
@@ -9646,16 +9742,27 @@ body.horace-3d-grabbing .horace-backdrop {
 .horace-icon-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.horace-play-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .horace-icon-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  border: 1px solid color-mix(in srgb, var(--glass-edge) 80%, transparent);
-  background: color-mix(in srgb, var(--glass-sheet-subtle) 86%, transparent);
+  height: 32px;
+  padding: 0 10px;
+  gap: 5px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, #f59e0b 20%, var(--glass-edge));
+  background: color-mix(in srgb, #fff7ed 6%, var(--glass-sheet-subtle));
   color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -9663,36 +9770,53 @@ body.horace-3d-grabbing .horace-backdrop {
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.22s ease;
 }
 
+.horace-icon-label {
+  line-height: 1;
+  white-space: nowrap;
+}
+
 .horace-icon-btn:hover {
-  color: var(--accent-cyan);
-  background: color-mix(in srgb, var(--accent-cyan) 12%, var(--glass-sheet));
-  border-color: color-mix(in srgb, var(--accent-cyan) 50%, var(--glass-edge));
+  color: #fb923c;
+  background: color-mix(in srgb, #f59e0b 14%, var(--glass-sheet));
+  border-color: color-mix(in srgb, #fb923c 52%, var(--glass-edge));
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent-cyan) 22%, transparent);
+  box-shadow: 0 6px 16px color-mix(in srgb, #f59e0b 20%, transparent);
+}
+
+.horace-play-btn {
+  color: color-mix(in srgb, #fbbf24 72%, var(--text-main));
+  border-color: color-mix(in srgb, #fb923c 32%, var(--glass-edge));
+  background: color-mix(in srgb, #f97316 10%, var(--glass-sheet-subtle));
+}
+
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .horace-play-btn {
+  color: #c2410c;
+  background: rgba(255, 237, 213, 0.72);
+  border-color: rgba(249, 115, 22, 0.32);
 }
 
 .horace-icon-btn:active {
   transform: translateY(0) scale(0.95);
 }
 
-/* Large Glow-Gradient-Animated Input Bar */
+/* Warm Animated Glow-Gradient Input Bar */
 .horace-glow-input-wrap {
   position: relative;
   border-radius: 18px;
   padding: 1.5px;
   background: linear-gradient(
     120deg,
-    color-mix(in srgb, var(--accent-cyan) 72%, #38bdf8),
-    color-mix(in srgb, var(--focus-indigo) 78%, #6366f1),
-    color-mix(in srgb, var(--recurrence-purple) 70%, #a855f7),
-    #14b8a6,
-    color-mix(in srgb, var(--accent-cyan) 72%, #38bdf8)
+    #fbbf24,
+    #f97316,
+    #fb7185,
+    #38bdf8,
+    #fbbf24
   );
   background-size: 260% 260%;
   animation: horaceGlowFlow 7s ease-in-out infinite alternate;
   box-shadow:
-    0 10px 28px color-mix(in srgb, var(--focus-indigo) 20%, transparent),
-    0 0 22px color-mix(in srgb, var(--accent-cyan) 16%, transparent);
+    0 10px 28px rgba(249, 115, 22, 0.18),
+    0 0 22px rgba(251, 191, 36, 0.16);
   transition: box-shadow 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -9713,8 +9837,8 @@ body.horace-3d-grabbing .horace-backdrop {
 
 .horace-glow-input-wrap:focus-within {
   box-shadow:
-    0 12px 34px color-mix(in srgb, var(--focus-indigo) 32%, transparent),
-    0 0 32px color-mix(in srgb, var(--accent-cyan) 28%, transparent);
+    0 12px 34px rgba(249, 115, 22, 0.28),
+    0 0 32px rgba(251, 191, 36, 0.26);
 }
 
 .horace-glow-input-wrap:focus-within::after,
@@ -9732,10 +9856,15 @@ body.horace-3d-grabbing .horace-backdrop {
   align-items: center;
   gap: 10px;
   min-height: 54px;
-  background: color-mix(in srgb, var(--bg-secondary) 86%, var(--glass-sheet-elevated));
+  background: color-mix(in srgb, var(--bg-secondary) 84%, var(--glass-sheet-elevated));
   border: none;
   border-radius: 16.5px;
   padding: 10px 10px 10px 16px;
+}
+
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .horace-input-wrapper,
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .horace-glow-input-inner {
+  background: rgba(255, 253, 249, 0.94);
 }
 
 .horace-textarea {
@@ -9761,7 +9890,7 @@ body.horace-3d-grabbing .horace-backdrop {
   width: 38px;
   height: 38px;
   border-radius: 12px;
-  background: linear-gradient(135deg, var(--flow-base), var(--focus-indigo), var(--accent-cyan));
+  background: linear-gradient(135deg, #f59e0b, #f97316, #ec4899);
   background-size: 180% 180%;
   animation: horaceGlowFlow 6s ease-in-out infinite alternate;
   color: #fff;
@@ -9771,7 +9900,7 @@ body.horace-3d-grabbing .horace-backdrop {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--focus-indigo) 36%, transparent);
+  box-shadow: 0 4px 14px rgba(249, 115, 22, 0.34);
   transition: transform 0.18s ease, filter 0.18s ease;
 }
 
@@ -19766,6 +19895,28 @@ body.horace-summoned {
     bottom: max(12px, env(safe-area-inset-bottom, 0px));
     max-height: 50dvh;
     width: calc(100vw - 24px);
+  }
+}
+
+@media (max-width: 560px) {
+  .horace-icon-actions {
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+  .horace-icon-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    gap: 0;
+  }
+  .horace-icon-label {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .horace-header-whisper {
+    display: none;
   }
 }
 
