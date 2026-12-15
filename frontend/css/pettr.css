@@ -6548,30 +6548,15 @@ body {
   }
 
   #systemStatusPill {
-    font-size: 10px !important;
-    padding: 3px 6px !important;
+    font-size: 10.5px !important;
+    padding: 5px 8px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
     max-width: none !important;
   }
 
   #systemStatusPill #statusText {
-    display: none !important; /* Default: dot-only on narrow mobile screens (<480px) */
-  }
-
-  @media (min-width: 480px) and (max-width: 768px) {
-    #systemStatusPill {
-      font-size: 11px !important;
-      padding: 3px 8px !important;
-      display: inline-flex !important;
-      align-items: center !important;
-      gap: 5px !important;
-    }
-    #systemStatusPill #statusText {
-      display: inline !important; /* Show Tailscale status on unfolded / wide mobile displays */
-      max-width: 175px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+    display: none !important;
   }
 
   .cmd-palette-trigger-btn {
@@ -13989,16 +13974,18 @@ body.scenic-hidden-mode .toast-container {
   transition: max-width 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
 }
 
-.status-pill.is-healthy:hover,
-.status-pill.is-healthy:focus-visible {
-  padding: 5px 11px 5px 9px;
-  gap: 6px;
-}
+@media (hover: hover) and (pointer: fine) {
+  .status-pill.is-healthy:hover,
+  .status-pill.is-healthy:focus-visible {
+    padding: 5px 11px 5px 9px;
+    gap: 6px;
+  }
 
-.status-pill.is-healthy:hover #statusText,
-.status-pill.is-healthy:focus-visible #statusText {
-  max-width: 240px;
-  opacity: 1;
+  .status-pill.is-healthy:hover #statusText,
+  .status-pill.is-healthy:focus-visible #statusText {
+    max-width: 240px;
+    opacity: 1;
+  }
 }
 
 .status-pill.is-degraded #statusText {
@@ -19497,17 +19484,17 @@ body.edim-dragging #dailyOrderContainer {
 @media (min-width: 769px) and (max-width: 1024px) {
   .app-header,
   .app-header.header-compact {
-    padding: 10px 16px 8px 16px !important;
+    padding: 10px 14px 8px 14px !important;
   }
   .header-top-row {
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
-    gap: 8px !important;
+    gap: 6px !important;
   }
   .header-left-pills,
   .header-right-controls {
-    gap: 6px !important;
+    gap: 5px !important;
     flex-shrink: 0;
   }
   .brand-centre {
@@ -19515,19 +19502,26 @@ body.edim-dragging #dailyOrderContainer {
     flex-shrink: 1;
   }
   .brand-title {
-    font-size: 24px !important;
-    letter-spacing: 0.24em !important;
-    text-indent: 0.24em !important;
+    font-size: 22px !important;
+    letter-spacing: 0.20em !important;
+    text-indent: 0.20em !important;
   }
   .brand-tagline-carousel {
     display: none !important;
   }
-  .search-trigger-btn .search-kbd,
-  .search-trigger-btn span:not(.sr-only) {
+  .header-clock-pill {
+    padding: 4px 8px !important;
+    font-size: 11px !important;
+  }
+  .cmd-palette-trigger-btn .cmd-kbd-badge,
+  .cmd-palette-trigger-btn span {
     display: none !important;
   }
-  .search-trigger-btn {
-    padding: 6px 8px !important;
+  .cmd-palette-trigger-btn {
+    padding: 6px 9px !important;
+    min-height: 34px !important;
+    min-width: 34px !important;
+    justify-content: center;
   }
   .dashboard-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -19633,4 +19627,171 @@ body.perf-eco-mode .horace-toggle-btn::after {
 /* Empty Dynamic Panel subtle resting emphasis when sorted to bottom */
 .dynamic-panel.is-empty-panel {
   opacity: 0.84;
+}
+
+/* ==========================================================================
+   v25.0 Mobile & Foldable Top Bar, Tailscale Popover, Touch Horace & Haptics
+   ========================================================================== */
+
+.status-pill-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+#systemStatusPill {
+  cursor: pointer;
+}
+
+.tailscale-status-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  width: min(270px, calc(100vw - 24px));
+  padding: 12px 13px;
+  border-radius: 15px;
+  background: var(--glass-sheet-elevated);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-inset-gleam), 0 18px 42px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  z-index: 2200;
+}
+
+.ts-pop-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.ts-pop-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.7);
+}
+.ts-pop-indicator.is-warn {
+  background: #f59e0b;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.6);
+}
+.ts-pop-indicator.is-offline {
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
+}
+
+.ts-pop-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  flex: 1;
+}
+
+.ts-pop-detail {
+  font-size: 11px;
+  color: var(--text-muted);
+  word-break: break-word;
+  margin-bottom: 4px;
+}
+
+.ts-pop-synced {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  margin-bottom: 10px;
+}
+
+.ts-pop-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.ts-pop-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 6px 11px;
+  min-height: 32px;
+}
+
+/* Haptics setting button off-state + tactile spring compression */
+.settings-holiday-toggle-btn.is-off {
+  opacity: 0.62;
+}
+
+.is-tactile-press {
+  transform: scale(0.95) !important;
+  transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* Prevent scroll hijacking & accidental close while touching Horace 3D Fox */
+.horace-stage-3d.is-active,
+.horace-backdrop.open,
+body.horace-summoned {
+  touch-action: none;
+}
+
+.horace-panel-body {
+  touch-action: pan-y;
+}
+
+@media (max-width: 768px) {
+  .header-top-row {
+    overflow-x: visible !important;
+    gap: 5px !important;
+    padding-bottom: 6px !important;
+  }
+  .horace-toggle-btn,
+  .cmd-palette-trigger-btn,
+  .header-right-controls button {
+    min-height: 32px !important;
+    min-width: 32px !important;
+  }
+  .tailscale-status-popover {
+    position: fixed;
+    top: calc(56px + env(safe-area-inset-top, 0px));
+    left: 12px;
+    width: min(280px, calc(100vw - 24px));
+  }
+  .horace-panel {
+    bottom: max(12px, env(safe-area-inset-bottom, 0px));
+    max-height: 50dvh;
+    width: calc(100vw - 24px);
+  }
+}
+
+@media (max-width: 400px) {
+  .app-header {
+    padding: calc(8px + var(--safe-top)) 8px 6px 8px !important;
+  }
+  .brand-title {
+    font-size: 16px !important;
+    letter-spacing: 0.12em !important;
+    text-indent: 0.12em !important;
+  }
+  .header-top-row {
+    gap: 4px !important;
+  }
+  .header-left-pills,
+  .header-right-controls {
+    gap: 3px !important;
+  }
+  #systemStatusPill {
+    min-width: 28px !important;
+    min-height: 28px !important;
+    padding: 4px 6px !important;
+  }
+  .horace-toggle-btn,
+  .cmd-palette-trigger-btn,
+  .header-right-controls button,
+  .header-utility-tab-btn,
+  .theme-trigger-btn {
+    min-height: 28px !important;
+    min-width: 28px !important;
+    padding: 4px 6px !important;
+  }
 }

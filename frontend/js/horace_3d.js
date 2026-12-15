@@ -57,6 +57,8 @@ const Horace3D = {
   // Interaction state
   hovered: false,
   dragging: false,
+  _activePointerId: null,
+  _lastTapAt: 0,
   _downPos: { x: 0, y: 0 },
   _downWorld: { offX: 0, offY: 0 },
   _dragVel: { x: 0, y: 0 },
@@ -1072,23 +1074,28 @@ const Horace3D = {
 
   _pickRoamWaypoint(preferNearPanel = false) {
     const { halfW, halfH, w, h } = this._getFrustumHalfSize();
-    const marginX = Math.max(1.0, halfW - 1.35);
-    const marginY = Math.max(1.0, halfH - 1.45);
+    const isNarrow = w <= 768;
+    const marginX = Math.max(isNarrow ? 0.55 : 1.0, halfW - (isNarrow ? 0.72 : 1.35));
+    const marginY = Math.max(0.85, halfH - (isNarrow ? 0.95 : 1.45));
     const panelRect = this._getPanelObstacleRect();
+    let safeMinY = -marginY;
+    if (panelRect && panelRect.top > 120) {
+      const abovePanelWorld = this.screenToWorld(w * 0.5, Math.max(96, panelRect.top - (isNarrow ? 82 : 95)));
+      safeMinY = Math.max(safeMinY, Math.min(marginY * 0.45, abovePanelWorld.y));
+    }
 
     for (let attempt = 0; attempt < 18; attempt++) {
       let wx = (Math.random() * 2 - 1) * marginX;
-      let wy = (Math.random() * 2 - 1) * marginY;
+      let wy = safeMinY + Math.random() * Math.max(0.4, marginY - safeMinY);
       if (preferNearPanel && panelRect) {
-        const side = Math.random() < 0.5 ? -1 : 1;
-        const targetSx = Math.max(
-          110,
-          Math.min(w - 110, (panelRect.left + panelRect.right) * 0.5 + side * (panelRect.width * 0.5 + 150))
-        );
-        const targetSy = Math.max(115, Math.min(h - 165, panelRect.top - 72));
+        const side = isNarrow ? (Math.random() < 0.5 ? -0.35 : 0.35) : (Math.random() < 0.5 ? -1 : 1);
+        const targetSx = isNarrow
+          ? Math.max(85, Math.min(w - 85, w * 0.5 + side * (w * 0.24)))
+          : Math.max(110, Math.min(w - 110, (panelRect.left + panelRect.right) * 0.5 + side * (panelRect.width * 0.5 + 150)));
+        const targetSy = Math.max(96, Math.min(h - 150, panelRect.top - (isNarrow ? 90 : 72)));
         const wp = this.screenToWorld(targetSx, targetSy);
         wx = Math.max(-marginX, Math.min(marginX, wp.x));
-        wy = Math.max(-marginY, Math.min(marginY, wp.y));
+        wy = Math.max(safeMinY, Math.min(marginY, wp.y));
       }
       if (!panelRect) {
         this.target.x = wx;
@@ -1096,7 +1103,7 @@ const Horace3D = {
         return;
       }
       const sp = this.worldToScreen(wx, wy);
-      const pad = 120;
+      const pad = isNarrow ? 58 : 110;
       const overlaps =
         sp.x >= panelRect.left - pad &&
         sp.x <= panelRect.right + pad &&
@@ -1108,8 +1115,8 @@ const Horace3D = {
         return;
       }
     }
-    this.target.x = (Math.random() - 0.5) * marginX * 0.8;
-    this.target.y = marginY * 0.54;
+    this.target.x = (Math.random() - 0.5) * marginX * 0.7;
+    this.target.y = Math.max(safeMinY, marginY * 0.48);
   },
 
   _cycleIdleAnimation() {
@@ -1129,11 +1136,12 @@ const Horace3D = {
     if (this._stage) this._stage.classList.add("is-active");
     this._resize();
 
-    const { halfW, halfH } = this._getFrustumHalfSize();
-    this.pos.x = -Math.max(2.4, halfW * 0.58);
-    this.pos.y = -halfH - 1.1;
-    this.vel.x = 3.0;
-    this.vel.y = 4.6;
+    const { halfW, halfH, w } = this._getFrustumHalfSize();
+    const isNarrow = w <= 768;
+    this.pos.x = isNarrow ? -Math.max(0.6, halfW * 0.55) : -Math.max(2.4, halfW * 0.58);
+    this.pos.y = -halfH * 0.45;
+    this.vel.x = isNarrow ? 1.8 : 3.0;
+    this.vel.y = isNarrow ? 3.2 : 4.6;
     this._facingYaw = 0.95;
     this._currentPitch = 0;
     this._currentRoll = 0;
@@ -1230,6 +1238,7 @@ const Horace3D = {
     this._spawnTrailWisp(this.pos.x, this.pos.y, -0.1, 1.05, 0.95);
     const emote = this.BOOP_EMOTES[Math.floor(Math.random() * this.BOOP_EMOTES.length)];
     this._showEmote(emote);
+    if (typeof App !== "undefined" && App.haptic) App.haptic("medium");
   },
 
   reactFlip() {
@@ -1239,10 +1248,20 @@ const Horace3D = {
     this.scaleSpring = { x: 1.1, y: 0.92, z: 1.1 };
     this._emitSparks(14);
     this._showEmote(Math.random() < 0.5 ? "360°" : "nyoom");
+    if (typeof App !== "undefined" && App.haptic) App.haptic("double");
   },
 
   wasRecentInteraction() {
-    return Date.now() - this._lastInteractAt < 260;
+    return Date.now() - this._lastInteractAt < 620;
+  },
+
+  isPointNearFox(clientX, clientY) {
+    if (!this.active) return false;
+    if (typeof clientX !== "number" || typeof clientY !== "number") return false;
+    const sp = this.worldToScreen(this.pos.x, this.pos.y);
+    const dx = clientX - sp.x;
+    const dy = clientY - sp.y;
+    return (dx * dx + dy * dy <= 125 * 125) || this._hitTest(clientX, clientY, true);
   },
 
   _resize() {
@@ -1256,6 +1275,7 @@ const Horace3D = {
       this._renderer.setPixelRatio(dpr);
       this._renderer.setSize(w, h, false);
       this._camera.aspect = w / h;
+      this._camera.position.z = (w / h) < 0.72 ? 14.2 : 12.5;
       this._camera.updateProjectionMatrix();
     } else if (this._ctx2d) {
       this._canvas.width = Math.round(w * dpr);
@@ -1264,12 +1284,13 @@ const Horace3D = {
     }
   },
 
-  _hitTest(clientX, clientY) {
+  _hitTest(clientX, clientY, isTouch = false) {
     if (!this.active) return false;
     const sp = this.worldToScreen(this.pos.x, this.pos.y);
     const dx = clientX - sp.x;
     const dy = clientY - sp.y;
-    if (dx * dx + dy * dy <= 78 * 78) return true;
+    const rad = isTouch ? 110 : 78;
+    if (dx * dx + dy * dy <= rad * rad) return true;
 
     if (!this._useFallback2D && this._raycaster && this._camera && this._rig) {
       const w = Math.max(1, window.innerWidth);
@@ -1294,14 +1315,15 @@ const Horace3D = {
       this._ptrWorld.y = wp.y;
       this._ptrWorld.active = true;
 
-      if (this.dragging) {
+      if (this.dragging && (this._activePointerId === null || e.pointerId === undefined || e.pointerId === this._activePointerId)) {
         const now = performance.now();
         const dt = Math.max(0.008, (now - this._lastPtr.t) / 1000);
         const newX = wp.x + this._downWorld.offX;
         const newY = wp.y + this._downWorld.offY;
-        const { halfW, halfH } = this._getFrustumHalfSize();
-        const clampedX = Math.max(-(halfW - 0.8), Math.min(halfW - 0.8, newX));
-        const clampedY = Math.max(-(halfH - 0.9), Math.min(halfH - 0.9, newY));
+        const { halfW, halfH, w } = this._getFrustumHalfSize();
+        const padX = w <= 768 ? 0.55 : 0.8;
+        const clampedX = Math.max(-(halfW - padX), Math.min(halfW - padX, newX));
+        const clampedY = Math.max(-(halfH - 0.85), Math.min(halfH - 0.85, newY));
         this._dragVel.x = this._dragVel.x * 0.45 + ((clampedX - this.pos.x) / dt) * 0.55;
         this._dragVel.y = this._dragVel.y * 0.45 + ((clampedY - this.pos.y) / dt) * 0.55;
         this.pos.x = clampedX;
@@ -1310,6 +1332,7 @@ const Horace3D = {
         this.target.y = clampedY;
         this._lastPtr = { x: e.clientX, y: e.clientY, t: now };
         this._lastInteractAt = Date.now();
+        if (e.pointerType === "touch" && e.cancelable) e.preventDefault();
         return;
       }
 
@@ -1321,7 +1344,7 @@ const Horace3D = {
         return;
       }
 
-      const over = this._hitTest(e.clientX, e.clientY);
+      const over = this._hitTest(e.clientX, e.clientY, e.pointerType === "touch");
       if (over !== this.hovered) {
         this.hovered = over;
         document.body.classList.toggle("horace-3d-hover", over);
@@ -1331,20 +1354,25 @@ const Horace3D = {
         if (this._petEmoteCooldown <= 0) {
           this._petEmoteCooldown = 2.8;
           this._emitSparks(4, true);
+          if (e.pointerType === "touch" && typeof App !== "undefined" && App.haptic) {
+            App.haptic("light");
+          }
           if (Math.random() < 0.65) {
             this._showEmote(this.PET_EMOTES[Math.floor(Math.random() * this.PET_EMOTES.length)]);
           }
         }
       }
-    });
+    }, { passive: false });
 
     window.addEventListener("pointerdown", (e) => {
       if (!this.active) return;
       if (e.button !== undefined && e.button !== 0 && e.pointerType === "mouse") return;
-      if (e.target && e.target.closest && e.target.closest("#horacePanel, #horaceToggleBtn")) return;
-      if (!this._hitTest(e.clientX, e.clientY)) return;
+      if (e.target && e.target.closest && e.target.closest("#horacePanel, #horaceToggleBtn, .app-header")) return;
+      const isTouch = e.pointerType === "touch";
+      if (!this._hitTest(e.clientX, e.clientY, isTouch)) return;
 
       this._lastInteractAt = Date.now();
+      this._activePointerId = e.pointerId !== undefined ? e.pointerId : null;
       this.dragging = true;
       this.hovered = true;
       this._idlePaused = false;
@@ -1355,20 +1383,31 @@ const Horace3D = {
       this._dragVel = { x: 0, y: 0 };
       this._lastPtr = { x: e.clientX, y: e.clientY, t: performance.now() };
       this.scaleSpring = { x: 0.92, y: 1.10, z: 0.94 };
+      if (isTouch && typeof App !== "undefined" && App.haptic) App.haptic("detent");
       if (e.cancelable) e.preventDefault();
-    });
+    }, { passive: false });
 
     const releaseDrag = (e) => {
       if (!this.dragging) return;
+      if (this._activePointerId !== null && e.pointerId !== undefined && e.pointerId !== this._activePointerId) return;
       this.dragging = false;
+      this._activePointerId = null;
       this._lastInteractAt = Date.now();
       document.body.classList.remove("horace-3d-grabbing");
 
       const moved = Math.hypot(e.clientX - this._downPos.x, e.clientY - this._downPos.y);
-      if (moved < 8) {
-        this.reactBoop();
-        if (typeof window.HoraceChat !== "undefined" && HoraceChat.boopAvatar) {
-          HoraceChat.boopAvatar(true);
+      const tapSlop = e.pointerType === "touch" ? 14 : 8;
+      if (moved < tapSlop) {
+        const now = Date.now();
+        if (now - this._lastTapAt < 360) {
+          this._lastTapAt = 0;
+          this.reactFlip();
+        } else {
+          this._lastTapAt = now;
+          this.reactBoop();
+          if (typeof window.HoraceChat !== "undefined" && HoraceChat.boopAvatar) {
+            HoraceChat.boopAvatar(true);
+          }
         }
       } else {
         const cap = 13;
@@ -1378,6 +1417,7 @@ const Horace3D = {
         if (Math.hypot(this.vel.x, this.vel.y) > 4.2) {
           this._emitSparks(10);
           this._showEmote(this.FLING_EMOTES[Math.floor(Math.random() * this.FLING_EMOTES.length)]);
+          if (e.pointerType === "touch" && typeof App !== "undefined" && App.haptic) App.haptic("light");
         }
         this._waypointTimer = 1.6;
       }
@@ -1388,8 +1428,8 @@ const Horace3D = {
 
     window.addEventListener("dblclick", (e) => {
       if (!this.active) return;
-      if (e.target && e.target.closest && e.target.closest("#horacePanel")) return;
-      if (this._hitTest(e.clientX, e.clientY)) {
+      if (e.target && e.target.closest && e.target.closest("#horacePanel, .app-header")) return;
+      if (this._hitTest(e.clientX, e.clientY, false)) {
         this._lastInteractAt = Date.now();
         this.reactFlip();
       }
@@ -1420,11 +1460,12 @@ const Horace3D = {
     this.scaleSpring.y += (1 - this.scaleSpring.y) * scRate;
     this.scaleSpring.z += (1 - this.scaleSpring.z) * scRate;
 
-    const { halfW, halfH } = this._getFrustumHalfSize();
-    const minX = -(halfW - 0.95);
-    const maxX = halfW - 0.95;
-    const minY = -(halfH - 1.1);
-    const maxY = halfH - 1.05;
+    const { halfW, halfH, w } = this._getFrustumHalfSize();
+    const isNarrow = w <= 768;
+    const minX = -(halfW - (isNarrow ? 0.55 : 0.95));
+    const maxX = halfW - (isNarrow ? 0.55 : 0.95);
+    const minY = -(halfH - (isNarrow ? 0.9 : 1.1));
+    const maxY = halfH - (isNarrow ? 0.85 : 1.05);
 
     if (!this.dragging) {
       const distToTarget = Math.hypot(this.target.x - this.pos.x, this.target.y - this.pos.y);
@@ -1486,11 +1527,13 @@ const Horace3D = {
         this.vel.x = Math.abs(this.vel.x) * 0.62;
         this.scaleSpring = { x: 0.88, y: 1.12, z: 1.02 };
         this._spawnTrailWisp(this.pos.x, this.pos.y, -0.1, 1.0, 0.9);
+        if (Math.abs(this.vel.x) > 3.5 && typeof App !== "undefined" && App.haptic) App.haptic("tick");
       } else if (this.pos.x > maxX) {
         this.pos.x = maxX;
         this.vel.x = -Math.abs(this.vel.x) * 0.62;
         this.scaleSpring = { x: 0.88, y: 1.12, z: 1.02 };
         this._spawnTrailWisp(this.pos.x, this.pos.y, -0.1, 1.0, 0.9);
+        if (Math.abs(this.vel.x) > 3.5 && typeof App !== "undefined" && App.haptic) App.haptic("tick");
       }
       if (this.pos.y < minY) {
         this.pos.y = minY;

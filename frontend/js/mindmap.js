@@ -531,6 +531,7 @@ const Mindmap = {
 
   setShape(shapeName) {
     if (!this.SHAPES.includes(shapeName)) return;
+    if (typeof App !== "undefined" && App.haptic) App.haptic("detent");
     if (this.shapeType === shapeName && this.morphProgress >= 1) {
       this.syncShapePanelUI();
       return;

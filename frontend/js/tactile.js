@@ -26,6 +26,37 @@ const TactileFX = {
   init() {
     this.ensureMoteCanvas();
     this.initSwipeGestures();
+    this.initMobileTactileFeedback();
+  },
+
+  initMobileTactileFeedback() {
+    if (this._tactileBound) return;
+    this._tactileBound = true;
+    const selector = ".tab-btn, .action-icon-btn, .date-step-btn, .quick-submit-btn, .voice-input-btn, .linked-monolith-card, .mindmap-shape-opt, .mindmap-shape-trigger, .perf-mode-btn, .theme-btn, .horace-toggle-btn, #systemStatusPill, .horace-icon-btn, .edim-picker-card button, .overview-mode-btn";
+    let pressedEl = null;
+
+    const releasePress = () => {
+      if (pressedEl) {
+        pressedEl.classList.remove("is-tactile-press");
+        pressedEl = null;
+      }
+    };
+
+    document.addEventListener("pointerdown", (e) => {
+      const isTouch = e.pointerType === "touch" || (typeof App !== "undefined" && App.isMobileMode && App.isMobileMode());
+      if (!isTouch || !e.target || !e.target.closest) return;
+      const target = e.target.closest(selector);
+      if (!target || target.disabled) return;
+      releasePress();
+      pressedEl = target;
+      target.classList.add("is-tactile-press");
+      if (typeof App !== "undefined" && App.haptic) {
+        App.haptic("tick");
+      }
+    }, { passive: true });
+
+    document.addEventListener("pointerup", releasePress, { passive: true });
+    document.addEventListener("pointercancel", releasePress, { passive: true });
   },
 
   // --- Glass-Mote Completion Bursts ---
@@ -248,6 +279,7 @@ const TactileFX = {
         el.classList.remove("is-lock-shimmering");
       }, 950);
     }
+    if (typeof App !== "undefined" && App.haptic) App.haptic("success");
     if (typeof WaveCanvas !== "undefined" && WaveCanvas.pulseActivity) {
       const rect = el ? el.getBoundingClientRect() : null;
       WaveCanvas.pulseActivity({
@@ -329,6 +361,7 @@ const TactileFX = {
     let currentDx = 0;
     let lockedHorizontal = false;
     let cancelled = false;
+    let wasReady = false;
     const THRESHOLD = 72;
 
     const findSwipeableRow = (target) => {
@@ -362,6 +395,7 @@ const TactileFX = {
       currentDx = 0;
       lockedHorizontal = false;
       cancelled = false;
+      wasReady = false;
     }, { passive: true });
 
     document.addEventListener("touchmove", (e) => {
@@ -387,9 +421,14 @@ const TactileFX = {
       const clamped = dx <= 0 ? 0 : (dx <= THRESHOLD ? dx : THRESHOLD + (dx - THRESHOLD) * 0.28);
       currentDx = Math.min(118, clamped);
       const progress = Math.min(1, currentDx / THRESHOLD);
+      const isReadyNow = currentDx >= THRESHOLD;
+      if (isReadyNow && !wasReady && typeof App !== "undefined" && App.haptic) {
+        App.haptic("detent");
+      }
+      wasReady = isReadyNow;
       activeRow.style.transform = `translate3d(${currentDx.toFixed(1)}px, 0, 0)`;
       activeRow.style.setProperty("--swipe-progress", progress.toFixed(2));
-      activeRow.classList.toggle("is-swipe-ready", currentDx >= THRESHOLD);
+      activeRow.classList.toggle("is-swipe-ready", isReadyNow);
     }, { passive: true });
 
     const finishSwipe = () => {
@@ -399,10 +438,12 @@ const TactileFX = {
       activeRow = null;
       lockedHorizontal = false;
       currentDx = 0;
+      wasReady = false;
 
       resetRow(row);
 
       if (triggered) {
+        if (typeof App !== "undefined" && App.haptic) App.haptic("medium");
         const cb = row.querySelector('input[type="checkbox"]');
         if (cb && !cb.disabled) {
           cb.checked = !cb.checked;

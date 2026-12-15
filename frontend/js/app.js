@@ -59,6 +59,11 @@ const App = {
   _batteryLow: false,
   _perfDiagRaf: 0,
   _perfDiagStats: { fps: 0, frameMs: 0 },
+  hapticsEnabled: true,
+  _lastHapticAt: 0,
+  networkPopoverOpen: false,
+  _networkPopActionUrl: "",
+  _networkPopBound: false,
 
   initPerfController() {
     try {
@@ -66,6 +71,8 @@ const App = {
       if (saved === "auto" || saved === "high" || saved === "eco") {
         this.perfMode = saved;
       }
+      const savedHaptics = localStorage.getItem("pettr_haptics_enabled");
+      if (savedHaptics === "false") this.hapticsEnabled = false;
     } catch (_) {}
 
     const syncBattery = (mgr) => {
@@ -186,6 +193,13 @@ const App = {
       } else {
         diagPill.textContent = `${this.getTargetFps("canvas")} fps cap`;
       }
+    }
+    const hBtn = document.getElementById("settingsHapticsToggleBtn");
+    if (hBtn) {
+      const enabled = this.isHapticsEnabled();
+      hBtn.textContent = enabled ? "On" : "Off";
+      hBtn.setAttribute("aria-pressed", enabled ? "true" : "false");
+      hBtn.classList.toggle("is-off", !enabled);
     }
   },
 
@@ -1150,13 +1164,40 @@ const App = {
     this.onThemeSliderInput(hour);
   },
 
-  haptic(type = "light") {
-    if (!navigator.vibrate) return;
+  isHapticsEnabled() {
     try {
-      if (type === "light") navigator.vibrate(12);
-      else if (type === "medium") navigator.vibrate(25);
+      const stored = localStorage.getItem("pettr_haptics_enabled");
+      if (stored === "false") return false;
+      if (stored === "true") return true;
+    } catch (_) {}
+    return this.hapticsEnabled !== false;
+  },
+
+  toggleHaptics() {
+    const next = !this.isHapticsEnabled();
+    this.hapticsEnabled = next;
+    try {
+      localStorage.setItem("pettr_haptics_enabled", next ? "true" : "false");
+    } catch (_) {}
+    this.syncPerfSettingsUI();
+    if (next) this.haptic("detent");
+    this.showToast(`Haptic vibrations: ${next ? "On" : "Off"}`);
+  },
+
+  haptic(type = "light") {
+    if (!this.isHapticsEnabled()) return;
+    if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
+    const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    if (now - this._lastHapticAt < 28) return;
+    this._lastHapticAt = now;
+    try {
+      if (type === "tick") navigator.vibrate(8);
+      else if (type === "light") navigator.vibrate(14);
+      else if (type === "detent") navigator.vibrate(18);
+      else if (type === "medium") navigator.vibrate(26);
+      else if (type === "double") navigator.vibrate([14, 36, 22]);
       else if (type === "success") navigator.vibrate([15, 30, 20]);
-      else if (type === "warning") navigator.vibrate([40, 40, 40]);
+      else if (type === "warning") navigator.vibrate([35, 35, 35]);
     } catch (e) {}
   },
 
@@ -1720,30 +1761,30 @@ const App = {
         if (pill) {
           pill.className = "status-pill online is-healthy";
           pill.title = `Tailscale · ${data.dns_name || clientHost}`;
-          pill.onclick = null;
+          pill.onclick = (e) => this.toggleNetworkStatusPopover(e);
         }
         const displayIp = data.tailscale_ip || (isClientTailscale ? clientHost : (data.dns_name || 'Online'));
         if (text) text.textContent = `Tailscale: ${displayIp}`;
+        this._networkPopActionUrl = "";
         this.hideNetworkSyncBanner();
       } else if (data.state === "NeedsLogin") {
         if (pill) {
           pill.className = "status-pill warning is-degraded";
           pill.title = "Tailscale needs login";
-          pill.onclick = () => {
-            if (data.auth_url) window.open(data.auth_url, "_blank");
-            else this.showToast("Tailscale login required — run 'tailscale up'", 4500, true);
-          };
+          pill.onclick = (e) => this.toggleNetworkStatusPopover(e);
         }
         if (text) text.textContent = "Tailscale: Login ↗";
+        this._networkPopActionUrl = data.auth_url || "__needs_login__";
         this.showNetworkSyncBanner("Tailscale Needs Login", "Run tailscale up on host.", false);
       } else {
         const isContainer = data.is_container || (data.lan_ip && data.lan_ip.startsWith("172."));
         if (pill) {
           pill.className = isContainer ? "status-pill offline is-healthy" : "status-pill offline is-degraded";
           pill.title = isContainer ? `Local (${data.lan_ip})` : `Host LAN: ${data.lan_ip}`;
-          pill.onclick = null;
+          pill.onclick = (e) => this.toggleNetworkStatusPopover(e);
         }
         if (text) text.textContent = isContainer ? `Container: ${data.lan_ip}` : `LAN: ${data.lan_ip}`;
+        this._networkPopActionUrl = "";
         // Suppress false-alarm banner in Docker container
         if (!isContainer && !data.connected) {
           this.showNetworkSyncBanner("Tailscale Offline", `On LAN (${data.lan_ip}) · Not synchronised`, false);
@@ -1751,6 +1792,7 @@ const App = {
           this.hideNetworkSyncBanner();
         }
       }
+      this.updateNetworkPopoverUI();
     } catch (err) {
       console.warn("Network check error:", err);
       const pill = document.getElementById("systemStatusPill");
@@ -1758,10 +1800,94 @@ const App = {
       if (pill) {
         pill.className = "status-pill offline is-degraded";
         pill.title = "Server Offline";
+        pill.onclick = (e) => this.toggleNetworkStatusPopover(e);
       }
       if (text) text.textContent = "Server Offline";
+      this._networkPopActionUrl = "";
+      this.updateNetworkPopoverUI();
       this.showNetworkSyncBanner("Server Unreachable", "Offline · Changes not synchronised", true);
     }
+  },
+
+  toggleNetworkStatusPopover(event, forceState = null) {
+    if (event && event.stopPropagation) event.stopPropagation();
+    const pop = document.getElementById("tailscaleStatusPopover");
+    const pill = document.getElementById("systemStatusPill");
+    if (!pop) return;
+    if (!this._networkPopBound) {
+      this._networkPopBound = true;
+      document.addEventListener("click", (ev) => {
+        if (!this.networkPopoverOpen) return;
+        const wrap = document.getElementById("statusPillWrapper");
+        if (wrap && !wrap.contains(ev.target)) {
+          this.toggleNetworkStatusPopover(null, false);
+        }
+      });
+    }
+    const nextOpen = typeof forceState === "boolean" ? forceState : !this.networkPopoverOpen;
+    this.networkPopoverOpen = nextOpen;
+    pop.style.display = nextOpen ? "block" : "none";
+    if (pill) pill.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+    if (nextOpen) {
+      this.updateNetworkPopoverUI();
+      this.haptic("tick");
+    }
+  },
+
+  updateNetworkPopoverUI() {
+    const titleEl = document.getElementById("tsPopTitle");
+    const detailEl = document.getElementById("tsPopDetail");
+    const syncedEl = document.getElementById("tsPopSynced");
+    const indEl = document.getElementById("tsPopIndicator");
+    const btnEl = document.getElementById("tsPopActionBtn");
+    const pill = document.getElementById("systemStatusPill");
+    const textEl = document.getElementById("statusText");
+
+    const data = this.networkStatus || {};
+    const statusText = textEl ? textEl.textContent.trim() : "Checking...";
+    const isDegraded = pill ? pill.classList.contains("is-degraded") : false;
+    const isWarn = pill ? pill.classList.contains("warning") : false;
+
+    if (indEl) {
+      indEl.className = "ts-pop-indicator " + (isWarn ? "is-warn" : (isDegraded ? "is-offline" : "is-online"));
+    }
+    if (titleEl) {
+      if (data.state === "NeedsLogin") titleEl.textContent = "Tailscale Needs Login";
+      else if (isDegraded) titleEl.textContent = "Server / Tailscale Offline";
+      else if (data.connected || statusText.includes("Tailscale")) titleEl.textContent = "Tailscale Ready";
+      else titleEl.textContent = "Local Container";
+    }
+    if (detailEl) {
+      detailEl.textContent = data.dns_name
+        ? `${data.dns_name}${data.tailscale_ip ? ` · ${data.tailscale_ip}` : ""}`
+        : statusText;
+    }
+    if (syncedEl) {
+      const secsAgo = Math.max(0, Math.round((Date.now() - (this.lastSyncTime || Date.now())) / 1000));
+      syncedEl.textContent = secsAgo < 5 ? "Synced just now" : `Synced ${secsAgo}s ago`;
+    }
+    if (btnEl) {
+      if (this._networkPopActionUrl) {
+        btnEl.innerHTML = `<i data-lucide="external-link" style="width:12px;height:12px;"></i> <span>Open Login</span>`;
+      } else {
+        btnEl.innerHTML = `<i data-lucide="refresh-cw" style="width:12px;height:12px;"></i> <span>Reconnect / Sync</span>`;
+      }
+      this.renderIcons();
+    }
+  },
+
+  handleNetworkPopoverAction() {
+    this.haptic("light");
+    if (this._networkPopActionUrl === "__needs_login__") {
+      this.showToast("Tailscale login required — run 'tailscale up'", 4500, true);
+      return;
+    }
+    if (this._networkPopActionUrl) {
+      window.open(this._networkPopActionUrl, "_blank");
+      return;
+    }
+    this.retryNetworkSync();
+    this.toggleNetworkStatusPopover(null, false);
   },
 
   showNetworkSyncBanner(title, message, isCritical = false) {
@@ -1879,7 +2005,11 @@ const App = {
   },
 
   switchTab(tabName) {
+    if (this.currentTab !== tabName) {
+      this.haptic("tick");
+    }
     this.currentTab = tabName;
+    if (this.networkPopoverOpen) this.toggleNetworkStatusPopover(null, false);
     document.body.dataset.activeTab = tabName;
 
     // Update tab button active states (primary nav tabs + header utility buttons)
@@ -1998,6 +2128,11 @@ const App = {
     const lightbox = document.getElementById("notesMediaLightboxModal");
     if (lightbox && lightbox.style.display !== "none" && typeof Notes !== "undefined") {
       Notes.closeMediaLightbox();
+      return dismiss();
+    }
+
+    if (this.networkPopoverOpen) {
+      this.toggleNetworkStatusPopover(null, false);
       return dismiss();
     }
 

@@ -2729,6 +2729,7 @@ const LinkedApps = {
 
     const nextOpen = typeof forceState === "boolean" ? forceState : !this.pickerOpen;
     this.pickerOpen = nextOpen;
+    if (typeof App !== "undefined" && App.haptic) App.haptic("light");
     drawer.classList.toggle("is-open", nextOpen);
     if (backdrop) backdrop.classList.toggle("is-open", nextOpen);
     document.body.classList.toggle("edim-drawer-open", nextOpen);
@@ -2883,6 +2884,7 @@ const LinkedApps = {
 
     if (event.cancelable) event.preventDefault();
     this._activeDragItem = item;
+    if (typeof App !== "undefined" && App.haptic) App.haptic("detent");
     document.body.classList.add("edim-dragging", "edim-touch-dragging");
 
     let ghost = document.getElementById("edimTouchDragGhost");
@@ -2910,6 +2912,7 @@ const LinkedApps = {
       return null;
     };
 
+    let lastZoneId = null;
     const onMove = (ev) => {
       const t = ev.touches?.[0];
       if (!t) return;
@@ -2918,7 +2921,15 @@ const LinkedApps = {
       ghost.style.top = `${t.clientY}px`;
       document.querySelectorAll(".edim-drop-hover").forEach(el => el.classList.remove("edim-drop-hover"));
       const hit = detectZone(t.clientX, t.clientY);
-      if (hit) hit.el.classList.add("edim-drop-hover");
+      if (hit) {
+        hit.el.classList.add("edim-drop-hover");
+        if (hit.zid !== lastZoneId && typeof App !== "undefined" && App.haptic) {
+          App.haptic("tick");
+        }
+        lastZoneId = hit.zid;
+      } else {
+        lastZoneId = null;
+      }
     };
 
     const onEnd = async (ev) => {
@@ -2933,6 +2944,7 @@ const LinkedApps = {
       if (!t) return;
       const hit = detectZone(t.clientX, t.clientY);
       if (!hit) return;
+      if (typeof App !== "undefined" && App.haptic) App.haptic("double");
       if (hit.zid === "focusCardSection") await this.pullItem(item.id, "focus", false);
       else if (hit.zid === "trivialCardSection") await this.pullItem(item.id, "trivial", false);
       else if (hit.zid === "eventsCardSection") await this.pullItem(item.id, "event", false);

@@ -158,6 +158,7 @@ const Dashboard = {
   },
 
   navigateDay(direction) {
+    if (typeof App !== "undefined" && App.haptic) App.haptic("tick");
     const parts = this.selectedDate.split("-").map(Number);
     const d = new Date(parts[0], parts[1] - 1, parts[2] + direction);
     const yyyy = d.getFullYear();
