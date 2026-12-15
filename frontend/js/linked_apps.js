@@ -372,8 +372,11 @@ const LinkedApps = {
     const hitInRect = (rect, cx, cy, pad = 0) =>
       rect && rect.width > 10 && cx >= rect.left - pad && cx <= rect.right + pad && cy >= rect.top - pad && cy <= rect.bottom + pad;
 
+    const deckHoverDisabled = () => typeof window !== "undefined" && window.innerWidth <= 768;
+
     // Unified front-to-back pointer hit-test matching physical bookstack order (slot 0 < 1 < 2 < 3)
     deck.addEventListener("pointermove", (e) => {
+      if (deckHoverDisabled()) return;
       if (this._isLaunchingApp || hub.classList.contains("is-launching")) return;
       clearPendingLeave();
       const cx = e.clientX;
@@ -2717,12 +2720,14 @@ const LinkedApps = {
 
   toggleDashboardPicker(forceState) {
     const drawer = document.getElementById("edimensionPickerDrawer");
+    const backdrop = document.getElementById("edimDrawerBackdrop");
     const triggerBtn = document.getElementById("dashboardEdimPickerBtn");
     if (!drawer) return;
 
     const nextOpen = typeof forceState === "boolean" ? forceState : !this.pickerOpen;
     this.pickerOpen = nextOpen;
     drawer.classList.toggle("is-open", nextOpen);
+    if (backdrop) backdrop.classList.toggle("is-open", nextOpen);
     document.body.classList.toggle("edim-drawer-open", nextOpen);
     drawer.setAttribute("aria-hidden", nextOpen ? "false" : "true");
     if (triggerBtn) triggerBtn.classList.toggle("active", nextOpen);
@@ -2813,7 +2818,9 @@ const LinkedApps = {
               <span class="linked-course-pill" style="border-color:color-mix(in srgb, ${this.escapeHtml(color)} 48%, transparent);">${this.escapeHtml(courseLbl)}</span>
               ${inDashChip}
             </div>
-            <span class="edim-drag-grip" title="Drag onto Dashboard card">
+            <span class="edim-drag-grip"
+                  title="Drag onto Dashboard card"
+                  ontouchstart="LinkedApps.handleTouchDragStart(event, ${it.id})">
               <i data-lucide="grip-vertical" style="width:13px;height:13px;"></i>
             </span>
           </div>
@@ -2862,6 +2869,78 @@ const LinkedApps = {
       } catch (_) {}
       event.dataTransfer.effectAllowed = "copy";
     }
+  },
+
+  handleTouchDragStart(event, itemId) {
+    const touch = event?.touches?.[0];
+    if (!touch) return;
+    const allItems = this.overview?.all_upcoming_items || [];
+    const item = allItems.find(x => Number(x.id) === Number(itemId));
+    if (!item) return;
+
+    if (event.cancelable) event.preventDefault();
+    this._activeDragItem = item;
+    document.body.classList.add("edim-dragging", "edim-touch-dragging");
+
+    let ghost = document.getElementById("edimTouchDragGhost");
+    if (!ghost) {
+      ghost = document.createElement("div");
+      ghost.id = "edimTouchDragGhost";
+      ghost.className = "edim-touch-drag-ghost";
+      document.body.appendChild(ghost);
+    }
+    ghost.textContent = item.title || "eDimension item";
+    ghost.style.left = `${touch.clientX}px`;
+    ghost.style.top = `${touch.clientY}px`;
+    ghost.style.display = "block";
+
+    const zoneIds = ["focusCardSection", "trivialCardSection", "eventsCardSection", "priorityMatrixCard"];
+    const detectZone = (cx, cy) => {
+      for (const zid of zoneIds) {
+        const el = document.getElementById(zid);
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) {
+          return { el, zid };
+        }
+      }
+      return null;
+    };
+
+    const onMove = (ev) => {
+      const t = ev.touches?.[0];
+      if (!t) return;
+      if (ev.cancelable) ev.preventDefault();
+      ghost.style.left = `${t.clientX}px`;
+      ghost.style.top = `${t.clientY}px`;
+      document.querySelectorAll(".edim-drop-hover").forEach(el => el.classList.remove("edim-drop-hover"));
+      const hit = detectZone(t.clientX, t.clientY);
+      if (hit) hit.el.classList.add("edim-drop-hover");
+    };
+
+    const onEnd = async (ev) => {
+      window.removeEventListener("touchmove", onMove);
+      window.removeEventListener("touchend", onEnd);
+      window.removeEventListener("touchcancel", onEnd);
+      const t = ev.changedTouches?.[0];
+      ghost.style.display = "none";
+      document.body.classList.remove("edim-dragging", "edim-touch-dragging");
+      document.querySelectorAll(".edim-drop-hover").forEach(el => el.classList.remove("edim-drop-hover"));
+      this._activeDragItem = null;
+      if (!t) return;
+      const hit = detectZone(t.clientX, t.clientY);
+      if (!hit) return;
+      if (hit.zid === "focusCardSection") await this.pullItem(item.id, "focus", false);
+      else if (hit.zid === "trivialCardSection") await this.pullItem(item.id, "trivial", false);
+      else if (hit.zid === "eventsCardSection") await this.pullItem(item.id, "event", false);
+      else if (hit.zid === "priorityMatrixCard") {
+        await this.pullItem(item.id, item.item_type === "event" ? "event" : "focus", true);
+      }
+    };
+
+    window.addEventListener("touchmove", onMove, { passive: false });
+    window.addEventListener("touchend", onEnd);
+    window.addEventListener("touchcancel", onEnd);
   },
 
   handleItemDragEnd() {

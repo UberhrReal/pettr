@@ -25,7 +25,36 @@ const App = {
   networkStatus: null,
   lastSyncTime: Date.now(),
 
+  isMobileMode() {
+    return typeof window !== "undefined" && window.innerWidth <= 768;
+  },
+
+  isFoldableMode() {
+    return typeof window !== "undefined" && window.innerWidth > 768 && window.innerWidth <= 1024;
+  },
+
+  syncResponsiveMode() {
+    if (!document.body) return;
+    const isMob = this.isMobileMode();
+    const isFold = this.isFoldableMode();
+    const wasMob = document.body.classList.contains("is-mobile-ui");
+    document.body.classList.toggle("is-mobile-ui", isMob);
+    document.body.classList.toggle("is-foldable-ui", isFold);
+    if (isMob) {
+      document.documentElement.setAttribute("data-world", "nature");
+      document.body.setAttribute("data-world", "nature");
+    } else if (wasMob && !isMob) {
+      const w = this.getWorld();
+      document.documentElement.setAttribute("data-world", w);
+      document.body.setAttribute("data-world", w);
+    }
+    if (wasMob !== isMob && typeof Dashboard !== "undefined" && Dashboard.startTypewriterGreeting) {
+      Dashboard.startTypewriterGreeting();
+    }
+  },
+
   init() {
+    this.syncResponsiveMode();
     this.initTheme();
     this.bindNavigation();
     this.initTabIndicator();
@@ -42,6 +71,14 @@ const App = {
     this.initHolidaySettingsUI();
     this.handleUrlQueryParams();
     window.addEventListener("load", () => this.renderIcons());
+    let resizeRaf = null;
+    window.addEventListener("resize", () => {
+      if (resizeRaf) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = null;
+        this.syncResponsiveMode();
+      });
+    });
   },
 
   handleUrlQueryParams() {
@@ -1715,8 +1752,12 @@ const App = {
         setTimeout(() => {
           Mindmap.resize();
           Mindmap.draw();
+          if (Mindmap.resumeLoop) Mindmap.resumeLoop();
         }, 50);
       }
+    }
+    if (tabName !== "exploded" && typeof Mindmap !== "undefined" && Mindmap.pauseLoop) {
+      Mindmap.pauseLoop();
     }
     else if (tabName === "history") History.refresh();
     else if (tabName === "linked" && typeof LinkedApps !== "undefined") {

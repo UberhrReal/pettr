@@ -4,15 +4,27 @@
  * with School / External pool filtering, collapsible descriptions, and direct task creation.
  */
 const Exploded = {
-  activeView: "mindmap", // "mindmap" or "cards"
-  cardFilter: "split",   // "split", "all", "school", "external"
+  activeView: (typeof window !== "undefined" && window.innerWidth <= 768) ? "cards" : "mindmap", // Streamlined cards first on mobile
+  cardFilter: (typeof window !== "undefined" && window.innerWidth <= 768) ? "all" : "split",   // "split", "all", "school", "external"
   cardSort: localStorage.getItem("pettr_exploded_card_sort") || "school_first", // "school_first", "external_first", "name"
   collapsedDescs: new Set(),
+  expandedMobileDescs: new Set(),
   lastData: null,
 
   async init() {
     this.bindControls();
     this.updateSortButtonsUI();
+    if (typeof window !== "undefined" && window.innerWidth <= 768) {
+      this.activeView = "cards";
+      this.cardFilter = "all";
+      document.querySelectorAll(".exploded-view-toggle-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.view === "cards");
+      });
+      document.querySelectorAll(".exploded-pool-filter-btn").forEach(b => {
+        b.classList.toggle("active", (b.getAttribute("onclick") || "").includes("'all'"));
+      });
+      this.switchView("cards");
+    }
     if (typeof Mindmap !== "undefined") {
       await Mindmap.init();
     }
@@ -31,6 +43,9 @@ const Exploded = {
 
   switchView(viewName) {
     this.activeView = viewName;
+    document.querySelectorAll(".exploded-view-toggle-btn").forEach(b => {
+      b.classList.toggle("active", b.dataset.view === viewName);
+    });
     const mindmapContainer = document.getElementById("mindmapViewContainer");
     const cardsWrapper = document.getElementById("explodedCardsWrapper");
     const cardsContainer = document.getElementById("explodedGrid");
@@ -46,8 +61,12 @@ const Exploded = {
       if (typeof Mindmap !== "undefined") {
         Mindmap.resize();
         Mindmap.draw();
+        if (Mindmap.resumeLoop) Mindmap.resumeLoop();
       }
     } else {
+      if (typeof Mindmap !== "undefined" && Mindmap.pauseLoop) {
+        Mindmap.pauseLoop();
+      }
       if (mindmapContainer) mindmapContainer.style.display = "none";
       if (cardsContainer) cardsContainer.style.display = "grid";
       if (cardsWrapper) cardsWrapper.style.display = "flex";
@@ -100,6 +119,20 @@ const Exploded = {
   },
 
   toggleDesc(projectId) {
+    const isMobile = typeof App !== "undefined" && App.isMobileMode && App.isMobileMode();
+    if (isMobile) {
+      if (this.expandedMobileDescs.has(projectId)) {
+        this.expandedMobileDescs.delete(projectId);
+      } else {
+        this.expandedMobileDescs.add(projectId);
+      }
+      const el = document.getElementById(`p-desc-${projectId}`);
+      const btn = document.getElementById(`p-desc-btn-${projectId}`);
+      const collapsedNow = !this.expandedMobileDescs.has(projectId);
+      if (el) el.style.display = collapsedNow ? "none" : "block";
+      if (btn) btn.textContent = collapsedNow ? "▸ Show description" : "▾ Collapse description";
+      return;
+    }
     if (this.collapsedDescs.has(projectId)) {
       this.collapsedDescs.delete(projectId);
     } else {
@@ -318,7 +351,8 @@ const Exploded = {
     const total = p.tasks.length;
     const done = p.tasks.filter(t => t.status === "completed").length;
     const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-    const isCollapsed = this.collapsedDescs.has(p.id);
+    const isMobile = typeof App !== "undefined" && App.isMobileMode && App.isMobileMode();
+    const isCollapsed = isMobile ? !this.expandedMobileDescs.has(p.id) : this.collapsedDescs.has(p.id);
     const isSchool = (p.category || "External").toLowerCase() === "school";
     const categoryBadgeClass = isSchool ? "category-badge-school" : "category-badge-external";
     const categoryLabel = isSchool ? "🎓 School" : "🌐 External";

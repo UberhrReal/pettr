@@ -1,14 +1,16 @@
 /**
  * PETTR Interactive 3D Constellation Cloud (Exploded View)
- * Renders an interactive 3D universe visualizing all branches of the system:
- * - 📁 Projects & Project Subtasks
- * - 🎯 Focus Tasks (Deep Work)
- * - ⚡ Trivial Tasks (Quick Errands)
- * - 📅 Scheduled Events
- * - 🔔 Reminders & Memos
- * - ⚠️ Unsorted / Unorganised Queue
- * Features 3D orbit rotation, auto-rotation, perspective projection, depth-of-field,
- * rich hover tooltips, and click-to-edit.
+ * Renders an interactive 3D universe visualising all branches of the system:
+ * - Projects & Project Subtasks
+ * - Focus Tasks (Deep Work)
+ * - Trivial Tasks (Quick Errands)
+ * - Scheduled Events
+ * - Reminders & Memos
+ * - Unsorted / Unorganised Queue
+ *
+ * Features smooth floating-point perspective tag scaling, selectable 3D forms
+ * (Torus, Massive Tree, Saturn V Rocket) with animated point morphing, clarity
+ * scaling as more items accumulate, depth-of-field tooltips, and off-tab pause.
  */
 const Mindmap = {
   canvas: null,
@@ -25,6 +27,14 @@ const Mindmap = {
   panX: 0,
   panY: 0,
 
+  // Shape Form & Morph State
+  SHAPES: ["torus", "tree", "saturn_v"],
+  shapeType: "torus",
+  shapePanelOpen: false,
+  morphProgress: 1,
+  morphStartTs: 0,
+  morphDurationMs: 1150,
+
   // Orbiting & Dragging
   isOrbiting: true,
   orbitSpeed: 0.0025,
@@ -36,6 +46,7 @@ const Mindmap = {
   hoveredNode: null,
   activeFilter: "all",
   animFrameId: null,
+  _boundDocClose: false,
 
   async init() {
     this.canvas = document.getElementById("mindmapCanvas");
@@ -43,48 +54,251 @@ const Mindmap = {
     this.ctx = this.canvas.getContext("2d");
     this.tooltip = document.getElementById("mindmapTooltip");
 
+    try {
+      const saved = localStorage.getItem("pettr_constellation_shape");
+      if (saved && this.SHAPES.includes(saved)) {
+        this.shapeType = saved;
+      }
+    } catch (_) {}
+
     this.initStardust();
     this.resize();
     window.addEventListener("resize", () => this.resize());
     this.bindEvents();
+    this.syncShapePanelUI();
     await this.refresh();
-    this.startAnimationLoop();
+    this.resumeLoop();
+  },
+
+  /**
+   * Deterministic 3D coordinate generator for Torus, Massive Tree, and Saturn V Rocket.
+   * Spreads points evenly along structural silhouettes so higher node counts increase form clarity.
+   */
+  getShapeCoordinates(shapeType, index, total, meta = {}) {
+    const goldenAngle = 2.399963229728653;
+    const count = Math.max(1, total);
+    const u = ((index + 0.5) / count);
+    const seedA = ((index * 1.6180339887) % 1);
+    const seedB = ((index * 2.7182818284) % 1);
+    const jitter = (seedA - 0.5) * 14;
+
+    if (shapeType === "tree") {
+      // Massive Tree: roots (+165..+225), trunk (+30..+175), boughs (-45..+45), canopy crown (-245..-20)
+      const role = meta.role || "leaf";
+      let region = role;
+      if (region === "dust") {
+        region = u < 0.14 ? "root" : (u < 0.32 ? "trunk" : (u < 0.48 ? "bough" : "canopy"));
+      } else if (role === "project") {
+        region = "bough";
+      } else if (role === "unorganized" || role === "reminder") {
+        region = "root";
+      } else if (role === "focus" && index % 3 === 0) {
+        region = "trunk";
+      } else {
+        region = "canopy";
+      }
+
+      if (region === "root") {
+        const rootIdx = index % 6;
+        const baseAngle = (rootIdx / 6) * Math.PI * 2 + (seedB - 0.5) * 0.25;
+        const frac = seedA; // 0 near trunk base -> 1 root tip
+        const rad = 36 + frac * 145;
+        const arch = Math.sin(frac * Math.PI) * 12;
+        return {
+          x: Math.cos(baseAngle) * rad,
+          y: 168 + frac * 54 - arch + jitter * 0.35,
+          z: Math.sin(baseAngle) * rad,
+        };
+      }
+      if (region === "trunk") {
+        const hFrac = seedA; // 0 bottom -> 1 top
+        const y = 172 - hFrac * 150;
+        const trunkR = (42 - hFrac * 18) * (0.82 + seedB * 0.32);
+        const ang = index * goldenAngle;
+        return {
+          x: Math.cos(ang) * trunkR,
+          y,
+          z: Math.sin(ang) * trunkR,
+        };
+      }
+      if (region === "bough") {
+        const arm = index % 6;
+        const bAngle = (arm / 6) * Math.PI * 2 + (seedB - 0.5) * 0.28;
+        const span = 0.2 + seedA * 0.8;
+        const rad = 24 + span * 135;
+        return {
+          x: Math.cos(bAngle) * rad,
+          y: 28 - span * 88 + (seedB - 0.5) * 18,
+          z: Math.sin(bAngle) * rad,
+        };
+      }
+      // Canopy crown: wide multi-lobed lush dome
+      const phi = index * goldenAngle;
+      const lobe = index % 5;
+      const lobeOffsetAng = (lobe / 5) * Math.PI * 2;
+      const lobeShift = meta.isDust ? 52 : 38;
+      const shellR = 95 + Math.sqrt(seedA) * 118;
+      const elev = (seedB * 1.1 - 0.15) * (Math.PI * 0.5);
+      return {
+        x: Math.cos(phi) * Math.cos(elev) * shellR + Math.cos(lobeOffsetAng) * lobeShift,
+        y: -78 - Math.sin(elev) * shellR * 0.72 + (seedA - 0.5) * 20,
+        z: Math.sin(phi) * Math.cos(elev) * shellR + Math.sin(lobeOffsetAng) * lobeShift,
+      };
+    }
+
+    if (shapeType === "saturn_v") {
+      // Saturn V Rocket (standing vertically from y=-265 tower tip to y=+245 F-1 nozzles)
+      // Regions: escape tower (-265..-192), Apollo CSM (-192..-120), S-IVB (-120..-42),
+      // Interstage (-42..-12), S-II (-12..+72), S-IC (+72..+196), 4 fins & 5 F-1 engine bells (+182..+245)
+      let p = meta.normPos !== undefined ? meta.normPos : u;
+      if (!meta.isDust && meta.role === "project") {
+        // Place major project nodes evenly up the main spine + Apollo CSM
+        p = 0.15 + ((index % Math.max(1, total)) / Math.max(1, total)) * 0.68;
+      }
+
+      const ang = index * goldenAngle;
+
+      if (p < 0.10) {
+        // Launch Escape Tower (LES) & nose tip
+        const tFrac = p / 0.10; // 0 tip -> 1 base of tower
+        const y = -265 + tFrac * 73;
+        const r = 3 + tFrac * 11;
+        return { x: Math.cos(ang) * r, y, z: Math.sin(ang) * r };
+      }
+      if (p < 0.24) {
+        // Apollo CM / SM conical adapter
+        const cFrac = (p - 0.10) / 0.14;
+        const y = -192 + cFrac * 72;
+        const r = 14 + cFrac * 24 + (seedB - 0.5) * 3;
+        return { x: Math.cos(ang) * r, y, z: Math.sin(ang) * r };
+      }
+      if (p < 0.40) {
+        // S-IVB third stage + interstage flare
+        const sFrac = (p - 0.24) / 0.16;
+        const y = -120 + sFrac * 108;
+        const r = (sFrac < 0.72 ? 40 : 40 + ((sFrac - 0.72) / 0.28) * 18) * (0.94 + seedB * 0.12);
+        return { x: Math.cos(ang) * r, y, z: Math.sin(ang) * r };
+      }
+      if (p < 0.58) {
+        // S-II second stage cylinder
+        const s2Frac = (p - 0.40) / 0.18;
+        const y = -12 + s2Frac * 84;
+        const r = 58 * (0.94 + seedB * 0.12);
+        return { x: Math.cos(ang) * r, y, z: Math.sin(ang) * r };
+      }
+      if (p < 0.80) {
+        // S-IC massive first stage cylinder
+        const s1Frac = (p - 0.58) / 0.22;
+        const y = 72 + s1Frac * 124;
+        const r = 64 * (0.94 + seedB * 0.12);
+        return { x: Math.cos(ang) * r, y, z: Math.sin(ang) * r };
+      }
+      if (p < 0.90) {
+        // 4 Swept cruciform aft stabilizer fins
+        const finIdx = index % 4;
+        const finAng = finIdx * (Math.PI / 2);
+        const fSpan = seedA; // 0 inner hull -> 1 outer fin tip
+        const fHeight = seedB;
+        const r = 64 + fSpan * 52;
+        const y = 152 + fSpan * 32 + fHeight * 32;
+        return {
+          x: Math.cos(finAng) * r,
+          y,
+          z: Math.sin(finAng) * r,
+        };
+      }
+      // 5 F-1 Engine Bells at the aft base (center + 4 perimeter bells)
+      const bellIdx = index % 5;
+      const bellCenter = bellIdx === 0
+        ? { bx: 0, bz: 0 }
+        : {
+            bx: Math.cos((bellIdx - 1) * (Math.PI / 2) + Math.PI / 4) * 40,
+            bz: Math.sin((bellIdx - 1) * (Math.PI / 2) + Math.PI / 4) * 40,
+          };
+      const bellY = 198 + seedA * 46;
+      const bellR = 8 + seedA * 11;
+      return {
+        x: bellCenter.bx + Math.cos(ang) * bellR,
+        y: bellY,
+        z: bellCenter.bz + Math.sin(ang) * bellR,
+      };
+    }
+
+    // Default: Torus
+    const R = 250;
+    const r = 85;
+    if (meta.phi !== undefined && meta.theta !== undefined) {
+      const rEff = r + (meta.rOffset || 0);
+      return {
+        x: (R + rEff * Math.cos(meta.theta)) * Math.cos(meta.phi),
+        y: rEff * Math.sin(meta.theta),
+        z: (R + rEff * Math.cos(meta.theta)) * Math.sin(meta.phi),
+      };
+    }
+    const phi = (index * 2.3999632) % (Math.PI * 2);
+    const theta = (index * 3.883222) % (Math.PI * 2);
+    const rJitter = r * (0.72 + seedA * 0.48);
+    return {
+      x: (R + rJitter * Math.cos(theta)) * Math.cos(phi),
+      y: rJitter * Math.sin(theta),
+      z: (R + rJitter * Math.cos(theta)) * Math.sin(phi),
+    };
   },
 
   initStardust() {
     this.dustParticles = [];
-    const R = 250; // Major radius of torus
-    const r = 85;  // Minor tube radius of torus
-    const numPoints = 420;
+    const numStructural = 420;
 
-    // 1. Parametric Torus surface & volumetric stardust cloud
-    for (let i = 0; i < numPoints; i++) {
-      const phi = (i * 2.3999632) % (Math.PI * 2);  // Toroidal angle
-      const theta = (i * 3.883222) % (Math.PI * 2); // Poloidal angle
-      // Volumetric dispersion across tube
-      const rJitter = r * (0.72 + Math.random() * 0.48);
-
-      const x = (R + rJitter * Math.cos(theta)) * Math.cos(phi);
-      const y = rJitter * Math.sin(theta);
-      const z = (R + rJitter * Math.cos(theta)) * Math.sin(phi);
+    // 1. Structural stardust forming the selected 3D silhouette
+    for (let i = 0; i < numStructural; i++) {
+      const phi = (i * 2.3999632) % (Math.PI * 2);
+      const theta = (i * 3.883222) % (Math.PI * 2);
+      const rOffset = (((i * 1.6180339) % 1) * 0.48 - 0.14) * 85;
+      const coords = this.getShapeCoordinates(this.shapeType, i, numStructural, {
+        isDust: true,
+        role: "dust",
+        phi,
+        theta,
+        rOffset,
+      });
 
       this.dustParticles.push({
-        x, y, z,
-        radius: Math.random() * 1.3 + 0.6,
-        alpha: Math.random() * 0.35 + 0.12,
-        isTorusMesh: true
+        x: coords.x,
+        y: coords.y,
+        z: coords.z,
+        startX: coords.x,
+        startY: coords.y,
+        startZ: coords.z,
+        targetX: coords.x,
+        targetY: coords.y,
+        targetZ: coords.z,
+        morphDelay: (i % 17) / 70,
+        structuralIndex: i,
+        structuralTotal: numStructural,
+        phi,
+        theta,
+        rOffset,
+        radius: 0.65 + ((i * 31) % 13) * 0.08,
+        alpha: 0.14 + ((i * 17) % 19) * 0.016,
+        isStructural: true,
+        isTorusMesh: true,
       });
     }
 
-    // 2. Subtle ambient cosmic stardust
+    // 2. Subtle ambient outer cosmic stardust
     for (let i = 0; i < 70; i++) {
+      const ax = (Math.random() - 0.5) * 850;
+      const ay = (Math.random() - 0.5) * 620;
+      const az = (Math.random() - 0.5) * 850;
       this.dustParticles.push({
-        x: (Math.random() - 0.5) * 850,
-        y: (Math.random() - 0.5) * 600,
-        z: (Math.random() - 0.5) * 850,
+        x: ax, y: ay, z: az,
+        startX: ax, startY: ay, startZ: az,
+        targetX: ax, targetY: ay, targetZ: az,
+        morphDelay: 0,
         radius: Math.random() * 1.0 + 0.3,
         alpha: Math.random() * 0.20 + 0.06,
-        isTorusMesh: false
+        isStructural: false,
+        isTorusMesh: false,
       });
     }
   },
@@ -92,12 +306,15 @@ const Mindmap = {
   resize() {
     if (!this.canvas) return;
     const parent = this.canvas.parentElement;
-    const dpr = window.devicePixelRatio || 1;
-    const displayWidth = parent.clientWidth || 800;
-    const displayHeight = Math.max(580, window.innerHeight - 300);
+    const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.5 : 2);
+    const displayWidth = (parent && parent.clientWidth) || 800;
+    const isMob = window.innerWidth <= 768;
+    const displayHeight = isMob
+      ? Math.max(400, Math.min(540, window.innerHeight - 230))
+      : Math.max(580, window.innerHeight - 300);
 
-    this.canvas.width = displayWidth * dpr;
-    this.canvas.height = displayHeight * dpr;
+    this.canvas.width = Math.round(displayWidth * dpr);
+    this.canvas.height = Math.round(displayHeight * dpr);
     this.canvas.style.width = `${displayWidth}px`;
     this.canvas.style.height = `${displayHeight}px`;
 
@@ -132,7 +349,6 @@ const Mindmap = {
         return;
       }
 
-      // Hit-test nodes on hover
       const node = this.findNodeAt(mouseX, mouseY);
       if (node !== this.hoveredNode) {
         this.hoveredNode = node;
@@ -232,11 +448,10 @@ const Mindmap = {
       }
     }, { passive: false });
 
-    c.addEventListener("touchend", (e) => {
+    c.addEventListener("touchend", () => {
       this.isDragging = false;
       lastPinchDist = null;
       if (!touchMoved) {
-        // Clean tap detected -> hit test node
         const rect = c.getBoundingClientRect();
         const tapX = lastTouchX - rect.left;
         const tapY = lastTouchY - rect.top;
@@ -254,6 +469,144 @@ const Mindmap = {
     c.addEventListener("touchcancel", () => {
       this.isDragging = false;
       lastPinchDist = null;
+    });
+
+    if (!this._boundDocClose) {
+      this._boundDocClose = true;
+      document.addEventListener("click", (e) => {
+        if (!this.shapePanelOpen) return;
+        const dock = document.getElementById("mindmapShapeDock");
+        if (dock && !dock.contains(e.target)) {
+          this.toggleShapePanel(false);
+        }
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && this.shapePanelOpen) {
+          this.toggleShapePanel(false);
+          return;
+        }
+        if ((e.key === "s" || e.key === "S") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          const ae = document.activeElement;
+          const inInput = ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.tagName === "SELECT" || ae.isContentEditable);
+          if (inInput) return;
+          const tabExp = document.getElementById("tabExploded");
+          if (tabExp && tabExp.classList.contains("active") && typeof Exploded !== "undefined" && Exploded.activeView === "mindmap") {
+            this.toggleShapePanel();
+          }
+        }
+      });
+    }
+  },
+
+  toggleShapePanel(forceState) {
+    const panel = document.getElementById("mindmapShapePanel");
+    const btn = document.getElementById("mindmapShapeToggleBtn");
+    const nextOpen = typeof forceState === "boolean" ? forceState : !this.shapePanelOpen;
+    this.shapePanelOpen = nextOpen;
+    if (panel) panel.style.display = nextOpen ? "block" : "none";
+    if (btn) btn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+    this.syncShapePanelUI();
+    if (nextOpen && typeof App !== "undefined" && App.renderIcons) {
+      App.renderIcons();
+    }
+  },
+
+  syncShapePanelUI() {
+    document.querySelectorAll(".mindmap-shape-opt[data-shape]").forEach((opt) => {
+      opt.classList.toggle("active", opt.dataset.shape === this.shapeType);
+    });
+    const clarityEl = document.getElementById("mindmapClarityMeta");
+    if (clarityEl) {
+      const nCount = this.nodes.length;
+      const pct = Math.min(100, Math.round((nCount / 45) * 100));
+      clarityEl.textContent = `${nCount} pts · ${pct}% clarity`;
+    }
+  },
+
+  setShape(shapeName) {
+    if (!this.SHAPES.includes(shapeName)) return;
+    if (this.shapeType === shapeName && this.morphProgress >= 1) {
+      this.syncShapePanelUI();
+      return;
+    }
+    this.shapeType = shapeName;
+    try {
+      localStorage.setItem("pettr_constellation_shape", shapeName);
+    } catch (_) {}
+    this.morphToShape(shapeName);
+    this.syncShapePanelUI();
+  },
+
+  morphToShape(shapeName) {
+    const totalNodes = Math.max(1, this.nodes.length);
+    this.nodes.forEach((n, idx) => {
+      n.startX = n.x;
+      n.startY = n.y;
+      n.startZ = n.z;
+      const next = this.getShapeCoordinates(shapeName, idx, totalNodes, {
+        isDust: false,
+        role: n.shapeRole || n.cluster || "leaf",
+        normPos: (idx + 0.5) / totalNodes,
+        phi: n.torusPhi,
+        theta: n.torusTheta,
+        rOffset: n.torusROffset || 0,
+      });
+      n.targetX = next.x;
+      n.targetY = next.y;
+      n.targetZ = next.z;
+      n.morphDelay = (idx % 15) / 68;
+    });
+
+    this.dustParticles.forEach((d, idx) => {
+      if (!d.isStructural) return;
+      d.startX = d.x;
+      d.startY = d.y;
+      d.startZ = d.z;
+      const next = this.getShapeCoordinates(
+        shapeName,
+        d.structuralIndex ?? idx,
+        d.structuralTotal || 420,
+        {
+          isDust: true,
+          role: "dust",
+          phi: d.phi,
+          theta: d.theta,
+          rOffset: d.rOffset || 0,
+        }
+      );
+      d.targetX = next.x;
+      d.targetY = next.y;
+      d.targetZ = next.z;
+      d.morphDelay = (idx % 19) / 76;
+    });
+
+    this.morphProgress = 0;
+    this.morphStartTs = performance.now();
+    this.resumeLoop();
+  },
+
+  stepMorphAnimation() {
+    if (this.morphProgress >= 1) return;
+    const elapsed = Math.max(0, performance.now() - this.morphStartTs);
+    const rawT = Math.min(1, elapsed / this.morphDurationMs);
+    this.morphProgress = rawT;
+
+    const easeCubicInOut = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+
+    const interpolatePoint = (pt, idx) => {
+      if (pt.targetX === undefined) return;
+      const delay = pt.morphDelay || 0;
+      const u = rawT >= 1 ? 1 : Math.min(1, Math.max(0, (rawT - delay) / Math.max(0.2, 1 - delay)));
+      const e = easeCubicInOut(u);
+      const swirl = Math.sin(u * Math.PI) * 26 * (idx % 2 === 0 ? 1 : -1);
+      pt.x = pt.startX + (pt.targetX - pt.startX) * e + swirl;
+      pt.y = pt.startY + (pt.targetY - pt.startY) * e;
+      pt.z = pt.startZ + (pt.targetZ - pt.startZ) * e + swirl * 0.65;
+    };
+
+    this.nodes.forEach(interpolatePoint);
+    this.dustParticles.forEach((d, idx) => {
+      if (d.isStructural) interpolatePoint(d, idx);
     });
   },
 
@@ -283,24 +636,21 @@ const Mindmap = {
   },
 
   project3D(x, y, z, centerX, centerY) {
-    // 1. Yaw rotation (rotY)
     const cosY = Math.cos(this.rotY), sinY = Math.sin(this.rotY);
     const x1 = x * cosY + z * sinY;
     const z1 = -x * sinY + z * cosY;
 
-    // 2. Pitch rotation (rotX)
     const cosX = Math.cos(this.rotX), sinX = Math.sin(this.rotX);
     const y1 = y * cosX - z1 * sinX;
     const z2 = y * sinX + z1 * cosX;
 
-    // 3. Perspective Projection
-    const f = 700; // Focal length
+    const f = 700;
     const scale = f / (f + z2);
 
     return {
       screenX: centerX + this.panX + x1 * scale * this.zoom,
       screenY: centerY + this.panY + y1 * scale * this.zoom,
-      scale: scale,
+      scale,
       depth: z2,
       alpha: Math.min(Math.max(0.22 + (z2 + 450) / 900, 0.15), 1.0)
     };
@@ -308,8 +658,9 @@ const Mindmap = {
 
   findNodeAt(screenX, screenY) {
     if (!this.canvas) return null;
-    const centerX = (this.canvas.width / (window.devicePixelRatio || 1)) / 2;
-    const centerY = (this.canvas.height / (window.devicePixelRatio || 1)) / 2;
+    const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.5 : 2);
+    const centerX = (this.canvas.width / dpr) / 2;
+    const centerY = (this.canvas.height / dpr) / 2;
 
     const visibleNodes = this.nodes
       .filter(n => this.isNodeVisible(n))
@@ -346,16 +697,46 @@ const Mindmap = {
     return true;
   },
 
+  _shouldAnimate() {
+    if (document.hidden) return false;
+    const tabExp = document.getElementById("tabExploded");
+    if (!tabExp || !tabExp.classList.contains("active")) return false;
+    if (typeof Exploded !== "undefined" && Exploded.activeView !== "mindmap") return false;
+    return true;
+  },
+
+  resumeLoop() {
+    if (!this.animFrameId && this._shouldAnimate()) {
+      this.startAnimationLoop();
+    }
+  },
+
+  pauseLoop() {
+    if (this.animFrameId) {
+      cancelAnimationFrame(this.animFrameId);
+      this.animFrameId = null;
+    }
+  },
+
   startAnimationLoop() {
     const loop = () => {
+      if (!this._shouldAnimate()) {
+        this.animFrameId = null;
+        return;
+      }
       if (this.isOrbiting && !this.isDragging) {
         this.rotY += this.orbitSpeed;
       }
+      this.stepMorphAnimation();
       this.draw();
       this.animFrameId = requestAnimationFrame(loop);
     };
     if (this.animFrameId) cancelAnimationFrame(this.animFrameId);
-    this.animFrameId = requestAnimationFrame(loop);
+    if (this._shouldAnimate()) {
+      this.animFrameId = requestAnimationFrame(loop);
+    } else {
+      this.draw();
+    }
   },
 
   async refresh() {
@@ -390,58 +771,58 @@ const Mindmap = {
     this.nodes = [];
     this.links = [];
 
-    const R = 250; // Torus major radius
-    const r = 85;  // Torus minor tube radius
-
-    // Helper: calculate 3D coordinates on the parametric Torus
+    const R = 250;
+    const r = 85;
     const getTorusCoords = (phi, theta, rOffset = 0) => {
       const rEff = r + rOffset;
-      const x = (R + rEff * Math.cos(theta)) * Math.cos(phi);
-      const y = rEff * Math.sin(theta);
-      const z = (R + rEff * Math.cos(theta)) * Math.sin(phi);
-      return { x, y, z };
+      return {
+        x: (R + rEff * Math.cos(theta)) * Math.cos(phi),
+        y: rEff * Math.sin(theta),
+        z: (R + rEff * Math.cos(theta)) * Math.sin(phi),
+      };
     };
 
-    // 1. Projects and Project Subtasks: Segregated into School and External sectors
+    const rawNodes = [];
+
+    // 1. Projects and Project Subtasks
     const projects = data.projects || [];
     const schoolProjects = projects.filter(p => (p.category || "External").toLowerCase() === "school");
     const externalProjects = projects.filter(p => (p.category || "External").toLowerCase() !== "school");
 
-    const positionProjectCluster = (projList, startPhi, phiSpan, baseTheta, isSchool) => {
+    const collectProjectCluster = (projList, startPhi, phiSpan, baseTheta, isSchool) => {
       const count = projList.length;
       projList.forEach((p, pIdx) => {
         const pPhi = startPhi + (pIdx / Math.max(count, 1)) * phiSpan;
         const pTheta = baseTheta;
-        const pCoords = getTorusCoords(pPhi, pTheta, 0);
-
-        const tasksCount = (p.tasks || []).length;
+        const tPos = getTorusCoords(pPhi, pTheta, 0);
         const pColor = p.color || (isSchool ? "#ec4899" : "#3b82f6");
         const pNode = {
           id: p.id,
           type: "project",
           cluster: "projects",
+          shapeRole: "project",
           category: isSchool ? "School" : "External",
           title: p.name,
           description: p.description || "",
           projectName: p.name,
-          tasksCount: tasksCount,
-          x: pCoords.x,
-          y: pCoords.y,
-          z: pCoords.z,
+          tasksCount: (p.tasks || []).length,
+          torusPhi: pPhi,
+          torusTheta: pTheta,
+          torusROffset: 0,
+          x: tPos.x,
+          y: tPos.y,
+          z: tPos.z,
           radius: 9.0,
           color: pColor,
           glowColor: this.hexToRgba(pColor, 0.55)
         };
-        this.nodes.push(pNode);
+        rawNodes.push(pNode);
 
-        // Child subtasks orbiting along the torus tube around the project
-        const tasks = p.tasks || [];
-        tasks.forEach((t, tIdx) => {
+        (p.tasks || []).forEach((t, tIdx) => {
           const tTheta = pTheta + ((tIdx + 1) * 1.35) % (Math.PI * 2);
           const tPhi = pPhi + Math.sin(tIdx * 1.4) * 0.08;
           const tOffset = Math.cos(tIdx * 1.8) * 16;
           const tCoords = getTorusCoords(tPhi, tTheta, tOffset);
-
           const isCompleted = t.status === "completed";
           const isUrgent = !isCompleted && Boolean(t.urgency && (t.urgency.level === "urgent" || t.urgency.level === "high" || t.urgency.level === "overdue"));
           const tColor = isCompleted ? "#a1a1aa" : (isUrgent ? "#FF4500" : (t.tier === "focus" ? "#6366f1" : "#10b981"));
@@ -450,6 +831,7 @@ const Mindmap = {
             id: t.id,
             type: "task",
             cluster: "projects",
+            shapeRole: t.tier === "focus" ? "focus" : "leaf",
             category: isSchool ? "School" : "External",
             projectCategory: isSchool ? "School" : "External",
             title: t.title,
@@ -458,7 +840,10 @@ const Mindmap = {
             status: t.status || "pending",
             projectName: p.name,
             tier: t.tier,
-            isUrgent: isUrgent,
+            isUrgent,
+            torusPhi: tPhi,
+            torusTheta: tTheta,
+            torusROffset: tOffset,
             x: tCoords.x,
             y: tCoords.y,
             z: tCoords.z,
@@ -466,7 +851,7 @@ const Mindmap = {
             color: tColor,
             glowColor: this.hexToRgba(tColor, isUrgent ? 0.75 : 0.45)
           };
-          this.nodes.push(tNode);
+          rawNodes.push(tNode);
           this.links.push({
             from: pNode,
             to: tNode,
@@ -477,12 +862,10 @@ const Mindmap = {
       });
     };
 
-    // Position School projects in sector 1 (upper hemisphere)
-    positionProjectCluster(schoolProjects, 0.12, 0.55, 0.65, true);
-    // Position External projects in sector 2 (lower/equatorial hemisphere)
-    positionProjectCluster(externalProjects, 0.78, 0.65, -0.65, false);
+    collectProjectCluster(schoolProjects, 0.12, 0.55, 0.65, true);
+    collectProjectCluster(externalProjects, 0.78, 0.65, -0.65, false);
 
-    // 2. Standalone Focus Tasks: Sector phi in [1.60, 2.75]
+    // 2. Standalone Focus Tasks
     const standaloneTasks = data.standalone_tasks || [];
     const focusTasks = standaloneTasks.filter(t => t.tier === "focus");
     focusTasks.forEach((t, idx) => {
@@ -490,144 +873,178 @@ const Mindmap = {
       const fTheta = (idx * 2.39996) % (Math.PI * 2);
       const fOffset = Math.sin(idx * 2.8) * 18;
       const fCoords = getTorusCoords(fPhi, fTheta, fOffset);
-
       const isCompleted = t.status === "completed";
       const isUrgent = !isCompleted && Boolean(t.urgency && (t.urgency.level === "urgent" || t.urgency.level === "high" || t.urgency.level === "overdue"));
       const fColor = isCompleted ? "#a1a1aa" : (isUrgent ? "#FF4500" : "#6366f1");
 
-      const node = {
+      rawNodes.push({
         id: t.id,
         type: "task",
         cluster: "focus",
+        shapeRole: "focus",
         title: t.title,
         description: t.description || "",
         dueDate: t.due_date_military || t.due_date || "",
         status: t.status || "pending",
         tier: "focus",
-        isUrgent: isUrgent,
+        isUrgent,
+        torusPhi: fPhi,
+        torusTheta: fTheta,
+        torusROffset: fOffset,
         x: fCoords.x,
         y: fCoords.y,
         z: fCoords.z,
         radius: isUrgent ? 7.5 : 6.0,
         color: fColor,
         glowColor: this.hexToRgba(fColor, isUrgent ? 0.8 : 0.5)
-      };
-      this.nodes.push(node);
+      });
     });
 
-    // 3. Standalone Trivial Tasks: Sector phi in [2.90, 3.95]
+    // 3. Standalone Trivial Tasks
     const trivialTasks = standaloneTasks.filter(t => t.tier === "trivial");
     trivialTasks.forEach((t, idx) => {
       const trPhi = 2.95 + (idx / Math.max(trivialTasks.length, 1)) * 0.98;
       const trTheta = (idx * 2.39996) % (Math.PI * 2);
       const trOffset = Math.cos(idx * 3.1) * 18;
       const trCoords = getTorusCoords(trPhi, trTheta, trOffset);
-
       const isCompleted = t.status === "completed";
       const isUrgent = !isCompleted && Boolean(t.urgency && (t.urgency.level === "urgent" || t.urgency.level === "high" || t.urgency.level === "overdue"));
       const trColor = isCompleted ? "#d4d4d8" : (isUrgent ? "#FF4500" : "#10b981");
 
-      const node = {
+      rawNodes.push({
         id: t.id,
         type: "task",
         cluster: "trivial",
+        shapeRole: "leaf",
         title: t.title,
         description: t.description || "",
         dueDate: t.due_date_military || t.due_date || "",
         status: t.status || "pending",
         tier: "trivial",
-        isUrgent: isUrgent,
+        isUrgent,
+        torusPhi: trPhi,
+        torusTheta: trTheta,
+        torusROffset: trOffset,
         x: trCoords.x,
         y: trCoords.y,
         z: trCoords.z,
         radius: isUrgent ? 7.0 : 5.0,
         color: trColor,
         glowColor: this.hexToRgba(trColor, isUrgent ? 0.75 : 0.45)
-      };
-      this.nodes.push(node);
+      });
     });
 
-    // 4. Scheduled Events: Sector phi in [4.10, 5.15]
+    // 4. Scheduled Events
     const events = data.events || [];
     events.forEach((e, idx) => {
       const ePhi = 4.15 + (idx / Math.max(events.length, 1)) * 0.98;
       const eTheta = (idx * 2.39996) % (Math.PI * 2);
       const eOffset = Math.sin(idx * 2.5) * 16;
       const eCoords = getTorusCoords(ePhi, eTheta, eOffset);
-
       const eColor = "#0284c7";
-      const node = {
+      rawNodes.push({
         id: e.id,
         type: "event",
         cluster: "events",
+        shapeRole: "leaf",
         title: e.title,
         description: e.description || "",
         dueDate: e.start_time ? App.formatMilitaryTime(e.start_time, true) : "",
         projectName: e.project_name,
+        torusPhi: ePhi,
+        torusTheta: eTheta,
+        torusROffset: eOffset,
         x: eCoords.x,
         y: eCoords.y,
         z: eCoords.z,
         radius: 5.5,
         color: eColor,
         glowColor: this.hexToRgba(eColor, 0.5)
-      };
-      this.nodes.push(node);
+      });
     });
 
-    // 5. Reminders: Sector phi in [5.25, 5.80]
+    // 5. Reminders
     const reminders = data.reminders || [];
     reminders.forEach((r, idx) => {
       const rPhi = 5.28 + (idx / Math.max(reminders.length, 1)) * 0.50;
       const rTheta = (idx * 2.39996) % (Math.PI * 2);
       const rOffset = Math.cos(idx * 2.7) * 16;
       const rCoords = getTorusCoords(rPhi, rTheta, rOffset);
-
       const remColor = "#ec4899";
-      const node = {
+      rawNodes.push({
         id: r.id,
         type: "reminder",
         cluster: "reminders",
+        shapeRole: "reminder",
         title: r.title,
         description: r.details || "",
+        torusPhi: rPhi,
+        torusTheta: rTheta,
+        torusROffset: rOffset,
         x: rCoords.x,
         y: rCoords.y,
         z: rCoords.z,
         radius: 5.0,
         color: remColor,
         glowColor: this.hexToRgba(remColor, 0.45)
-      };
-      this.nodes.push(node);
+      });
     });
 
-    // 6. Unorganized Queue: Sector phi in [5.88, 6.22]
+    // 6. Unorganized Queue
     if (unorganizedItems && unorganizedItems.length > 0) {
       unorganizedItems.forEach((u, idx) => {
         const uPhi = 5.88 + (idx / Math.max(unorganizedItems.length, 1)) * 0.34;
         const uTheta = (idx * 2.39996) % (Math.PI * 2);
         const uOffset = Math.sin(idx * 2.2) * 16;
         const uCoords = getTorusCoords(uPhi, uTheta, uOffset);
-
         const unorgColor = "#ea580c";
-        const node = {
+        rawNodes.push({
           id: u.id,
           type: "unorganized",
           cluster: "unorganized",
+          shapeRole: "unorganized",
           title: u.raw_input,
           description: u.reasoning || "Pending manual triage",
+          torusPhi: uPhi,
+          torusTheta: uTheta,
+          torusROffset: uOffset,
           x: uCoords.x,
           y: uCoords.y,
           z: uCoords.z,
           radius: 5.5,
           color: unorgColor,
           glowColor: this.hexToRgba(unorgColor, 0.5)
-        };
-        this.nodes.push(node);
+        });
       });
     }
+
+    // Apply active 3D sculpture shape coordinates
+    const total = Math.max(1, rawNodes.length);
+    rawNodes.forEach((node, idx) => {
+      if (this.shapeType !== "torus") {
+        const coords = this.getShapeCoordinates(this.shapeType, idx, total, {
+          isDust: false,
+          role: node.shapeRole,
+          normPos: (idx + 0.5) / total,
+        });
+        node.x = coords.x;
+        node.y = coords.y;
+        node.z = coords.z;
+      }
+      node.startX = node.x;
+      node.startY = node.y;
+      node.startZ = node.z;
+      node.targetX = node.x;
+      node.targetY = node.y;
+      node.targetZ = node.z;
+    });
+
+    this.nodes = rawNodes;
+    this.syncShapePanelUI();
   },
 
   isDarkTheme() {
-    const docTheme = document.documentElement.getAttribute("data-theme") || 
+    const docTheme = document.documentElement.getAttribute("data-theme") ||
                      (document.body ? document.body.getAttribute("data-theme") : "");
     if (docTheme === "dark" || docTheme === "evening") return true;
     if (docTheme === "light" || docTheme === "morning") return false;
@@ -644,11 +1061,11 @@ const Mindmap = {
     return false;
   },
 
-  drawTorusGuides(ctx, centerX, centerY, isDark) {
+  drawTorusGuides(ctx, centerX, centerY, isDark, clarityAlphaScale = 1) {
     const rings = [
-      { rad: 250, theta: 0, alpha: isDark ? 0.11 : 0.14 },
-      { rad: 250 + 85, theta: 0, alpha: isDark ? 0.055 : 0.075 },
-      { rad: 250 - 85, theta: 0, alpha: isDark ? 0.055 : 0.075 },
+      { rad: 250, theta: 0, alpha: (isDark ? 0.11 : 0.14) * clarityAlphaScale },
+      { rad: 250 + 85, theta: 0, alpha: (isDark ? 0.055 : 0.075) * clarityAlphaScale },
+      { rad: 250 - 85, theta: 0, alpha: (isDark ? 0.055 : 0.075) * clarityAlphaScale },
     ];
     ctx.save();
     ctx.lineWidth = 1;
@@ -669,10 +1086,72 @@ const Mindmap = {
     ctx.restore();
   },
 
+  drawShapeGuides(ctx, centerX, centerY, isDark, clarityAlphaScale = 1) {
+    if (this.shapeType === "torus") {
+      this.drawTorusGuides(ctx, centerX, centerY, isDark, clarityAlphaScale);
+      return;
+    }
+
+    ctx.save();
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 7]);
+    const strokeCol = (a) => isDark
+      ? `rgba(148, 163, 184, ${(a * clarityAlphaScale).toFixed(3)})`
+      : `rgba(51, 65, 85, ${(a * clarityAlphaScale).toFixed(3)})`;
+
+    if (this.shapeType === "tree") {
+      const rings = [
+        { rad: 215, y: -78, a: 0.08 },
+        { rad: 155, y: -155, a: 0.075 },
+        { rad: 38, y: 120, a: 0.07 },
+      ];
+      rings.forEach((rg) => {
+        ctx.beginPath();
+        for (let i = 0; i <= 40; i++) {
+          const phi = (i / 40) * Math.PI * 2;
+          const p = this.project3D(rg.rad * Math.cos(phi), rg.y, rg.rad * Math.sin(phi), centerX, centerY);
+          if (i === 0) ctx.moveTo(p.screenX, p.screenY);
+          else ctx.lineTo(p.screenX, p.screenY);
+        }
+        ctx.strokeStyle = strokeCol(rg.a);
+        ctx.stroke();
+      });
+    } else if (this.shapeType === "saturn_v") {
+      // Stage rings + faint axis spine for Saturn V
+      const axisTop = this.project3D(0, -265, 0, centerX, centerY);
+      const axisBot = this.project3D(0, 235, 0, centerX, centerY);
+      ctx.beginPath();
+      ctx.moveTo(axisTop.screenX, axisTop.screenY);
+      ctx.lineTo(axisBot.screenX, axisBot.screenY);
+      ctx.strokeStyle = strokeCol(0.085);
+      ctx.stroke();
+
+      [
+        { rad: 38, y: -120, a: 0.075 },
+        { rad: 58, y: -12, a: 0.085 },
+        { rad: 64, y: 72, a: 0.09 },
+        { rad: 64, y: 196, a: 0.085 },
+      ].forEach((rg) => {
+        ctx.beginPath();
+        for (let i = 0; i <= 32; i++) {
+          const phi = (i / 32) * Math.PI * 2;
+          const p = this.project3D(rg.rad * Math.cos(phi), rg.y, rg.rad * Math.sin(phi), centerX, centerY);
+          if (i === 0) ctx.moveTo(p.screenX, p.screenY);
+          else ctx.lineTo(p.screenX, p.screenY);
+        }
+        ctx.strokeStyle = strokeCol(rg.a);
+        ctx.stroke();
+      });
+    }
+
+    ctx.setLineDash([]);
+    ctx.restore();
+  },
+
   draw() {
     if (!this.canvas || !this.ctx) return;
     const ctx = this.ctx;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.5 : 2);
     const width = this.canvas.width / dpr;
     const height = this.canvas.height / dpr;
     const centerX = width / 2;
@@ -680,24 +1159,25 @@ const Mindmap = {
 
     ctx.clearRect(0, 0, width, height);
 
-    // 1. Draw 3D Torus Stardust Cloud & Guide Rings
     const isDark = this.isDarkTheme();
-    const computedText = getComputedStyle(document.documentElement).getPropertyValue('--text-main').trim();
+    const computedText = getComputedStyle(document.documentElement).getPropertyValue("--text-main").trim();
     const labelColor = isDark ? (computedText || "#f4f4f5") : (computedText || "#18181b");
-    this.drawTorusGuides(ctx, centerX, centerY, isDark);
+
+    // Clarity scales upward smoothly as more tasks/projects populate the constellation
+    const clarityRatio = Math.min(1, 0.24 + (this.nodes.length / 45) * 0.76);
+    this.drawShapeGuides(ctx, centerX, centerY, isDark, clarityRatio);
 
     this.dustParticles.forEach(d => {
       const p = this.project3D(d.x, d.y, d.z, centerX, centerY);
-      const finalAlpha = d.alpha * p.alpha;
+      const dustScale = d.isStructural ? (0.35 + clarityRatio * 0.85) : 1.0;
+      const finalAlpha = d.alpha * p.alpha * dustScale;
       if (finalAlpha <= 0.01) return;
 
       ctx.beginPath();
-      ctx.arc(p.screenX, p.screenY, Math.max(0.6, d.radius * p.scale), 0, Math.PI * 2);
-      if (isDark) {
-        ctx.fillStyle = `rgba(226, 232, 240, ${finalAlpha})`;
-      } else {
-        ctx.fillStyle = `rgba(71, 85, 105, ${finalAlpha * 0.85})`;
-      }
+      ctx.arc(p.screenX, p.screenY, Math.max(0.55, d.radius * p.scale * this.zoom), 0, Math.PI * 2);
+      ctx.fillStyle = isDark
+        ? `rgba(226, 232, 240, ${finalAlpha.toFixed(3)})`
+        : `rgba(71, 85, 105, ${(finalAlpha * 0.85).toFixed(3)})`;
       ctx.fill();
     });
 
@@ -713,7 +1193,6 @@ const Mindmap = {
     const projectedMap = new Map();
     projectedNodes.forEach(item => projectedMap.set(item.node, item.p));
 
-    // Identify hover focus neighborhood so unrelated branches softly recede on inspection
     const hovered = this.hoveredNode;
     const focusConnected = new Set();
     if (hovered) {
@@ -724,7 +1203,7 @@ const Mindmap = {
       });
     }
 
-    // 3. Draw Constellation Links (delicate and soft)
+    // 3. Draw Constellation Links
     this.links.forEach(link => {
       if (!this.isNodeVisible(link.from) || !this.isNodeVisible(link.to)) return;
       const p1 = projectedMap.get(link.from);
@@ -744,7 +1223,7 @@ const Mindmap = {
       ctx.globalAlpha = 1.0;
     });
 
-    // 4. Draw Radiant Glowing Dots
+    // 4. Draw Radiant Glowing Dots & Smooth Continuous-Scale Tags
     projectedNodes.forEach(({ node, p }) => {
       const isHovered = this.hoveredNode === node;
       const isFocusNeighbor = hovered ? focusConnected.has(node) : true;
@@ -754,7 +1233,6 @@ const Mindmap = {
       ctx.save();
       ctx.globalAlpha = hovered && !isFocusNeighbor ? p.alpha * 0.28 : p.alpha;
 
-      // Radiant pulsing shockwave for urgent nodes
       if (node.isUrgent) {
         const pulse = (Math.sin(Date.now() / 200) + 1) / 2;
         const pulseR = r * (1.8 + pulse * 1.4);
@@ -771,11 +1249,9 @@ const Mindmap = {
         ctx.fill();
       }
 
-      // Outer soft radiant glow aura / halo
       const haloR = isHovered ? r * 3.8 : (node.isUrgent ? r * 3.0 : r * 2.4);
       const haloGrad = ctx.createRadialGradient(p.screenX, p.screenY, 0, p.screenX, p.screenY, haloR);
       const haloAlpha = isHovered ? "0.68" : (node.isUrgent ? "0.58" : "0.40");
-
       haloGrad.addColorStop(0, this.hexToRgba(node.color, haloAlpha));
       haloGrad.addColorStop(0.45, this.hexToRgba(node.color, (parseFloat(haloAlpha) * 0.35).toFixed(2)));
       haloGrad.addColorStop(1, this.hexToRgba(node.color, "0"));
@@ -785,11 +1261,7 @@ const Mindmap = {
       ctx.fillStyle = haloGrad;
       ctx.fill();
 
-      // Inner bright energetic core dot
-      const coreGrad = ctx.createRadialGradient(
-        p.screenX, p.screenY, 0,
-        p.screenX, p.screenY, r
-      );
+      const coreGrad = ctx.createRadialGradient(p.screenX, p.screenY, 0, p.screenX, p.screenY, r);
       coreGrad.addColorStop(0, "rgba(255, 255, 255, 0.98)");
       coreGrad.addColorStop(0.4, node.color);
       coreGrad.addColorStop(1, node.color);
@@ -807,35 +1279,47 @@ const Mindmap = {
         ctx.stroke();
       }
 
-      // Crisp pill-backed label (font string must not contain CSS var() inside Canvas 2D)
-      const fontSize = Math.max(10, Math.round(10.5 * p.scale * this.zoom));
-      ctx.font = `600 ${fontSize}px 'Geist', 'Inter', system-ui, sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
+      // Smooth continuous perspective tag scaling (fixed 13px reference scaled continuously via ctx.scale)
+      const persp = p.scale * this.zoom;
+      const isHighlight = isHovered || (hovered && isFocusNeighbor && node !== hovered);
+      const isLandmark = node.type === "project" || node.isUrgent;
+      const smoothVisibility = isHighlight
+        ? 1.0
+        : (isLandmark ? Math.min(1, Math.max(0, (persp - 0.68) / 0.26)) : 0);
 
-      const showLabel = isHovered || (!hovered && p.scale * this.zoom > 0.85 && (node.type === "project" || node.isUrgent)) || (hovered && isFocusNeighbor && node !== hovered);
-      if (showLabel) {
+      if (smoothVisibility > 0.02) {
+        const labelScale = Math.min(1.65, Math.max(0.56, persp * 0.84));
         const maxLen = isHovered ? 34 : 20;
         let titleText = node.title || "";
         if (titleText.length > maxLen) titleText = titleText.substring(0, maxLen) + "…";
+
+        ctx.save();
+        ctx.globalAlpha = (hovered && !isFocusNeighbor ? p.alpha * 0.28 : p.alpha) * smoothVisibility;
+        ctx.font = "600 13px 'Geist', 'Inter', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
         const tw = ctx.measureText(titleText).width;
-        const labelX = p.screenX;
-        const labelY = p.screenY + r + fontSize * 0.85 + 5;
-        const padX = 7;
+        const padX = 8;
         const pillW = tw + padX * 2;
-        const pillH = fontSize + 6;
+        const pillH = 20;
+        const labelX = p.screenX;
+        const labelY = p.screenY + r + (pillH * 0.5 + 5) * labelScale;
+
+        ctx.translate(labelX, labelY);
+        ctx.scale(labelScale, labelScale);
         ctx.beginPath();
         if (ctx.roundRect) {
-          ctx.roundRect(labelX - pillW / 2, labelY - pillH / 2, pillW, pillH, 999);
+          ctx.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, 999);
         } else {
-          ctx.rect(labelX - pillW / 2, labelY - pillH / 2, pillW, pillH);
+          ctx.rect(-pillW / 2, -pillH / 2, pillW, pillH);
         }
         ctx.fillStyle = isDark
-          ? (isHovered ? "rgba(10, 15, 28, 0.86)" : "rgba(10, 15, 28, 0.62)")
-          : (isHovered ? "rgba(255, 255, 255, 0.92)" : "rgba(255, 255, 255, 0.76)");
+          ? (isHovered ? "rgba(10, 15, 28, 0.86)" : "rgba(10, 15, 28, 0.64)")
+          : (isHovered ? "rgba(255, 255, 255, 0.92)" : "rgba(255, 255, 255, 0.78)");
         ctx.fill();
         ctx.fillStyle = labelColor;
-        ctx.fillText(titleText, labelX, labelY);
+        ctx.fillText(titleText, 0, 0.5);
+        ctx.restore();
       }
 
       ctx.restore();
@@ -865,9 +1349,9 @@ const Mindmap = {
 
       metaEl.innerHTML = `
         <span class="mindmap-meta-chip">${typeLabel}</span>
-        ${projLabel ? `<span class="mindmap-meta-chip">${projLabel}</span>` : ''}
-        ${node.status ? `<span class="mindmap-meta-chip">${statusLabel}</span>` : ''}
-        ${dueLabel ? `<span class="mindmap-meta-chip">${dueLabel}</span>` : ''}
+        ${projLabel ? `<span class="mindmap-meta-chip">${projLabel}</span>` : ""}
+        ${node.status ? `<span class="mindmap-meta-chip">${statusLabel}</span>` : ""}
+        ${dueLabel ? `<span class="mindmap-meta-chip">${dueLabel}</span>` : ""}
       `;
     }
 

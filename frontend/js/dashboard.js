@@ -443,6 +443,17 @@ const Dashboard = {
 
     const clientHour = new Date().getHours();
     this.activeDiurnalPeriod = this.getDiurnalPeriod(clientHour);
+
+    // Streamlined Mobile Greeting: crisp fixed time-of-day title with zero LLM fetch/typewriter bloat
+    if (typeof App !== "undefined" && App.isMobileMode && App.isMobileMode()) {
+      const mobileFixed = clientHour >= 5 && clientHour < 12
+        ? "Good Morning"
+        : (clientHour >= 12 && clientHour < 17 ? "Good Afternoon" : "Good Evening");
+      greetingEl.textContent = mobileFixed;
+      greetingEl.classList.remove("typing-cursor");
+      if (subtextEl) subtextEl.textContent = "";
+      return;
+    }
     const isWeeHours = clientHour >= 0 && clientHour < 6;
     const isMorning = clientHour >= 6 && clientHour < 12;
     const isAfternoon = clientHour >= 12 && clientHour < 18;

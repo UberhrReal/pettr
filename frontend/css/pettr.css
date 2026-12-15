@@ -3401,6 +3401,120 @@ html[data-holiday] body:not(.scenic-hidden-mode) .mission-beacon-dot {
   padding-top: 6px;
 }
 
+/* Hidden Constellation Form Switcher Dock (Torus / Tree / Saturn V) */
+.mindmap-shape-dock {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.mindmap-shape-trigger {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-edge);
+  background: color-mix(in srgb, var(--glass-sheet-subtle) 78%, transparent);
+  color: var(--text-dim);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.42;
+  transition: opacity 0.22s ease, transform 0.2s ease, color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.mindmap-shape-trigger:hover,
+.mindmap-shape-trigger[aria-expanded="true"] {
+  opacity: 1;
+  color: var(--accent-cyan);
+  border-color: color-mix(in srgb, var(--accent-cyan) 48%, var(--glass-edge));
+  background: var(--glass-sheet-elevated);
+  transform: scale(1.05);
+}
+
+.mindmap-shape-panel {
+  width: min(264px, calc(100vw - 40px));
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--glass-sheet-elevated);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-inset-gleam), 0 18px 42px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  animation: mindmapPanelPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes mindmapPanelPop {
+  from { opacity: 0; transform: translateY(6px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.mindmap-shape-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.mindmap-shape-panel-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.mindmap-shape-clarity {
+  font-size: 10px;
+  color: var(--accent-cyan);
+}
+
+.mindmap-shape-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mindmap-shape-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 9px 6px;
+  border-radius: 11px;
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-sheet-subtle);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease, transform 0.16s ease;
+}
+
+.mindmap-shape-opt:hover {
+  color: var(--text-main);
+  border-color: color-mix(in srgb, var(--accent-cyan) 40%, var(--glass-edge));
+}
+
+.mindmap-shape-opt.active {
+  color: var(--text-main);
+  border-color: color-mix(in srgb, var(--accent-cyan) 58%, transparent);
+  background: color-mix(in srgb, var(--accent-cyan) 16%, var(--glass-sheet-subtle));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--accent-cyan) 20%, transparent);
+}
+
+.mindmap-shape-panel-foot {
+  margin-top: 8px;
+  font-size: 10.5px;
+  color: var(--text-dim);
+  line-height: 1.35;
+}
+
 /* --- Notes Tab --- */
 .notes-container {
   display: grid;
@@ -18927,4 +19041,411 @@ body.edim-dragging #dailyOrderContainer {
   margin-top: 2px;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* ==========================================================================
+   v23.0 Mobile & Foldables Minimalist Rework + Touch eDimension Drag-Out
+   ========================================================================== */
+.edim-sheet-handle,
+.edim-drawer-backdrop {
+  display: none;
+}
+
+.edim-touch-drag-ghost {
+  display: none;
+  position: fixed;
+  z-index: 10025;
+  pointer-events: none;
+  transform: translate(-50%, -130%);
+  max-width: min(260px, 72vw);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  background: color-mix(in srgb, var(--accent-cyan) 22%, var(--glass-sheet-elevated));
+  border: 1px solid color-mix(in srgb, var(--accent-cyan) 65%, transparent);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+}
+
+@media (max-width: 768px) {
+  html, body {
+    overflow-x: hidden;
+  }
+
+  /* Strip cluttered desktop-only bells & whistles on mobile */
+  #missionClockWidget,
+  .mission-clock-widget,
+  .header-clock-pill,
+  #heroDynamicTagline,
+  .brand-tagline-carousel,
+  #greetingSubtext,
+  #refreshDailyIntelBtn,
+  .greeting-subtext-row,
+  #scenicModeToggleBtn,
+  .quick-focus-kbd,
+  .log-key-hint,
+  .direct-entry-label,
+  .world-selector-section,
+  .linked-hub-ticker,
+  .mindmap-hint-bar {
+    display: none !important;
+  }
+
+  /* Compact, airy minimalist mobile header & nav */
+  .app-header {
+    padding: 10px 12px 6px 12px !important;
+  }
+  .header-topbar {
+    gap: 8px;
+  }
+  .header-nav-row {
+    margin-top: 6px;
+  }
+  .nav-tabs {
+    padding: 4px !important;
+    gap: 2px !important;
+  }
+  .nav-tabs .tab-btn {
+    padding: 7px 10px !important;
+    font-size: 11.5px !important;
+    min-height: 36px;
+  }
+
+  .main-content {
+    padding: 10px 12px 86px 12px !important;
+  }
+
+  /* Calm minimalist greeting banner */
+  .greeting-container {
+    margin-bottom: 10px !important;
+    padding: 2px 2px !important;
+  }
+  .greeting-text {
+    font-size: clamp(22px, 6.2vw, 27px) !important;
+    line-height: 1.15 !important;
+    letter-spacing: -0.02em;
+  }
+
+  /* Ergonomic mobile quick input bar (zero wrapping/overflow) */
+  .quick-input-section {
+    padding: 14px 12px !important;
+    border-radius: 18px !important;
+    margin-bottom: 14px !important;
+  }
+  .quick-input-wrapper {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 5px 6px 5px 12px !important;
+    min-height: 50px;
+  }
+  .quick-input-wrapper .quick-input-box {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    padding: 8px 4px !important;
+    font-size: 16px !important; /* prevents iOS focus zoom */
+  }
+  .quick-actions-cluster {
+    position: static !important;
+    transform: none !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+    flex-shrink: 0 !important;
+  }
+  .voice-input-btn,
+  .manual-create-btn,
+  .quick-submit-btn {
+    position: static !important;
+    transform: none !important;
+    min-height: 40px !important;
+    min-width: 40px !important;
+    padding: 0 11px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .quick-submit-btn {
+    padding: 0 15px !important;
+    font-weight: 700 !important;
+  }
+
+  /* Smooth vertical finger scrolling across dashboard panels */
+  .dashboard-grid,
+  .focus-panel,
+  .task-item,
+  .briefing-item-row {
+    touch-action: pan-y;
+  }
+  .dashboard-grid {
+    gap: 12px !important;
+  }
+  .focus-panel {
+    padding: 14px 13px !important;
+    border-radius: 16px !important;
+  }
+
+  /* eDimension Drawer as clean slide-up Mobile Bottom Sheet with Drag-Out support */
+  .edim-edge-handle {
+    right: 10px !important;
+    bottom: 18px !important;
+    top: auto !important;
+    transform: none !important;
+    border-radius: 999px !important;
+    padding: 9px 14px !important;
+    flex-direction: row !important;
+    gap: 7px !important;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34) !important;
+  }
+  .edim-drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10008;
+    background: rgba(5, 8, 18, 0.42);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease;
+  }
+  .edim-drawer-backdrop.is-open {
+    display: block;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  body.edim-touch-dragging .edim-drawer-backdrop {
+    opacity: 0.12;
+  }
+  .edim-picker-drawer {
+    z-index: 10009 !important;
+    left: 0 !important;
+    right: 0 !important;
+    top: auto !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: 76vh !important;
+    border-radius: 22px 22px 0 0 !important;
+    padding: 10px 14px calc(16px + env(safe-area-inset-bottom, 0px)) !important;
+    transform: translateY(105%) !important;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease !important;
+  }
+  .edim-picker-drawer.is-open {
+    transform: translateY(0) !important;
+  }
+  body.edim-touch-dragging .edim-picker-drawer {
+    opacity: 0.14 !important;
+    pointer-events: none !important;
+    transform: translateY(58%) scale(0.96) !important;
+  }
+  .edim-sheet-handle {
+    display: block;
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text-muted) 42%, transparent);
+    margin: 0 auto 10px auto;
+  }
+  .edim-picker-body {
+    max-height: 48vh !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    padding-bottom: 10px;
+  }
+  .edim-drag-grip {
+    touch-action: none;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--accent-cyan) 12%, transparent);
+    color: var(--accent-cyan);
+  }
+  .edim-picker-card-actions {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+  .edim-picker-card-actions .linked-mini-btn {
+    min-height: 32px;
+    padding: 4px 10px !important;
+  }
+
+  /* Touch-First 2x2 Linked Apps Hub Grid */
+  .linked-hub-stage {
+    padding: 10px 4px 20px !important;
+    min-height: auto !important;
+  }
+  .linked-bookshelf-row {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+    width: 100% !important;
+    perspective: none !important;
+    transform: none !important;
+  }
+  .linked-slate-slot,
+  .linked-slate-bay,
+  .linked-book-pull {
+    margin: 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    flex: initial !important;
+    transform: none !important;
+    perspective: none !important;
+    transform-style: flat !important;
+  }
+  .linked-book-edge,
+  .linked-glass-slice,
+  .linked-book-back,
+  .linked-book-floor-glow,
+  .linked-acrylic-frost-rail {
+    display: none !important;
+  }
+  .linked-book-slate,
+  .linked-monolith-card {
+    min-height: 162px !important;
+    height: auto !important;
+    width: 100% !important;
+    border-radius: 18px !important;
+  }
+  .linked-book-face {
+    position: relative !important;
+    padding: 13px !important;
+    border-radius: 18px !important;
+    gap: 8px !important;
+    min-height: 162px !important;
+    opacity: 1 !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 26px rgba(0, 0, 0, 0.22) !important;
+  }
+  .linked-slate-spine {
+    width: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+  }
+  .linked-monolith-icon {
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 10px !important;
+  }
+  .linked-slot-dot {
+    display: none !important;
+  }
+  .linked-status-pill {
+    font-size: 9.5px !important;
+    padding: 2px 7px !important;
+  }
+  .linked-title-lockup {
+    min-height: 0 !important;
+    margin-top: 2px !important;
+  }
+  .linked-monolith-title {
+    font-size: 17px !important;
+  }
+  .linked-title-ch {
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  .linked-slate-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    pointer-events: auto !important;
+    margin-top: auto !important;
+  }
+  .linked-monolith-meta {
+    font-size: 10px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .linked-live-preview {
+    display: none !important;
+  }
+  .linked-card-motif.is-logo {
+    opacity: 0.24 !important;
+    width: 84px !important;
+    height: 112px !important;
+    inset: auto 6px 4px auto !important;
+  }
+  .linked-app-dock {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    gap: 8px !important;
+  }
+  .linked-feed-grid,
+  .edim-split-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Streamlined Exploded View on Mobile */
+  #explodedSortGroup,
+  #explodedPoolFilters button[onclick*="'split'"] {
+    display: none !important;
+  }
+  #tabExploded .project-card {
+    padding: 13px !important;
+    border-radius: 16px !important;
+  }
+  .mindmap-container {
+    min-height: 400px !important;
+  }
+  .mindmap-tooltip {
+    max-width: calc(100vw - 44px) !important;
+  }
+  .mindmap-shape-dock {
+    right: 10px;
+    bottom: 10px;
+  }
+}
+
+/* Foldables & Mid-Sized Tablets (769px..1024px) */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .app-header,
+  .app-header.header-compact {
+    padding: 10px 16px 8px 16px !important;
+  }
+  .header-top-row {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+  }
+  .header-left-pills,
+  .header-right-controls {
+    gap: 6px !important;
+    flex-shrink: 0;
+  }
+  .brand-centre {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  .brand-title {
+    font-size: 24px !important;
+    letter-spacing: 0.24em !important;
+    text-indent: 0.24em !important;
+  }
+  .brand-tagline-carousel {
+    display: none !important;
+  }
+  .search-trigger-btn .search-kbd,
+  .search-trigger-btn span:not(.sr-only) {
+    display: none !important;
+  }
+  .search-trigger-btn {
+    padding: 6px 8px !important;
+  }
+  .dashboard-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+  }
+  .linked-bookshelf-row {
+    gap: 6px !important;
+  }
+  .linked-slate-slot {
+    margin-left: -18px !important;
+  }
 }

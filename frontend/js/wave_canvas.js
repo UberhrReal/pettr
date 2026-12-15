@@ -100,7 +100,14 @@ const WaveCanvas = {
     return mode === "dark" || mode === "evening";
   },
 
+  isMobileViewport() {
+    return typeof window !== "undefined" && window.innerWidth <= 768;
+  },
+
   getWorldMode() {
+    if (this.isMobileViewport()) {
+      return "nature";
+    }
     const docWorld = document.documentElement.getAttribute("data-world");
     const bodyWorld = document.body ? document.body.getAttribute("data-world") : null;
     const current = docWorld || bodyWorld;
@@ -748,15 +755,20 @@ const WaveCanvas = {
 
       ctx.restore();
 
-      // 5. Daytime Celestial Wildlife: Soaring Distant Swallow Silhouettes
-      this.updateAndDrawDayBirds(ctx, w, h);
+      // 5. Daytime Celestial Wildlife: skip bird flocks on mobile for battery & minimal calm
+      if (!this.isMobileViewport()) {
+        this.updateAndDrawDayBirds(ctx, w, h);
+      }
     }
 
-    // 5a. Distant Soaring Ridge Thermal Gliders (Desktop, Daytime)
-    this._updateAndDrawNatureGliders(ctx, w, h, mode, dt);
-
-    // 5b. Diurnal Nature Task-Complete Atmospheric Phenomena
-    this._updateAndDrawNaturePhenomena(ctx, w, h, mode, dt);
+    // 5a & 5b. Skip heavy gliders & dynamic multi-bird flocks on mobile
+    if (!this.isMobileViewport()) {
+      this._updateAndDrawNatureGliders(ctx, w, h, mode, dt);
+      this._updateAndDrawNaturePhenomena(ctx, w, h, mode, dt);
+    } else {
+      if (this.birds.length) this.birds = [];
+      if (this.naturePhenomena.length) this.naturePhenomena = [];
+    }
 
     // 6. Activity-Reactive Atmospheric Light Ripples + Dashboard-Scoped Holiday Layer
     this._renderSharedPostDraw(ctx, w, h, mode, dt);
@@ -1092,6 +1104,24 @@ const WaveCanvas = {
     if (!ctx || w < 720 || mode === "dark") return;
     const reducedMotion = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     if (reducedMotion) return;
+
+    // Streamlined constant tick-off / lock-in reaction on mobile: single clean concentric light wave
+    if (this.isMobileViewport()) {
+      if (isMajor || kind === "complete") {
+        this.ripples.push({
+          x: rx,
+          y: ry,
+          radius: 10,
+          maxRadius: Math.max(w, h) * 0.42,
+          life: 6,
+          maxLife: 48,
+          color: rgb,
+          strength: 0.72
+        });
+        if (this.ripples.length > 6) this.ripples.shift();
+      }
+      return;
+    }
 
     if (!Array.isArray(this.natureGliders) || this.natureGliders.length === 0 || Math.abs((this._natureGlidersW || 0) - w) > 260) {
       this._natureGlidersW = w;
@@ -1438,6 +1468,24 @@ const WaveCanvas = {
 
     const reducedMotion = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     if (reducedMotion) return;
+
+    // Streamlined constant tick-off / lock-in reaction on mobile: single clean concentric light wave
+    if (this.isMobileViewport()) {
+      if (isMajor || kind === "complete") {
+        this.ripples.push({
+          x: rx,
+          y: ry,
+          radius: 10,
+          maxRadius: Math.max(w, h) * 0.42,
+          life: 6,
+          maxLife: 48,
+          color: rgb,
+          strength: 0.72
+        });
+        if (this.ripples.length > 6) this.ripples.shift();
+      }
+      return;
+    }
 
     const world = this.getWorldMode();
     if (world === "gateway" && typeof WorldGateway !== "undefined") {
