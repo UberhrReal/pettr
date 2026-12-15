@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=21.0">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=22.0">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1144,19 +1144,33 @@
                         <div class="linked-slate-watermark" aria-hidden="true">
                           <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none"><path d="M12 3L2.5 8L12 13L21.5 8L12 3Z" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M6 10.2V15.4C6 17.3 8.7 19 12 19C15.3 19 18 17.3 18 15.4V10.2" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><path d="M20.5 9.2V15.2" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/><circle cx="20.5" cy="16.4" r="1.15" fill="currentColor"/></svg>
                         </div>
-                        <div class="linked-card-motif is-edim" aria-hidden="true">
+                        <div class="linked-card-motif is-edim is-logo" aria-hidden="true">
                           <svg viewBox="0 0 220 320" fill="none">
-                            <path d="M192 18H206V32M206 200V214H192M94 18H84V28" stroke="currentColor" stroke-width="1" opacity="0.5"/>
-                            <circle cx="150" cy="126" r="80" stroke="currentColor" stroke-width="0.95" stroke-dasharray="2 5" opacity="0.46"/>
-                            <circle cx="150" cy="126" r="56" stroke="currentColor" stroke-width="1.25" opacity="0.72"/>
-                            <ellipse cx="150" cy="126" rx="74" ry="26" transform="rotate(-24 150 126)" stroke="currentColor" stroke-width="1" opacity="0.52"/>
-                            <circle cx="150" cy="126" r="24" stroke="currentColor" stroke-width="1.3" opacity="0.88"/>
-                            <circle cx="150" cy="126" r="7" stroke="currentColor" stroke-width="1.1" opacity="0.7"/>
-                            <path d="M90 126H210M150 66V186" stroke="currentColor" stroke-width="0.75" stroke-dasharray="2 4" opacity="0.4"/>
-                            <path d="M150 42V50M150 202V210M92 126H100M200 126H208" stroke="currentColor" stroke-width="1.2" opacity="0.75"/>
-                            <circle cx="192" cy="88" r="3.6" fill="currentColor" opacity="0.95"/>
-                            <circle cx="110" cy="154" r="3" fill="currentColor" opacity="0.82"/>
-                            <circle cx="170" cy="176" r="2.5" fill="currentColor" opacity="0.72"/>
+                            <defs>
+                              <linearGradient id="engraveEdim" gradientUnits="userSpaceOnUse" x1="86" y1="64" x2="214" y2="196" spreadMethod="reflect">
+                                <stop offset="0" class="eg-a"/><stop offset="0.5" class="eg-b"/><stop offset="1" class="eg-c"/>
+                                <animateTransform attributeName="gradientTransform" type="translate" values="-60 -36;60 36;-60 -36" dur="9s" repeatCount="indefinite"/>
+                              </linearGradient>
+                            </defs>
+                            <path d="M192 18H206V32M206 200V214H192M94 18H84V28" stroke="url(#engraveEdim)" stroke-width="1" opacity="0.62"/>
+                            <g class="engrave-logo" stroke="url(#engraveEdim)" fill="url(#engraveEdim)" stroke-linejoin="round" stroke-linecap="round">
+                              <!-- Architectural SUTD crest arc + beacon -->
+                              <path d="M110 104A46 46 0 0 1 190 104" fill="none" stroke-width="1.35" opacity="0.72"/>
+                              <path d="M122 104A34 34 0 0 1 178 104" fill="none" stroke-width="1" stroke-dasharray="2.5 3.5" opacity="0.55"/>
+                              <circle cx="150" cy="82" r="3.6" fill-opacity="0.75" stroke-width="1.1"/>
+                              <!-- Vector geometric S U T D wordmark -->
+                              <!-- S -->
+                              <path d="M122 121C122 117 118.5 115 113 115C107.5 115 104 117.6 104 121.6C104 126.2 108 127.6 113.5 129C119 130.4 122.5 132 122.5 136.6C122.5 141.2 118.5 144 113 144C107 144 103.5 141.4 103.2 137.4" fill="none" stroke-width="3.6"/>
+                              <!-- U -->
+                              <path d="M130 115V134.5C130 140.2 133.8 144 139 144C144.2 144 148 140.2 148 134.5V115" fill="none" stroke-width="3.6"/>
+                              <!-- T -->
+                              <path d="M154 115.5H172M163 115.5V144" fill="none" stroke-width="3.6"/>
+                              <!-- D -->
+                              <path d="M178.5 115.5H186.5C193.5 115.5 197.5 120.5 197.5 129.8C197.5 139 193.5 144 186.5 144H178.5Z" fill-opacity="0.16" stroke-width="3.4"/>
+                              <!-- Subtle architectural datum line -->
+                              <path d="M104 156H196" fill="none" stroke-width="1.15" opacity="0.58"/>
+                              <circle cx="150" cy="156" r="2.2" fill-opacity="0.85" stroke="none"/>
+                            </g>
                           </svg>
                         </div>
                         <div class="linked-slate-spine">
@@ -1216,21 +1230,21 @@
                         <div class="linked-slate-watermark" aria-hidden="true">
                           <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.77.11 3.06.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.15v3.19c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
                         </div>
-                        <div class="linked-card-motif is-github" aria-hidden="true">
+                        <div class="linked-card-motif is-github is-logo" aria-hidden="true">
                           <svg viewBox="0 0 220 320" fill="none">
-                            <path d="M192 18H206V32M206 200V214H192M94 18H84V28" stroke="currentColor" stroke-width="1" opacity="0.5"/>
-                            <path d="M134 46V214" stroke="currentColor" stroke-width="1.55" opacity="0.78"/>
-                            <path d="M134 156C134 128 180 128 180 96V68" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.86"/>
-                            <path d="M180 98C180 122 158 128 158 152V186" stroke="currentColor" stroke-width="1.1" stroke-dasharray="3 4" stroke-linecap="round" opacity="0.54"/>
-                            <path d="M134 190C134 170 100 166 100 140V110" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" opacity="0.62"/>
-                            <path d="M98 70L92 76L98 82M112 70L118 76L112 82M107 69L103 83" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity="0.58"/>
-                            <circle cx="134" cy="60" r="5" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.55"/>
-                            <circle cx="180" cy="68" r="5.5" fill="currentColor" fill-opacity="0.34" stroke="currentColor" stroke-width="1.6"/>
-                            <circle cx="134" cy="112" r="3.4" fill="currentColor" opacity="0.82"/>
-                            <circle cx="134" cy="156" r="5.2" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="1.55"/>
-                            <circle cx="100" cy="110" r="4.2" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.35"/>
-                            <circle cx="158" cy="186" r="3.2" stroke="currentColor" stroke-width="1.2" opacity="0.72"/>
-                            <circle cx="134" cy="202" r="4.4" fill="currentColor" opacity="0.9"/>
+                            <defs>
+                              <linearGradient id="engraveGithub" gradientUnits="userSpaceOnUse" x1="86" y1="64" x2="214" y2="196" spreadMethod="reflect">
+                                <stop offset="0" class="eg-a"/><stop offset="0.5" class="eg-b"/><stop offset="1" class="eg-c"/>
+                                <animateTransform attributeName="gradientTransform" type="translate" values="-60 -36;60 36;-60 -36" dur="9s" repeatCount="indefinite"/>
+                              </linearGradient>
+                            </defs>
+                            <path d="M192 18H206V32M206 200V214H192M94 18H84V28" stroke="url(#engraveGithub)" stroke-width="1" opacity="0.62"/>
+                            <g class="engrave-logo" fill="url(#engraveGithub)" stroke="url(#engraveGithub)" stroke-linejoin="round" stroke-linecap="round">
+                              <g transform="translate(106 72) scale(3.65)">
+                                <path fill-opacity="0.16" stroke-width="0.46" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.77.11 3.06.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.15v3.19c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+                              </g>
+                              <path d="M108 184H192" fill="none" stroke-width="1" stroke-dasharray="2 4" opacity="0.55"/>
+                            </g>
                           </svg>
                         </div>
                         <div class="linked-slate-spine">
@@ -1290,16 +1304,22 @@
                         <div class="linked-slate-watermark" aria-hidden="true">
                           <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none"><rect x="8.5" y="4.5" width="12.5" height="15" rx="2.2" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.6"/><path d="M9 8.5L15.2 12.8L21 8.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="2.2" y="6.2" width="11.2" height="11.6" rx="2.4" fill="currentColor" fill-opacity="0.72"/><circle cx="7.8" cy="12" r="2.8" stroke="#ffffff" stroke-width="1.75" fill="none"/></svg>
                         </div>
-                        <div class="linked-card-motif is-outlook" aria-hidden="true">
+                        <div class="linked-card-motif is-outlook is-logo" aria-hidden="true">
                           <svg viewBox="0 0 220 320" fill="none">
-                            <path d="M192 18H206V32M206 200V214H192M94 18H84V28" stroke="currentColor" stroke-width="1" opacity="0.5"/>
-                            <rect x="94" y="62" width="102" height="68" rx="10" stroke="currentColor" stroke-width="1.3" opacity="0.76"/>
-                            <path d="M97 72L145 106L193 72" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" opacity="0.88"/>
-                            <path d="M97 121L128 96M193 121L162 96" stroke="currentColor" stroke-width="0.95" stroke-dasharray="2 4" opacity="0.48"/>
-                            <rect x="104" y="146" width="92" height="48" rx="8" stroke="currentColor" stroke-width="1.05" opacity="0.58"/>
-                            <path d="M104 162H196M135 146V194M165 146V194" stroke="currentColor" stroke-width="0.85" opacity="0.44"/>
-                            <rect x="139" y="167" width="22" height="10" rx="3" fill="currentColor" fill-opacity="0.34" stroke="currentColor" stroke-width="0.9" opacity="0.82"/>
-                            <circle cx="145" cy="106" r="3" fill="currentColor" opacity="0.92"/>
+                            <defs>
+                              <linearGradient id="engraveOutlook" gradientUnits="userSpaceOnUse" x1="86" y1="64" x2="214" y2="196" spreadMethod="reflect">
+                                <stop offset="0" class="eg-a"/><stop offset="0.5" class="eg-b"/><stop offset="1" class="eg-c"/>
+                                <animateTransform attributeName="gradientTransform" type="translate" values="-60 -36;60 36;-60 -36" dur="9s" repeatCount="indefinite"/>
+                              </linearGradient>
+                            </defs>
+                            <path d="M192 18H206V32M206 200V214H192M94 18H84V28" stroke="url(#engraveOutlook)" stroke-width="1" opacity="0.62"/>
+                            <g class="engrave-logo" fill="url(#engraveOutlook)" stroke="url(#engraveOutlook)" stroke-width="1.6" stroke-linejoin="round">
+                              <rect x="112" y="88" width="35" height="35" rx="2.5" fill-opacity="0.18"/>
+                              <rect x="153" y="88" width="35" height="35" rx="2.5" fill-opacity="0.18"/>
+                              <rect x="112" y="129" width="35" height="35" rx="2.5" fill-opacity="0.18"/>
+                              <rect x="153" y="129" width="35" height="35" rx="2.5" fill-opacity="0.18"/>
+                              <path d="M112 182H188" fill="none" stroke-width="1" stroke-dasharray="2 4" opacity="0.55"/>
+                            </g>
                           </svg>
                         </div>
                         <div class="linked-slate-spine">
@@ -1359,15 +1379,19 @@
                         <div class="linked-slate-watermark" aria-hidden="true">
                           <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none"><path d="M3.2 6.8C3.2 5.7 4.45 5.05 5.35 5.7L12 10.65L18.65 5.7C19.55 5.05 20.8 5.7 20.8 6.8V17.4C20.8 18.28 20.08 19 19.2 19H17.2V11.2L12 15.1L6.8 11.2V19H4.8C3.92 19 3.2 18.28 3.2 17.4V6.8Z" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M3.2 7.2L12 13.7L20.8 7.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         </div>
-                        <div class="linked-card-motif is-gmail" aria-hidden="true">
+                        <div class="linked-card-motif is-gmail is-logo" aria-hidden="true">
                           <svg viewBox="0 0 220 320" fill="none">
-                            <path d="M192 18H206V32M206 200V214H192M94 18H84V28" stroke="currentColor" stroke-width="1" opacity="0.5"/>
-                            <path d="M96 76L148 118L200 76" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.88"/>
-                            <path d="M96 76V152C96 159.7 102.3 166 110 166H186C193.7 166 200 159.7 200 152V76" stroke="currentColor" stroke-width="1.25" opacity="0.62"/>
-                            <path d="M106 88V154M190 88V154" stroke="currentColor" stroke-width="0.9" stroke-dasharray="2 4" opacity="0.45"/>
-                            <path d="M118 148A34 34 0 0 1 178 148" stroke="currentColor" stroke-width="1" stroke-dasharray="3 5" opacity="0.55"/>
-                            <path d="M148 182V200M139 191H157" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" opacity="0.7"/>
-                            <circle cx="148" cy="118" r="3.6" fill="currentColor" opacity="0.92"/>
+                            <defs>
+                              <linearGradient id="engraveGmail" gradientUnits="userSpaceOnUse" x1="86" y1="64" x2="214" y2="196" spreadMethod="reflect">
+                                <stop offset="0" class="eg-a"/><stop offset="0.5" class="eg-b"/><stop offset="1" class="eg-c"/>
+                                <animateTransform attributeName="gradientTransform" type="translate" values="-60 -36;60 36;-60 -36" dur="9s" repeatCount="indefinite"/>
+                              </linearGradient>
+                            </defs>
+                            <path d="M192 18H206V32M206 200V214H192M94 18H84V28" stroke="url(#engraveGmail)" stroke-width="1" opacity="0.6"/>
+                            <g class="engrave-logo" fill="url(#engraveGmail)" stroke="url(#engraveGmail)" stroke-width="1.5" stroke-linejoin="round">
+                              <g transform="translate(103 80) scale(3.9)"><path fill-opacity="0.18" stroke-width="0.42" d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/></g>
+                              <path d="M112 184H188" fill="none" stroke-width="1" stroke-dasharray="2 4" opacity="0.55"/>
+                            </g>
                           </svg>
                         </div>
                         <div class="linked-slate-spine">
@@ -3129,27 +3153,27 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=21.0"></script>
-  <script src="/static/js/app.js?v=21.0"></script>
-  <script src="/static/js/drag_drop.js?v=21.0"></script>
-  <script src="/static/js/holidays.js?v=21.0"></script>
-  <script src="/static/js/world_gateway.js?v=21.0"></script>
-  <script src="/static/js/world_deepblue.js?v=21.0"></script>
-  <script src="/static/js/wave_canvas.js?v=21.0"></script>
-  <script src="/static/js/tactile.js?v=21.0"></script>
-  <script src="/static/js/entity_modal.js?v=21.0"></script>
-  <script src="/static/js/timeline.js?v=21.0"></script>
-  <script src="/static/js/mindmap.js?v=21.0"></script>
-  <script src="/static/js/dashboard.js?v=21.0"></script>
-  <script src="/static/js/exploded.js?v=21.0"></script>
-  <script src="/static/js/notes.js?v=21.0"></script>
-  <script src="/static/js/history.js?v=21.0"></script>
-  <script src="/static/js/edimension_webview.js?v=21.0"></script>
-  <script src="/static/js/linked_apps.js?v=21.0"></script>
-  <script src="/static/js/command_palette.js?v=21.0"></script>
-  <script src="/static/js/focus_cockpit.js?v=21.0"></script>
-  <script src="/static/js/evening_debrief.js?v=21.0"></script>
-  <script src="/static/js/horace_3d.js?v=21.0"></script>
-  <script src="/static/js/horace_chat.js?v=21.0"></script>
+  <script src="/static/js/pin_lock.js?v=22.0"></script>
+  <script src="/static/js/app.js?v=22.0"></script>
+  <script src="/static/js/drag_drop.js?v=22.0"></script>
+  <script src="/static/js/holidays.js?v=22.0"></script>
+  <script src="/static/js/world_gateway.js?v=22.0"></script>
+  <script src="/static/js/world_deepblue.js?v=22.0"></script>
+  <script src="/static/js/wave_canvas.js?v=22.0"></script>
+  <script src="/static/js/tactile.js?v=22.0"></script>
+  <script src="/static/js/entity_modal.js?v=22.0"></script>
+  <script src="/static/js/timeline.js?v=22.0"></script>
+  <script src="/static/js/mindmap.js?v=22.0"></script>
+  <script src="/static/js/dashboard.js?v=22.0"></script>
+  <script src="/static/js/exploded.js?v=22.0"></script>
+  <script src="/static/js/notes.js?v=22.0"></script>
+  <script src="/static/js/history.js?v=22.0"></script>
+  <script src="/static/js/edimension_webview.js?v=22.0"></script>
+  <script src="/static/js/linked_apps.js?v=22.0"></script>
+  <script src="/static/js/command_palette.js?v=22.0"></script>
+  <script src="/static/js/focus_cockpit.js?v=22.0"></script>
+  <script src="/static/js/evening_debrief.js?v=22.0"></script>
+  <script src="/static/js/horace_3d.js?v=22.0"></script>
+  <script src="/static/js/horace_chat.js?v=22.0"></script>
 </body>
 </html>

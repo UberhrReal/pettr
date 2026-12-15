@@ -8860,7 +8860,9 @@ body {
   color: var(--accent-cyan);
   background: color-mix(in srgb, var(--glass-sheet-elevated) 90%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent-cyan) 44%, var(--glass-edge));
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.24),
+    0 0 18px color-mix(in srgb, var(--focus-indigo) 26%, transparent);
   backdrop-filter: blur(14px) saturate(150%);
   -webkit-backdrop-filter: blur(14px) saturate(150%);
   transform: translate(-50%, -100%) scale(0.86);
@@ -16306,10 +16308,61 @@ body.edim-dragging #dailyOrderContainer {
   transition: opacity 0.46s ease, transform 0.56s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.linked-card-motif .eg-a {
+  stop-color: color-mix(in srgb, var(--app-accent-2, #ffffff) 42%, #ffffff);
+}
+
+.linked-card-motif .eg-b {
+  stop-color: color-mix(in srgb, var(--app-accent, #14b8a6) 72%, #ffffff);
+}
+
+.linked-card-motif .eg-c {
+  stop-color: color-mix(in srgb, var(--grad-3, var(--app-accent-2, #38bdf8)) 64%, #ffffff);
+}
+
+@keyframes engraveGlowShift {
+  0%, 100% {
+    filter:
+      drop-shadow(0 0 8px color-mix(in srgb, var(--app-accent, #14b8a6) 62%, transparent))
+      drop-shadow(0 0 18px color-mix(in srgb, var(--app-accent-2, #38bdf8) 32%, transparent))
+      drop-shadow(0 1px 0 rgba(255, 255, 255, 0.28));
+  }
+  50% {
+    filter:
+      drop-shadow(0 0 11px color-mix(in srgb, var(--app-accent-2, #38bdf8) 70%, transparent))
+      drop-shadow(0 0 24px color-mix(in srgb, var(--app-accent, #14b8a6) 44%, transparent))
+      drop-shadow(0 1px 0 rgba(255, 255, 255, 0.36));
+  }
+}
+
+.linked-card-motif.is-logo {
+  opacity: 0.62;
+  animation: engraveGlowShift 7.5s ease-in-out infinite;
+}
+
 :is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .linked-card-motif {
   color: color-mix(in srgb, var(--app-accent, #0d9488) 78%, #0f172a);
   filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.92));
   opacity: 0.44;
+}
+
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .linked-card-motif .eg-a {
+  stop-color: color-mix(in srgb, var(--grad-1, #0f172a) 68%, var(--app-accent, #0d9488));
+}
+
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .linked-card-motif .eg-b {
+  stop-color: color-mix(in srgb, var(--app-accent, #0d9488) 84%, #0f172a);
+}
+
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .linked-card-motif .eg-c {
+  stop-color: color-mix(in srgb, var(--grad-3, var(--app-accent-2, #0284c7)) 78%, #0f172a);
+}
+
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .linked-card-motif.is-logo {
+  opacity: 0.56;
+  filter:
+    drop-shadow(0 0 7px color-mix(in srgb, var(--app-accent, #0d9488) 38%, transparent))
+    drop-shadow(0 1px 0 rgba(255, 255, 255, 0.92));
 }
 
 .linked-card-motif svg {
@@ -16320,7 +16373,7 @@ body.edim-dragging #dailyOrderContainer {
 
 .linked-slate-bay.is-pulled .linked-card-motif,
 .linked-slate-slot:focus-within .linked-card-motif {
-  opacity: 0.78;
+  opacity: 0.92;
   transform: scale(1.035);
 }
 
