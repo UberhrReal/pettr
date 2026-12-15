@@ -153,10 +153,12 @@ const PinLock = {
 
   showOverlay() {
     document.getElementById("pinLockOverlay").style.display = "flex";
+    if (typeof WaveCanvas !== "undefined" && WaveCanvas.pause) WaveCanvas.pause();
   },
 
   hideOverlay() {
     document.getElementById("pinLockOverlay").style.display = "none";
+    if (typeof WaveCanvas !== "undefined" && WaveCanvas.resume) WaveCanvas.resume();
   }
 };
 

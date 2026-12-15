@@ -591,6 +591,123 @@ def _build_daily_greeting_context(target_date: datetime.date, db_path: Optional[
     return "\n".join(lines)
 
 
+DAWN_TOPIC_ANGLES = [
+    "reluctant alarm clock truce",
+    "first mug warmth before brain boots up",
+    "morning weather reality check outside the window",
+    "posture and spine decompressing after sleep",
+    "weirdly specific 7am kitchen silence",
+    "optimistic morning ambition vs reality",
+    "fresh brew negotiating with eyelids",
+    "the audacity of morning sunlight",
+    "early browser tab survivors from last night",
+    "morning shower epiphany that evaporated immediately",
+    "stretching like a suspiciously stiff cat",
+    "cool air against a sleepy commute",
+    "breakfast minimalism or pure caffeine",
+    "starting the morning at 0.5x speed",
+    "shoes by the door waiting patiently",
+    "fresh morning air before the noise starts",
+]
+
+AFTERNOON_TOPIC_ANGLES = [
+    "post-lunch gravity pull around 2pm",
+    "hydrating with actual water instead of iced coffee #3",
+    "questioning why 3pm feels three hours long",
+    "browser tab hoarding metrics getting out of hand",
+    "afternoon AC freeze vs tropical humidity outside",
+    "chair ergonomics drifting into shrimp posture",
+    "mid-afternoon snack negotiations",
+    "music playlist carrying the entire vibe",
+    "running local inference on a desk box instead of cloud servers",
+    "staring out the window at passing clouds for a second",
+    "mechanical keyboard clatter therapy",
+    "second wind arriving suspiciously late",
+    "tiny daylight slant across the desk",
+    "afternoon tea / kopi break propaganda",
+    "refreshing the brain buffer for five minutes",
+    "screen brightness creeping up since noon",
+]
+
+EVENING_TOPIC_ANGLES = [
+    "sunset gradient showing off outside",
+    "tab count archaeology after a long day",
+    "switching overhead harsh lights to warm lamps",
+    "dinner cravings colliding with laziness",
+    "acknowledging relative productivity without guilt",
+    "evening breeze cooling down the concrete",
+    "earphones off for the first time in hours",
+    "twilight sky shifting from amber to indigo",
+    "couch gravity slowly pulling stronger",
+    "the sacred ritual of closing unused windows",
+    "warm shower calling your name",
+    "scrolling guilt-free for a bit once light fades",
+    "cooking vs ordering in debate",
+    "evening Lo-Fi or vinyl energy settling in",
+    "letting the brain unclench at golden hour",
+    "watching the city lights blink awake",
+]
+
+NIGHT_TOPIC_ANGLES = [
+    "pillow vs one more rabbit hole standoff",
+    "the blissful silence after neighbours and chats go quiet",
+    "blue-light filter turning everything campfire orange",
+    "2am philosophical clarity that makes zero sense tomorrow",
+    "charging phone away from arm's reach",
+    "late-night fridge inspection mission",
+    "CPU fans whispering in a dark room",
+    "brain running on fumes and pure stubbornness",
+    "sleep debt collector knocking politely",
+    "midnight owl club attendance check",
+    "cold pillow flip anticipation",
+    "calling it a night before regret sets in",
+    "dim monitor lighting up half the room",
+    "late rain pattering outside the pane",
+    "tomorrow-you begging present-you to go sleep",
+    "the strange calm of 1am still air",
+]
+
+_LEGACY_SAMPLE_CLONES = [
+    "alarm tried its best",
+    "stick your head out a window",
+    "post-lunch fog hitting hard",
+    "cloud ais get data centres",
+    "43 tabs open",
+    "sun clocked out",
+    "brain idling at 4fps",
+    "quiet hours finally kicked in",
+    "i don't have hands",
+    "took a shit in ibiza",
+    "47 tabs",
+    "put head to pillow",
+    "those assholes finally shut up",
+]
+
+
+def _is_repetitive_or_template_clone(candidate: str, existing: List[str]) -> bool:
+    import re
+    low = (candidate or "").strip().lower()
+    if not low:
+        return True
+    if any(stem in low for stem in _LEGACY_SAMPLE_CLONES):
+        return True
+    c_tokens = {w for w in re.findall(r"[a-z0-9']+", low) if len(w) > 2}
+    if not c_tokens:
+        return False
+    for prev in existing:
+        p_low = (prev or "").strip().lower()
+        if p_low == low:
+            return True
+        p_tokens = {w for w in re.findall(r"[a-z0-9']+", p_low) if len(w) > 2}
+        if not p_tokens:
+            continue
+        inter = len(c_tokens & p_tokens)
+        union = len(c_tokens | p_tokens)
+        if union > 0 and (inter / union) >= 0.52:
+            return True
+    return False
+
+
 async def generate_llm_typewriter_lines(target_date: datetime.date,
                                        user_name: str,
                                        milestone_info: Optional[str] = None,
@@ -600,8 +717,8 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
                                        db_path: Optional[Path] = None) -> Optional[Any]:
     """
     Prompts the local LLM to generate 5 pithy, chill, time-of-day one-liner greetings.
-    Greetings stay strictly independent of tasks and historical fun facts; verified
-    date-accurate historical facts are selected per diurnal period from HISTORICAL_MILESTONES.
+    Uses rotating topic angles per request (never static joke samples) + originality filtering
+    so consecutive generations stay varied and fresh.
     """
     config = get_or_create_config()
 
@@ -618,30 +735,33 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
 
     date_str = target_date.strftime("%A, %B %d, %Y")
     h = (client_hour % 24) if client_hour is not None else datetime.datetime.now().hour
+    period_key_slug = get_diurnal_period(h)
     if 6 <= h < 12:
         period_name = "Dawn"
-        period_examples = (
-            '- "Good morning, your alarm tried its best today"\n'
-            '- "Weather check: idk stick your head out a window maybe"'
-        )
+        angle_pool = DAWN_TOPIC_ANGLES
     elif 12 <= h < 17:
         period_name = "Afternoon"
-        period_examples = (
-            '- "Post-lunch fog hitting hard enough to show up on radar"\n'
-            '- "Wild how cloud AIs get data centres while I live in a home box lol"'
-        )
+        angle_pool = AFTERNOON_TOPIC_ANGLES
     elif 17 <= h < 21:
         period_name = "Evening"
-        period_examples = (
-            '- "43 tabs open and counting, solid restraint honestly"\n'
-            '- "Sun clocked out and honestly good for her"'
-        )
+        angle_pool = EVENING_TOPIC_ANGLES
     else:
         period_name = "Night"
-        period_examples = (
-            '- "Brain idling at 4fps right now, pack it in"\n'
-            '- "Quiet hours finally kicked in so notifications shut up"'
-        )
+        angle_pool = NIGHT_TOPIC_ANGLES
+
+    picked_angles = random.sample(angle_pool, 5)
+    angles_block = "\n".join(f"{i+1}. {ang}" for i, ang in enumerate(picked_angles))
+
+    prior_phrases: List[str] = []
+    try:
+        cached_prev = database.get_daily_typewriter_cache(f"{target_date.strftime('%Y-%m-%d')}_{period_key_slug}", db_path)
+        if cached_prev and isinstance(cached_prev.get("phrases"), list):
+            prior_phrases = [str(p) for p in cached_prev["phrases"] if p]
+    except Exception:
+        pass
+    avoid_recent_block = ""
+    if prior_phrases:
+        avoid_recent_block = "\nDo NOT reuse or lightly reword these previous lines:\n- " + "\n- ".join(prior_phrases[:5]) + "\n"
 
     holiday_info = get_holiday_info(target_date)
     holiday_block = ""
@@ -653,13 +773,13 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
         )
 
     system_prompt = (
-        f"You write short dashboard greeting one-liners for {user_name} in PETTR.\n"
-        "Voice: friendly, dryly amusing, slightly cheeky, grounded, chill-friend energy — occasionally mildly vulgar "
-        "('shit', 'damn', 'hell', 'ass') if natural, never forced, cringey, or mean.\n"
+        f"You write original, short dashboard greeting one-liners for {user_name} in PETTR.\n"
+        "Voice: dryly witty, grounded, relaxed friend — natural contractions, occasional mild swearing "
+        "('shit', 'damn', 'hell', 'ass') only where it lands cleanly, zero cringe or forced internet meme templates.\n"
         "Use British English spelling (colour, organise, centre, favour). Never American spelling.\n"
-        f"Address {user_name} ONLY in direct speech (e.g. 'Morning, {user_name}', 'Heya {user_name}, ...') in 1 or 2 lines max; "
-        "NEVER talk about them in the third person (NEVER '<Name> knows...' or '<Name> is...'). Use 'you' otherwise.\n"
-        "Forbidden: toxic positivity ('You got this!', 'Crush it!') and corporate/AI jargon (delve, leverage, streamline, robust, synergy) unless mocking them.\n"
+        f"Address {user_name} ONLY in direct speech in 1 line max (NEVER talk about them in third person).\n"
+        "Forbidden: toxic positivity ('You got this!', 'Crush it!'), repeating stock jokes about 'I don't have hands', "
+        "'43/47 tabs', '4fps', or corporate/AI buzzwords (delve, leverage, streamline, robust, synergy).\n"
         "Never mention tasks, to-do lists, deadlines, schedules, or historical trivia.\n"
         'Return ONLY valid JSON: {"phrases": ["line 1", "line 2", "line 3", "line 4", "line 5"]}.'
     )
@@ -668,17 +788,16 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
         f"Period: {period_name}\n"
         f"Date: {date_str}\n"
         f"User name: {user_name}\n"
-        f"{holiday_block}\n"
-        f"Write 5 distinct, crisp one-liner greetings for {period_name} in a casual, contemporary voice.\n"
+        f"{holiday_block}"
+        f"{avoid_recent_block}\n"
+        f"Write 5 completely distinct, freshly worded {period_name} one-liner greetings — aim one line at each angle below:\n"
+        f"{angles_block}\n\n"
         "Rules:\n"
-        f"- Fit {period_name} only (never mention the wrong time of day).\n"
-        "- Warm openers like 'Good morning' or 'Heya!' are fine when worked naturally into a line; "
-        "casual slang, contractions, lowercase quirks, and internet phrasing welcome.\n"
-        f"- Use 'you'. Reserve '{user_name}' strictly for direct speech in 1-2 lines max (never third-person).\n"
-        "- Do NOT mention tasks, deadlines, schedules, or fun facts/history.\n"
-        "- Mix lengths naturally (short punchy quips and casual one-liners).\n"
-        "- British English spelling only; zero toxic positivity or corporate buzzwords.\n\n"
-        f"Tone calibration examples (match the vibe, do not copy):\n{period_examples}\n\n"
+        f"- Fit {period_name} only (never mention another time of day).\n"
+        "- Mix punchy observations, wry remarks, and casual openers naturally without copying fixed templates.\n"
+        f"- Use 'you'; reserve '{user_name}' for direct speech in at most 1 line.\n"
+        "- Zero mentions of tasks, deadlines, schedules, or historical facts.\n"
+        "- British English spelling only.\n\n"
         'Return ONLY JSON: {"phrases": ["...", "...", "...", "...", "..."]}'
     )
 
@@ -701,10 +820,11 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
                 "format": "json",
                 "stream": False,
                 "options": {
-                    "temperature": 0.72,
-                    "top_p": 0.9,
-                    "repeat_penalty": 1.15,
-                    "num_predict": 280,
+                    "temperature": 0.78,
+                    "top_p": 0.92,
+                    "repeat_penalty": 1.18,
+                    "seed": random.randint(1, 2_000_000_000),
+                    "num_predict": 320,
                 }
             }
 
@@ -773,6 +893,8 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
                         if _has_forbidden_jargon(s):
                             continue
                         if not holiday_info and _mentions_tasks_or_trivia(s):
+                            continue
+                        if _is_repetitive_or_template_clone(s, cleaned + prior_phrases):
                             continue
                         cleaned.append(s)
 

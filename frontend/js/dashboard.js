@@ -323,6 +323,8 @@ const Dashboard = {
       this._taglineTimer = null;
     }
     this._taglineTimer = setInterval(() => {
+      if (document.hidden) return;
+      if (typeof App !== "undefined" && App.isMobileMode && App.isMobileMode()) return;
       this.taglineIndex = (this.taglineIndex + 1) % this.heroTaglines.length;
       el.style.opacity = "0";
       setTimeout(() => {
@@ -411,7 +413,7 @@ const Dashboard = {
     }
     // Background polling every 30s to detect diurnal shift
     this._diurnalWatcherTimer = setInterval(() => {
-      this.checkDiurnalTransition();
+      if (!document.hidden) this.checkDiurnalTransition();
     }, 30000);
 
     // Also check on tab focus or visibility change (e.g. computer woke up from sleep or user switched back to tab)
@@ -953,10 +955,19 @@ const Dashboard = {
     const panelTrivial = document.getElementById("trivialCardSection");
     const panelReminders = document.getElementById("remindersCardSection");
 
-    if (panelProjects) panelProjects.classList.toggle("is-empty-panel", countProjects === 0);
-    if (panelFocus) panelFocus.classList.toggle("is-empty-panel", countFocus === 0);
-    if (panelTrivial) panelTrivial.classList.toggle("is-empty-panel", countTrivial === 0);
-    if (panelReminders) panelReminders.classList.toggle("is-empty-panel", countReminders === 0);
+    // Dynamically arrange empty panels to the bottom while preserving logical order among populated ones
+    const dynamicOrderSpecs = [
+      { el: panelProjects, empty: countProjects === 0, baseIdx: 0 },
+      { el: panelFocus, empty: countFocus === 0, baseIdx: 1 },
+      { el: panelTrivial, empty: countTrivial === 0, baseIdx: 2 },
+      { el: panelReminders, empty: countReminders === 0, baseIdx: 3 },
+    ];
+    dynamicOrderSpecs.forEach(({ el, empty, baseIdx }) => {
+      if (!el) return;
+      el.classList.toggle("is-empty-panel", empty);
+      el.setAttribute("data-panel-empty", empty ? "true" : "false");
+      el.style.order = String(empty ? (10 + baseIdx) : baseIdx);
+    });
 
     const listFocus = document.getElementById("focusTasksList");
     const listTrivial = document.getElementById("trivialTasksList");
@@ -1253,18 +1264,23 @@ const Dashboard = {
       if (tomorrowEl) {
         if (data.tomorrow_outlook && data.tomorrow_outlook.witty_quip) {
           const o = data.tomorrow_outlook;
-          const compSign = o.comparison === "heavier" ? "📈 Heavier" : (o.comparison === "lighter" ? "📉 Lighter" : "⚖️ Balanced");
+          const loadTitle = o.comparison === "heavier"
+            ? `📈 Heavier Load (${o.total_items} item${o.total_items === 1 ? '' : 's'})`
+            : (o.comparison === "lighter"
+              ? `📉 Lighter Load (${o.total_items} item${o.total_items === 1 ? '' : 's'})`
+              : `🌙 Slow Day (${o.total_items} item${o.total_items === 1 ? '' : 's'})`);
+          const quipText = (o.total_items === 0 || o.comparison === "empty") ? "Nothing added yet." : o.witty_quip;
           tomorrowEl.innerHTML = `
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-              <span style="font-weight:700; color:var(--text-main);">Tomorrow: ${compSign} Load (${o.total_items} item${o.total_items === 1 ? '' : 's'})</span>
+              <span style="font-weight:700; color:var(--text-main);">Tomorrow: ${loadTitle}</span>
               <span style="font-size:11px; color:var(--text-muted);">${o.focus_count} focus · ${o.trivial_count} trivial · ${o.reminders_count} reminders</span>
             </div>
             <div style="font-style:italic; color:var(--text-muted); font-size:11.5px; border-left: 2px solid var(--card-border); padding-left: 8px; margin-top: 4px;">
-              "${o.witty_quip}"
+              "${this.escapeHtml(quipText)}"
             </div>
           `;
         } else {
-          tomorrowEl.textContent = data.tomorrow_blurb || "Tomorrow: Clear slate ahead.";
+          tomorrowEl.textContent = data.tomorrow_blurb || "Tomorrow: Slow Day · Nothing added yet.";
         }
       }
 

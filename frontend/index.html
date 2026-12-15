@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=23.0">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=24.0">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -89,8 +89,17 @@
           <span class="status-dot"></span>
           <span id="statusText">Tailscale Ready</span>
         </div>
-        <button class="action-icon-btn horace-toggle-btn" id="horaceToggleBtn" onclick="HoraceChat.toggle()" title="Horace [Alt+H]">
-          <i data-lucide="bot" style="width:13px;height:13px;display:inline-block;vertical-align:-1px;"></i> <span class="horace-toggle-btn-text">Horace</span>
+        <button class="action-icon-btn horace-toggle-btn" id="horaceToggleBtn" onclick="HoraceChat.toggle()" title="Horace [Alt+H]" aria-label="Toggle Horace spirit companion">
+          <span class="horace-btn-aura" aria-hidden="true"></span>
+          <svg class="horace-fox-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path class="fox-ear-l" d="M5.2 10.6L4.2 3.8L9.6 7.4" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/>
+            <path class="fox-ear-r" d="M18.8 10.6L19.8 3.8L14.4 7.4" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/>
+            <path d="M5.2 10.4C5.2 8.2 8.2 6.8 12 6.8C15.8 6.8 18.8 8.2 18.8 10.4C18.8 14.2 15.1 17.7 12 19.6C8.9 17.7 5.2 14.2 5.2 10.4Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/>
+            <circle cx="9.6" cy="12" r="0.95" fill="currentColor"/>
+            <circle cx="14.4" cy="12" r="0.95" fill="currentColor"/>
+            <path d="M11.1 15.2L12 16.2L12.9 15.2Z" fill="currentColor"/>
+          </svg>
+          <span class="horace-toggle-btn-text">Horace</span>
           <span class="horace-status-dot online" id="horaceStatusDot" title="Horace Status"></span>
         </button>
         <div class="header-clock-pill" id="headerClockPill" title="Live Mission Time">
@@ -662,17 +671,17 @@
           <i data-lucide="mouse-pointer" style="width:12px;height:12px;display:inline-block;vertical-align:-1px;"></i> Drag to orbit · Scroll to zoom · Click to inspect
         </div>
 
-        <!-- Subtle Hidden Constellation Shape Switcher Trigger & Popover -->
+        <!-- Constellation Form Switcher Dock (Sphere / Tree / Saturn V) -->
         <div class="mindmap-shape-dock" id="mindmapShapeDock">
           <div class="mindmap-shape-panel" id="mindmapShapePanel" style="display: none;" role="dialog" aria-label="Constellation Geometry">
             <div class="mindmap-shape-panel-head">
               <span class="mindmap-shape-panel-title">Constellation Form</span>
-              <span class="mindmap-shape-clarity font-mono" id="mindmapClarityMeta">0 pts · 0% clarity</span>
+              <span class="mindmap-shape-clarity font-mono" id="mindmapClarityMeta">0 pts</span>
             </div>
             <div class="mindmap-shape-options" role="radiogroup" aria-label="Constellation shape">
-              <button type="button" class="mindmap-shape-opt active" data-shape="torus" onclick="Mindmap.setShape('torus')">
-                <i data-lucide="circle-dot" style="width:14px;height:14px;"></i>
-                <span>Torus</span>
+              <button type="button" class="mindmap-shape-opt active" data-shape="sphere" onclick="Mindmap.setShape('sphere')">
+                <i data-lucide="globe" style="width:14px;height:14px;"></i>
+                <span>Sphere</span>
               </button>
               <button type="button" class="mindmap-shape-opt" data-shape="tree" onclick="Mindmap.setShape('tree')">
                 <i data-lucide="trees" style="width:14px;height:14px;"></i>
@@ -683,10 +692,12 @@
                 <span>Saturn V</span>
               </button>
             </div>
-            <div class="mindmap-shape-panel-foot">Create and finish tasks to sharpen the 3D form.</div>
+            <div class="mindmap-shape-panel-foot">Add tasks and projects to enrich the 3D form.</div>
           </div>
           <button type="button" class="mindmap-shape-trigger" id="mindmapShapeToggleBtn" onclick="Mindmap.toggleShapePanel()" title="Switch constellation form [S]" aria-label="Switch constellation form" aria-expanded="false">
             <i data-lucide="shapes" style="width:14px;height:14px;"></i>
+            <span class="mindmap-shape-trigger-label">Form: <strong id="mindmapShapeCurrentLabel">Sphere</strong></span>
+            <i data-lucide="chevron-up" style="width:13px;height:13px;opacity:0.75;"></i>
           </button>
         </div>
       </div>
@@ -1177,29 +1188,33 @@
                         <div class="linked-card-motif is-edim is-logo" aria-hidden="true">
                           <svg viewBox="0 0 220 320" fill="none">
                             <defs>
-                              <linearGradient id="engraveEdim" gradientUnits="userSpaceOnUse" x1="86" y1="64" x2="214" y2="196" spreadMethod="reflect">
-                                <stop offset="0" class="eg-a"/><stop offset="0.5" class="eg-b"/><stop offset="1" class="eg-c"/>
-                                <animateTransform attributeName="gradientTransform" type="translate" values="-60 -36;60 36;-60 -36" dur="9s" repeatCount="indefinite"/>
+                              <linearGradient id="engraveEdim" gradientUnits="userSpaceOnUse" x1="88" y1="90" x2="216" y2="178">
+                                <stop offset="0" class="eg-a"/><stop offset="0.52" class="eg-b"/><stop offset="1" class="eg-c"/>
+                              </linearGradient>
+                              <linearGradient id="engraveEdimShade" gradientUnits="userSpaceOnUse" x1="88" y1="90" x2="216" y2="178">
+                                <stop offset="0" class="eg-b"/><stop offset="1" class="eg-shade-4"/>
                               </linearGradient>
                             </defs>
-                            <path d="M192 18H206V32M206 200V214H192M94 18H84V28" stroke="url(#engraveEdim)" stroke-width="1" opacity="0.62"/>
-                            <g class="engrave-logo" stroke="url(#engraveEdim)" fill="url(#engraveEdim)" stroke-linejoin="round" stroke-linecap="round">
-                              <!-- Architectural SUTD crest arc + beacon -->
-                              <path d="M110 104A46 46 0 0 1 190 104" fill="none" stroke-width="1.35" opacity="0.72"/>
-                              <path d="M122 104A34 34 0 0 1 178 104" fill="none" stroke-width="1" stroke-dasharray="2.5 3.5" opacity="0.55"/>
-                              <circle cx="150" cy="82" r="3.6" fill-opacity="0.75" stroke-width="1.1"/>
-                              <!-- Vector geometric S U T D wordmark -->
+                            <!-- Crisp interlocking SUTD monogram + dual subtitle lockup inside visible card window -->
+                            <g class="engrave-logo" transform="translate(82 108) scale(0.76)">
                               <!-- S -->
-                              <path d="M122 121C122 117 118.5 115 113 115C107.5 115 104 117.6 104 121.6C104 126.2 108 127.6 113.5 129C119 130.4 122.5 132 122.5 136.6C122.5 141.2 118.5 144 113 144C107 144 103.5 141.4 103.2 137.4" fill="none" stroke-width="3.6"/>
-                              <!-- U -->
-                              <path d="M130 115V134.5C130 140.2 133.8 144 139 144C144.2 144 148 140.2 148 134.5V115" fill="none" stroke-width="3.6"/>
+                              <path fill="url(#engraveEdim)" fill-rule="evenodd" d="M0 0H26V7.5H7.5V16H26V39.5H0V32H18.5V23.5H0V0Z"/>
+                              <!-- U (outer U + inner nested U) -->
+                              <path fill="url(#engraveEdim)" d="M31 0H38.5V32H55.5V0H63V39.5H31V0Z"/>
+                              <path fill="url(#engraveEdimShade)" d="M43 0H50.5V24.5H43V0Z" opacity="0.82"/>
                               <!-- T -->
-                              <path d="M154 115.5H172M163 115.5V144" fill="none" stroke-width="3.6"/>
-                              <!-- D -->
-                              <path d="M178.5 115.5H186.5C193.5 115.5 197.5 120.5 197.5 129.8C197.5 139 193.5 144 186.5 144H178.5Z" fill-opacity="0.16" stroke-width="3.4"/>
-                              <!-- Subtle architectural datum line -->
-                              <path d="M104 156H196" fill="none" stroke-width="1.15" opacity="0.58"/>
-                              <circle cx="150" cy="156" r="2.2" fill-opacity="0.85" stroke="none"/>
+                              <path fill="url(#engraveEdim)" d="M68 0H98V7.5H86.8V39.5H79.2V7.5H68V0Z"/>
+                              <!-- D (squared outer D + concentric inner D channel) -->
+                              <path fill="url(#engraveEdim)" fill-rule="evenodd" d="M103 0H129V39.5H103V0ZM110.5 7.5V32H121.5V7.5H110.5Z"/>
+                              <!-- Dual lockup micro-caption bars matching SINGAPORE UNIVERSITY OF / TECHNOLOGY AND DESIGN -->
+                              <g fill="url(#engraveEdim)" opacity="0.72">
+                                <rect x="0" y="45" width="38" height="3.2" rx="0.5"/>
+                                <rect x="42" y="45" width="46" height="3.2" rx="0.5"/>
+                                <rect x="92" y="45" width="37" height="3.2" rx="0.5"/>
+                                <rect x="0" y="51" width="48" height="3.2" rx="0.5"/>
+                                <rect x="52" y="51" width="30" height="3.2" rx="0.5"/>
+                                <rect x="86" y="51" width="43" height="3.2" rx="0.5"/>
+                              </g>
                             </g>
                           </svg>
                         </div>
@@ -1260,20 +1275,30 @@
                         <div class="linked-slate-watermark" aria-hidden="true">
                           <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.77.11 3.06.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.15v3.19c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
                         </div>
-                        <div class="linked-card-motif is-github is-logo" aria-hidden="true">
+                        <div class="linked-card-motif is-github is-logo is-bleed-br" aria-hidden="true">
                           <svg viewBox="0 0 220 320" fill="none">
                             <defs>
-                              <linearGradient id="engraveGithub" gradientUnits="userSpaceOnUse" x1="86" y1="64" x2="214" y2="196" spreadMethod="reflect">
-                                <stop offset="0" class="eg-a"/><stop offset="0.5" class="eg-b"/><stop offset="1" class="eg-c"/>
-                                <animateTransform attributeName="gradientTransform" type="translate" values="-60 -36;60 36;-60 -36" dur="9s" repeatCount="indefinite"/>
+                              <linearGradient id="engraveGithub" gradientUnits="userSpaceOnUse" x1="80" y1="120" x2="245" y2="330">
+                                <stop offset="0" class="eg-shade-1"/><stop offset="0.55" class="eg-shade-2"/><stop offset="1" class="eg-shade-4"/>
+                              </linearGradient>
+                              <linearGradient id="engraveGithubHi" gradientUnits="userSpaceOnUse" x1="90" y1="130" x2="230" y2="310">
+                                <stop offset="0" class="eg-a"/><stop offset="1" class="eg-shade-3"/>
                               </linearGradient>
                             </defs>
-                            <path d="M192 18H206V32M206 200V214H192M94 18H84V28" stroke="url(#engraveGithub)" stroke-width="1" opacity="0.62"/>
-                            <g class="engrave-logo" fill="url(#engraveGithub)" stroke="url(#engraveGithub)" stroke-linejoin="round" stroke-linecap="round">
-                              <g transform="translate(106 72) scale(3.65)">
-                                <path fill-opacity="0.16" stroke-width="0.46" d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.77.11 3.06.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.15v3.19c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
-                              </g>
-                              <path d="M108 184H192" fill="none" stroke-width="1" stroke-dasharray="2 4" opacity="0.55"/>
+                            <!-- Blown-up shaded Git Branch / Merge Topology overflowing bottom-right -->
+                            <g class="engrave-logo" transform="translate(88 118) scale(1.18)">
+                              <!-- Main trunk & sweeping feature fork -->
+                              <path d="M36 22V198" stroke="url(#engraveGithubHi)" stroke-width="14" stroke-linecap="round"/>
+                              <path d="M36 138C36 96 108 104 108 58" fill="none" stroke="url(#engraveGithub)" stroke-width="13" stroke-linecap="round"/>
+                              <path d="M108 58V178" stroke="url(#engraveGithub)" stroke-width="10" stroke-linecap="round" opacity="0.72"/>
+                              <!-- Top trunk commit ring -->
+                              <circle cx="36" cy="24" r="21" fill="url(#engraveGithubHi)" stroke="url(#engraveGithub)" stroke-width="3.5"/>
+                              <circle cx="36" cy="24" r="9.5" fill="url(#engraveGithub)" opacity="0.45"/>
+                              <!-- Feature branch commit ring -->
+                              <circle cx="108" cy="58" r="23" fill="url(#engraveGithub)" stroke="url(#engraveGithubHi)" stroke-width="3.5"/>
+                              <circle cx="108" cy="58" r="10.5" fill="url(#engraveGithubHi)" opacity="0.52"/>
+                              <!-- Merge node at bottom-right bleed edge -->
+                              <circle cx="36" cy="142" r="20" fill="url(#engraveGithub)" stroke="url(#engraveGithubHi)" stroke-width="3"/>
                             </g>
                           </svg>
                         </div>
@@ -1334,21 +1359,31 @@
                         <div class="linked-slate-watermark" aria-hidden="true">
                           <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none"><rect x="8.5" y="4.5" width="12.5" height="15" rx="2.2" fill="currentColor" fill-opacity="0.18" stroke="currentColor" stroke-width="1.6"/><path d="M9 8.5L15.2 12.8L21 8.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="2.2" y="6.2" width="11.2" height="11.6" rx="2.4" fill="currentColor" fill-opacity="0.72"/><circle cx="7.8" cy="12" r="2.8" stroke="#ffffff" stroke-width="1.75" fill="none"/></svg>
                         </div>
-                        <div class="linked-card-motif is-outlook is-logo" aria-hidden="true">
+                        <div class="linked-card-motif is-outlook is-logo is-bleed-br" aria-hidden="true">
                           <svg viewBox="0 0 220 320" fill="none">
                             <defs>
-                              <linearGradient id="engraveOutlook" gradientUnits="userSpaceOnUse" x1="86" y1="64" x2="214" y2="196" spreadMethod="reflect">
-                                <stop offset="0" class="eg-a"/><stop offset="0.5" class="eg-b"/><stop offset="1" class="eg-c"/>
-                                <animateTransform attributeName="gradientTransform" type="translate" values="-60 -36;60 36;-60 -36" dur="9s" repeatCount="indefinite"/>
+                              <linearGradient id="engraveOutlook" gradientUnits="userSpaceOnUse" x1="88" y1="145" x2="255" y2="335">
+                                <stop offset="0" class="eg-shade-1"/><stop offset="1" class="eg-shade-3"/>
+                              </linearGradient>
+                              <linearGradient id="engraveMs1" gradientUnits="userSpaceOnUse" x1="88" y1="145" x2="165" y2="225">
+                                <stop offset="0" class="eg-shade-1"/><stop offset="1" class="eg-shade-2"/>
+                              </linearGradient>
+                              <linearGradient id="engraveMs2" gradientUnits="userSpaceOnUse" x1="175" y1="145" x2="255" y2="225">
+                                <stop offset="0" class="eg-shade-2"/><stop offset="1" class="eg-shade-3"/>
+                              </linearGradient>
+                              <linearGradient id="engraveMs3" gradientUnits="userSpaceOnUse" x1="88" y1="235" x2="165" y2="315">
+                                <stop offset="0" class="eg-shade-3"/><stop offset="1" class="eg-shade-4"/>
+                              </linearGradient>
+                              <linearGradient id="engraveMs4" gradientUnits="userSpaceOnUse" x1="175" y1="235" x2="255" y2="315">
+                                <stop offset="0" class="eg-shade-2"/><stop offset="1" class="eg-shade-4"/>
                               </linearGradient>
                             </defs>
-                            <path d="M192 18H206V32M206 200V214H192M94 18H84V28" stroke="url(#engraveOutlook)" stroke-width="1" opacity="0.62"/>
-                            <g class="engrave-logo" fill="url(#engraveOutlook)" stroke="url(#engraveOutlook)" stroke-width="1.6" stroke-linejoin="round">
-                              <rect x="112" y="88" width="35" height="35" rx="2.5" fill-opacity="0.18"/>
-                              <rect x="153" y="88" width="35" height="35" rx="2.5" fill-opacity="0.18"/>
-                              <rect x="112" y="129" width="35" height="35" rx="2.5" fill-opacity="0.18"/>
-                              <rect x="153" y="129" width="35" height="35" rx="2.5" fill-opacity="0.18"/>
-                              <path d="M112 182H188" fill="none" stroke-width="1" stroke-dasharray="2 4" opacity="0.55"/>
+                            <!-- Blown-up Microsoft 4-pane logo bleeding off bottom-right with directional quad shading -->
+                            <g class="engrave-logo" stroke="url(#engraveOutlook)" stroke-width="1.3">
+                              <rect x="88" y="148" width="76" height="76" rx="4" fill="url(#engraveMs1)" fill-opacity="0.88"/>
+                              <rect x="174" y="148" width="76" height="76" rx="4" fill="url(#engraveMs2)" fill-opacity="0.72"/>
+                              <rect x="88" y="234" width="76" height="76" rx="4" fill="url(#engraveMs3)" fill-opacity="0.62"/>
+                              <rect x="174" y="234" width="76" height="76" rx="4" fill="url(#engraveMs4)" fill-opacity="0.46"/>
                             </g>
                           </svg>
                         </div>
@@ -1409,18 +1444,35 @@
                         <div class="linked-slate-watermark" aria-hidden="true">
                           <svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none"><path d="M3.2 6.8C3.2 5.7 4.45 5.05 5.35 5.7L12 10.65L18.65 5.7C19.55 5.05 20.8 5.7 20.8 6.8V17.4C20.8 18.28 20.08 19 19.2 19H17.2V11.2L12 15.1L6.8 11.2V19H4.8C3.92 19 3.2 18.28 3.2 17.4V6.8Z" fill="currentColor" fill-opacity="0.28" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/><path d="M3.2 7.2L12 13.7L20.8 7.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         </div>
-                        <div class="linked-card-motif is-gmail is-logo" aria-hidden="true">
+                        <div class="linked-card-motif is-gmail is-logo is-bleed-br" aria-hidden="true">
                           <svg viewBox="0 0 220 320" fill="none">
                             <defs>
-                              <linearGradient id="engraveGmail" gradientUnits="userSpaceOnUse" x1="86" y1="64" x2="214" y2="196" spreadMethod="reflect">
-                                <stop offset="0" class="eg-a"/><stop offset="0.5" class="eg-b"/><stop offset="1" class="eg-c"/>
-                                <animateTransform attributeName="gradientTransform" type="translate" values="-60 -36;60 36;-60 -36" dur="9s" repeatCount="indefinite"/>
+                              <linearGradient id="engraveGmail" gradientUnits="userSpaceOnUse" x1="86" y1="142" x2="256" y2="330">
+                                <stop offset="0" class="eg-shade-1"/><stop offset="1" class="eg-shade-4"/>
                               </linearGradient>
+                              <linearGradient id="engraveGoogle1" gradientUnits="userSpaceOnUse" x1="90" y1="142" x2="225" y2="195">
+                                <stop offset="0" class="eg-shade-1"/><stop offset="1" class="eg-shade-2"/>
+                              </linearGradient>
+                              <linearGradient id="engraveGoogle2" gradientUnits="userSpaceOnUse" x1="86" y1="175" x2="145" y2="295">
+                                <stop offset="0" class="eg-shade-2"/><stop offset="1" class="eg-shade-3"/>
+                              </linearGradient>
+                              <linearGradient id="engraveGoogle3" gradientUnits="userSpaceOnUse" x1="100" y1="265" x2="225" y2="326">
+                                <stop offset="0" class="eg-shade-3"/><stop offset="1" class="eg-shade-4"/>
+                              </linearGradient>
+                              <linearGradient id="engraveGoogle4" gradientUnits="userSpaceOnUse" x1="168" y1="205" x2="255" y2="305">
+                                <stop offset="0" class="eg-shade-1"/><stop offset="1" class="eg-shade-4"/>
+                              </linearGradient>
+                              <clipPath id="gSegTop"><polygon points="0,0 24,0 24,9 11,11 0,7"/></clipPath>
+                              <clipPath id="gSegLeft"><polygon points="0,6 11,11 11,15.5 0,19.5"/></clipPath>
+                              <clipPath id="gSegBot"><polygon points="0,19 11,15 21,20 14,24 0,24"/></clipPath>
+                              <clipPath id="gSegRight"><polygon points="11,9.5 24,9.5 24,24 14,24 17,15.5 11,15.5"/></clipPath>
                             </defs>
-                            <path d="M192 18H206V32M206 200V214H192M94 18H84V28" stroke="url(#engraveGmail)" stroke-width="1" opacity="0.6"/>
-                            <g class="engrave-logo" fill="url(#engraveGmail)" stroke="url(#engraveGmail)" stroke-width="1.5" stroke-linejoin="round">
-                              <g transform="translate(103 80) scale(3.9)"><path fill-opacity="0.18" stroke-width="0.42" d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/></g>
-                              <path d="M112 184H188" fill="none" stroke-width="1" stroke-dasharray="2 4" opacity="0.55"/>
+                            <!-- Blown-up Google G partitioned into 4 monochromatic luminosity-shaded segments bleeding off bottom-right -->
+                            <g class="engrave-logo" transform="translate(88 148) scale(6.95)">
+                              <path clip-path="url(#gSegTop)" fill="url(#engraveGoogle1)" fill-opacity="0.88" stroke="url(#engraveGmail)" stroke-width="0.22" d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/>
+                              <path clip-path="url(#gSegLeft)" fill="url(#engraveGoogle2)" fill-opacity="0.72" stroke="url(#engraveGmail)" stroke-width="0.22" d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/>
+                              <path clip-path="url(#gSegBot)" fill="url(#engraveGoogle3)" fill-opacity="0.56" stroke="url(#engraveGmail)" stroke-width="0.22" d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/>
+                              <path clip-path="url(#gSegRight)" fill="url(#engraveGoogle4)" fill-opacity="0.82" stroke="url(#engraveGmail)" stroke-width="0.22" d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/>
                             </g>
                           </svg>
                         </div>
@@ -1873,6 +1925,25 @@
 
             <div id="storageMetricsContainer">
               <div style="color: var(--text-muted); font-size: 13px; padding: 12px 0;">Loading metrics...</div>
+            </div>
+          </div>
+
+          <!-- Panel 8: Performance & Battery -->
+          <div class="column-card history-panel" id="settingsPerfCard">
+            <div class="column-header" style="flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+              <h3 class="column-title"><i data-lucide="battery-charging" style="width:15px;height:15px;color:var(--normal-green);display:inline-block;vertical-align:-1px;"></i> Performance &amp; Battery</h3>
+              <span id="settingsPerfDiagPill" class="settings-holiday-pill font-mono">Balanced · 32 fps</span>
+            </div>
+            <p style="color: var(--text-muted); font-size: 12.5px; line-height: 1.5; margin-bottom: 12px;">
+              Control frame-rate caps, HiDPI scaling, and backdrop glass intensity across devices.
+            </p>
+            <div class="perf-mode-group" id="settingsPerfModeGroup" role="group" aria-label="Performance mode">
+              <button type="button" class="perf-mode-btn active" data-perf-mode="auto" aria-pressed="true" onclick="App.setPerfMode('auto')">Auto</button>
+              <button type="button" class="perf-mode-btn" data-perf-mode="high" aria-pressed="false" onclick="App.setPerfMode('high')">High Fidelity</button>
+              <button type="button" class="perf-mode-btn" data-perf-mode="eco" aria-pressed="false" onclick="App.setPerfMode('eco')">Eco Mode</button>
+            </div>
+            <div id="settingsPerfSummary" class="font-mono" style="margin-top: 10px; font-size: 11.5px; color: var(--text-muted);">
+              Active: Balanced · DPR 1.5x · Target 32 fps
             </div>
           </div>
         </div>
@@ -3185,27 +3256,27 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=23.0"></script>
-  <script src="/static/js/app.js?v=23.0"></script>
-  <script src="/static/js/drag_drop.js?v=23.0"></script>
-  <script src="/static/js/holidays.js?v=23.0"></script>
-  <script src="/static/js/world_gateway.js?v=23.0"></script>
-  <script src="/static/js/world_deepblue.js?v=23.0"></script>
-  <script src="/static/js/wave_canvas.js?v=23.0"></script>
-  <script src="/static/js/tactile.js?v=23.0"></script>
-  <script src="/static/js/entity_modal.js?v=23.0"></script>
-  <script src="/static/js/timeline.js?v=23.0"></script>
-  <script src="/static/js/mindmap.js?v=23.0"></script>
-  <script src="/static/js/dashboard.js?v=23.0"></script>
-  <script src="/static/js/exploded.js?v=23.0"></script>
-  <script src="/static/js/notes.js?v=23.0"></script>
-  <script src="/static/js/history.js?v=23.0"></script>
-  <script src="/static/js/edimension_webview.js?v=23.0"></script>
-  <script src="/static/js/linked_apps.js?v=23.0"></script>
-  <script src="/static/js/command_palette.js?v=23.0"></script>
-  <script src="/static/js/focus_cockpit.js?v=23.0"></script>
-  <script src="/static/js/evening_debrief.js?v=23.0"></script>
-  <script src="/static/js/horace_3d.js?v=23.0"></script>
-  <script src="/static/js/horace_chat.js?v=23.0"></script>
+  <script src="/static/js/pin_lock.js?v=24.0"></script>
+  <script src="/static/js/app.js?v=24.0"></script>
+  <script src="/static/js/drag_drop.js?v=24.0"></script>
+  <script src="/static/js/holidays.js?v=24.0"></script>
+  <script src="/static/js/world_gateway.js?v=24.0"></script>
+  <script src="/static/js/world_deepblue.js?v=24.0"></script>
+  <script src="/static/js/wave_canvas.js?v=24.0"></script>
+  <script src="/static/js/tactile.js?v=24.0"></script>
+  <script src="/static/js/entity_modal.js?v=24.0"></script>
+  <script src="/static/js/timeline.js?v=24.0"></script>
+  <script src="/static/js/mindmap.js?v=24.0"></script>
+  <script src="/static/js/dashboard.js?v=24.0"></script>
+  <script src="/static/js/exploded.js?v=24.0"></script>
+  <script src="/static/js/notes.js?v=24.0"></script>
+  <script src="/static/js/history.js?v=24.0"></script>
+  <script src="/static/js/edimension_webview.js?v=24.0"></script>
+  <script src="/static/js/linked_apps.js?v=24.0"></script>
+  <script src="/static/js/command_palette.js?v=24.0"></script>
+  <script src="/static/js/focus_cockpit.js?v=24.0"></script>
+  <script src="/static/js/evening_debrief.js?v=24.0"></script>
+  <script src="/static/js/horace_3d.js?v=24.0"></script>
+  <script src="/static/js/horace_chat.js?v=24.0"></script>
 </body>
 </html>

@@ -51,10 +51,181 @@ const App = {
     if (wasMob !== isMob && typeof Dashboard !== "undefined" && Dashboard.startTypewriterGreeting) {
       Dashboard.startTypewriterGreeting();
     }
+    this.syncPerfBodyClasses();
+  },
+
+  perfMode: "auto",
+  _batteryMgr: null,
+  _batteryLow: false,
+  _perfDiagRaf: 0,
+  _perfDiagStats: { fps: 0, frameMs: 0 },
+
+  initPerfController() {
+    try {
+      const saved = localStorage.getItem("pettr_perf_mode");
+      if (saved === "auto" || saved === "high" || saved === "eco") {
+        this.perfMode = saved;
+      }
+    } catch (_) {}
+
+    const syncBattery = (mgr) => {
+      this._batteryLow = Boolean(mgr && !mgr.charging && typeof mgr.level === "number" && mgr.level <= 0.25);
+      this.applyPerfProfile();
+    };
+    if (typeof navigator !== "undefined" && typeof navigator.getBattery === "function") {
+      navigator.getBattery().then((mgr) => {
+        this._batteryMgr = mgr;
+        syncBattery(mgr);
+        mgr.addEventListener("chargingchange", () => syncBattery(mgr));
+        mgr.addEventListener("levelchange", () => syncBattery(mgr));
+      }).catch(() => {});
+    }
+
+    if (typeof window !== "undefined" && window.matchMedia) {
+      try {
+        const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+        const onChange = () => this.applyPerfProfile();
+        if (mq.addEventListener) mq.addEventListener("change", onChange);
+      } catch (_) {}
+    }
+
+    this.applyPerfProfile();
+  },
+
+  setPerfMode(mode) {
+    if (mode !== "auto" && mode !== "high" && mode !== "eco") return;
+    this.perfMode = mode;
+    try {
+      localStorage.setItem("pettr_perf_mode", mode);
+    } catch (_) {}
+    this.applyPerfProfile();
+    const label = mode === "auto" ? "Auto" : (mode === "high" ? "High Fidelity" : "Eco Mode");
+    this.showToast(`Performance mode: ${label}`);
+  },
+
+  getPerfProfile() {
+    if (this.perfMode === "eco") return "eco";
+    if (this.perfMode === "high") return "high";
+    const reducedMotion = Boolean(
+      typeof window !== "undefined" &&
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+    if (reducedMotion || this._batteryLow) return "eco";
+    if (this.isMobileMode()) return "eco";
+    return "balanced";
+  },
+
+  getEffectiveDpr(kind = "canvas") {
+    const raw = (typeof window !== "undefined" && window.devicePixelRatio) ? window.devicePixelRatio : 1;
+    const profile = this.getPerfProfile();
+    if (profile === "eco") {
+      return Math.min(raw, kind === "canvas" ? 1.0 : 1.25);
+    }
+    if (profile === "balanced") {
+      return Math.min(raw, this.isMobileMode() ? 1.0 : 1.5);
+    }
+    return Math.min(raw, 2.0);
+  },
+
+  getTargetFps(context = "canvas") {
+    const profile = this.getPerfProfile();
+    if (profile === "eco") {
+      return context === "webgl" || context === "mindmap" || context === "horace" ? 24 : 24;
+    }
+    if (profile === "balanced") {
+      if (context === "horace" || context === "webgl") return 45;
+      if (context === "mindmap") return 45;
+      return 32;
+    }
+    return 60;
+  },
+
+  syncPerfBodyClasses() {
+    if (!document.body) return;
+    const profile = this.getPerfProfile();
+    document.body.classList.toggle("perf-eco-mode", profile === "eco");
+    document.body.classList.toggle("perf-balanced-mode", profile === "balanced");
+    document.body.classList.toggle("perf-high-mode", profile === "high");
+  },
+
+  applyPerfProfile() {
+    this.syncPerfBodyClasses();
+    this.syncPerfSettingsUI();
+    if (typeof WaveCanvas !== "undefined" && WaveCanvas.applyPerfProfile) {
+      WaveCanvas.applyPerfProfile();
+    }
+    if (typeof Mindmap !== "undefined" && Mindmap.resize) {
+      Mindmap.resize();
+      if (Mindmap._shouldAnimate && Mindmap._shouldAnimate()) Mindmap.draw();
+    }
+    if (typeof Horace3D !== "undefined" && Horace3D.applyPerfProfile) {
+      Horace3D.applyPerfProfile();
+    }
+  },
+
+  syncPerfSettingsUI() {
+    const mode = this.perfMode || "auto";
+    const profile = this.getPerfProfile();
+    document.querySelectorAll("#settingsPerfModeGroup [data-perf-mode]").forEach(btn => {
+      const active = btn.dataset.perfMode === mode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    const summaryEl = document.getElementById("settingsPerfSummary");
+    if (summaryEl) {
+      const profileLabel = profile === "eco" ? "Eco (Low Power)" : (profile === "high" ? "High Fidelity" : "Balanced");
+      const cap = this.getEffectiveDpr("canvas").toFixed(2).replace(/\.00$/, "");
+      const battNote = this._batteryLow ? " · Low Battery" : "";
+      summaryEl.textContent = `Active: ${profileLabel} · DPR ${cap}x · Target ${this.getTargetFps("canvas")} fps${battNote}`;
+    }
+    const diagPill = document.getElementById("settingsPerfDiagPill");
+    if (diagPill && this.currentTab === "settings") {
+      if (this._perfDiagStats.fps > 0) {
+        diagPill.textContent = `${this._perfDiagStats.fps} fps · ${this._perfDiagStats.frameMs.toFixed(1)} ms`;
+      } else {
+        diagPill.textContent = `${this.getTargetFps("canvas")} fps cap`;
+      }
+    }
+  },
+
+  startPerfDiagnostics() {
+    if (this._perfDiagRaf) return;
+    let frames = 0;
+    let windowStart = performance.now();
+    const tick = (now) => {
+      if (this.currentTab !== "settings" || document.hidden) {
+        this._perfDiagRaf = 0;
+        return;
+      }
+      frames += 1;
+      const span = now - windowStart;
+      if (span >= 600) {
+        const fps = Math.round((frames * 1000) / span);
+        const frameMs = span / Math.max(1, frames);
+        this._perfDiagStats = { fps, frameMs };
+        const diagPill = document.getElementById("settingsPerfDiagPill");
+        if (diagPill) {
+          diagPill.textContent = `${fps} fps · ${frameMs.toFixed(1)} ms`;
+        }
+        frames = 0;
+        windowStart = now;
+      }
+      this._perfDiagRaf = requestAnimationFrame(tick);
+    };
+    this._perfDiagRaf = requestAnimationFrame(tick);
+  },
+
+  stopPerfDiagnostics() {
+    if (this._perfDiagRaf) {
+      cancelAnimationFrame(this._perfDiagRaf);
+      this._perfDiagRaf = 0;
+    }
   },
 
   init() {
     this.syncResponsiveMode();
+    this.initPerfController();
     this.initTheme();
     this.bindNavigation();
     this.initTabIndicator();
@@ -304,9 +475,13 @@ const App = {
       }
     };
 
+    const guardedUpdate = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      update();
+    };
     update();
     if (this._missionClockTimer) clearInterval(this._missionClockTimer);
-    this._missionClockTimer = setInterval(update, 1000);
+    this._missionClockTimer = setInterval(guardedUpdate, 1000);
   },
 
   promptSetTimezone() {
@@ -769,6 +944,7 @@ const App = {
 
     // Solar transition check every 1 minute for automatic gradual sunset/sunrise transitions
     setInterval(() => {
+      if (document.hidden) return;
       if ((localStorage.getItem("pettr_theme_mode") || "auto") === "auto") {
         const currentHour = new Date().getHours();
         const { theme } = this.getDiurnalTheme(currentHour);
@@ -1633,7 +1809,9 @@ const App = {
   onAuthenticated(authInfo) {
     this.isHostClient = authInfo ? authInfo.is_host : false;
     this.pollNetworkStatus();
-    setInterval(() => this.pollNetworkStatus(), 15000);
+    setInterval(() => {
+      if (!document.hidden) this.pollNetworkStatus();
+    }, 15000);
 
     // Initialize all submodules
     document.body.dataset.activeTab = this.currentTab || "dashboard";
@@ -1773,6 +1951,11 @@ const App = {
       this.loadBackupHistory();
       this.loadStorageMetrics();
       this.syncHolidaySettingsUI();
+      this.syncPerfSettingsUI();
+      this.startPerfDiagnostics();
+    }
+    if (tabName !== "settings") {
+      this.stopPerfDiagnostics();
     }
     if (tabName !== "linked" && typeof EdimensionWebview !== "undefined" && EdimensionWebview.onTabHidden) {
       EdimensionWebview.onTabHidden();

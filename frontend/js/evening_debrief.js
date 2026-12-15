@@ -13,8 +13,10 @@ const EveningDebrief = {
 
   init() {
     this.updateDebriefButtonState();
-    // Re-check periodically
-    setInterval(() => this.updateDebriefButtonState(), 60000);
+    // Re-check periodically only while tab is visible
+    setInterval(() => {
+      if (!document.hidden) this.updateDebriefButtonState();
+    }, 60000);
   },
 
   isAccessible() {

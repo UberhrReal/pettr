@@ -290,6 +290,9 @@ const HoraceChat = {
     if (typeof window.Horace3D !== "undefined" && Horace3D.summon) {
       Horace3D.summon();
     }
+    if (typeof WaveCanvas !== "undefined" && WaveCanvas.pause) {
+      WaveCanvas.pause();
+    }
 
     try {
       localStorage.setItem("pettr_horace_open", "true");
@@ -318,6 +321,9 @@ const HoraceChat = {
     document.body.classList.remove("horace-summoned");
     if (typeof window.Horace3D !== "undefined" && Horace3D.dismiss) {
       Horace3D.dismiss();
+    }
+    if (typeof WaveCanvas !== "undefined" && WaveCanvas.resume) {
+      WaveCanvas.resume();
     }
     if (panel) {
       panel.classList.remove("open", "is-dragging");
@@ -514,6 +520,7 @@ const HoraceChat = {
     const typing = document.getElementById("horaceTypingIndicator");
     if (this._busyRotateTimer) clearInterval(this._busyRotateTimer);
     this._busyRotateTimer = setInterval(() => {
+      if (document.hidden) return;
       if (this.isSending) this.pickBusyAnimation();
     }, 5200);
     if (typing) {

@@ -2003,10 +2003,15 @@ const HolidayThemes = {
 
     let lastTs = performance.now();
     const tick = (now) => {
+      if (document.hidden) {
+        this._celebrationRaf = null;
+        return;
+      }
       const dt = Math.min(0.05, Math.max(0.008, (now - lastTs) / 1000));
       lastTs = now;
       renderFrame(dt);
-      if (state.elapsed < state.duration) {
+      const hasItems = state.items && state.items.some(it => (it.opacity ?? 1) > 0.01);
+      if (state.elapsed < state.duration && hasItems) {
         this._celebrationRaf = requestAnimationFrame(tick);
       } else {
         ctx.clearRect(0, 0, canvas.width, canvas.height);

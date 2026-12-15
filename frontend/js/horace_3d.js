@@ -1,13 +1,12 @@
 /**
- * Horace 3D: Ethereal, Nebulous, Free-Roaming 3D Spirit Fox Engine
+ * Horace 3D: Luminous White Semi-Corporeal 3D Spirit Fox Engine
  *
- * Uses Three.js (r128) + a custom Fresnel Nebula ShaderMaterial for a soft,
- * translucent, aurora-rimmed 3D spirit fox that prances across the frosted
- * viewport leaving a silky glow trail, responds playfully to petting, taps,
- * double-click spirit twirls, cursor proximity, and drag-and-toss physics,
- * cycles 4 custom idle animations (sit, curious, stretch, chase_tail), and
- * performs 6 ethereal thinking/checking props while waiting on the local LLM.
- * Includes a matching soft 2D canvas fox fallback if WebGL is unavailable.
+ * Renders an opaque-core, porcelain-white glowing spirit fox using Three.js (r128)
+ * with continuous sculpted lofted geometry (seamless body-to-neck curve, sculpted
+ * snout/cheek head mesh, seamless curved ears, and a live-deforming brush wisp tail)
+ * paired with a studio-shaded + Fresnel-luminescent ShaderMaterial so internal geometry
+ * seams never show through while emitting an ethereal semi-corporeal aura & mist trail.
+ * Respects App performance profiles (Auto / High Fidelity / Eco Mode) for DPR & FPS.
  */
 
 const Horace3D = {
@@ -18,6 +17,7 @@ const Horace3D = {
   _useFallback2D: false,
   _rafId: 0,
   _lastTs: 0,
+  _lastDrawTs: 0,
   _t: 0,
 
   // Three.js objects
@@ -36,13 +36,15 @@ const Horace3D = {
   _glowTexture: null,
   _ctx2d: null,
 
-  // Physics, prancing gait & roaming state (z = 0 plane)
+  // Smooth physics, float-prancing gait & roaming state (z = 0 plane)
   pos: { x: -2.2, y: 0.7, z: 0 },
   vel: { x: 0, y: 0 },
   target: { x: -2.2, y: 0.7 },
   scaleSpring: { x: 1, y: 1, z: 1 },
   rotOffset: { x: 0, y: 0.55, z: 0 },
   _facingYaw: 0.65,
+  _currentPitch: 0,
+  _currentRoll: 0,
   _prancePhase: 0,
   _trailAccum: 0,
   _fallbackTrail2D: [],
@@ -104,62 +106,110 @@ const Horace3D = {
     const light = this._isLightTheme();
     return light
       ? {
-          furCore: 0x312e81,
-          furRim: 0x0ea5e9,
-          furOpacity: 0.76,
-          bellyCore: 0x6366f1,
-          bellyRim: 0xa5f3fc,
-          bellyOpacity: 0.78,
-          plumeCore: 0x4338ca,
-          plumeRim: 0x22d3ee,
-          plumeOpacity: 0.82,
-          veilCore: 0x38bdf8,
-          veilRim: 0x818cf8,
-          veilOpacity: 0.24,
-          earInnerCore: 0x0284c7,
+          furCore: 0xffffff,
+          furShadow: 0xcbd5e1,
+          furRim: 0xbae6fd,
+          rimStrength: 0.72,
+          bellyCore: 0xf8fafc,
+          bellyShadow: 0xdbeafe,
+          bellyRim: 0xe0f2fe,
+          earInnerCore: 0xdbeafe,
+          earInnerShadow: 0x94a3b8,
           earInnerRim: 0xe0f2fe,
-          nose: 0x0f172a,
-          iris: 0x0b1120,
+          nose: 0x1e293b,
+          iris: 0x0f172a,
           glint: 0xffffff,
-          core: 0x6366f1,
-          auraTint: 0x0ea5e9,
-          trailA: 0x0284c7,
-          trailB: 0x6366f1,
+          auraTint: 0xbae6fd,
+          mistTint: 0xf1f5f9,
+          trailA: 0xe0f2fe,
+          trailB: 0xc7d2fe,
           blendAdditive: false,
         }
       : {
-          furCore: 0x2e1065,
-          furRim: 0x38bdf8,
-          furOpacity: 0.68,
-          bellyCore: 0x4f46e5,
-          bellyRim: 0xcffafe,
-          bellyOpacity: 0.74,
-          plumeCore: 0x0e7490,
-          plumeRim: 0x67e8f9,
-          plumeOpacity: 0.78,
-          veilCore: 0x6366f1,
-          veilRim: 0x22d3ee,
-          veilOpacity: 0.28,
-          earInnerCore: 0x7c3aed,
-          earInnerRim: 0xa5f3fc,
+          furCore: 0xffffff,
+          furShadow: 0xcbe4ff,
+          furRim: 0x7dd3fc,
+          rimStrength: 1.05,
+          bellyCore: 0xffffff,
+          bellyShadow: 0xe0f2fe,
+          bellyRim: 0xffffff,
+          earInnerCore: 0xe0f2fe,
+          earInnerShadow: 0x93c5fd,
+          earInnerRim: 0xffffff,
           nose: 0x090d1a,
           iris: 0x090d1a,
-          glint: 0xe0f2fe,
-          core: 0xc084fc,
-          auraTint: 0x38bdf8,
-          trailA: 0x38bdf8,
-          trailB: 0xa855f7,
+          glint: 0xffffff,
+          auraTint: 0xbae6fd,
+          mistTint: 0xe0f2fe,
+          trailA: 0xffffff,
+          trailB: 0x7dd3fc,
           blendAdditive: true,
         };
   },
 
-  _makeNebulaMaterial(coreHex, rimHex, opacity = 0.7, additive = false) {
+  /**
+   * Opaque-core porcelain-white glowing shader: depthWrite=true and transparent=false
+   * guarantees internal mesh intersections are 100% invisible (zero janky X-ray seams)
+   * while producing soft volumetric pearl shading and a radiant white-ice edge glow.
+   */
+  _makeSpiritFoxMaterial(coreHex, shadowHex, rimHex, rimStrength = 0.95) {
     const T = THREE;
     const mat = new T.ShaderMaterial({
       uniforms: {
         uCoreColor: { value: new T.Color(coreHex) },
+        uShadowColor: { value: new T.Color(shadowHex) },
         uRimColor: { value: new T.Color(rimHex) },
-        uOpacity: { value: opacity },
+        uRimStrength: { value: rimStrength },
+        uTime: { value: 0 },
+      },
+      vertexShader: [
+        "varying vec3 vNormalView;",
+        "varying vec3 vViewPos;",
+        "void main() {",
+        "  vec4 mvPos = modelViewMatrix * vec4(position, 1.0);",
+        "  vViewPos = -mvPos.xyz;",
+        "  vNormalView = normalize(normalMatrix * normal);",
+        "  gl_Position = projectionMatrix * mvPos;",
+        "}",
+      ].join("\n"),
+      fragmentShader: [
+        "uniform vec3 uCoreColor;",
+        "uniform vec3 uShadowColor;",
+        "uniform vec3 uRimColor;",
+        "uniform float uRimStrength;",
+        "uniform float uTime;",
+        "varying vec3 vNormalView;",
+        "varying vec3 vViewPos;",
+        "void main() {",
+        "  vec3 N = normalize(vNormalView);",
+        "  vec3 V = normalize(vViewPos);",
+        "  vec3 L = normalize(vec3(0.45, 0.78, 0.65));",
+        "  float diff = clamp(dot(N, L) * 0.5 + 0.52, 0.0, 1.0);",
+        "  diff = smoothstep(0.08, 0.95, diff);",
+        "  float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);",
+        "  float fresnel = pow(1.0 - ndotv, 1.85);",
+        "  float breath = 0.96 + 0.04 * sin(uTime * 2.2 + N.y * 2.5);",
+        "  vec3 bodyCol = mix(uShadowColor, uCoreColor, diff);",
+        "  vec3 col = bodyCol * breath + uRimColor * fresnel * uRimStrength;",
+        "  gl_FragColor = vec4(col, 1.0);",
+        "}",
+      ].join("\n"),
+      transparent: false,
+      depthWrite: true,
+      depthTest: true,
+    });
+    this._shaderMats.push(mat);
+    return mat;
+  },
+
+  _makePropGlowMaterial(coreHex, rimHex, opacity = 0.88) {
+    const T = THREE;
+    const mat = new T.ShaderMaterial({
+      uniforms: {
+        uCoreColor: { value: new T.Color(coreHex) },
+        uShadowColor: { value: new T.Color(coreHex) },
+        uRimColor: { value: new T.Color(rimHex) },
+        uRimStrength: { value: 0.9 },
         uTime: { value: 0 },
       },
       vertexShader: [
@@ -175,24 +225,20 @@ const Horace3D = {
       fragmentShader: [
         "uniform vec3 uCoreColor;",
         "uniform vec3 uRimColor;",
-        "uniform float uOpacity;",
-        "uniform float uTime;",
+        "uniform float uRimStrength;",
         "varying vec3 vNormalView;",
         "varying vec3 vViewPos;",
         "void main() {",
         "  vec3 N = normalize(vNormalView);",
         "  vec3 V = normalize(vViewPos);",
         "  float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);",
-        "  float fresnel = pow(1.0 - ndotv, 1.7);",
-        "  float shimmer = 0.90 + 0.10 * sin(uTime * 2.6 + N.y * 4.5 + N.x * 3.0);",
-        "  vec3 col = mix(uCoreColor, uRimColor, clamp(fresnel * 1.18, 0.0, 1.0)) * shimmer;",
-        "  float alpha = clamp(uOpacity * (0.44 + fresnel * 0.76), 0.0, 0.95);",
-        "  gl_FragColor = vec4(col, alpha);",
+        "  float fresnel = pow(1.0 - ndotv, 1.55);",
+        "  vec3 col = mix(uCoreColor, uRimColor, clamp(fresnel * 1.1, 0.0, 1.0));",
+        `  gl_FragColor = vec4(col, ${opacity.toFixed(2)});`,
         "}",
       ].join("\n"),
-      transparent: true,
-      depthWrite: !additive,
-      blending: additive ? T.AdditiveBlending : T.NormalBlending,
+      transparent: opacity < 0.99,
+      depthWrite: opacity >= 0.99,
     });
     this._shaderMats.push(mat);
     return mat;
@@ -205,10 +251,10 @@ const Horace3D = {
     c.height = 128;
     const g = c.getContext("2d");
     const grad = g.createRadialGradient(64, 64, 1, 64, 64, 62);
-    grad.addColorStop(0.0, "rgba(255, 255, 255, 0.95)");
-    grad.addColorStop(0.28, "rgba(207, 250, 254, 0.56)");
-    grad.addColorStop(0.62, "rgba(129, 140, 248, 0.18)");
-    grad.addColorStop(1.0, "rgba(56, 189, 248, 0.0)");
+    grad.addColorStop(0.0, "rgba(255, 255, 255, 0.96)");
+    grad.addColorStop(0.28, "rgba(224, 242, 254, 0.62)");
+    grad.addColorStop(0.62, "rgba(186, 230, 253, 0.22)");
+    grad.addColorStop(1.0, "rgba(224, 242, 254, 0.0)");
     g.fillStyle = grad;
     g.fillRect(0, 0, 128, 128);
     const tex = new THREE.CanvasTexture(c);
@@ -230,7 +276,10 @@ const Horace3D = {
         antialias: true,
         powerPreference: "high-performance",
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      const dpr = (typeof App !== "undefined" && App.getEffectiveDpr)
+        ? App.getEffectiveDpr("webgl")
+        : Math.min(window.devicePixelRatio || 1, 1.5);
+      renderer.setPixelRatio(dpr);
       renderer.setClearColor(0x000000, 0);
 
       const scene = new THREE.Scene();
@@ -239,23 +288,10 @@ const Horace3D = {
       camera.position.set(0, 0.2, 12.5);
       camera.lookAt(0, 0, 0);
 
-      const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e1b4b, 1.0);
-      scene.add(hemi);
-
-      const keyLight = new THREE.DirectionalLight(0xffffff, 0.85);
-      keyLight.position.set(4.0, 6.2, 8.5);
-      scene.add(keyLight);
-
-      const rimLight = new THREE.DirectionalLight(0x67e8f9, 0.95);
-      rimLight.position.set(-5.0, 3.0, -4.5);
-      scene.add(rimLight);
-
       this._renderer = renderer;
       this._scene = scene;
       this._camera = camera;
       this._raycaster = new THREE.Raycaster();
-      this._hemiLight = hemi;
-      this._rimLight = rimLight;
 
       this._buildFoxRig();
       this._buildBusyProps();
@@ -263,7 +299,7 @@ const Horace3D = {
       this._buildSparkPool();
       this.applyThemePalette();
     } catch (err) {
-      console.warn("Horace3D WebGL init fell back to 2D ethereal fox canvas:", err);
+      console.warn("Horace3D WebGL init fell back to 2D spirit fox canvas:", err);
       this._initFallback2D();
     }
   },
@@ -271,6 +307,214 @@ const Horace3D = {
   _initFallback2D() {
     this._useFallback2D = true;
     this._ctx2d = this._canvas ? this._canvas.getContext("2d") : null;
+  },
+
+  /**
+   * Builds a continuous parametric lofted mesh from spine profile rings so
+   * back, haunches, waist, puffed chest, and curved neck blend organically with zero seams.
+   */
+  _createSculptedTorsoGeometry() {
+    const T = THREE;
+    const rings = [
+      // { z, yCenter, rx, ry }
+      { z: -0.58, y: 0.04, rx: 0.03, ry: 0.03 },
+      { z: -0.52, y: 0.03, rx: 0.16, ry: 0.15 },
+      { z: -0.40, y: 0.02, rx: 0.27, ry: 0.25 },
+      { z: -0.22, y: -0.01, rx: 0.30, ry: 0.27 },
+      { z: -0.02, y: -0.02, rx: 0.29, ry: 0.26 },
+      { z: 0.18, y: 0.02, rx: 0.32, ry: 0.30 },
+      { z: 0.34, y: 0.10, rx: 0.31, ry: 0.30 },
+      { z: 0.45, y: 0.22, rx: 0.25, ry: 0.26 },
+      { z: 0.52, y: 0.33, rx: 0.20, ry: 0.21 },
+      { z: 0.56, y: 0.40, rx: 0.11, ry: 0.11 },
+    ];
+    const radialSegs = 26;
+    const positions = [];
+    const indices = [];
+
+    for (let r = 0; r < rings.length; r++) {
+      const ring = rings[r];
+      for (let s = 0; s <= radialSegs; s++) {
+        const theta = (s / radialSegs) * Math.PI * 2;
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+        // Subtle fuller chest roundness ventrally, sleek dorsal back
+        const vyScale = sinT < 0 ? 1.06 : 0.94;
+        positions.push(
+          cosT * ring.rx,
+          ring.y + sinT * ring.ry * vyScale,
+          ring.z
+        );
+      }
+    }
+
+    const rowLen = radialSegs + 1;
+    for (let r = 0; r < rings.length - 1; r++) {
+      for (let s = 0; s < radialSegs; s++) {
+        const a = r * rowLen + s;
+        const b = a + rowLen;
+        const c = a + 1;
+        const d = b + 1;
+        indices.push(a, c, b);
+        indices.push(c, d, b);
+      }
+    }
+
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  },
+
+  /**
+   * Builds a single continuous sculpted fox head (cranium + cheek tufts + tapered muzzle)
+   * by smoothly displacing high-resolution sphere vertices before recomputing normals.
+   */
+  _createSculptedHeadGeometry() {
+    const T = THREE;
+    const geo = new T.SphereGeometry(0.36, 36, 26);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i);
+      let y = pos.getY(i);
+      let z = pos.getZ(i);
+
+      // Base cranium proportions
+      x *= 1.04;
+      y *= 0.88;
+      z *= 0.96;
+
+      // Soft fox cheek tuft flare on lower sides
+      const sideFactor = Math.max(0, Math.abs(x) - 0.10) / 0.26;
+      const lowerMask = Math.max(0, 1.0 - Math.abs(y + 0.06) / 0.24);
+      const backMask = z < 0.14 ? 1.0 : Math.max(0, 1.0 - (z - 0.14) / 0.22);
+      x += Math.sign(x) * sideFactor * lowerMask * backMask * 0.095;
+
+      // Smooth forward fox muzzle projection with zero cylinder joint
+      if (z > 0.06) {
+        const t = Math.min(1.0, (z - 0.06) / 0.30);
+        const smoothT = t * t * (3.0 - 2.0 * t);
+        z += smoothT * 0.30;
+        const taper = 1.0 - smoothT * 0.56;
+        x *= taper;
+        y = y * (1.0 - smoothT * 0.42) - smoothT * 0.065;
+      }
+
+      pos.setXYZ(i, x, y, z);
+    }
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+    return geo;
+  },
+
+  /**
+   * Sculpted leaf-shaped fox ear with subtle front hollow & seamless tapered tip.
+   */
+  _createSculptedEarGeometry(scaleX = 1.0, scaleY = 1.0, scaleZ = 1.0) {
+    const T = THREE;
+    const geo = new T.SphereGeometry(0.14, 22, 18);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i);
+      let y = pos.getY(i);
+      let z = pos.getZ(i);
+
+      // Remap sphere [-0.14..+0.14] into vertical ear height [0..0.42]
+      const hNorm = (y + 0.14) / 0.28; // 0 base -> 1 tip
+      const taper = Math.pow(Math.max(0.06, 1.0 - hNorm * 0.92), 0.72);
+      const earY = hNorm * 0.42;
+      const earX = x * taper * 1.15 * scaleX;
+      // Gentle forward concave cup
+      const cup = z > 0 ? Math.max(0, 1.0 - Math.abs(x) / 0.12) * Math.sin(hNorm * Math.PI) * 0.032 : 0;
+      const earZ = (z * 0.58 * taper - cup) * scaleZ;
+
+      pos.setXYZ(i, earX, earY * scaleY, earZ);
+    }
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+    return geo;
+  },
+
+  /**
+   * Continuous live-deforming brush spirit tail loft (26 spline rings × 14 radial verts).
+   * Deformed smoothly along S-waves each frame so no segmented spheres ever appear.
+   */
+  _createSculptedTailMesh(mat) {
+    const T = THREE;
+    const ringCount = 26;
+    const radialSegs = 14;
+    const positions = new Float32Array(ringCount * (radialSegs + 1) * 3);
+    const indices = [];
+
+    const rowLen = radialSegs + 1;
+    for (let r = 0; r < ringCount - 1; r++) {
+      for (let s = 0; s < radialSegs; s++) {
+        const a = r * rowLen + s;
+        const b = a + rowLen;
+        const c = a + 1;
+        const d = b + 1;
+        indices.push(a, c, b);
+        indices.push(c, d, b);
+      }
+    }
+
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+
+    const mesh = new T.Mesh(geo, mat);
+    this._tailMeta = { ringCount, radialSegs, geo };
+    this._updateTailGeometry(0, 0, 0, "free");
+    return mesh;
+  },
+
+  _updateTailGeometry(t, speed, wagPhase, idleMode) {
+    const meta = this._tailMeta;
+    if (!meta || !meta.geo) return;
+    const { ringCount, radialSegs, geo } = meta;
+    const pos = geo.attributes.position;
+    const totalLen = 1.18;
+    const rowLen = radialSegs + 1;
+
+    let lastCenterX = 0;
+    let lastCenterY = 0;
+    let lastCenterZ = -totalLen;
+
+    for (let r = 0; r < ringCount; r++) {
+      const u = r / (ringCount - 1); // 0 root -> 1 wisp tip
+      // Plush brush fox-tail silhouette: swells smoothly in mid-tail, tapers to fine wisp tip
+      const radProfile = Math.sin(Math.pow(u, 0.72) * Math.PI) * 0.255 + (1 - u) * 0.085;
+      const rad = r === ringCount - 1 ? 0.008 : Math.max(0.015, radProfile);
+
+      const waveAmp = 0.06 + u * u * (idleMode === "chase_tail" ? 0.42 : 0.24 + Math.min(0.14, speed * 0.03));
+      const sitCurl = idleMode === "sit" ? u * u * 0.48 : 0;
+      const chaseCurve = idleMode === "chase_tail" ? u * 0.56 : 0;
+      const cx = Math.sin(wagPhase - u * 3.1) * waveAmp + sitCurl + chaseCurve;
+      const loftY = idleMode === "sit"
+        ? Math.sin(u * Math.PI * 0.85) * 0.14 - u * 0.10
+        : Math.sin(u * Math.PI * 0.9) * 0.26 + Math.cos(t * 2.2 - u * 2.8) * (0.04 * u);
+      const cz = -u * totalLen;
+
+      if (r === ringCount - 1) {
+        lastCenterX = cx;
+        lastCenterY = loftY;
+        lastCenterZ = cz;
+      }
+
+      for (let s = 0; s <= radialSegs; s++) {
+        const th = (s / radialSegs) * Math.PI * 2;
+        const px = cx + Math.cos(th) * rad * 0.88;
+        const py = loftY + Math.sin(th) * rad * 0.96;
+        pos.setXYZ(r * rowLen + s, px, py, cz);
+      }
+    }
+
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+    if (this._rig?.tailTipMarker) {
+      this._rig.tailTipMarker.position.set(lastCenterX, lastCenterY, lastCenterZ);
+    }
   },
 
   _buildFoxRig() {
@@ -281,134 +525,73 @@ const Horace3D = {
     const body = new T.Group();
     root.add(body);
 
-    const furMat = this._makeNebulaMaterial(p.furCore, p.furRim, p.furOpacity, false);
-    const bellyMat = this._makeNebulaMaterial(p.bellyCore, p.bellyRim, p.bellyOpacity, false);
-    const plumeMat = this._makeNebulaMaterial(p.plumeCore, p.plumeRim, p.plumeOpacity, false);
-    const veilMat = this._makeNebulaMaterial(p.veilCore, p.veilRim, p.veilOpacity, true);
-    const earInnerMat = this._makeNebulaMaterial(p.earInnerCore, p.earInnerRim, 0.82, false);
+    const furMat = this._makeSpiritFoxMaterial(p.furCore, p.furShadow, p.furRim, p.rimStrength);
+    const bellyMat = this._makeSpiritFoxMaterial(p.bellyCore, p.bellyShadow, p.bellyRim, p.rimStrength * 0.9);
+    const earInnerMat = this._makeSpiritFoxMaterial(p.earInnerCore, p.earInnerShadow, p.earInnerRim, p.rimStrength * 0.8);
 
     const noseMat = new T.MeshBasicMaterial({ color: p.nose });
     const irisMat = new T.MeshBasicMaterial({ color: p.iris });
     const glintMat = new T.MeshBasicMaterial({ color: p.glint });
-    const coreMat = new T.MeshBasicMaterial({
-      color: p.core,
-      transparent: true,
-      opacity: 0.42,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-    });
 
-    // Soft layered nebula aura backdrop behind fox
+    // Soft outer luminous halo framing the white spirit fox
     const auraSprite = new T.Sprite(
       new T.SpriteMaterial({
         map: glowTex,
         color: p.auraTint,
         transparent: true,
-        opacity: 0.42,
-        blending: T.AdditiveBlending,
+        opacity: p.blendAdditive ? 0.56 : 0.34,
+        blending: p.blendAdditive ? T.AdditiveBlending : T.NormalBlending,
         depthWrite: false,
       })
     );
-    auraSprite.scale.set(3.2, 2.7, 1);
-    auraSprite.position.set(0, 0.04, -0.45);
+    auraSprite.scale.set(3.4, 2.8, 1);
+    auraSprite.position.set(0, 0.08, -0.55);
     root.add(auraSprite);
 
-    // 1. Graceful arched fox torso + bridged neck + luminous spirit core
+    // 1. Unified sculpted torso + neck
     const torsoGroup = new T.Group();
     body.add(torsoGroup);
 
-    const torsoMesh = new T.Mesh(new T.SphereGeometry(0.42, 28, 20), furMat);
-    torsoMesh.scale.set(0.72, 0.68, 1.42);
+    const torsoMesh = new T.Mesh(this._createSculptedTorsoGeometry(), furMat);
     torsoGroup.add(torsoMesh);
 
-    const core = new T.Sprite(
+    // Soft semi-corporeal spirit mist under-skirt (gently dissolves lower silhouette into ethereal mist)
+    const lowerMist = new T.Sprite(
       new T.SpriteMaterial({
         map: glowTex,
-        color: p.core,
+        color: p.mistTint,
         transparent: true,
-        opacity: 0.48,
-        blending: T.AdditiveBlending,
+        opacity: p.blendAdditive ? 0.42 : 0.28,
+        blending: p.blendAdditive ? T.AdditiveBlending : T.NormalBlending,
         depthWrite: false,
       })
     );
-    core.scale.set(0.95, 0.95, 1);
-    core.position.set(0, 0.02, 0.04);
-    torsoGroup.add(core);
+    lowerMist.scale.set(1.55, 0.95, 1);
+    lowerMist.position.set(0, -0.22, 0.04);
+    torsoGroup.add(lowerMist);
 
-    // Soft sloped neck + luminous chest mane bridging torso seamlessly into head
-    const neckBridge = new T.Mesh(new T.CylinderGeometry(0.20, 0.28, 0.42, 20), furMat);
-    neckBridge.position.set(0, 0.16, 0.40);
-    neckBridge.rotation.x = -0.58;
-    torsoGroup.add(neckBridge);
-
-    const chestRuff = new T.Mesh(new T.SphereGeometry(0.30, 22, 16), bellyMat);
-    chestRuff.position.set(0, 0.02, 0.44);
-    chestRuff.scale.set(0.76, 0.92, 0.68);
-    torsoGroup.add(chestRuff);
-
-    const rumpFluff = new T.Mesh(new T.SphereGeometry(0.29, 20, 14), furMat);
-    rumpFluff.position.set(0, 0.02, -0.42);
-    rumpFluff.scale.set(0.76, 0.76, 0.88);
-    torsoGroup.add(rumpFluff);
-
-    // 2. Sculpted Fox Head, Flared Cheeks, Sleek Snout, Pointed Ears (no tip balls), Soulful Eyes
+    // 2. Unified Sculpted Head + Muzzle + Ears + Soulful Eyes
     const head = new T.Group();
-    head.position.set(0, 0.37, 0.56);
+    head.position.set(0, 0.42, 0.54);
     body.add(head);
 
-    const cranium = new T.Mesh(new T.SphereGeometry(0.32, 28, 20), furMat);
-    cranium.scale.set(0.95, 0.86, 1.04);
+    const cranium = new T.Mesh(this._createSculptedHeadGeometry(), furMat);
     head.add(cranium);
 
-    // Signature fox cheek fluff
-    const cheekGeo = new T.SphereGeometry(0.18, 18, 12);
-    const cheekL = new T.Mesh(cheekGeo, bellyMat);
-    cheekL.position.set(-0.20, -0.08, 0.07);
-    cheekL.scale.set(1.08, 0.62, 0.82);
-    cheekL.rotation.y = 0.34;
-    const cheekR = new T.Mesh(cheekGeo, bellyMat);
-    cheekR.position.set(0.20, -0.08, 0.07);
-    cheekR.scale.set(1.08, 0.62, 0.82);
-    cheekR.rotation.y = -0.34;
-    head.add(cheekL, cheekR);
+    const nose = new T.Mesh(new T.SphereGeometry(0.044, 16, 12), noseMat);
+    nose.position.set(0, -0.068, 0.625);
+    nose.scale.set(1.12, 0.82, 0.92);
+    head.add(nose);
 
-    // Slender tapered fox muzzle
-    const muzzleGroup = new T.Group();
-    muzzleGroup.position.set(0, -0.07, 0.28);
-    head.add(muzzleGroup);
-
-    const snoutTop = new T.Mesh(new T.CylinderGeometry(0.052, 0.14, 0.34, 20), furMat);
-    snoutTop.rotation.x = Math.PI / 2;
-    snoutTop.scale.set(1.02, 1.0, 0.72);
-    snoutTop.position.set(0, 0.015, 0.14);
-
-    const snoutLower = new T.Mesh(new T.CylinderGeometry(0.04, 0.115, 0.30, 18), bellyMat);
-    snoutLower.rotation.x = Math.PI / 2;
-    snoutLower.scale.set(0.92, 1.0, 0.56);
-    snoutLower.position.set(0, -0.025, 0.12);
-
-    const nose = new T.Mesh(new T.SphereGeometry(0.048, 14, 10), noseMat);
-    nose.position.set(0, 0.01, 0.31);
-    nose.scale.set(1.12, 0.84, 0.92);
-    muzzleGroup.add(snoutTop, snoutLower, nose);
-
-    // Sleek pointed fox ears (clean conical profile with soft glowing inner ear, NO spheres on tips)
     const makeEar = (sideSign) => {
       const earPivot = new T.Group();
-      earPivot.position.set(sideSign * 0.19, 0.21, -0.02);
-      earPivot.rotation.z = -sideSign * 0.30;
-      earPivot.rotation.x = 0.06;
+      earPivot.position.set(sideSign * 0.165, 0.16, -0.02);
+      earPivot.rotation.z = -sideSign * 0.28;
+      earPivot.rotation.x = 0.08;
 
-      const outerGeo = new T.ConeGeometry(0.125, 0.44, 22);
-      const outer = new T.Mesh(outerGeo, furMat);
-      outer.position.set(0, 0.19, 0);
-      outer.scale.set(0.92, 1.0, 0.56);
-
-      const innerGeo = new T.ConeGeometry(0.075, 0.30, 16);
-      const inner = new T.Mesh(innerGeo, earInnerMat);
-      inner.position.set(0, 0.17, 0.032);
-      inner.scale.set(0.86, 1.0, 0.38);
-
+      const outer = new T.Mesh(this._createSculptedEarGeometry(1.0, 1.0, 1.0), furMat);
+      const inner = new T.Mesh(this._createSculptedEarGeometry(0.58, 0.72, 0.45), earInnerMat);
+      inner.position.set(0, 0.04, 0.032);
       earPivot.add(outer, inner);
       return earPivot;
     };
@@ -416,24 +599,23 @@ const Horace3D = {
     const earR = makeEar(1);
     head.add(earL, earR);
 
-    // Soulful dark almond eyes with twin starlight catchlight glints
     const eyesGroup = new T.Group();
-    eyesGroup.position.set(0, 0.035, 0.265);
+    eyesGroup.position.set(0, 0.056, 0.342);
     head.add(eyesGroup);
 
     const makeEye = (xSign) => {
       const grp = new T.Group();
-      grp.position.set(xSign * 0.135, 0, 0);
-      grp.rotation.y = xSign * 0.26;
-      grp.rotation.z = -xSign * 0.16;
+      grp.position.set(xSign * 0.145, 0, 0);
+      grp.rotation.y = xSign * 0.24;
+      grp.rotation.z = -xSign * 0.12;
 
-      const iris = new T.Mesh(new T.SphereGeometry(0.055, 16, 12), irisMat);
-      iris.scale.set(1.12, 0.96, 0.62);
+      const iris = new T.Mesh(new T.SphereGeometry(0.052, 18, 14), irisMat);
+      iris.scale.set(1.12, 0.94, 0.68);
 
-      const glintA = new T.Mesh(new T.SphereGeometry(0.017, 10, 8), glintMat);
-      glintA.position.set(xSign * -0.016, 0.02, 0.033);
+      const glintA = new T.Mesh(new T.SphereGeometry(0.018, 10, 8), glintMat);
+      glintA.position.set(xSign * -0.015, 0.018, 0.032);
       const glintB = new T.Mesh(new T.SphereGeometry(0.010, 8, 8), glintMat);
-      glintB.position.set(xSign * 0.018, -0.014, 0.033);
+      glintB.position.set(xSign * 0.016, -0.012, 0.032);
 
       grp.add(iris, glintA, glintB);
       return grp;
@@ -442,99 +624,75 @@ const Horace3D = {
     const eyeR = makeEye(1);
     eyesGroup.add(eyeL, eyeR);
 
-    // 3. Slender Tapered Fox Legs & Delicate Glowing Paws
-    const makeLeg = (x, y, z) => {
+    // 3. Slender semi-corporeal tucked paws softening into mist wisps
+    const makeSoftPaw = (x, y, z) => {
       const pivot = new T.Group();
       pivot.position.set(x, y, z);
-
-      const upper = new T.Mesh(new T.CylinderGeometry(0.072, 0.044, 0.24, 16), furMat);
-      upper.position.set(0, -0.11, 0);
-
-      const lower = new T.Mesh(new T.CylinderGeometry(0.042, 0.030, 0.20, 14), plumeMat);
-      lower.position.set(0, -0.29, 0.015);
-
-      const paw = new T.Mesh(new T.SphereGeometry(0.048, 14, 10), bellyMat);
-      paw.position.set(0, -0.39, 0.04);
-      paw.scale.set(0.92, 0.68, 1.35);
-
-      pivot.add(upper, lower, paw);
-      return { pivot, upper, lower, paw };
-    };
-    const legFL = makeLeg(-0.145, -0.13, 0.31);
-    const legFR = makeLeg(0.145, -0.13, 0.31);
-    const legBL = makeLeg(-0.155, -0.13, -0.29);
-    const legBR = makeLeg(0.155, -0.13, -0.29);
-    body.add(legFL.pivot, legFR.pivot, legBL.pivot, legBR.pivot);
-
-    // 4. Seamless Flowing 5-Segment Ethereal Spirit Tail + Translucent Mist Plume
-    const tailBase = new T.Group();
-    tailBase.position.set(0, 0.05, -0.44);
-    body.add(tailBase);
-
-    const tailRadii = [0.16, 0.22, 0.24, 0.20, 0.14];
-    const tailSegs = [];
-    let parentJoint = tailBase;
-    for (let i = 0; i < 5; i++) {
-      const segPivot = new T.Group();
-      if (i > 0) segPivot.position.set(0, 0.035, -0.19);
-      const matToUse = i >= 3 ? plumeMat : furMat;
-      const segMesh = new T.Mesh(new T.SphereGeometry(tailRadii[i], 20, 14), matToUse);
-      segMesh.scale.set(0.84, 0.84, 1.72);
-      segMesh.position.set(0, 0.015, -0.11);
-
-      const tailMist = new T.Sprite(
+      const paw = new T.Mesh(new T.SphereGeometry(0.088, 20, 16), bellyMat);
+      paw.scale.set(0.58, 0.98, 0.82);
+      paw.position.set(0, -0.06, 0.02);
+      const wisp = new T.Sprite(
         new T.SpriteMaterial({
           map: glowTex,
-          color: i >= 2 ? p.trailA : p.trailB,
+          color: p.trailA,
           transparent: true,
-          opacity: 0.32 + i * 0.06,
+          opacity: p.blendAdditive ? 0.34 : 0.18,
           blending: p.blendAdditive ? T.AdditiveBlending : T.NormalBlending,
           depthWrite: false,
         })
       );
-      tailMist.scale.set(0.68 + i * 0.09, 0.68 + i * 0.09, 1);
-      tailMist.position.copy(segMesh.position);
+      wisp.scale.set(0.38, 0.38, 1);
+      wisp.position.set(0, -0.14, 0.03);
+      pivot.add(paw, wisp);
+      return { pivot, paw, wisp };
+    };
+    const legFL = makeSoftPaw(-0.13, -0.12, 0.24);
+    const legFR = makeSoftPaw(0.13, -0.12, 0.24);
+    const legBL = makeSoftPaw(-0.14, -0.12, -0.26);
+    const legBR = makeSoftPaw(0.14, -0.12, -0.26);
+    body.add(legFL.pivot, legFR.pivot, legBL.pivot, legBR.pivot);
 
-      segPivot.add(segMesh, tailMist);
-      parentJoint.add(segPivot);
-      tailSegs.push(segPivot);
-      parentJoint = segPivot;
-    }
+    // 4. Single Continuous Sculpted Wisp Tail
+    const tailBase = new T.Group();
+    tailBase.position.set(0, 0.04, -0.49);
+    body.add(tailBase);
+
+    const tailMesh = this._createSculptedTailMesh(bellyMat);
+    tailBase.add(tailMesh);
 
     const tailTipMarker = new T.Group();
-    tailTipMarker.position.set(0, 0.02, -0.24);
-    parentJoint.add(tailTipMarker);
+    tailBase.add(tailTipMarker);
 
     const tailTipGlow = new T.Sprite(
       new T.SpriteMaterial({
         map: glowTex,
-        color: p.plumeRim,
+        color: p.trailA,
         transparent: true,
-        opacity: 0.78,
-        blending: T.AdditiveBlending,
+        opacity: p.blendAdditive ? 0.85 : 0.55,
+        blending: p.blendAdditive ? T.AdditiveBlending : T.NormalBlending,
         depthWrite: false,
       })
     );
-    tailTipGlow.scale.set(1.05, 1.05, 1);
+    tailTipGlow.scale.set(1.12, 1.12, 1);
     tailTipMarker.add(tailTipGlow);
 
-    // 5. Orbiting ethereal stardust motes
+    // 5. Subtle floating luminous spirit motes
     const motes = [];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 6; i++) {
       const mote = new T.Sprite(
         new T.SpriteMaterial({
           map: glowTex,
           color: i % 2 === 0 ? p.trailA : p.trailB,
           transparent: true,
-          opacity: 0.64,
-          blending: T.AdditiveBlending,
+          opacity: 0.68,
+          blending: p.blendAdditive ? T.AdditiveBlending : T.NormalBlending,
           depthWrite: false,
         })
       );
-      const sz = 0.20 + (i % 3) * 0.06;
+      const sz = 0.18 + (i % 3) * 0.05;
       mote.scale.set(sz, sz, 1);
       root.add(mote);
-      motes.push({ sprite: mote, phase: (i / 8) * Math.PI * 2, radius: 0.82 + (i % 3) * 0.22, yOff: (i % 4 - 1.5) * 0.16 });
+      motes.push({ sprite: mote, phase: (i / 6) * Math.PI * 2, radius: 0.86 + (i % 2) * 0.24, yOff: (i % 3 - 1) * 0.18 });
     }
 
     this._scene.add(root);
@@ -544,9 +702,9 @@ const Horace3D = {
       body,
       torsoGroup,
       torsoMesh,
-      core,
+      lowerMist,
       head,
-      muzzleGroup,
+      cranium,
       earL,
       earR,
       eyesGroup,
@@ -557,13 +715,13 @@ const Horace3D = {
       legBL,
       legBR,
       tailBase,
-      tailSegs,
+      tailMesh,
       tailTipMarker,
       tailTipGlow,
       auraSprite,
       motes,
-      hitMeshes: [torsoMesh, cranium, chestRuff, rumpFluff],
-      mats: { furMat, bellyMat, plumeMat, veilMat, earInnerMat, noseMat, irisMat, glintMat, coreMat },
+      hitMeshes: [torsoMesh, cranium, tailMesh],
+      mats: { furMat, bellyMat, earInnerMat, noseMat, irisMat, glintMat },
     };
   },
 
@@ -575,55 +733,55 @@ const Horace3D = {
     const juggleGrp = new T.Group();
     juggleGrp.visible = false;
     const orbColors = [
-      [0x1d4ed8, 0x67e8f9],
-      [0x047857, 0x6ee7b7],
-      [0x6d28d9, 0xe879f9],
+      [0xe0f2fe, 0x38bdf8],
+      [0xd1fae5, 0x34d399],
+      [0xf3e8ff, 0xc084fc],
     ];
     const orbs = orbColors.map(([cCore, cRim]) => {
       const m = new T.Mesh(
-        new T.SphereGeometry(0.115, 18, 14),
-        this._makeNebulaMaterial(cCore, cRim, 0.85, false)
+        new T.SphereGeometry(0.11, 18, 14),
+        this._makePropGlowMaterial(cCore, cRim, 0.92)
       );
       juggleGrp.add(m);
       return m;
     });
     body.add(juggleGrp);
 
-    // 2. Coffee: glowing celestial teacup + smooth rising steam puffs
+    // 2. Coffee: glowing teacup + soft steam wisps
     const coffeeGrp = new T.Group();
     coffeeGrp.visible = false;
-    coffeeGrp.position.set(0.54, -0.32, 0.56);
-    const mugMat = this._makeNebulaMaterial(0xb45309, 0xfde68a, 0.86, false);
+    coffeeGrp.position.set(0.54, -0.26, 0.56);
+    const mugMat = this._makePropGlowMaterial(0xfef3c7, 0xf59e0b, 0.92);
     const mugBody = new T.Mesh(new T.CylinderGeometry(0.14, 0.10, 0.22, 22), mugMat);
     const mugHandle = new T.Mesh(new T.TorusGeometry(0.075, 0.022, 10, 20), mugMat);
     mugHandle.position.set(0.13, 0, 0);
-    const crema = new T.Mesh(new T.SphereGeometry(0.12, 16, 10), new T.MeshBasicMaterial({ color: 0xfef3c7 }));
+    const crema = new T.Mesh(new T.SphereGeometry(0.12, 16, 10), new T.MeshBasicMaterial({ color: 0xffffff }));
     crema.scale.set(1, 0.25, 1);
     crema.position.set(0, 0.1, 0);
     coffeeGrp.add(mugBody, mugHandle, crema);
 
     const steamPuffs = [0, 1, 2].map(() => {
       const p = new T.Mesh(
-        new T.SphereGeometry(0.055, 12, 10),
-        new T.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.72 })
+        new T.SphereGeometry(0.052, 12, 10),
+        new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 })
       );
       coffeeGrp.add(p);
       return p;
     });
     body.add(coffeeGrp);
 
-    // 3. Radar / Checking: soft expanding constellation aurora pulses above head
+    // 3. Radar: serene aurora beacon rings
     const radarGrp = new T.Group();
     radarGrp.visible = false;
     const ringMat1 = new T.MeshBasicMaterial({
-      color: 0x38bdf8,
+      color: 0xe0f2fe,
       transparent: true,
       opacity: 0.85,
       side: T.DoubleSide,
       blending: T.AdditiveBlending,
     });
     const ringMat2 = new T.MeshBasicMaterial({
-      color: 0xc084fc,
+      color: 0x7dd3fc,
       transparent: true,
       opacity: 0.85,
       side: T.DoubleSide,
@@ -637,72 +795,72 @@ const Horace3D = {
     radarRing2.rotation.x = Math.PI * 0.42;
     const scanCrystal = new T.Mesh(
       new T.SphereGeometry(0.085, 16, 12),
-      this._makeNebulaMaterial(0x0284c7, 0xa5f3fc, 0.88, false)
+      this._makePropGlowMaterial(0xffffff, 0x38bdf8, 0.94)
     );
     scanCrystal.position.set(0, 0.94, 0.45);
     radarGrp.add(radarRing1, radarRing2, scanCrystal);
     body.add(radarGrp);
 
-    // 4. Typing: translucent floating light-rune pad in front of forepaws
+    // 4. Typing: translucent luminous rune pad
     const typingGrp = new T.Group();
     typingGrp.visible = false;
-    typingGrp.position.set(0, -0.32, 0.78);
+    typingGrp.position.set(0, -0.26, 0.76);
     typingGrp.rotation.x = 0.48;
     const kbSlab = new T.Mesh(
-      new T.CylinderGeometry(0.42, 0.42, 0.032, 24),
-      this._makeNebulaMaterial(0x0369a1, 0x67e8f9, 0.56, false)
+      new T.CylinderGeometry(0.40, 0.40, 0.030, 24),
+      this._makePropGlowMaterial(0xe0f2fe, 0x38bdf8, 0.72)
     );
     kbSlab.scale.set(1.25, 1, 0.72);
     typingGrp.add(kbSlab);
     const keyPips = [-0.26, -0.09, 0.09, 0.26].map((kx, idx) => {
-      const kColor = idx % 2 === 0 ? 0x67e8f9 : 0xc084fc;
-      const k = new T.Mesh(new T.SphereGeometry(0.052, 14, 10), new T.MeshBasicMaterial({ color: kColor }));
-      k.position.set(kx, 0.038, 0);
+      const kColor = idx % 2 === 0 ? 0xffffff : 0x7dd3fc;
+      const k = new T.Mesh(new T.SphereGeometry(0.048, 14, 10), new T.MeshBasicMaterial({ color: kColor }));
+      k.position.set(kx, 0.036, 0);
       typingGrp.add(k);
       return k;
     });
     body.add(typingGrp);
 
-    // 5. Gears: counter-rotating celestial astrolabe rings with spirit nodes
+    // 5. Gears: counter-rotating spirit astrolabe rings
     const gearsGrp = new T.Group();
     gearsGrp.visible = false;
     gearsGrp.position.set(0, 1.02, 0.35);
     const buildAstroRing = (radius, coreHex, rimHex) => {
       const grp = new T.Group();
-      const mat = this._makeNebulaMaterial(coreHex, rimHex, 0.86, false);
-      const ring = new T.Mesh(new T.TorusGeometry(radius, 0.024, 12, 36), mat);
+      const mat = this._makePropGlowMaterial(coreHex, rimHex, 0.92);
+      const ring = new T.Mesh(new T.TorusGeometry(radius, 0.022, 12, 36), mat);
       grp.add(ring);
       for (let i = 0; i < 4; i++) {
         const ang = (i / 4) * Math.PI * 2;
-        const node = new T.Mesh(new T.SphereGeometry(0.044, 12, 10), mat);
+        const node = new T.Mesh(new T.SphereGeometry(0.04, 12, 10), mat);
         node.position.set(Math.cos(ang) * radius, Math.sin(ang) * radius, 0);
         grp.add(node);
       }
       return grp;
     };
-    const gear1 = buildAstroRing(0.24, 0x0284c7, 0x67e8f9);
+    const gear1 = buildAstroRing(0.24, 0xffffff, 0x7dd3fc);
     gear1.position.set(-0.18, 0.04, 0);
-    const gear2 = buildAstroRing(0.18, 0x6d28d9, 0xe879f9);
+    const gear2 = buildAstroRing(0.18, 0xe0f2fe, 0xc084fc);
     gear2.position.set(0.18, -0.03, 0.05);
     gearsGrp.add(gear1, gear2);
     body.add(gearsGrp);
 
-    // 6. Book: luminous spirit grimoire with gently turning soft pages
+    // 6. Book: luminous spirit folio
     const bookGrp = new T.Group();
     bookGrp.visible = false;
-    bookGrp.position.set(0, -0.22, 0.84);
+    bookGrp.position.set(0, -0.20, 0.84);
     bookGrp.rotation.x = 0.44;
-    const pageMatL = this._makeNebulaMaterial(0x0369a1, 0x7dd3fc, 0.84, false);
-    const pageMatR = this._makeNebulaMaterial(0x4338ca, 0xa5b4fc, 0.84, false);
-    const pageL = new T.Mesh(new T.BoxGeometry(0.36, 0.03, 0.44), pageMatL);
+    const pageMatL = this._makePropGlowMaterial(0xf8fafc, 0x7dd3fc, 0.9);
+    const pageMatR = this._makePropGlowMaterial(0xe0f2fe, 0xa5b4fc, 0.9);
+    const pageL = new T.Mesh(new T.BoxGeometry(0.36, 0.028, 0.44), pageMatL);
     pageL.position.set(-0.18, 0, 0);
     pageL.rotation.z = -0.18;
-    const pageR = new T.Mesh(new T.BoxGeometry(0.36, 0.03, 0.44), pageMatR);
+    const pageR = new T.Mesh(new T.BoxGeometry(0.36, 0.028, 0.44), pageMatR);
     pageR.position.set(0.18, 0, 0);
     pageR.rotation.z = 0.18;
     const flipPage = new T.Mesh(
-      new T.BoxGeometry(0.33, 0.02, 0.4),
-      new T.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.82 })
+      new T.BoxGeometry(0.33, 0.018, 0.4),
+      new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })
     );
     flipPage.geometry.translate(0.165, 0, 0);
     bookGrp.add(pageL, pageR, flipPage);
@@ -722,7 +880,7 @@ const Horace3D = {
     const T = THREE;
     const glowTex = this._createGlowTexture();
     const p = this._getThemePalette();
-    for (let i = 0; i < 84; i++) {
+    for (let i = 0; i < 64; i++) {
       const mat = new T.SpriteMaterial({
         map: glowTex,
         color: i % 2 === 0 ? p.trailA : p.trailB,
@@ -740,42 +898,42 @@ const Horace3D = {
         vy: 0,
         vz: 0,
         life: 0,
-        maxLife: 1.05,
-        baseScale: 0.92,
+        maxLife: 1.0,
+        baseScale: 0.88,
       });
     }
   },
 
-  _spawnTrailWisp(wx, wy, wz = -0.12, scale = 0.92, maxLife = 1.05) {
+  _spawnTrailWisp(wx, wy, wz = -0.15, scale = 0.88, maxLife = 1.0) {
     if (this._useFallback2D) {
       const sp = this.worldToScreen(wx, wy);
       this._fallbackTrail2D.push({
         x: sp.x,
         y: sp.y,
-        r: 14 + Math.random() * 7,
+        r: 14 + Math.random() * 6,
         life: maxLife,
         maxLife,
       });
-      if (this._fallbackTrail2D.length > 42) this._fallbackTrail2D.shift();
+      if (this._fallbackTrail2D.length > 32) this._fallbackTrail2D.shift();
       return;
     }
     const p = this._getThemePalette();
     for (const w of this._trailWisps) {
       if (w.life > 0) continue;
       w.sprite.position.set(
-        wx + (Math.random() - 0.5) * 0.08,
-        wy + (Math.random() - 0.5) * 0.08,
+        wx + (Math.random() - 0.5) * 0.06,
+        wy + (Math.random() - 0.5) * 0.06,
         wz
       );
-      w.vx = (Math.random() - 0.5) * 0.16;
-      w.vy = 0.14 + Math.random() * 0.22;
-      w.vz = (Math.random() - 0.5) * 0.08;
+      w.vx = (Math.random() - 0.5) * 0.14;
+      w.vy = 0.12 + Math.random() * 0.18;
+      w.vz = (Math.random() - 0.5) * 0.06;
       w.maxLife = maxLife;
       w.life = maxLife;
       w.baseScale = scale;
-      w.sprite.material.color.setHex(Math.random() < 0.55 ? p.trailA : p.trailB);
+      w.sprite.material.color.setHex(Math.random() < 0.7 ? p.trailA : p.trailB);
       w.sprite.material.blending = p.blendAdditive ? THREE.AdditiveBlending : THREE.NormalBlending;
-      w.sprite.material.opacity = 0.34;
+      w.sprite.material.opacity = 0.36;
       w.sprite.scale.set(scale, scale, 1);
       w.sprite.visible = true;
       break;
@@ -785,8 +943,8 @@ const Horace3D = {
   _buildSparkPool() {
     const T = THREE;
     const glowTex = this._createGlowTexture();
-    const palette = [0x67e8f9, 0x34d399, 0xfde68a, 0xc084fc];
-    for (let i = 0; i < 24; i++) {
+    const palette = [0xffffff, 0xe0f2fe, 0x7dd3fc, 0xfde68a];
+    for (let i = 0; i < 20; i++) {
       const mat = new T.SpriteMaterial({
         map: glowTex,
         color: palette[i % palette.length],
@@ -808,18 +966,18 @@ const Horace3D = {
     for (const s of this._sparks) {
       if (s.life > 0) continue;
       const ang = Math.random() * Math.PI * 2;
-      const spd = gentle ? 0.6 + Math.random() * 1.1 : 1.8 + Math.random() * 3.0;
+      const spd = gentle ? 0.55 + Math.random() * 1.0 : 1.7 + Math.random() * 2.6;
       s.mesh.position.set(
-        this.pos.x + (Math.random() - 0.5) * 0.45,
-        this.pos.y + 0.18 + (Math.random() - 0.5) * 0.25,
+        this.pos.x + (Math.random() - 0.5) * 0.42,
+        this.pos.y + 0.18 + (Math.random() - 0.5) * 0.22,
         0.35
       );
       s.vx = Math.cos(ang) * spd;
-      s.vy = (gentle ? 1.1 : 1.2) + Math.abs(Math.sin(ang)) * spd * 0.7;
-      s.vz = (Math.random() - 0.5) * 1.6;
-      s.maxLife = gentle ? 0.75 + Math.random() * 0.35 : 0.5 + Math.random() * 0.35;
+      s.vy = (gentle ? 1.0 : 1.15) + Math.abs(Math.sin(ang)) * spd * 0.65;
+      s.vz = (Math.random() - 0.5) * 1.4;
+      s.maxLife = gentle ? 0.72 + Math.random() * 0.32 : 0.48 + Math.random() * 0.32;
       s.life = s.maxLife;
-      const sz = gentle ? 0.26 : 0.34;
+      const sz = gentle ? 0.24 : 0.32;
       s.mesh.scale.set(sz, sz, 1);
       s.mesh.visible = true;
       spawned += 1;
@@ -830,38 +988,45 @@ const Horace3D = {
   applyThemePalette() {
     if (this._useFallback2D || !this._rig) return;
     const p = this._getThemePalette();
-    const { mats, auraSprite, tailTipGlow } = this._rig;
-    const updateNebula = (mat, coreHex, rimHex, opacity) => {
+    const { mats, auraSprite, tailTipGlow, lowerMist } = this._rig;
+    const updateMat = (mat, coreHex, shadowHex, rimHex, rimStr) => {
       if (!mat?.uniforms) return;
       mat.uniforms.uCoreColor.value.setHex(coreHex);
+      if (mat.uniforms.uShadowColor) mat.uniforms.uShadowColor.value.setHex(shadowHex);
       mat.uniforms.uRimColor.value.setHex(rimHex);
-      mat.uniforms.uOpacity.value = opacity;
+      if (mat.uniforms.uRimStrength) mat.uniforms.uRimStrength.value = rimStr;
     };
-    updateNebula(mats.furMat, p.furCore, p.furRim, p.furOpacity);
-    updateNebula(mats.bellyMat, p.bellyCore, p.bellyRim, p.bellyOpacity);
-    updateNebula(mats.plumeMat, p.plumeCore, p.plumeRim, p.plumeOpacity);
-    updateNebula(mats.veilMat, p.veilCore, p.veilRim, p.veilOpacity);
-    updateNebula(mats.earInnerMat, p.earInnerCore, p.earInnerRim, 0.82);
+    updateMat(mats.furMat, p.furCore, p.furShadow, p.furRim, p.rimStrength);
+    updateMat(mats.bellyMat, p.bellyCore, p.bellyShadow, p.bellyRim, p.rimStrength * 0.9);
+    updateMat(mats.earInnerMat, p.earInnerCore, p.earInnerShadow, p.earInnerRim, p.rimStrength * 0.8);
 
     mats.noseMat.color.setHex(p.nose);
     mats.irisMat.color.setHex(p.iris);
     mats.glintMat.color.setHex(p.glint);
-    mats.coreMat.color.setHex(p.core);
-    if (this._rig.core?.material) {
-      this._rig.core.material.color.setHex(p.core);
-      this._rig.core.material.blending = p.blendAdditive ? THREE.AdditiveBlending : THREE.NormalBlending;
-    }
+
     if (auraSprite?.material) {
       auraSprite.material.color.setHex(p.auraTint);
       auraSprite.material.blending = p.blendAdditive ? THREE.AdditiveBlending : THREE.NormalBlending;
-      auraSprite.material.opacity = p.blendAdditive ? 0.42 : 0.30;
+      auraSprite.material.opacity = p.blendAdditive ? 0.56 : 0.34;
+    }
+    if (lowerMist?.material) {
+      lowerMist.material.color.setHex(p.mistTint);
+      lowerMist.material.blending = p.blendAdditive ? THREE.AdditiveBlending : THREE.NormalBlending;
+      lowerMist.material.opacity = p.blendAdditive ? 0.42 : 0.28;
     }
     if (tailTipGlow?.material) {
-      tailTipGlow.material.color.setHex(p.plumeRim);
+      tailTipGlow.material.color.setHex(p.trailA);
       tailTipGlow.material.blending = p.blendAdditive ? THREE.AdditiveBlending : THREE.NormalBlending;
+      tailTipGlow.material.opacity = p.blendAdditive ? 0.85 : 0.55;
     }
     for (const w of this._trailWisps) {
       w.sprite.material.blending = p.blendAdditive ? THREE.AdditiveBlending : THREE.NormalBlending;
+    }
+  },
+
+  applyPerfProfile() {
+    if (this.active) {
+      this._resize();
     }
   },
 
@@ -967,14 +1132,18 @@ const Horace3D = {
     const { halfW, halfH } = this._getFrustumHalfSize();
     this.pos.x = -Math.max(2.4, halfW * 0.58);
     this.pos.y = -halfH - 1.1;
-    this.vel.x = 3.2;
-    this.vel.y = 4.8;
-    this._facingYaw = 1.05;
-    this.scaleSpring = { x: 0.78, y: 1.24, z: 0.9 };
+    this.vel.x = 3.0;
+    this.vel.y = 4.6;
+    this._facingYaw = 0.95;
+    this._currentPitch = 0;
+    this._currentRoll = 0;
+    this.scaleSpring = { x: 0.84, y: 1.18, z: 0.92 };
     this._pickRoamWaypoint(true);
-    this._emitSparks(12);
+    this._emitSparks(10);
 
-    this._lastTs = performance.now();
+    const now = performance.now();
+    this._lastTs = now;
+    this._lastDrawTs = 0;
     if (!this._rafId) {
       this._rafId = requestAnimationFrame((ts) => this._loop(ts));
     }
@@ -1055,10 +1224,10 @@ const Horace3D = {
   reactBoop() {
     this._boopTimer = 0.78;
     this._idlePaused = false;
-    this.vel.y += 2.4;
-    this.scaleSpring = { x: 1.2, y: 0.8, z: 1.12 };
-    this._emitSparks(12);
-    this._spawnTrailWisp(this.pos.x, this.pos.y, -0.1, 1.08, 0.95);
+    this.vel.y += 2.2;
+    this.scaleSpring = { x: 1.16, y: 0.86, z: 1.1 };
+    this._emitSparks(10);
+    this._spawnTrailWisp(this.pos.x, this.pos.y, -0.1, 1.05, 0.95);
     const emote = this.BOOP_EMOTES[Math.floor(Math.random() * this.BOOP_EMOTES.length)];
     this._showEmote(emote);
   },
@@ -1066,9 +1235,9 @@ const Horace3D = {
   reactFlip() {
     this._flipTimer = 0.76;
     this._idlePaused = false;
-    this.vel.y += 3.3;
-    this.scaleSpring = { x: 1.12, y: 0.9, z: 1.12 };
-    this._emitSparks(16);
+    this.vel.y += 3.0;
+    this.scaleSpring = { x: 1.1, y: 0.92, z: 1.1 };
+    this._emitSparks(14);
     this._showEmote(Math.random() < 0.5 ? "360°" : "nyoom");
   },
 
@@ -1080,13 +1249,15 @@ const Horace3D = {
     if (!this._canvas) return;
     const w = Math.max(320, window.innerWidth);
     const h = Math.max(320, window.innerHeight);
+    const dpr = (typeof App !== "undefined" && App.getEffectiveDpr)
+      ? App.getEffectiveDpr("webgl")
+      : Math.min(window.devicePixelRatio || 1, 1.5);
     if (this._renderer && this._camera) {
-      this._renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      this._renderer.setPixelRatio(dpr);
       this._renderer.setSize(w, h, false);
       this._camera.aspect = w / h;
       this._camera.updateProjectionMatrix();
     } else if (this._ctx2d) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       this._canvas.width = Math.round(w * dpr);
       this._canvas.height = Math.round(h * dpr);
       this._ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1183,7 +1354,7 @@ const Horace3D = {
       this._downWorld = { offX: this.pos.x - wp.x, offY: this.pos.y - wp.y };
       this._dragVel = { x: 0, y: 0 };
       this._lastPtr = { x: e.clientX, y: e.clientY, t: performance.now() };
-      this.scaleSpring = { x: 0.9, y: 1.14, z: 0.92 };
+      this.scaleSpring = { x: 0.92, y: 1.10, z: 0.94 };
       if (e.cancelable) e.preventDefault();
     });
 
@@ -1200,10 +1371,10 @@ const Horace3D = {
           HoraceChat.boopAvatar(true);
         }
       } else {
-        const cap = 14;
+        const cap = 13;
         this.vel.x = Math.max(-cap, Math.min(cap, this._dragVel.x * 0.45));
         this.vel.y = Math.max(-cap, Math.min(cap, this._dragVel.y * 0.45));
-        this.scaleSpring = { x: 1.16, y: 0.86, z: 1.08 };
+        this.scaleSpring = { x: 1.14, y: 0.88, z: 1.06 };
         if (Math.hypot(this.vel.x, this.vel.y) > 4.2) {
           this._emitSparks(10);
           this._showEmote(this.FLING_EMOTES[Math.floor(Math.random() * this.FLING_EMOTES.length)]);
@@ -1244,7 +1415,7 @@ const Horace3D = {
       }
     }
 
-    const scRate = Math.min(1, dt * 11);
+    const scRate = Math.min(1, dt * 10);
     this.scaleSpring.x += (1 - this.scaleSpring.x) * scRate;
     this.scaleSpring.y += (1 - this.scaleSpring.y) * scRate;
     this.scaleSpring.z += (1 - this.scaleSpring.z) * scRate;
@@ -1294,17 +1465,17 @@ const Horace3D = {
         }
       }
 
-      const steerStrength = this._idlePaused ? 0.65 : 2.25;
+      const steerStrength = this._idlePaused ? 0.6 : 2.1;
       const ax = (this.target.x - this.pos.x) * steerStrength;
       const ay = (this.target.y - this.pos.y) * steerStrength;
-      const damping = Math.exp(-(this._idlePaused ? 5.2 : 2.75) * dt);
+      const damping = Math.exp(-(this._idlePaused ? 5.6 : 3.0) * dt);
       this.vel.x = (this.vel.x + ax * dt) * damping;
       this.vel.y = (this.vel.y + ay * dt) * damping;
 
       const speed = Math.hypot(this.vel.x, this.vel.y);
-      if (speed > 14) {
-        this.vel.x = (this.vel.x / speed) * 14;
-        this.vel.y = (this.vel.y / speed) * 14;
+      if (speed > 13) {
+        this.vel.x = (this.vel.x / speed) * 13;
+        this.vel.y = (this.vel.y / speed) * 13;
       }
 
       this.pos.x += this.vel.x * dt;
@@ -1312,46 +1483,45 @@ const Horace3D = {
 
       if (this.pos.x < minX) {
         this.pos.x = minX;
-        this.vel.x = Math.abs(this.vel.x) * 0.65;
-        this.scaleSpring = { x: 0.86, y: 1.16, z: 1.04 };
-        this._spawnTrailWisp(this.pos.x, this.pos.y, -0.1, 1.05, 0.95);
+        this.vel.x = Math.abs(this.vel.x) * 0.62;
+        this.scaleSpring = { x: 0.88, y: 1.12, z: 1.02 };
+        this._spawnTrailWisp(this.pos.x, this.pos.y, -0.1, 1.0, 0.9);
       } else if (this.pos.x > maxX) {
         this.pos.x = maxX;
-        this.vel.x = -Math.abs(this.vel.x) * 0.65;
-        this.scaleSpring = { x: 0.86, y: 1.16, z: 1.04 };
-        this._spawnTrailWisp(this.pos.x, this.pos.y, -0.1, 1.05, 0.95);
+        this.vel.x = -Math.abs(this.vel.x) * 0.62;
+        this.scaleSpring = { x: 0.88, y: 1.12, z: 1.02 };
+        this._spawnTrailWisp(this.pos.x, this.pos.y, -0.1, 1.0, 0.9);
       }
       if (this.pos.y < minY) {
         this.pos.y = minY;
-        this.vel.y = Math.abs(this.vel.y) * 0.65;
-        this.scaleSpring = { x: 1.16, y: 0.84, z: 1.06 };
+        this.vel.y = Math.abs(this.vel.y) * 0.62;
+        this.scaleSpring = { x: 1.12, y: 0.88, z: 1.04 };
       } else if (this.pos.y > maxY) {
         this.pos.y = maxY;
-        this.vel.y = -Math.abs(this.vel.y) * 0.65;
-        this.scaleSpring = { x: 1.16, y: 0.84, z: 1.06 };
+        this.vel.y = -Math.abs(this.vel.y) * 0.62;
+        this.scaleSpring = { x: 1.12, y: 0.88, z: 1.04 };
       }
     }
 
-    // Advance prance gait & silky overlapping nebula ribbon trail
     const activeSpeed = this.dragging
       ? Math.hypot(this._dragVel.x, this._dragVel.y) * 0.55
       : Math.hypot(this.vel.x, this.vel.y);
-    this._prancePhase += dt * (2.6 + Math.min(7.5, activeSpeed * 2.1));
+    this._prancePhase += dt * (2.5 + Math.min(6.5, activeSpeed * 1.9));
 
-    const trailRate = activeSpeed > 0.45 ? Math.min(40, 12 + activeSpeed * 7.5) : 5.5;
+    const trailRate = activeSpeed > 0.45 ? Math.min(34, 10 + activeSpeed * 6.5) : 4.5;
     this._trailAccum += dt * trailRate;
     if (this._trailAccum >= 1) {
       this._trailAccum = 0;
       let wx = this.pos.x - Math.sin(this._facingYaw) * 0.62;
-      let wy = this.pos.y + 0.05;
+      let wy = this.pos.y + 0.04;
       if (!this._useFallback2D && this._rig?.tailTipMarker) {
         const tmp = new THREE.Vector3();
         this._rig.tailTipMarker.getWorldPosition(tmp);
         wx = tmp.x;
         wy = tmp.y;
       }
-      const wScale = activeSpeed > 0.6 ? 0.94 + Math.min(0.32, activeSpeed * 0.05) : 0.78;
-      this._spawnTrailWisp(wx, wy, -0.18, wScale, activeSpeed > 0.6 ? 1.08 : 0.82);
+      const wScale = activeSpeed > 0.6 ? 0.92 + Math.min(0.28, activeSpeed * 0.045) : 0.76;
+      this._spawnTrailWisp(wx, wy, -0.18, wScale, activeSpeed > 0.6 ? 1.02 : 0.78);
     }
 
     if (this._useFallback2D) {
@@ -1373,8 +1543,8 @@ const Horace3D = {
         w.sprite.position.y += w.vy * dt;
         w.sprite.position.z += w.vz * dt;
         const u = w.life / w.maxLife;
-        w.sprite.material.opacity = u * u * 0.34;
-        const sc = w.baseScale * (1.35 - u * 0.35);
+        w.sprite.material.opacity = u * u * 0.36;
+        const sc = w.baseScale * (1.32 - u * 0.32);
         w.sprite.scale.set(sc, sc, 1);
       }
     }
@@ -1392,13 +1562,13 @@ const Horace3D = {
         s.mesh.material.opacity = 0;
         continue;
       }
-      s.vy -= 2.2 * dt;
+      s.vy -= 2.0 * dt;
       s.mesh.position.x += s.vx * dt;
       s.mesh.position.y += s.vy * dt;
       s.mesh.position.z += s.vz * dt;
       const u = s.life / s.maxLife;
       s.mesh.material.opacity = u * 0.85;
-      const sc = 0.28 * u + 0.06;
+      const sc = 0.26 * u + 0.06;
       s.mesh.scale.set(sc, sc, 1);
     }
   },
@@ -1408,7 +1578,6 @@ const Horace3D = {
     const r = this._rig;
     const t = this._t;
 
-    // Update Fresnel shader cosmic shimmer clock
     for (const sm of this._shaderMats) {
       if (sm?.uniforms?.uTime) sm.uniforms.uTime.value = t;
     }
@@ -1417,24 +1586,25 @@ const Horace3D = {
     const isMoving = !this.dragging && speed > 0.42;
     const isRestingIdle = !this.dragging && !isMoving && this.mood === "idle" && !this.busyAnim && this._idlePaused;
 
-    const pranceBounce = isMoving ? Math.abs(Math.sin(this._prancePhase)) * (0.06 + Math.min(0.14, speed * 0.032)) : 0;
-    const breathBob = Math.sin(t * 2.4) * 0.045;
+    // Silky harmonic glide + gentle prance buoyancy (no jerky linear bounces)
+    const pranceBounce = isMoving ? (Math.sin(this._prancePhase) * 0.5 + 0.5) * (0.04 + Math.min(0.11, speed * 0.025)) : 0;
+    const breathBob = Math.sin(t * 2.1) * 0.045;
     let bodyYOffset = 0;
     let bodyPitchOffset = 0;
     let extraChaseYaw = 0;
-    let sitHindDrop = 0;
+    let activeIdleMode = "free";
 
     if (isRestingIdle) {
+      activeIdleMode = this._idleAnim;
       if (this._idleAnim === "sit") {
-        bodyYOffset = -0.06;
-        bodyPitchOffset = -0.18;
-        sitHindDrop = -0.1;
+        bodyYOffset = -0.05;
+        bodyPitchOffset = -0.14;
       } else if (this._idleAnim === "stretch") {
-        bodyYOffset = -0.12;
-        bodyPitchOffset = 0.26;
+        bodyYOffset = -0.09;
+        bodyPitchOffset = 0.20;
       } else if (this._idleAnim === "chase_tail") {
-        extraChaseYaw = t * 5.6;
-        bodyYOffset = Math.abs(Math.sin(t * 6.5)) * 0.08;
+        extraChaseYaw = t * 4.8;
+        bodyYOffset = Math.sin(t * 5.8) * 0.05;
       }
     }
 
@@ -1443,25 +1613,29 @@ const Horace3D = {
 
     let desiredYaw = this._facingYaw;
     if (isMoving) {
-      desiredYaw = this.vel.x >= 0 ? 1.12 : -1.12;
+      desiredYaw = this.vel.x >= 0 ? 1.06 : -1.06;
       if (Math.abs(this.vel.x) < 0.25) {
-        desiredYaw = this._facingYaw >= 0 ? 0.65 : -0.65;
+        desiredYaw = this._facingYaw >= 0 ? 0.62 : -0.62;
       }
     } else if (this.busyAnim || this.mood === "thinking" || this._typingAttentionTimer > 0) {
       desiredYaw = 0.42;
     } else if (isRestingIdle) {
-      desiredYaw = this._idleAnim === "chase_tail" ? extraChaseYaw : (this._facingYaw >= 0 ? 0.64 : -0.64);
+      desiredYaw = this._idleAnim === "chase_tail" ? extraChaseYaw : (this._facingYaw >= 0 ? 0.60 : -0.60);
     }
 
     let dyaw = desiredYaw - this._facingYaw;
     while (dyaw > Math.PI) dyaw -= Math.PI * 2;
     while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-    this._facingYaw += dyaw * Math.min(1, dt * (this._idleAnim === "chase_tail" ? 12 : 6));
+    this._facingYaw += dyaw * Math.min(1, dt * (this._idleAnim === "chase_tail" ? 10 : 5.5));
 
-    const pitchAim = Math.max(-0.24, Math.min(0.24, -this.vel.y * 0.06)) + bodyPitchOffset;
-    const rollAim = this.dragging
-      ? Math.max(-0.45, Math.min(0.45, -this._dragVel.x * 0.03))
-      : Math.max(-0.18, Math.min(0.18, -this.vel.x * 0.035));
+    const pitchTarget = Math.max(-0.22, Math.min(0.22, -this.vel.y * 0.05)) + bodyPitchOffset;
+    const rollTarget = this.dragging
+      ? Math.max(-0.38, Math.min(0.38, -this._dragVel.x * 0.025))
+      : Math.max(-0.16, Math.min(0.16, -this.vel.x * 0.03));
+
+    const orientLerp = Math.min(1, dt * 8.5);
+    this._currentPitch += (pitchTarget - this._currentPitch) * orientLerp;
+    this._currentRoll += (rollTarget - this._currentRoll) * orientLerp;
 
     let extraPitch = 0;
     let extraYaw = 0;
@@ -1472,54 +1646,55 @@ const Horace3D = {
     }
     if (this._boopTimer > 0) {
       const p = 1 - this._boopTimer / 0.78;
-      extraYaw = Math.sin(p * Math.PI * 3) * 0.34;
+      extraYaw = Math.sin(p * Math.PI * 3) * 0.30;
     }
 
-    r.body.rotation.set(pitchAim + extraPitch, this._facingYaw + extraYaw, rollAim);
+    r.body.rotation.set(this._currentPitch + extraPitch, this._facingYaw + extraYaw, this._currentRoll);
 
-    const pulse = 1 + Math.sin(t * 3.1) * 0.12;
-    r.core.scale.setScalar(pulse);
-    r.auraSprite.scale.setScalar(2.9 + Math.sin(t * 2.1) * 0.24);
+    r.auraSprite.scale.setScalar(3.15 + Math.sin(t * 2.0) * 0.22);
+    r.lowerMist.scale.set(1.55 + Math.sin(t * 2.4) * 0.12, 0.95 + Math.cos(t * 2.2) * 0.08, 1);
 
     r.motes.forEach((m, idx) => {
-      const ang = t * 1.45 + m.phase;
+      const ang = t * 1.25 + m.phase;
       m.sprite.position.set(
         Math.cos(ang) * m.radius,
-        m.yOff + Math.sin(t * 2.4 + idx) * 0.14,
+        m.yOff + Math.sin(t * 2.0 + idx) * 0.14,
         Math.sin(ang) * 0.55
       );
     });
 
-    let headPitch = Math.sin(t * 2.0) * 0.04;
+    let headPitch = Math.sin(t * 1.8) * 0.035;
     let headYaw = 0;
     let headRoll = 0;
     if (this._ptrWorld.active && !this.dragging) {
       const pdx = this._ptrWorld.x - this.pos.x;
       const pdy = this._ptrWorld.y - this.pos.y;
-      headYaw = Math.max(-0.32, Math.min(0.32, pdx * 0.07));
-      headPitch += Math.max(-0.22, Math.min(0.22, -pdy * 0.06));
+      headYaw = Math.max(-0.30, Math.min(0.30, pdx * 0.065));
+      headPitch += Math.max(-0.20, Math.min(0.20, -pdy * 0.055));
     }
     if (isRestingIdle && this._idleAnim === "curious") {
-      headRoll = Math.sin(t * 1.5) * 0.34;
-      headYaw += Math.sin(t * 1.1) * 0.15;
+      headRoll = Math.sin(t * 1.4) * 0.30;
+      headYaw += Math.sin(t * 1.0) * 0.14;
     } else if (isRestingIdle && this._idleAnim === "chase_tail") {
-      headYaw = 0.85;
-      headRoll = 0.24;
+      headYaw = 0.78;
+      headRoll = 0.22;
     } else if (this._petTimer > 0) {
-      headRoll = Math.sin(t * 5.2) * 0.18;
-      headPitch += 0.12;
+      headRoll = Math.sin(t * 4.8) * 0.16;
+      headPitch += 0.10;
     } else if (this.busyAnim === "gears") {
-      headRoll = 0.26;
+      headRoll = 0.22;
     }
-    r.head.rotation.set(headPitch, headYaw, headRoll);
+    r.head.rotation.x += (headPitch - r.head.rotation.x) * orientLerp;
+    r.head.rotation.y += (headYaw - r.head.rotation.y) * orientLerp;
+    r.head.rotation.z += (headRoll - r.head.rotation.z) * orientLerp;
 
-    const earTwitchL = Math.sin(t * 7.3) > 0.94 ? 0.18 : 0;
-    const earTwitchR = Math.cos(t * 6.1) > 0.94 ? -0.18 : 0;
-    const petFold = this._petTimer > 0 ? 0.24 : 0;
-    r.earL.rotation.z = 0.30 + earTwitchL + petFold;
-    r.earR.rotation.z = -0.30 + earTwitchR - petFold;
-    r.earL.rotation.x = 0.06 - petFold * 0.8;
-    r.earR.rotation.x = 0.06 - petFold * 0.8;
+    const earTwitchL = Math.sin(t * 6.8) > 0.95 ? 0.14 : 0;
+    const earTwitchR = Math.cos(t * 5.7) > 0.95 ? -0.14 : 0;
+    const petFold = this._petTimer > 0 ? 0.22 : 0;
+    r.earL.rotation.z = 0.28 + earTwitchL + petFold;
+    r.earR.rotation.z = -0.28 + earTwitchR - petFold;
+    r.earL.rotation.x = 0.08 - petFold * 0.7;
+    r.earR.rotation.x = 0.08 - petFold * 0.7;
 
     let eyeScaleY = 1.0;
     let eyeYOff = 0;
@@ -1531,99 +1706,55 @@ const Horace3D = {
     } else if (this.mood === "offline") {
       eyeScaleY = 0.28;
     } else if (this.hovered || this.dragging) {
-      eyeScaleY = 1.14;
+      eyeScaleY = 1.12;
     }
-    r.eyesGroup.position.y = 0.035 + eyeYOff;
-    if (this.busyAnim === "book") {
-      r.eyesGroup.position.x = Math.sin(t * 5.0) * 0.032;
-    } else {
-      r.eyesGroup.position.x = 0;
-    }
+    r.eyesGroup.position.y = 0.056 + eyeYOff;
+    r.eyesGroup.position.x = this.busyAnim === "book" ? Math.sin(t * 4.5) * 0.03 : 0;
     r.eyeL.scale.y = eyeScaleY;
     r.eyeR.scale.y = eyeScaleY;
 
     const p = this._prancePhase;
-    let flA = Math.sin(t * 2.2) * 0.05;
-    let frA = Math.sin(t * 2.2 + 0.6) * 0.05;
-    let blA = Math.sin(t * 2.2 + 1.2) * 0.05;
-    let brA = Math.sin(t * 2.2 + 1.8) * 0.05;
+    const softAmp = isMoving ? Math.min(0.45, 0.18 + speed * 0.10) : 0.04;
+    r.legFL.pivot.rotation.x = Math.sin(p) * softAmp;
+    r.legBR.pivot.rotation.x = Math.sin(p) * softAmp;
+    r.legFR.pivot.rotation.x = Math.sin(p + Math.PI) * softAmp;
+    r.legBL.pivot.rotation.x = Math.sin(p + Math.PI) * softAmp;
 
-    if (this.dragging) {
-      flA = -0.45 + Math.sin(t * 15) * 0.32;
-      frA = -0.45 + Math.cos(t * 15) * 0.32;
-      blA = 0.35 + Math.cos(t * 15) * 0.28;
-      brA = 0.35 + Math.sin(t * 15) * 0.28;
-    } else if (isMoving) {
-      const amp = Math.min(0.68, 0.26 + speed * 0.16);
-      flA = Math.sin(p) * amp;
-      brA = Math.sin(p) * amp;
-      frA = Math.sin(p + Math.PI) * amp;
-      blA = Math.sin(p + Math.PI) * amp;
-    } else if (isRestingIdle && this._idleAnim === "sit") {
-      flA = 0.14;
-      frA = 0.14;
-      blA = 0.72 + sitHindDrop;
-      brA = 0.72 + sitHindDrop;
-    } else if (isRestingIdle && this._idleAnim === "stretch") {
-      flA = -0.68;
-      frA = -0.68;
-      blA = 0.24;
-      brA = 0.24;
-    } else if (this.busyAnim === "juggle") {
-      flA = -0.65 + Math.sin(t * 6) * 0.32;
-      frA = -0.65 + Math.sin(t * 6 + Math.PI) * 0.32;
-    } else if (this.busyAnim === "typing") {
-      flA = -0.58 + Math.abs(Math.sin(t * 16)) * 0.25;
-      frA = -0.58 + Math.abs(Math.cos(t * 16)) * 0.25;
-    }
-
-    r.legFL.pivot.rotation.x = flA;
-    r.legFR.pivot.rotation.x = frA;
-    r.legBL.pivot.rotation.x = blA;
-    r.legBR.pivot.rotation.x = brA;
-
-    const tailWagFreq = this._petTimer > 0 || (isRestingIdle && this._idleAnim === "stretch") ? 6.2 : isMoving ? 4.4 : 2.3;
-    const tailAmp = isRestingIdle && this._idleAnim === "sit" ? 0.18 : 0.22;
-    r.tailBase.rotation.x = isRestingIdle && this._idleAnim === "sit" ? -0.18 : 0.24 + Math.sin(t * 2.4) * 0.08;
-    r.tailSegs.forEach((seg, i) => {
-      const waveY = Math.sin(t * tailWagFreq - i * 0.72) * (tailAmp * (0.65 + i * 0.18));
-      const curlSit = isRestingIdle && this._idleAnim === "sit" ? 0.34 : 0;
-      const chaseCurve = isRestingIdle && this._idleAnim === "chase_tail" ? 0.38 : 0;
-      seg.rotation.y = waveY + curlSit + chaseCurve;
-      seg.rotation.x = 0.12 - i * 0.04 + Math.cos(t * 2.6 - i * 0.6) * 0.06;
-    });
-    r.tailTipGlow.scale.setScalar(1.0 + Math.sin(t * 4.5) * 0.16);
+    // Live-deforming smooth S-wave tail
+    const wagFreq = this._petTimer > 0 ? 5.2 : isMoving ? 3.8 : 2.1;
+    this._updateTailGeometry(t, speed, t * wagFreq, activeIdleMode);
+    r.tailTipGlow.scale.setScalar(1.06 + Math.sin(t * 3.8) * 0.14);
 
     if (this.busyAnim === "juggle" && this._props.juggle) {
       this._props.juggle.orbs.forEach((orb, idx) => {
-        const ph = t * 3.4 + (idx * Math.PI * 2) / 3;
-        orb.position.set(Math.sin(ph) * 0.56, 0.72 + Math.sin(ph * 2) * 0.24, 0.52 + Math.cos(ph) * 0.2);
+        const ph = t * 3.2 + (idx * Math.PI * 2) / 3;
+        orb.position.set(Math.sin(ph) * 0.54, 0.72 + Math.sin(ph * 2) * 0.22, 0.52 + Math.cos(ph) * 0.18);
       });
     } else if (this.busyAnim === "coffee" && this._props.coffee) {
       this._props.coffee.steamPuffs.forEach((puff, idx) => {
-        const cycle = (t * 0.85 + idx * 0.33) % 1;
-        puff.position.set(Math.sin(cycle * 6 + idx) * 0.04, 0.16 + cycle * 0.42, 0);
-        puff.material.opacity = (1 - cycle) * 0.78;
-        puff.scale.setScalar(0.75 + cycle * 0.65);
+        const cycle = (t * 0.8 + idx * 0.33) % 1;
+        puff.position.set(Math.sin(cycle * 6 + idx) * 0.04, 0.16 + cycle * 0.40, 0);
+        puff.material.opacity = (1 - cycle) * 0.76;
+        puff.scale.setScalar(0.75 + cycle * 0.62);
       });
     } else if (this.busyAnim === "radar" && this._props.radar) {
       const rp = this._props.radar;
-      const c1 = (t * 0.85) % 1;
-      const c2 = (t * 0.85 + 0.5) % 1;
-      rp.radarRing1.scale.setScalar(0.55 + c1 * 2.2);
+      const c1 = (t * 0.8) % 1;
+      const c2 = (t * 0.8 + 0.5) % 1;
+      rp.radarRing1.scale.setScalar(0.55 + c1 * 2.1);
       rp.radarRing1.material.opacity = (1 - c1) * 0.82;
-      rp.radarRing2.scale.setScalar(0.55 + c2 * 2.2);
+      rp.radarRing2.scale.setScalar(0.55 + c2 * 2.1);
       rp.radarRing2.material.opacity = (1 - c2) * 0.82;
-      rp.scanCrystal.rotation.y = t * 2.8;
+      rp.scanCrystal.rotation.y = t * 2.4;
     } else if (this.busyAnim === "typing" && this._props.typing) {
       this._props.typing.keyPips.forEach((k, idx) => {
-        k.scale.y = 0.7 + Math.abs(Math.sin(t * 10 + idx * 1.4)) * 0.85;
+        k.scale.y = 0.7 + Math.abs(Math.sin(t * 9 + idx * 1.4)) * 0.8;
       });
     } else if (this.busyAnim === "gears" && this._props.gears) {
-      this._props.gears.gear1.rotation.z = t * 2.2;
-      this._props.gears.gear2.rotation.z = -t * 2.7;
+      this._props.gears.gear1.rotation.z = t * 2.0;
+      this._props.gears.gear2.rotation.z = -t * 2.4;
     } else if (this.busyAnim === "book" && this._props.book) {
-      const flip = (t * 1.1) % 1;
+      const flip = (t * 1.0) % 1;
       this._props.book.flipPage.rotation.z = Math.PI * (0.12 + flip * 0.76);
     }
   },
@@ -1638,9 +1769,9 @@ const Horace3D = {
     for (const ft of this._fallbackTrail2D) {
       const u = Math.max(0, ft.life / ft.maxLife);
       const grad = ctx.createRadialGradient(ft.x, ft.y, 1, ft.x, ft.y, ft.r * (1.3 - u * 0.3));
-      grad.addColorStop(0, `rgba(103, 232, 249, ${(u * 0.48).toFixed(3)})`);
-      grad.addColorStop(0.5, `rgba(99, 102, 241, ${(u * 0.24).toFixed(3)})`);
-      grad.addColorStop(1, "rgba(56, 189, 248, 0)");
+      grad.addColorStop(0, `rgba(255, 255, 255, ${(u * 0.56).toFixed(3)})`);
+      grad.addColorStop(0.5, `rgba(186, 230, 253, ${(u * 0.28).toFixed(3)})`);
+      grad.addColorStop(1, "rgba(186, 230, 253, 0)");
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(ft.x, ft.y, ft.r * 1.3, 0, Math.PI * 2);
@@ -1650,58 +1781,46 @@ const Horace3D = {
     const sp = this.worldToScreen(this.pos.x, this.pos.y);
     const speed = Math.hypot(this.vel.x, this.vel.y);
     const dir = this._facingYaw >= 0 ? 1 : -1;
-    const bounce = speed > 0.4 ? Math.abs(Math.sin(this._prancePhase)) * 7 : Math.sin(this._t * 2.5) * 3.5;
+    const bounce = speed > 0.4 ? Math.abs(Math.sin(this._prancePhase)) * 6 : Math.sin(this._t * 2.2) * 3;
     const light = this._isLightTheme();
 
     ctx.save();
     ctx.translate(sp.x, sp.y - bounce);
     ctx.scale(dir * this.scaleSpring.x, this.scaleSpring.y);
 
-    const halo = ctx.createRadialGradient(0, 0, 6, 0, 0, 68);
-    halo.addColorStop(0, light ? "rgba(14, 165, 233, 0.34)" : "rgba(103, 232, 249, 0.42)");
-    halo.addColorStop(0.6, "rgba(99, 102, 241, 0.16)");
-    halo.addColorStop(1, "rgba(56, 189, 248, 0)");
+    const halo = ctx.createRadialGradient(0, 0, 8, 0, 0, 74);
+    halo.addColorStop(0, "rgba(255, 255, 255, 0.55)");
+    halo.addColorStop(0.55, light ? "rgba(14, 165, 233, 0.22)" : "rgba(125, 211, 252, 0.30)");
+    halo.addColorStop(1, "rgba(186, 230, 253, 0)");
     ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(0, 0, 68, 0, Math.PI * 2);
+    ctx.arc(0, 0, 74, 0, Math.PI * 2);
     ctx.fill();
 
-    const wag = Math.sin(this._t * 3.2) * 7;
-    ctx.fillStyle = light ? "rgba(49, 46, 129, 0.85)" : "rgba(109, 93, 252, 0.82)";
+    // Solid unified white fox silhouette
+    const wag = Math.sin(this._t * 3.0) * 6;
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = light ? "rgba(148, 163, 184, 0.65)" : "rgba(186, 230, 253, 0.85)";
+    ctx.lineWidth = 1.4;
+
     ctx.beginPath();
-    ctx.moveTo(-16, 6);
-    ctx.quadraticCurveTo(-48, -14 + wag, -54, -3 + wag);
-    ctx.quadraticCurveTo(-44, 18 + wag, -14, 15);
+    // Tail sweep
+    ctx.moveTo(-16, 4);
+    ctx.quadraticCurveTo(-50, -16 + wag, -56, -2 + wag);
+    ctx.quadraticCurveTo(-44, 19 + wag, -14, 15);
+    // Smooth torso -> chest -> neck -> cranium -> ears -> snout
+    ctx.quadraticCurveTo(8, 22, 22, 6);
+    ctx.quadraticCurveTo(28, -2, 42, -5);
+    ctx.quadraticCurveTo(32, -13, 25, -18);
+    ctx.lineTo(25, -36);
+    ctx.lineTo(18, -20);
+    ctx.lineTo(14, -36);
+    ctx.lineTo(9, -18);
+    ctx.quadraticCurveTo(2, -10, -16, 4);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
 
-    ctx.fillStyle = light ? "#0ea5e9" : "#67e8f9";
-    ctx.beginPath();
-    ctx.arc(-50, -2 + wag, 8, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = light ? "rgba(49, 46, 129, 0.86)" : "rgba(79, 70, 229, 0.82)";
-    ctx.beginPath();
-    ctx.ellipse(0, 8, 22, 14, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.ellipse(18, -8, 16, 13, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(10, -18);
-    ctx.lineTo(14, -36);
-    ctx.lineTo(20, -19);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(20, -18);
-    ctx.lineTo(26, -36);
-    ctx.lineTo(30, -17);
-    ctx.fill();
-    ctx.fillStyle = "#e0f2fe";
-    ctx.beginPath();
-    ctx.ellipse(33, -5, 9, 5, 0.1, 0, Math.PI * 2);
-    ctx.fill();
     ctx.fillStyle = "#0b1120";
     ctx.beginPath();
     ctx.ellipse(23, -10, 3, this._blinkTimer < 0 ? 0.6 : 2.5, 0, 0, Math.PI * 2);
@@ -1715,16 +1834,32 @@ const Horace3D = {
   },
 
   _loop(ts) {
-    if (!this.active) return;
-    const dt = Math.min(0.05, Math.max(0.001, (ts - this._lastTs) / 1000));
-    this._lastTs = ts;
+    if (!this.active) {
+      this._rafId = 0;
+      return;
+    }
+    if (document.hidden) {
+      this._rafId = requestAnimationFrame((nextTs) => this._loop(nextTs));
+      return;
+    }
+    const targetFps = (typeof App !== "undefined" && App.getTargetFps)
+      ? App.getTargetFps("horace")
+      : 45;
+    const minInterval = Math.max(15, Math.round(1000 / Math.max(15, targetFps)));
+    const elapsedMs = this._lastDrawTs ? (ts - this._lastDrawTs) : minInterval;
 
-    this._stepPhysics(dt);
-    if (this._useFallback2D) {
-      this._drawFallback2D();
-    } else if (this._renderer && this._scene && this._camera) {
-      this._animateRig(dt);
-      this._renderer.render(this._scene, this._camera);
+    if (elapsedMs >= minInterval) {
+      const dt = Math.min(0.05, Math.max(0.008, (ts - this._lastTs) / 1000));
+      this._lastTs = ts;
+      this._lastDrawTs = ts;
+
+      this._stepPhysics(dt);
+      if (this._useFallback2D) {
+        this._drawFallback2D();
+      } else if (this._renderer && this._scene && this._camera) {
+        this._animateRig(dt);
+        this._renderer.render(this._scene, this._camera);
+      }
     }
 
     this._rafId = requestAnimationFrame((nextTs) => this._loop(nextTs));

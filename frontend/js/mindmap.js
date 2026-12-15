@@ -28,8 +28,9 @@ const Mindmap = {
   panY: 0,
 
   // Shape Form & Morph State
-  SHAPES: ["torus", "tree", "saturn_v"],
-  shapeType: "torus",
+  SHAPES: ["sphere", "tree", "saturn_v"],
+  SHAPE_LABELS: { sphere: "Sphere", tree: "Tree", saturn_v: "Saturn V" },
+  shapeType: "sphere",
   shapePanelOpen: false,
   morphProgress: 1,
   morphStartTs: 0,
@@ -46,6 +47,8 @@ const Mindmap = {
   hoveredNode: null,
   activeFilter: "all",
   animFrameId: null,
+  _lastFrameTs: 0,
+  _dpr: 1,
   _boundDocClose: false,
 
   async init() {
@@ -56,8 +59,10 @@ const Mindmap = {
 
     try {
       const saved = localStorage.getItem("pettr_constellation_shape");
-      if (saved && this.SHAPES.includes(saved)) {
-        this.shapeType = saved;
+      const migrated = saved === "torus" ? "sphere" : saved;
+      if (migrated && this.SHAPES.includes(migrated)) {
+        this.shapeType = migrated;
+        if (saved === "torus") localStorage.setItem("pettr_constellation_shape", "sphere");
       }
     } catch (_) {}
 
@@ -224,24 +229,19 @@ const Mindmap = {
       };
     }
 
-    // Default: Torus
-    const R = 250;
-    const r = 85;
-    if (meta.phi !== undefined && meta.theta !== undefined) {
-      const rEff = r + (meta.rOffset || 0);
-      return {
-        x: (R + rEff * Math.cos(meta.theta)) * Math.cos(meta.phi),
-        y: rEff * Math.sin(meta.theta),
-        z: (R + rEff * Math.cos(meta.theta)) * Math.sin(meta.phi),
-      };
-    }
-    const phi = (index * 2.3999632) % (Math.PI * 2);
-    const theta = (index * 3.883222) % (Math.PI * 2);
-    const rJitter = r * (0.72 + seedA * 0.48);
+    // Default: Full 3D Sphere (Fibonacci spherical distribution across outer shell & subtle inner core)
+    const R = 252;
+    const yNorm = 1 - 2 * ((index + 0.5) / count);
+    const radial = Math.sqrt(Math.max(0, 1 - yNorm * yNorm));
+    const phiS = (index * goldenAngle) % (Math.PI * 2);
+    const shellScale = meta.isDust
+      ? (0.94 + (seedA - 0.5) * 0.14)
+      : (meta.role === "project" ? 0.68 : (meta.role === "event" ? 0.84 : (0.92 + (seedB - 0.5) * 0.16)));
+    const radEff = R * shellScale;
     return {
-      x: (R + rJitter * Math.cos(theta)) * Math.cos(phi),
-      y: rJitter * Math.sin(theta),
-      z: (R + rJitter * Math.cos(theta)) * Math.sin(phi),
+      x: Math.cos(phiS) * radial * radEff,
+      y: yNorm * radEff,
+      z: Math.sin(phiS) * radial * radEff,
     };
   },
 
@@ -306,7 +306,10 @@ const Mindmap = {
   resize() {
     if (!this.canvas) return;
     const parent = this.canvas.parentElement;
-    const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.5 : 2);
+    const dpr = (typeof App !== "undefined" && App.getEffectiveDpr)
+      ? App.getEffectiveDpr("mindmap")
+      : Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.25 : 1.5);
+    this._dpr = dpr;
     const displayWidth = (parent && parent.clientWidth) || 800;
     const isMob = window.innerWidth <= 768;
     const displayHeight = isMob
@@ -518,8 +521,11 @@ const Mindmap = {
     const clarityEl = document.getElementById("mindmapClarityMeta");
     if (clarityEl) {
       const nCount = this.nodes.length;
-      const pct = Math.min(100, Math.round((nCount / 45) * 100));
-      clarityEl.textContent = `${nCount} pts · ${pct}% clarity`;
+      clarityEl.textContent = `${nCount} pt${nCount === 1 ? "" : "s"}`;
+    }
+    const curLbl = document.getElementById("mindmapShapeCurrentLabel");
+    if (curLbl) {
+      curLbl.textContent = (this.SHAPE_LABELS && this.SHAPE_LABELS[this.shapeType]) || "Sphere";
     }
   },
 
@@ -719,20 +725,31 @@ const Mindmap = {
   },
 
   startAnimationLoop() {
-    const loop = () => {
+    const loop = (ts) => {
       if (!this._shouldAnimate()) {
         this.animFrameId = null;
         return;
       }
-      if (this.isOrbiting && !this.isDragging) {
-        this.rotY += this.orbitSpeed;
+      const now = typeof ts === "number" ? ts : performance.now();
+      const targetFps = (typeof App !== "undefined" && App.getTargetFps)
+        ? App.getTargetFps("mindmap")
+        : 45;
+      const isBurst = this.isDragging || this.morphProgress < 1;
+      const effFps = isBurst ? Math.max(targetFps, 55) : targetFps;
+      const minInterval = Math.max(15, Math.round(1000 / Math.max(12, effFps)));
+      if (!this._lastFrameTs || (now - this._lastFrameTs) >= minInterval) {
+        this._lastFrameTs = now;
+        if (this.isOrbiting && !this.isDragging) {
+          this.rotY += this.orbitSpeed;
+        }
+        this.stepMorphAnimation();
+        this.draw();
       }
-      this.stepMorphAnimation();
-      this.draw();
       this.animFrameId = requestAnimationFrame(loop);
     };
     if (this.animFrameId) cancelAnimationFrame(this.animFrameId);
     if (this._shouldAnimate()) {
+      this._lastFrameTs = performance.now();
       this.animFrameId = requestAnimationFrame(loop);
     } else {
       this.draw();
@@ -1021,16 +1038,14 @@ const Mindmap = {
     // Apply active 3D sculpture shape coordinates
     const total = Math.max(1, rawNodes.length);
     rawNodes.forEach((node, idx) => {
-      if (this.shapeType !== "torus") {
-        const coords = this.getShapeCoordinates(this.shapeType, idx, total, {
-          isDust: false,
-          role: node.shapeRole,
-          normPos: (idx + 0.5) / total,
-        });
-        node.x = coords.x;
-        node.y = coords.y;
-        node.z = coords.z;
-      }
+      const coords = this.getShapeCoordinates(this.shapeType, idx, total, {
+        isDust: false,
+        role: node.shapeRole,
+        normPos: (idx + 0.5) / total,
+      });
+      node.x = coords.x;
+      node.y = coords.y;
+      node.z = coords.z;
       node.startX = node.x;
       node.startY = node.y;
       node.startZ = node.z;
@@ -1086,7 +1101,59 @@ const Mindmap = {
     ctx.restore();
   },
 
+  drawSphereGuides(ctx, centerX, centerY, isDark, clarityAlphaScale = 1) {
+    const R = 252;
+    ctx.save();
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 7]);
+    const strokeCol = (a) => isDark
+      ? `rgba(148, 163, 184, ${(a * clarityAlphaScale).toFixed(3)})`
+      : `rgba(51, 65, 85, ${(a * clarityAlphaScale).toFixed(3)})`;
+
+    // Latitude rings (equator + tropics)
+    [
+      { y: 0, rad: R, a: isDark ? 0.16 : 0.19 },
+      { y: -R * 0.52, rad: R * Math.cos(Math.asin(0.52)), a: isDark ? 0.095 : 0.115 },
+      { y: R * 0.52, rad: R * Math.cos(Math.asin(0.52)), a: isDark ? 0.095 : 0.115 },
+    ].forEach((ring) => {
+      ctx.beginPath();
+      const steps = 48;
+      for (let i = 0; i <= steps; i++) {
+        const phi = (i / steps) * Math.PI * 2;
+        const p = this.project3D(ring.rad * Math.cos(phi), ring.y, ring.rad * Math.sin(phi), centerX, centerY);
+        if (i === 0) ctx.moveTo(p.screenX, p.screenY);
+        else ctx.lineTo(p.screenX, p.screenY);
+      }
+      ctx.strokeStyle = strokeCol(ring.a);
+      ctx.stroke();
+    });
+
+    // 2 orthogonal meridian rings
+    [0, Math.PI * 0.5].forEach((rotMer) => {
+      ctx.beginPath();
+      const cosM = Math.cos(rotMer);
+      const sinM = Math.sin(rotMer);
+      for (let i = 0; i <= 48; i++) {
+        const theta = (i / 48) * Math.PI * 2;
+        const px = Math.cos(theta) * R;
+        const py = Math.sin(theta) * R;
+        const p = this.project3D(px * cosM, py, px * sinM, centerX, centerY);
+        if (i === 0) ctx.moveTo(p.screenX, p.screenY);
+        else ctx.lineTo(p.screenX, p.screenY);
+      }
+      ctx.strokeStyle = strokeCol(isDark ? 0.06 : 0.08);
+      ctx.stroke();
+    });
+
+    ctx.setLineDash([]);
+    ctx.restore();
+  },
+
   drawShapeGuides(ctx, centerX, centerY, isDark, clarityAlphaScale = 1) {
+    if (this.shapeType === "sphere") {
+      this.drawSphereGuides(ctx, centerX, centerY, isDark, clarityAlphaScale);
+      return;
+    }
     if (this.shapeType === "torus") {
       this.drawTorusGuides(ctx, centerX, centerY, isDark, clarityAlphaScale);
       return;
@@ -1151,7 +1218,9 @@ const Mindmap = {
   draw() {
     if (!this.canvas || !this.ctx) return;
     const ctx = this.ctx;
-    const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.5 : 2);
+    const dpr = this._dpr || ((typeof App !== "undefined" && App.getEffectiveDpr)
+      ? App.getEffectiveDpr("mindmap")
+      : Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.25 : 1.5));
     const width = this.canvas.width / dpr;
     const height = this.canvas.height / dpr;
     const centerX = width / 2;

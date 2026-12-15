@@ -3401,11 +3401,11 @@ html[data-holiday] body:not(.scenic-hidden-mode) .mission-beacon-dot {
   padding-top: 6px;
 }
 
-/* Hidden Constellation Form Switcher Dock (Torus / Tree / Saturn V) */
+/* Obvious Constellation Form Switcher Dock (Sphere / Tree / Saturn V) */
 .mindmap-shape-dock {
   position: absolute;
-  right: 14px;
-  bottom: 12px;
+  right: 16px;
+  bottom: 14px;
   z-index: 12;
   display: flex;
   flex-direction: column;
@@ -3414,27 +3414,38 @@ html[data-holiday] body:not(.scenic-hidden-mode) .mission-beacon-dot {
 }
 
 .mindmap-shape-trigger {
-  width: 32px;
-  height: 32px;
+  height: 36px;
+  padding: 0 13px;
   border-radius: 999px;
-  border: 1px solid var(--glass-edge);
-  background: color-mix(in srgb, var(--glass-sheet-subtle) 78%, transparent);
-  color: var(--text-dim);
+  border: 1px solid color-mix(in srgb, var(--accent-cyan) 36%, var(--glass-edge));
+  background: var(--glass-sheet-elevated);
+  color: var(--text-main);
+  box-shadow: var(--glass-inset-gleam), 0 8px 22px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
-  opacity: 0.42;
-  transition: opacity 0.22s ease, transform 0.2s ease, color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  opacity: 0.96;
+  transition: opacity 0.22s ease, transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s ease;
+}
+
+.mindmap-shape-trigger-label strong {
+  color: var(--accent-cyan);
+  font-weight: 700;
 }
 
 .mindmap-shape-trigger:hover,
 .mindmap-shape-trigger[aria-expanded="true"] {
   opacity: 1;
-  color: var(--accent-cyan);
-  border-color: color-mix(in srgb, var(--accent-cyan) 48%, var(--glass-edge));
-  background: var(--glass-sheet-elevated);
-  transform: scale(1.05);
+  color: var(--text-main);
+  border-color: color-mix(in srgb, var(--accent-cyan) 64%, var(--glass-edge));
+  box-shadow: var(--glass-inset-gleam), 0 10px 28px color-mix(in srgb, var(--accent-cyan) 22%, rgba(0, 0, 0, 0.28));
+  transform: translateY(-1px) scale(1.02);
 }
 
 .mindmap-shape-panel {
@@ -8906,23 +8917,76 @@ body {
 .horace-toggle-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   position: relative;
+  overflow: hidden;
   font-weight: 600;
   color: var(--text-main);
-  border: 1px solid rgba(99, 102, 241, 0.35);
-  background: rgba(99, 102, 241, 0.08);
-  padding: 5px 10px;
-  border-radius: 8px;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  border: 1px solid var(--glass-edge);
+  background: color-mix(in srgb, var(--glass-sheet-subtle) 86%, transparent);
+  padding: 5px 11px 5px 9px;
+  border-radius: 999px;
+  box-shadow: var(--glass-inset-gleam);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), background 0.22s ease, border-color 0.22s ease, color 0.22s ease, box-shadow 0.25s ease;
 }
 
-.horace-toggle-btn:hover,
+.horace-toggle-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 22%, rgba(255, 255, 255, 0.28) 50%, transparent 78%);
+  transform: translateX(-130%);
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.horace-toggle-btn:hover::after {
+  transform: translateX(130%);
+}
+
+.horace-btn-aura {
+  position: absolute;
+  left: 5px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(224, 242, 254, 0.45), transparent 72%);
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 0.24s ease, transform 0.24s ease;
+  pointer-events: none;
+}
+
+.horace-fox-icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.horace-toggle-btn:hover .horace-fox-icon {
+  transform: translateY(-1px) rotate(-6deg) scale(1.08);
+}
+
+.horace-toggle-btn:hover .horace-btn-aura,
+.horace-toggle-btn.active .horace-btn-aura {
+  opacity: 0.9;
+  transform: scale(1.15);
+}
+
+.horace-toggle-btn:hover {
+  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--accent-cyan) 14%, var(--glass-sheet-subtle));
+  border-color: color-mix(in srgb, var(--accent-cyan) 42%, var(--glass-edge));
+  color: var(--text-main);
+  box-shadow: var(--glass-inset-gleam), 0 4px 14px color-mix(in srgb, var(--accent-cyan) 22%, transparent);
+}
+
 .horace-toggle-btn.active {
-  background: rgba(99, 102, 241, 0.22);
-  border-color: rgba(99, 102, 241, 0.65);
-  color: #fff;
-  box-shadow: 0 0 12px rgba(99, 102, 241, 0.35);
+  background: color-mix(in srgb, #e0f2fe 20%, var(--glass-sheet-elevated));
+  border-color: color-mix(in srgb, var(--accent-cyan) 65%, rgba(255, 255, 255, 0.4));
+  color: var(--text-main);
+  box-shadow: var(--glass-inset-gleam), 0 0 16px color-mix(in srgb, var(--accent-cyan) 32%, transparent);
 }
 
 .horace-status-dot {
@@ -9758,42 +9822,42 @@ body.horace-3d-grabbing .horace-backdrop {
   }
 }
 
-/* Toggle pill diurnal accents */
+/* Toggle pill diurnal accents (calm glass cohesiveness) */
 [data-theme="morning"] .horace-toggle-btn {
   color: #2A1713;
-  border-color: rgba(234, 88, 12, 0.35);
-  background: rgba(234, 88, 12, 0.08);
+  border-color: rgba(217, 119, 6, 0.26);
+  background: rgba(255, 251, 245, 0.72);
 }
 [data-theme="morning"] .horace-toggle-btn:hover,
 [data-theme="morning"] .horace-toggle-btn.active {
-  background: rgba(234, 88, 12, 0.2);
-  border-color: rgba(234, 88, 12, 0.6);
+  background: rgba(254, 243, 199, 0.92);
+  border-color: rgba(217, 119, 6, 0.52);
   color: #2A1713;
-  box-shadow: 0 0 12px rgba(234, 88, 12, 0.25);
+  box-shadow: 0 4px 14px rgba(217, 119, 6, 0.2);
 }
 [data-theme="light"] .horace-toggle-btn {
   color: #1C1C1E;
-  border-color: rgba(99, 102, 241, 0.3);
-  background: rgba(99, 102, 241, 0.06);
+  border-color: rgba(15, 23, 42, 0.14);
+  background: rgba(255, 255, 255, 0.76);
 }
 [data-theme="light"] .horace-toggle-btn:hover,
 [data-theme="light"] .horace-toggle-btn.active {
-  background: rgba(99, 102, 241, 0.15);
-  border-color: rgba(99, 102, 241, 0.5);
-  color: #4F46E5;
-  box-shadow: 0 0 12px rgba(99, 102, 241, 0.18);
+  background: rgba(240, 249, 255, 0.94);
+  border-color: rgba(14, 165, 233, 0.48);
+  color: #0F172A;
+  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.18);
 }
 [data-theme="evening"] .horace-toggle-btn {
   color: #FFFBEB;
-  border-color: rgba(251, 191, 36, 0.4);
-  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(253, 224, 71, 0.28);
+  background: rgba(36, 24, 18, 0.62);
 }
 [data-theme="evening"] .horace-toggle-btn:hover,
 [data-theme="evening"] .horace-toggle-btn.active {
-  background: rgba(245, 158, 11, 0.25);
-  border-color: rgba(251, 191, 36, 0.7);
+  background: rgba(245, 158, 11, 0.24);
+  border-color: rgba(253, 224, 71, 0.62);
   color: #FFFBEB;
-  box-shadow: 0 0 14px rgba(245, 158, 11, 0.35);
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.28);
 }
 
 /* ==========================================================================
@@ -16408,18 +16472,16 @@ body.edim-dragging #dailyOrderContainer {
   opacity: 0.08;
 }
 
-/* Laser-Engraved Clear Acrylic Window Motif */
+/* Laser-Engraved Clear Acrylic Window Motif & Volumetric Monochrome Shading */
 .linked-card-motif {
   position: absolute;
   inset: 0;
   z-index: 1;
+  overflow: hidden;
   pointer-events: none;
   color: color-mix(in srgb, var(--app-accent, #14b8a6) 38%, #ffffff);
-  filter:
-    drop-shadow(0 0 6px color-mix(in srgb, var(--app-accent, #14b8a6) 56%, rgba(255, 255, 255, 0.55)))
-    drop-shadow(0 1px 0 rgba(255, 255, 255, 0.25));
-  opacity: 0.48;
-  transition: opacity 0.46s ease, transform 0.56s cubic-bezier(0.16, 1, 0.3, 1);
+  opacity: 0.56;
+  transition: opacity 0.42s ease, transform 0.52s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .linked-card-motif .eg-a {
@@ -16434,30 +16496,43 @@ body.edim-dragging #dailyOrderContainer {
   stop-color: color-mix(in srgb, var(--grad-3, var(--app-accent-2, #38bdf8)) 64%, #ffffff);
 }
 
+/* Pure monochromatic frosted luminosity tiers (zero brand rainbow colors) */
+.linked-card-motif .eg-shade-1 {
+  stop-color: rgba(255, 255, 255, 0.84);
+}
+.linked-card-motif .eg-shade-2 {
+  stop-color: rgba(241, 245, 249, 0.60);
+}
+.linked-card-motif .eg-shade-3 {
+  stop-color: rgba(203, 213, 225, 0.40);
+}
+.linked-card-motif .eg-shade-4 {
+  stop-color: rgba(148, 163, 184, 0.22);
+}
+
 @keyframes engraveGlowShift {
   0%, 100% {
-    filter:
-      drop-shadow(0 0 8px color-mix(in srgb, var(--app-accent, #14b8a6) 62%, transparent))
-      drop-shadow(0 0 18px color-mix(in srgb, var(--app-accent-2, #38bdf8) 32%, transparent))
-      drop-shadow(0 1px 0 rgba(255, 255, 255, 0.28));
+    opacity: 0.58;
+    transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    filter:
-      drop-shadow(0 0 11px color-mix(in srgb, var(--app-accent-2, #38bdf8) 70%, transparent))
-      drop-shadow(0 0 24px color-mix(in srgb, var(--app-accent, #14b8a6) 44%, transparent))
-      drop-shadow(0 1px 0 rgba(255, 255, 255, 0.36));
+    opacity: 0.74;
+    transform: translate3d(0, -1px, 0) scale(1.012);
   }
 }
 
 .linked-card-motif.is-logo {
-  opacity: 0.62;
+  opacity: 0.66;
   animation: engraveGlowShift 7.5s ease-in-out infinite;
+}
+
+.linked-card-motif.is-bleed-br svg {
+  transform-origin: 100% 100%;
 }
 
 :is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .linked-card-motif {
   color: color-mix(in srgb, var(--app-accent, #0d9488) 78%, #0f172a);
-  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.92));
-  opacity: 0.44;
+  opacity: 0.50;
 }
 
 :is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .linked-card-motif .eg-a {
@@ -16472,11 +16547,21 @@ body.edim-dragging #dailyOrderContainer {
   stop-color: color-mix(in srgb, var(--grad-3, var(--app-accent-2, #0284c7)) 78%, #0f172a);
 }
 
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .linked-card-motif .eg-shade-1 {
+  stop-color: rgba(15, 23, 42, 0.54);
+}
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .linked-card-motif .eg-shade-2 {
+  stop-color: rgba(30, 41, 59, 0.38);
+}
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .linked-card-motif .eg-shade-3 {
+  stop-color: rgba(51, 65, 85, 0.24);
+}
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .linked-card-motif .eg-shade-4 {
+  stop-color: rgba(71, 85, 105, 0.14);
+}
+
 :is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .linked-card-motif.is-logo {
   opacity: 0.56;
-  filter:
-    drop-shadow(0 0 7px color-mix(in srgb, var(--app-accent, #0d9488) 38%, transparent))
-    drop-shadow(0 1px 0 rgba(255, 255, 255, 0.92));
 }
 
 .linked-card-motif svg {
@@ -19366,10 +19451,16 @@ body.edim-dragging #dailyOrderContainer {
     display: none !important;
   }
   .linked-card-motif.is-logo {
-    opacity: 0.24 !important;
-    width: 84px !important;
-    height: 112px !important;
-    inset: auto 6px 4px auto !important;
+    opacity: 0.32 !important;
+    width: 96px !important;
+    height: 124px !important;
+    inset: auto 0 0 auto !important;
+  }
+  .linked-card-motif.is-logo.is-bleed-br {
+    opacity: 0.42 !important;
+    width: 100% !important;
+    height: 100% !important;
+    inset: 0 !important;
   }
   .linked-app-dock {
     flex-wrap: nowrap !important;
@@ -19448,4 +19539,98 @@ body.edim-dragging #dailyOrderContainer {
   .linked-slate-slot {
     margin-left: -18px !important;
   }
+}
+
+/* ==========================================================================
+   v24.0 Performance & Battery Optimisation Rules (All 3 Phases)
+   ========================================================================== */
+
+/* Phase 1: Suspend animations inside hidden tabs */
+.tab-pane:not(.active) {
+  content-visibility: hidden;
+}
+.tab-pane.active {
+  content-visibility: visible;
+}
+.tab-pane:not(.active) *,
+.tab-pane:not(.active) *::before,
+.tab-pane:not(.active) *::after {
+  animation-play-state: paused !important;
+}
+
+/* Phase 2: Eliminate redundant nested backdrop-filter overdraw inside frosted parents */
+.column-card .stat-pill,
+.column-card .panel-count-badge,
+.column-card .task-item,
+.summary-panel-card .stat-pill {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+@media (max-width: 768px) {
+  .column-card,
+  .summary-panel-card,
+  .quick-input-section,
+  .briefing-showcase-window,
+  .linked-monolith-card,
+  .edimension-picker-drawer {
+    backdrop-filter: blur(8px) saturate(125%) !important;
+    -webkit-backdrop-filter: blur(8px) saturate(125%) !important;
+  }
+}
+
+/* Phase 3: Performance & Battery Settings Switcher + Eco Mode Surface Flattening */
+.perf-mode-group {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  background: var(--bg-secondary);
+}
+
+.perf-mode-btn {
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.perf-mode-btn:hover {
+  color: var(--text-main);
+}
+
+.perf-mode-btn.active {
+  color: var(--text-main);
+  background: var(--glass-sheet-elevated);
+  border-color: color-mix(in srgb, var(--accent-cyan) 44%, var(--glass-edge));
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+}
+
+body.perf-eco-mode .column-card,
+body.perf-eco-mode .summary-panel-card,
+body.perf-eco-mode .briefing-showcase-window,
+body.perf-eco-mode .unorg-permanent-panel,
+body.perf-eco-mode .project-card,
+body.perf-eco-mode .note-editor-card,
+body.perf-eco-mode .timeline-card {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: color-mix(in srgb, var(--bg-secondary) 90%, transparent) !important;
+}
+
+body.perf-eco-mode .linked-card-motif.is-logo,
+body.perf-eco-mode .horace-toggle-btn::after {
+  animation: none !important;
+}
+
+/* Empty Dynamic Panel subtle resting emphasis when sorted to bottom */
+.dynamic-panel.is-empty-panel {
+  opacity: 0.84;
 }

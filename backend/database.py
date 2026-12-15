@@ -2265,11 +2265,7 @@ WITTY_QUIPS_HEAVY = [
     "Brace for impact—entropy is undefeated, but so is your resolve."
 ]
 WITTY_QUIPS_LIGHT = [
-    "A suspicious lack of chaos... almost feels like a trap.",
-    "Clear schedule ahead. Don't invent problems just to feel productive.",
-    "Coast is clear. Take the win before life remembers you exist.",
-    "Zero fires to put out. Go touch grass or read a book.",
-    "A clean slate: your brain's favorite holiday."
+    "Nothing added yet."
 ]
 WITTY_QUIPS_BALANCED = [
     "Steady as she goes. Rome wasn't built in a day, but CAD files were.",
@@ -2325,7 +2321,7 @@ def generate_tomorrow_outlook(target_date: datetime.date,
     items_tomorrow_count = len(tomorrow_task_rows) + len(tomorrow_events) + len(tomorrow_reminders)
 
     if items_tomorrow_count == 0:
-        comp_phrase = "Clear slate ahead—no looming deadlines for tomorrow."
+        comp_phrase = "Nothing added yet."
         comparison = "empty"
         quips = WITTY_QUIPS_LIGHT
     elif items_tomorrow_count > items_today_count:
@@ -2339,7 +2335,7 @@ def generate_tomorrow_outlook(target_date: datetime.date,
         comparison = "lighter"
         quips = WITTY_QUIPS_LIGHT
     else:
-        comp_phrase = f"Balanced workload tomorrow ({items_tomorrow_count} items, steady pace with today)."
+        comp_phrase = f"Slow day tomorrow ({items_tomorrow_count} items, steady pace with today)."
         comparison = "equal"
         quips = WITTY_QUIPS_BALANCED
 

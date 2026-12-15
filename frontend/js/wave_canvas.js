@@ -128,6 +128,95 @@ const WaveCanvas = {
   _dpr: 1,
   _isResizing: false,
   _resizeSettleTimer: null,
+  _natureStaticCanvas: null,
+  _natureStaticKey: "",
+  _activityBurstUntil: 0,
+  _paused: false,
+
+  _shouldPause() {
+    if (typeof document !== "undefined" && document.hidden) return true;
+    if (this._paused) return true;
+    const pinEl = document.getElementById("pinLockOverlay");
+    if (pinEl && pinEl.style.display !== "none") return true;
+    if (document.body && (document.body.classList.contains("horace-summoned") || document.body.classList.contains("horace-open"))) return true;
+    return false;
+  },
+
+  pause() {
+    if (this.animationId) {
+      cancelAnimationFrame(this.animationId);
+      this.animationId = null;
+    }
+  },
+
+  resume() {
+    this._paused = false;
+    if (!this._shouldPause() && !this.animationId) {
+      this._lastFrameTs = performance.now();
+      this.animate(this._lastFrameTs);
+    }
+  },
+
+  notifyActivity(durationMs = 1600) {
+    this._activityBurstUntil = Math.max(this._activityBurstUntil, performance.now() + durationMs);
+  },
+
+  applyPerfProfile() {
+    this._natureStaticKey = "";
+    this.resize();
+  },
+
+  _ensureNatureStaticCache(w, h, dpr, mode) {
+    const key = `${Math.round(w)}x${Math.round(h)}@${dpr.toFixed(2)}:${mode}`;
+    if (this._natureStaticCanvas && this._natureStaticKey === key) {
+      return this._natureStaticCanvas;
+    }
+    if (!this._natureStaticCanvas) {
+      this._natureStaticCanvas = document.createElement("canvas");
+    }
+    const c = this._natureStaticCanvas;
+    c.width = Math.max(1, Math.round(w * dpr));
+    c.height = Math.max(1, Math.round(h * dpr));
+    const sctx = c.getContext("2d");
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    if (mode === "morning") {
+      sctx.fillStyle = "#FCF8F5";
+      sctx.fillRect(0, 0, w, h);
+      const dawnWash = sctx.createLinearGradient(0, 0, 0, 420);
+      dawnWash.addColorStop(0, "rgba(254, 215, 170, 0.40)");
+      dawnWash.addColorStop(0.35, "rgba(253, 186, 116, 0.22)");
+      dawnWash.addColorStop(0.7, "rgba(254, 205, 211, 0.12)");
+      dawnWash.addColorStop(1, "rgba(252, 248, 245, 0)");
+      sctx.fillStyle = dawnWash;
+      sctx.fillRect(0, 0, w, 420);
+    } else if (mode === "evening") {
+      sctx.fillStyle = "#1A130E";
+      sctx.fillRect(0, 0, w, h);
+      const duskWash = sctx.createLinearGradient(0, 0, 0, 480);
+      duskWash.addColorStop(0, "rgba(254, 240, 138, 0.26)");
+      duskWash.addColorStop(0.3, "rgba(251, 191, 36, 0.32)");
+      duskWash.addColorStop(0.6, "rgba(245, 158, 11, 0.26)");
+      duskWash.addColorStop(0.85, "rgba(251, 113, 133, 0.18)");
+      duskWash.addColorStop(1, "rgba(26, 19, 14, 0)");
+      sctx.fillStyle = duskWash;
+      sctx.fillRect(0, 0, w, 480);
+      const velvetWash = sctx.createLinearGradient(0, h * 0.58, 0, h);
+      velvetWash.addColorStop(0, "rgba(15, 23, 42, 0)");
+      velvetWash.addColorStop(0.55, "rgba(15, 23, 42, 0.22)");
+      velvetWash.addColorStop(1, "rgba(15, 23, 42, 0.48)");
+      sctx.fillStyle = velvetWash;
+      sctx.fillRect(0, h * 0.58, w, h * 0.42);
+    } else if (mode === "dark") {
+      sctx.fillStyle = "#08080A";
+      sctx.fillRect(0, 0, w, h);
+    } else {
+      sctx.fillStyle = "#FBFBFD";
+      sctx.fillRect(0, 0, w, h);
+    }
+    this._natureStaticKey = key;
+    return c;
+  },
 
   init() {
     this.canvas = document.getElementById("bgWaveCanvas");
@@ -147,14 +236,10 @@ const WaveCanvas = {
     // Battery optimisation: pause animation completely when browser tab is hidden
     if (this._boundVisibility) document.removeEventListener("visibilitychange", this._boundVisibility);
     this._boundVisibility = () => {
-      if (document.hidden) {
-        if (this.animationId) {
-          cancelAnimationFrame(this.animationId);
-          this.animationId = null;
-        }
-      } else if (!this.animationId) {
-        this._lastFrameTs = performance.now();
-        this.animate(this._lastFrameTs);
+      if (this._shouldPause()) {
+        this.pause();
+      } else {
+        this.resume();
       }
     };
     document.addEventListener("visibilitychange", this._boundVisibility);
@@ -167,8 +252,10 @@ const WaveCanvas = {
     if (!this.canvas) return;
     const w = window.innerWidth;
     const h = window.innerHeight;
-    // Smart DPR cap: 1.0 on mobile (saves ~60-75% GPU fill-rate behind glass), 1.5 max on desktop
-    const dpr = Math.min(window.devicePixelRatio || 1, w < 768 ? 1.0 : 1.5);
+    // Smart DPR cap via App.getEffectiveDpr("canvas") (eco: 1.0, balanced: 1.0 mobile / 1.5 desktop, high: 2.0)
+    const dpr = (typeof App !== "undefined" && App.getEffectiveDpr)
+      ? App.getEffectiveDpr("canvas")
+      : Math.min(window.devicePixelRatio || 1, w < 768 ? 1.0 : 1.5);
     const nextPxW = Math.max(1, Math.round(w * dpr));
     const nextPxH = Math.max(1, Math.round(h * dpr));
     const pxChanged = this.canvas.width !== nextPxW || this.canvas.height !== nextPxH;
@@ -228,16 +315,21 @@ const WaveCanvas = {
   },
 
   animate(ts) {
-    if (document.hidden) {
+    if (this._shouldPause()) {
       this.animationId = null;
       return;
     }
     const now = typeof ts === "number" ? ts : performance.now();
-    const minInterval = this.width < 768 ? 33 : 22; // ~30fps mobile / ~45fps desktop for battery life
+    const baseFps = (typeof App !== "undefined" && App.getTargetFps)
+      ? App.getTargetFps("canvas")
+      : (this.width < 768 ? 30 : 45);
+    const hasActivity = this._activityBurstUntil > now || this.ripples.length > 0;
+    const effectiveFps = hasActivity ? Math.max(baseFps, this.isMobileViewport() ? 45 : 55) : baseFps;
+    const minInterval = Math.max(15, Math.round(1000 / Math.max(12, effectiveFps)));
     const elapsedMs = now - (this._lastFrameTs || now);
 
     if (elapsedMs >= minInterval || !this._lastFrameTs) {
-      const dt = Math.min(0.05, Math.max(0.012, (elapsedMs || 22) / 1000));
+      const dt = Math.min(0.05, Math.max(0.012, (elapsedMs || minInterval) / 1000));
       this._lastFrameTs = now;
       this.step += 0.008 * (dt * 60); // Consistent fluid propagation regardless of refresh rate
       this.draw(dt);
@@ -303,17 +395,9 @@ const WaveCanvas = {
       this.nextMeteorTime = 0;
     }
 
-    // 1. Theme-adaptive canvas background
-    if (mode === "morning") {
-      ctx.fillStyle = "#FCF8F5";
-    } else if (mode === "evening") {
-      ctx.fillStyle = "#1A130E";
-    } else if (mode === "dark") {
-      ctx.fillStyle = "#08080A";
-    } else {
-      ctx.fillStyle = "#FBFBFD";
-    }
-    ctx.fillRect(0, 0, w, h);
+    // 1. Cached static background fill + horizon wash (Nature layer cache)
+    const cachedBg = this._ensureNatureStaticCache(w, h, this._dpr || 1, mode);
+    ctx.drawImage(cachedBg, 0, 0, w, h);
 
     // 2. Periodic Wave Gradient Sweep Position
     const totalSpan = w + h + 800;
@@ -497,18 +581,9 @@ const WaveCanvas = {
       this.updateAndDrawNightMeteors(ctx, w, h);
 
     } else if (mode === "morning") {
-      // Dawn/Sunrise: Radiant rising morning sun rays and warm peach/gold horizon wash
+      // Dawn/Sunrise: Radiant rising morning sun rays (base dawnWash cached on _natureStaticCanvas)
       ctx.save();
       const dawnTime = this.step * 0.35;
-
-      // Atmospheric sunrise glow wash
-      const dawnWash = ctx.createLinearGradient(0, 0, 0, 420);
-      dawnWash.addColorStop(0, "rgba(254, 215, 170, 0.40)");
-      dawnWash.addColorStop(0.35, "rgba(253, 186, 116, 0.22)");
-      dawnWash.addColorStop(0.7, "rgba(254, 205, 211, 0.12)");
-      dawnWash.addColorStop(1, "rgba(252, 248, 245, 0)");
-      ctx.fillStyle = dawnWash;
-      ctx.fillRect(0, 0, w, 420);
 
       // Rising Sun Core Radiance
       const sunX = w * 0.68;
@@ -549,27 +624,9 @@ const WaveCanvas = {
       this.updateAndDrawMorningSeeds(ctx, w, h);
 
     } else if (mode === "evening") {
-      // Golden Hour: Radiant low-sun solar wash, honey ribbons, velvety blue undertones, and blowing leaves
+      // Golden Hour: Radiant low-sun radiance & horizon ribbons (static duskWash/velvetWash cached)
       ctx.save();
       const duskTime = this.step * 0.42;
-
-      // 1. Golden Hour Atmospheric Solar Wash (Warm Amber, Honey Gold, Radiant Yellow, Soft Blush)
-      const duskWash = ctx.createLinearGradient(0, 0, 0, 480);
-      duskWash.addColorStop(0, "rgba(254, 240, 138, 0.26)");    // Warm honey yellow sky
-      duskWash.addColorStop(0.3, "rgba(251, 191, 36, 0.32)");   // Radiant honey gold
-      duskWash.addColorStop(0.6, "rgba(245, 158, 11, 0.26)");   // Warm amber
-      duskWash.addColorStop(0.85, "rgba(251, 113, 133, 0.18)"); // Soft sunset blush
-      duskWash.addColorStop(1, "rgba(26, 19, 14, 0)");          // Deep earth foundation blend
-      ctx.fillStyle = duskWash;
-      ctx.fillRect(0, 0, w, 480);
-
-      // 2. Velvety blue undertone wash rising from twilight horizon
-      const velvetWash = ctx.createLinearGradient(0, h * 0.58, 0, h);
-      velvetWash.addColorStop(0, "rgba(15, 23, 42, 0)");
-      velvetWash.addColorStop(0.55, "rgba(15, 23, 42, 0.22)");
-      velvetWash.addColorStop(1, "rgba(15, 23, 42, 0.48)");     // Deep velvety twilight blue undertone
-      ctx.fillStyle = velvetWash;
-      ctx.fillRect(0, h * 0.58, w, h * 0.42);
 
       // 3. Low Golden Sun Radiance
       const sunX = w * 0.32;
@@ -1104,6 +1161,7 @@ const WaveCanvas = {
     if (!ctx || w < 720 || mode === "dark") return;
     const reducedMotion = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     if (reducedMotion) return;
+    this.notifyActivity(2000);
 
     // Streamlined constant tick-off / lock-in reaction on mobile: single clean concentric light wave
     if (this.isMobileViewport()) {
@@ -1468,6 +1526,7 @@ const WaveCanvas = {
 
     const reducedMotion = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     if (reducedMotion) return;
+    this.notifyActivity(2000);
 
     // Streamlined constant tick-off / lock-in reaction on mobile: single clean concentric light wave
     if (this.isMobileViewport()) {

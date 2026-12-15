@@ -236,6 +236,9 @@ const LinkedApps = {
     }
     if (!this._refreshPillTimer) {
       this._refreshPillTimer = setInterval(() => {
+        if (document.hidden) return;
+        const tabLinked = document.getElementById("tabLinked");
+        if (!tabLinked || !tabLinked.classList.contains("active")) return;
         this.updateSyncStatusPill();
         this.updateProviderHubBadges();
       }, 30000);
