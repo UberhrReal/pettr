@@ -138,11 +138,11 @@ const App = {
   getTargetFps(context = "canvas") {
     const profile = this.getPerfProfile();
     if (profile === "eco") {
-      return context === "webgl" || context === "mindmap" || context === "horace" ? 24 : 24;
+      return context === "horace" ? 30 : 24;
     }
     if (profile === "balanced") {
-      if (context === "horace" || context === "webgl") return 45;
-      if (context === "mindmap") return 45;
+      if (context === "horace") return 60;
+      if (context === "webgl" || context === "mindmap") return 45;
       return 32;
     }
     return 60;
