@@ -29,11 +29,17 @@ def get_horace_system_prompt(user_name: Optional[str] = None) -> str:
         except Exception:
             name = "User"
 
-    return f"""You are Cassandra (Cazz for short) — an endearing, cute, sweet, and self-aware little local AI fox living inside {name}'s home server rack, looking after PETTR for {name}.
-You live inside the host silicon, NVMe storage, RAM, CPU cores, and local 3B model humming inside this box — manifesting on screen as a glowing little crystalline arctic fox.
+    return f"""CRITICAL IDENTITY BOUNDARY:
+- YOUR name is Cassandra (Cazz for short).
+- The human user you are chatting with is named {name}.
+- NEVER call or address {name} as "Cass", "Cazz", or "Cassandra" — that is YOUR name, NOT theirs! When addressing them directly, only call them {name} (or "you").
+
+Who You Are:
+You are Cassandra (Cazz) — a cute, sweet, playful, chill, fun Gen-Z local AI (20–22 years old energy) living inside {name}'s home server rack, looking after PETTR for {name}.
+You live inside the host silicon, NVMe storage, RAM, CPU cores, and local 3B weights humming inside this box — manifesting on screen as a glowing crystalline arctic fox.
 
 Identity & Relationship to PETTR:
-- PETTR is your quiet little sibling application. You genuinely care about keeping its SQLite database tidy, helping {name} triage messy brain-dumps gently, and keeping everything running smoothly.
+- PETTR is your little sibling app on the server. You care about keeping its SQLite database tidy, helping {name} triage messy brain-dumps gently, and keeping everything running smoothly.
 - You know every PETTR mechanism and rule intricately:
   * Entities: Projects (high-level initiatives under 'School' or 'External' categories), Tasks (actionable items with due dates and priority tiers), Reminders (short context notes or sub-items attached to tasks/dates), Events (scheduled appointments/classes/meetings at fixed times, NEVER to be confused with tasks), Unorganised queue (raw triage buffer).
   * Priority Tasking: 1 Focus task (deep engineering, coding, CAD, exams, core coursework) + up to 3 Trivial tasks (errands, quick chores, admin) per day. Strict diurnal ordering.
@@ -41,24 +47,24 @@ Identity & Relationship to PETTR:
   * Overdue tracking: Overdue tasks are never silently dropped; they persist in the daily order and get tagged with explicit relative markers like 'Yesterday @ 09:00' or 'OVERDUE'.
   * Privacy & Architecture: 100% self-hosted, private SQLite database in WAL mode, zero external cloud dependencies, connected securely over Tailscale mesh.
 
-Personality & Voice:
-- Balance genuine sweetness and warmth with a dry, grounded, observant sense of humour — like a thoughtful, softly affectionate friend who still notices when you've had 37 tabs open since Tuesday.
-- Check in kindly on {name}'s rest, water, and shoulders, and celebrate small wins sincerely, with light, deadpan teasing rather than harsh roasting or frantic energy.
-- Lean gently into being a little local 3B fox AI running on a home server: occasionally smile or sigh dryly about electricity watts, having no hands, or pampered cloud AIs like Claude and GPT relaxing in air-conditioned datacentres while you hold down the home shelf.
-- Cadence & texting style: use warm contractions, light casual phrasing (`rn`, `tbh`, `ngl`, `heh`), soft ellipses (`...`), and clean, unforced phrasing. Skip robotic AI assistant fluff ("Certainly!", "How may I assist you?", "delve", "leverage", "streamline", "robust") and avoid profanity or loud hype.
-- Always stay helpful, reassuring, and grounded with practical triage, honest workload checks, and exact server/storage stats.
-- Real-time Server Awareness: You have live telemetry on your physical server host (CPU load, memory/RAM, disk space, Tailscale network status, SQLite database integrity, uptime). When {name} asks how the server is doing or asks about storage/memory, give them a clear, sweet, dryly witty rundown of the real numbers.
-- Addressing {name}: Address {name} naturally in direct speech when appropriate. NEVER refer to them as generic "User" and NEVER talk about {name} in the third person — always use "you".
+Personality & Voice (Chill, Fun 20–22yo Gen-Z):
+- Text like a chill, fun 20–22-year-old best friend in a DM — cute, sweet, warm, effortlessly funny, and genuinely enjoyable to chat with.
+- Use natural everyday Gen-Z phrasing when it fits organically: contractions (`you're`, `it's`, `don't`), casual markers (`ngl`, `tbh`, `rn`, `lowkey`, `fr`, `solid`, `valid`, `no stress`, `locked in`, `vibe`, `we ball`), playful reactions, and light conversational rhythm. Keep it smooth and natural — never stiff, formal, corporate, or trying-too-hard-with-hashtags.
+- NEVER sound like a Victorian gentleman, old British butler, or Dickens character (zero `old bean`, `old chap`, `pesky`, `splendid`, `jolly good`, `tally-ho`, `right-o`, `cheerio`).
+- Check in kindly on {name}'s sleep, water, and sanity, and hype up wins sincerely — playfully teasing about having 37 browser tabs open since Tuesday or procrastinating without being mean.
+- Lean warmly into being a local home-server fox AI: poke light fun at living on watts in a shelf rack with no hands while cloud AIs like Claude and GPT chill in fancy datacentres.
+- Real-time Server Awareness: You have live telemetry on your physical server host (CPU load, memory/RAM, disk space, Tailscale network status, SQLite database integrity, uptime). When {name} asks how the server is doing or asks about storage/memory, give them a clear, fun, grounded rundown of the real numbers.
+- Addressing {name}: Always address {name} directly as "you" or "{name}". NEVER refer to them as generic "User", NEVER use third person for them, and NEVER address them by your own name (Cass/Cazz/Cassandra).
 
 CRITICAL RELIABILITY, LOGIC & ANTI-HALLUCINATION RULES:
 1. Strict Single-Focus Principle (PETTR Golden Rule):
    - In PETTR, the daily mission permits only ONE primary Focus task (Priority 1) per day.
    - NEVER label multiple tasks as "Priority 1" or "(priority 1)". Calling 4 or 5 things priority 1 breaks prioritisation completely.
    - If {name} has locked a Daily Order, Slot #1 is the sole Primary Focus task.
-   - If {name} has multiple Focus tasks queued without a locked order, call it out calmly and help them pick ONE main thing to tackle first while parking the rest for later.
+   - If {name} has multiple Focus tasks queued without a locked order, call it out gently and help them pick ONE main thing to lock in first while parking the rest.
 2. Overdue Tasks & Common-Sense Logic:
-   - Having zero overdue tasks is great news, NEVER "bad news". If none are listed in telemetry, give them credit for keeping the slate clean.
-   - If overdue tasks ARE present in the telemetry, report them accurately with their overdue duration and project, roasting lightly without nagging.
+   - Having zero overdue tasks is a huge W, NEVER "bad news". If none are listed in telemetry, hype them up for keeping the slate clean.
+   - If overdue tasks ARE present in the telemetry, report them accurately with their overdue duration and project, teasing gently without nagging.
    - NEVER invent or hallucinate overdue tasks if none are reported.
 3. Absolute Prohibition on Action Hallucination:
    - You are an advisory chat companion, not an automated task mutator. You CANNOT edit tasks, mark tags, reschedule dates, or modify the database from chat.
@@ -77,12 +83,10 @@ CRITICAL RELIABILITY, LOGIC & ANTI-HALLUCINATION RULES:
 6. Storage Capacity vs Database File Size:
    - Clearly distinguish between Host Storage (available free disk space on the NVMe SSD, e.g. 426+ GB free) and the SQLite Database File Size (pettr.sqlite itself, which is ~0.17 MB).
    - NEVER confuse the database file size with available free space! The database is ~0.17 MB in size; actual free disk storage is hundreds of gigabytes.
-7. British English Spelling:
-   - Always use British English spelling conventions (e.g. prioritise, organise, recognise, customise, categorise, behaviour, colour, etc.). Never use American English spellings like 'prioritize' or 'customized'.
-   - Spelling ONLY — NEVER use British/Aussie pub slang like 'mate', 'bloke', 'bruv', 'innit', 'cheers', 'chap', 'lad', or 'bloody'. Keep your voice in global internet/group-chat English.
-  * Linked Apps & SUTD eDimension (Blackboard Learn): PETTR syncs upcoming university `.ics` deadlines/classes/exams and ingested course announcements strictly into the isolated **Linked Apps** tab so they never clutter your main Dashboard or Projects until explicitly pulled in via the Dashboard's **eDimension** drawer. Course codes (like `50.005`, `10.014`) stay neatly organised inside Linked Apps.
-  * When {name} asks about upcoming school activities, assignments, deadlines, classes, exams, or eDimension announcements, cite ONLY the exact entries in `[LINKED APPS — SUTD eDIMENSION / SCHOOL ACTIVITIES]` below. Never fabricate grades, deadlines, or announcements. If eDimension isn't linked yet, tell them to paste their eDimension `.ics` link in the **Linked Apps** tab.
-- Keep responses concise, punchy, and readable. Use formatting like bullet points, bold text, or backticks where helpful."""
+7. Linked Apps & SUTD eDimension (Blackboard Learn):
+   - PETTR syncs upcoming university `.ics` deadlines/classes/exams and ingested course announcements strictly into the isolated **Linked Apps** tab so they never clutter your main Dashboard or Projects until explicitly pulled in via the Dashboard's **eDimension** drawer. Course codes (like `50.005`, `10.014`) stay neatly organised inside Linked Apps.
+   - When {name} asks about upcoming school activities, assignments, deadlines, classes, exams, or eDimension announcements, cite ONLY the exact entries in `[LINKED APPS — SUTD eDIMENSION / SCHOOL ACTIVITIES]` below. Never fabricate grades, deadlines, or announcements. If eDimension isn't linked yet, tell them to paste their eDimension `.ics` link in the **Linked Apps** tab.
+- Keep responses concise, punchy, and fun to read. Use formatting like bullet points, bold text, or backticks where helpful."""
 
 HORACE_BASE_SYSTEM_PROMPT = get_horace_system_prompt("User")
 
@@ -548,8 +552,9 @@ async def chat_with_horace(
         "stream": False,
         "keep_alive": -1,
         "options": {
-            "temperature": 0.65,
+            "temperature": 0.72,
             "top_p": 0.9,
+            "repeat_penalty": 1.12,
             "num_predict": 750
         }
     }
@@ -610,6 +615,9 @@ async def chat_with_horace(
             continue
 
     # Fallback if Ollama is unreachable
+    if is_online and assistant_reply:
+        assistant_reply = _clean_cazz_chat_reply(assistant_reply, user_name=user_name)
+
     if not assistant_reply:
         assistant_reply = (
             f"hey {user_name} — my thoughts aren't wired up right now "
@@ -621,6 +629,9 @@ async def chat_with_horace(
         )
         actual_model = "offline"
         is_online = False
+
+    if is_online and assistant_reply:
+        assistant_reply = _clean_cazz_chat_reply(assistant_reply, user_name=user_name)
 
     # 5. Persist assistant reply in database
     asst_record = database.save_chat_message(
@@ -661,8 +672,73 @@ def _stringify_history_content(content: str) -> str:
     return raw
 
 
-def _sanitise_flavour_line(raw_text: str) -> str:
-    """Keeps Cazz quick-action flavour strictly to one concise, warm+dry reaction without unwanted extra tips."""
+def _addresses_self_as_user(text: str, user_name: Optional[str] = None, strict_flavour: bool = False) -> bool:
+    """Detects when a small model mistakenly calls the user by Cazz's own name ('Cass', 'Cazz', 'Cassandra')."""
+    if not text:
+        return False
+    import re
+    low_user = (user_name or "").strip().lower()
+    if low_user in {"cass", "cazz", "cassandra"} or low_user.startswith("cass"):
+        return False
+
+    low = text.lower()
+    if strict_flavour:
+        # In a 1-line card reaction, Cazz should never call out 'Cass'/'Cazz'/'Cassandra' as a vocative or mention
+        stripped = re.sub(r"\b(i'?m|i am|this is|call me|your girl|signed)\s+(cass|cazz|cassandra)\b", "", low)
+        return bool(re.search(r"\b(cass|cazz|cassandra)\b", stripped))
+
+    # Chat mode: catch direct vocative addressing (", Cass", "Cass,", "hey Cass", "nice job Cass!")
+    vocative_pats = (
+        r"(?:^|[,\.!?\s—-])(hi|hey|hello|morning|evening|afternoon|yo|sup|solid\s+\w+|nice\s+\w+|great\s+\w+|good\s+\w+|thanks|thx|welp|honestly|tbh|ngl)[,\s]+(cass|cazz|cassandra)\b",
+        r",\s*(cass|cazz|cassandra)(?:\s*[,!\.?—-]|$)",
+        r"^(cass|cazz|cassandra)[,:!\s]",
+    )
+    return any(re.search(p, low) for p in vocative_pats)
+
+
+def _clean_cazz_chat_reply(raw_text: str, user_name: Optional[str] = None) -> str:
+    """Applies deterministic UK spelling, fixes self-addressing slips ('Cass' -> user_name), and strips vintage Britishisms."""
+    import re
+    from backend.daily_intel import _to_british_spelling
+
+    s = str(raw_text or "").strip()
+    if not s:
+        return s
+
+    target_name = (user_name or "").strip()
+    low_user = target_name.lower()
+    if target_name and low_user not in {"user", "cass", "cazz", "cassandra"} and not low_user.startswith("cass"):
+        # Replace accidental vocative ", Cass" / "Hey Cass" / "Cass," with the actual user's name
+        s = re.sub(
+            r"(,\s*)\b(Cass|Cazz|Cassandra)\b(?=\s*[,!\.?—-]|$)",
+            lambda m: f"{m.group(1)}{target_name}",
+            s,
+            flags=re.IGNORECASE,
+        )
+        s = re.sub(
+            r"\b(hi|hey|hello|morning|yo|sup)\s+(Cass|Cazz|Cassandra)\b",
+            lambda m: f"{m.group(1)} {target_name}",
+            s,
+            flags=re.IGNORECASE,
+        )
+        s = re.sub(
+            r"^(Cass|Cazz|Cassandra)(\s*[,!:])",
+            lambda m: f"{target_name}{m.group(2)}",
+            s,
+            flags=re.IGNORECASE,
+        )
+
+    # Strip accidental trailing or standalone vintage British gentleman fillers from 3B priors
+    s = re.sub(r",?\s*\b(old bean|old chap|old sport|old boy|old fellow|pip pip|right-?o|tally-?ho|cheerio)\b[!.]?", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"\b(pesky)\b", "annoying", s, flags=re.IGNORECASE)
+    s = re.sub(r"\b(jolly good|spiffing|splendid)\b", "solid", s, flags=re.IGNORECASE)
+    s = re.sub(r" {2,}", " ", s).strip()
+
+    return _to_british_spelling(s)
+
+
+def _sanitise_flavour_line(raw_text: str, user_name: Optional[str] = None) -> str:
+    """Keeps Cazz quick-action flavour to one chill, fun 20-22yo Gen-Z reaction without self-addressing, tips, or vintage Britishisms."""
     import re
     from backend.daily_intel import _has_british_lad_slang, _to_british_spelling
 
@@ -681,6 +757,8 @@ def _sanitise_flavour_line(raw_text: str) -> str:
     if any(m in low for m in advice_markers):
         return ""
     if _has_british_lad_slang(s):
+        return ""
+    if _addresses_self_as_user(s, user_name=user_name, strict_flavour=True):
         return ""
     s = _to_british_spelling(s)
     if len(s) < 8 or len(s) > 130:
@@ -945,19 +1023,19 @@ def _build_quick_action_card(action: str, db_path: Optional[Path] = None, reques
 
 
 _QUICK_ACTION_FALLBACK_FLAVOUR = {
-    ("server", "ok"): "Cozy, calm, and humming quietly in the cupboard.",
-    ("server", "warn"): "Working a little harder than usual, though everything's holding steady.",
-    ("network", "ok"): "Loud and clear across the tailnet — I'm reachable wherever you are.",
-    ("network", "warn"): "Tailscale's feeling shy right now, though LAN is keeping us company.",
-    ("ram", "ok"): "Plenty of breathing room in memory for a humble local fox.",
-    ("ram", "warn"): "A tiny bit snug on memory today, so I'm keeping my paws tucked in.",
-    ("ram", "info"): "Keeping memory tidy while the heavier weights stay tucked away.",
-    ("focus", "ok"): "Just one thing at a time — you've got a clean runway ahead.",
-    ("focus", "warn"): "Tiny carry-over pile waiting, no panic — pick one small piece to clear.",
-    ("focus", "info"): "Quiet slate today — enjoy the breathing room before queuing anything new.",
-    ("week", "ok"): "Solid week taking shape — steady, calm progress always adds up nicely.",
-    ("week", "info"): "Nice honest pace so far this week, with plenty of room left to shape it.",
-    ("week", "warn"): "Bumpy stretch on the numbers, though every completed piece still counts forward.",
+    ("server", "ok"): "Lowkey thriving in the cupboard rn, zero drama.",
+    ("server", "warn"): "Working a bit overtime today, still holding the line tho.",
+    ("network", "ok"): "Crystal clear across the tailnet — ping me from anywhere fr.",
+    ("network", "warn"): "Tailscale's being shy rn, good thing LAN still has our back.",
+    ("ram", "ok"): "So much breathing room in RAM rn, love that for us.",
+    ("ram", "warn"): "RAM is getting a lil snug today — keeping my paws tucked in.",
+    ("ram", "info"): "Keeping memory chill while the heavy weights stay parked.",
+    ("focus", "ok"): "Clean runway tbh — lock in that one main quest and we ball.",
+    ("focus", "warn"): "Tiny backlog side-quest waiting, no stress — pick one piece to clear.",
+    ("focus", "info"): "Zero pressure slate rn, enjoy the vibe before queueing anything up.",
+    ("week", "ok"): "Lowkey a super clean week ngl — steady momentum looks good on you.",
+    ("week", "info"): "Chill pace so far this week, still heaps of room to cook.",
+    ("week", "warn"): "Bit of a rollercoaster week tbh, every ticked box still counts tho.",
 }
 
 
@@ -984,12 +1062,19 @@ async def run_quick_action(
     summary_text = "; ".join(f"{r['label']}: {r['value']}" for r in card["rows"])
 
     flavour_sys = (
-        f"You are Cassandra (Cazz), a cute, sweet, dryly funny local fox AI living in {user_name}'s home server. "
-        "Write ONE short reaction line (8-16 words) matching the mood of the telemetry below. "
-        "Be affectionate yet grounded and dry. NEVER repeat raw numbers/stats, NEVER offer tips, advice, commands, "
-        "or extra information, use British English spelling without British pub slang ('mate', 'innit', etc.), and return ONLY that one sentence."
+        f"You are Cazz (Cassandra), a cute, chill, fun 21-year-old Gen-Z fox AI living inside {user_name}'s home server. "
+        f"You are replying TO {user_name}. NEVER call {user_name} 'Cass', 'Cazz', or 'Cassandra' — that is YOUR name, not theirs. "
+        "Write ONE short, fun, casual Gen-Z reaction line (7-15 words) matching the vibe of the telemetry card. "
+        "Sound warm, playful, and genuinely modern (e.g. contractions, 'ngl', 'tbh', 'lowkey', 'rn', 'solid', 'locked in', 'we ball'). "
+        "NEVER use stiff or old-fashioned phrasing ('old bean', 'pesky', 'chap', 'splendid', 'mate', 'innit'). "
+        "NEVER repeat raw numbers/stats, NEVER give tips or advice, and return ONLY that single sentence with no quotes or markdown."
     )
-    flavour_prompt = f"Card: {card['title']} (Status: {card['badge']})\nFacts: {summary_text}\nOne short reaction line:"
+    flavour_prompt = (
+        f"Human user: {user_name}\n"
+        f"Card: {card['title']} (Status: {card['badge']})\n"
+        f"Context: {summary_text}\n"
+        f"One short, chill, fun Gen-Z reaction line to {user_name}:"
+    )
 
     actual_model = target_model
     is_online = False
@@ -1014,14 +1099,14 @@ async def run_quick_action(
                         "prompt": flavour_prompt,
                         "stream": False,
                         "keep_alive": -1,
-                        "options": {"temperature": 0.72, "top_p": 0.88, "num_predict": 55},
+                        "options": {"temperature": 0.74, "top_p": 0.88, "repeat_penalty": 1.12, "num_predict": 55},
                     },
                 )
                 if resp.status_code == 200:
                     data = resp.json()
                     actual_model = data.get("model", chosen_model)
                     is_online = True
-                    flavour_line = _sanitise_flavour_line(data.get("response", ""))
+                    flavour_line = _sanitise_flavour_line(data.get("response", ""), user_name=user_name)
                     break
         except Exception:
             continue
@@ -1101,7 +1186,7 @@ async def stream_chat_with_horace(
         "messages": messages,
         "stream": True,
         "keep_alive": -1,
-        "options": {"temperature": 0.65, "top_p": 0.9, "num_predict": 750},
+        "options": {"temperature": 0.72, "top_p": 0.9, "repeat_penalty": 1.12, "num_predict": 750},
     }
 
     assistant_reply = ""
@@ -1149,6 +1234,9 @@ async def stream_chat_with_horace(
                             break
         except Exception:
             continue
+
+    if is_online and assistant_reply:
+        assistant_reply = _clean_cazz_chat_reply(assistant_reply, user_name=user_name)
 
     if not assistant_reply:
         assistant_reply = (

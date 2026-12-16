@@ -17,9 +17,13 @@ const HoraceChat = {
   _lastBusyAnim: "",
   _clearArmTimer: null,
   _clearArmed: false,
+  SIZE_STORAGE_KEY: "pettr_cazz_panel_size",
   dragOffsetX: 0,
   dragOffsetY: 0,
   _dragActive: false,
+  customWidth: null,
+  customHeight: null,
+  isResizing: false,
 
   BUSY_ANIMATIONS: [
     { id: "juggle", quip: "Juggling tokens..." },
@@ -31,16 +35,16 @@ const HoraceChat = {
   ],
 
   HEADER_WHISPERS: [
-    "cozy in the rack tonight, how are we doing?",
-    "still holding onto all those browser tabs, hm?",
-    "gentle nudge: drink some water when you get a sec~",
-    "quietly keeping watch while Claude naps in the cloud"
+    "lowkey cozy in the rack tonight, how we doing?",
+    "bestie you still have 37 browser tabs open fr",
+    "gentle nudge: sip some water rn~",
+    "holding down the home shelf while cloud AIs nap"
   ],
 
   INPUT_PLACEHOLDERS: [
-    "Ask Cazz anything, or just say hey...",
-    "Check the server, sort today's focus, or unwind...",
-    "Quietly curious what's on the docket right now..."
+    "Chat with Cazz, vent, or ask about your day...",
+    "Check the server, sort today's focus, or just hang out...",
+    "Tell me what we're locking in rn..."
   ],
 
   renderBotSvg(size = 22) {
@@ -136,6 +140,8 @@ const HoraceChat = {
   init() {
     this.bindEvents();
     this.initDraggable();
+    this.initResizable();
+    this.restorePanelSize();
     this.checkStatus();
     this.loadHistory();
   },
@@ -143,11 +149,190 @@ const HoraceChat = {
   applyDragPosition() {
     const panel = document.getElementById("horacePanel");
     if (panel) {
-      panel.style.setProperty("--horace-drag-x", `${Math.round(this.dragOffsetX)}px`);
-      panel.style.setProperty("--horace-drag-y", `${Math.round(this.dragOffsetY)}px`);
+      panel.style.setProperty("--horace-drag-x", `${Number(this.dragOffsetX.toFixed(2))}px`);
+      panel.style.setProperty("--horace-drag-y", `${Number(this.dragOffsetY.toFixed(2))}px`);
     }
     if (typeof window.Horace3D !== "undefined" && Horace3D.updatePanelRect) {
       Horace3D.updatePanelRect(false);
+    }
+  },
+
+  getPanelSizeBounds() {
+    const minW = 340;
+    const minH = 136;
+    const maxW = Math.max(minW, (window.innerWidth || 1024) - 32);
+    const maxH = Math.max(minH, (window.innerHeight || 768) - 36);
+    return { minW, maxW, minH, maxH };
+  },
+
+  applyPanelSize(w, h, { persist = false } = {}) {
+    const panel = document.getElementById("horacePanel");
+    if (!panel || (window.innerWidth || 1024) <= 768) return;
+    const { minW, maxW, minH, maxH } = this.getPanelSizeBounds();
+    const cw = Math.round(Math.max(minW, Math.min(maxW, Number(w) || 580)));
+    const ch = Math.round(Math.max(minH, Math.min(maxH, Number(h) || 200)));
+    this.customWidth = cw;
+    this.customHeight = ch;
+    panel.style.width = `${cw}px`;
+    panel.style.height = `${ch}px`;
+    panel.classList.add("is-resized");
+    if (persist) {
+      try {
+        localStorage.setItem(this.SIZE_STORAGE_KEY, JSON.stringify({ width: cw, height: ch }));
+      } catch (e) {}
+    }
+    if (typeof window.Horace3D !== "undefined" && Horace3D.updatePanelRect) {
+      Horace3D.updatePanelRect(false);
+    }
+  },
+
+  restorePanelSize() {
+    if ((window.innerWidth || 1024) <= 768) return;
+    try {
+      const raw = localStorage.getItem(this.SIZE_STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (saved && Number.isFinite(saved.width) && Number.isFinite(saved.height)) {
+        this.applyPanelSize(saved.width, saved.height, { persist: false });
+      }
+    } catch (e) {}
+  },
+
+  clearPanelSize() {
+    const panel = document.getElementById("horacePanel");
+    this.customWidth = null;
+    this.customHeight = null;
+    if (panel) {
+      panel.style.width = "";
+      panel.style.height = "";
+      panel.classList.remove("is-resized");
+    }
+    try {
+      localStorage.removeItem(this.SIZE_STORAGE_KEY);
+    } catch (e) {}
+  },
+
+  clampPanelToViewport() {
+    const panel = document.getElementById("horacePanel");
+    if (!panel || panel.style.display === "none") return;
+    if ((window.innerWidth || 1024) <= 768) return;
+    if (panel.classList.contains("is-resized") && this.customWidth && this.customHeight) {
+      this.applyPanelSize(this.customWidth, this.customHeight, { persist: false });
+    }
+    const rect = panel.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    // Skip clamping while opening/closing scale(0.96) transform is still in flight
+    if (Math.abs(rect.width - panel.offsetWidth) > 2) return;
+    const pad = 16;
+    let dx = this.dragOffsetX;
+    let dy = this.dragOffsetY;
+    if (rect.left < pad) dx += (pad - rect.left);
+    else if (rect.right > window.innerWidth - pad) dx -= (rect.right - (window.innerWidth - pad));
+    if (rect.top < pad) dy += (pad - rect.top);
+    else if (rect.bottom > window.innerHeight - pad) dy -= (rect.bottom - (window.innerHeight - pad));
+    if (dx !== this.dragOffsetX || dy !== this.dragOffsetY) {
+      this.dragOffsetX = dx;
+      this.dragOffsetY = dy;
+      this.applyDragPosition();
+    }
+  },
+
+  initResizable() {
+    const panel = document.getElementById("horacePanel");
+    if (!panel || panel.dataset.resizeBound === "1") return;
+    const handles = panel.querySelectorAll(".horace-resize-handle[data-resize]");
+    if (!handles.length) return;
+    panel.dataset.resizeBound = "1";
+
+    let dir = "";
+    let startX = 0;
+    let startY = 0;
+    let startW = 580;
+    let startH = 220;
+    let startRect = null;
+    let startDragX = 0;
+    let startDragY = 0;
+
+    const onMove = (e) => {
+      if (!this.isResizing || !startRect) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      const { minW, maxW, minH, maxH } = this.getPanelSizeBounds();
+      const pad = 16;
+
+      let newW = startW;
+      let newH = startH;
+      let nextDragX = startDragX;
+      let nextDragY = startDragY;
+
+      if (dir.includes("e")) {
+        const edgeMaxW = Math.min(maxW, Math.max(minW, (window.innerWidth - pad) - startRect.left));
+        newW = Math.max(minW, Math.min(edgeMaxW, startW + dx));
+        nextDragX = startDragX + (newW - startW) / 2;
+      } else if (dir.includes("w")) {
+        const edgeMaxW = Math.min(maxW, Math.max(minW, startRect.right - pad));
+        newW = Math.max(minW, Math.min(edgeMaxW, startW - dx));
+        nextDragX = startDragX - (newW - startW) / 2;
+      }
+
+      if (dir.includes("n")) {
+        const edgeMaxH = Math.min(maxH, Math.max(minH, startRect.bottom - pad));
+        newH = Math.max(minH, Math.min(edgeMaxH, startH - dy));
+        nextDragY = startDragY;
+      } else if (dir.includes("s")) {
+        const edgeMaxH = Math.min(maxH, Math.max(minH, (window.innerHeight - pad) - startRect.top));
+        newH = Math.max(minH, Math.min(edgeMaxH, startH + dy));
+        nextDragY = startDragY + (newH - startH);
+      }
+
+      this.dragOffsetX = nextDragX;
+      this.dragOffsetY = nextDragY;
+      this.applyPanelSize(newW, newH, { persist: false });
+      this.applyDragPosition();
+    };
+
+    const onUp = () => {
+      if (!this.isResizing) return;
+      this.isResizing = false;
+      panel.classList.remove("is-resizing");
+      const rect = panel.getBoundingClientRect();
+      this.applyPanelSize(rect.width, rect.height, { persist: true });
+      this.clampPanelToViewport();
+      if (typeof window.Horace3D !== "undefined" && Horace3D.updatePanelRect) {
+        Horace3D.updatePanelRect(true);
+      }
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+
+    handles.forEach((hEl) => {
+      hEl.addEventListener("pointerdown", (e) => {
+        if ((window.innerWidth || 1024) <= 768) return;
+        if (e.button !== undefined && e.button !== 0 && e.pointerType === "mouse") return;
+        dir = hEl.dataset.resize || "";
+        if (!dir) return;
+        startRect = panel.getBoundingClientRect();
+        startX = e.clientX;
+        startY = e.clientY;
+        startW = startRect.width;
+        startH = startRect.height;
+        startDragX = this.dragOffsetX;
+        startDragY = this.dragOffsetY;
+        this.isResizing = true;
+        panel.classList.remove("is-recentering");
+        panel.classList.add("is-resizing");
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+        if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+      });
+    });
+
+    if (window.datasetHoraceResizeClamp !== "1") {
+      window.datasetHoraceResizeClamp = "1";
+      window.addEventListener("resize", () => this.clampPanelToViewport(), { passive: true });
     }
   },
 
@@ -157,8 +342,11 @@ const HoraceChat = {
     this.dragOffsetY = 0;
     if (panel) {
       panel.classList.add("is-recentering");
+      this.clearPanelSize();
       this.applyDragPosition();
       window.setTimeout(() => panel.classList.remove("is-recentering"), 260);
+    } else {
+      this.clearPanelSize();
     }
   },
 
@@ -339,10 +527,14 @@ const HoraceChat = {
 
     document.body.classList.add("horace-summoned");
     if (panel) {
+      this.restorePanelSize();
       this.applyDragPosition();
       panel.style.display = "flex";
       void panel.offsetWidth;
       panel.classList.add("open");
+      window.setTimeout(() => {
+        if (this.isOpen) this.clampPanelToViewport();
+      }, 380);
     }
     if (backdrop) backdrop.classList.add("open");
     if (btn) btn.classList.add("active");

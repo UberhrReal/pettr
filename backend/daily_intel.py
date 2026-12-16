@@ -475,7 +475,7 @@ def _has_forbidden_jargon(line: str) -> bool:
 
 
 def _has_british_lad_slang(line: str) -> bool:
-    """Rejects cliché British/Aussie pub slang ('mate', 'bloke', 'bruv', 'innit', etc.) from small models."""
+    """Rejects cliché British/Aussie pub slang and vintage 'old British man' phrasing from small models."""
     if not line:
         return False
     import re
@@ -483,6 +483,10 @@ def _has_british_lad_slang(line: str) -> bool:
     banned_slang = (
         "mate", "mates", "bloke", "blokes", "bruv", "innit",
         "cheerio", "guv", "guvnor", "chap", "chaps", "blimey", "crikey", "bloody",
+        "old bean", "old chap", "old sport", "old boy", "old fellow", "old pal",
+        "jolly good", "tally-ho", "tally ho", "pip pip", "right-o", "righto",
+        "spiffing", "good show", "pesky", "splendid", "top-notch", "top notch",
+        "my good man", "dear boy", "dear chap",
     )
     return any(re.search(rf"\b{re.escape(term)}\b", low) for term in banned_slang)
 
