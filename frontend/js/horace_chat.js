@@ -96,6 +96,7 @@ const HoraceChat = {
 
     const typingLabel = document.getElementById("horaceTypingLabel");
     if (typingLabel) typingLabel.textContent = chosen.quip;
+    this.updateLiveStatus(chosen.quip);
 
     if (typeof window.Horace3D !== "undefined" && Horace3D.setBusyAnim) {
       Horace3D.setBusyAnim(chosen.id);
@@ -114,6 +115,7 @@ const HoraceChat = {
     if (typeof window.Horace3D !== "undefined" && Horace3D.setBusyAnim) {
       Horace3D.setBusyAnim("");
     }
+    this.updateLiveStatus();
   },
 
   init() {
@@ -128,6 +130,9 @@ const HoraceChat = {
     if (panel) {
       panel.style.setProperty("--horace-drag-x", `${Math.round(this.dragOffsetX)}px`);
       panel.style.setProperty("--horace-drag-y", `${Math.round(this.dragOffsetY)}px`);
+    }
+    if (typeof window.Horace3D !== "undefined" && Horace3D.updatePanelRect) {
+      Horace3D.updatePanelRect(false);
     }
   },
 
@@ -170,6 +175,9 @@ const HoraceChat = {
       this._dragActive = false;
       const panel = document.getElementById("horacePanel");
       if (panel) panel.classList.remove("is-dragging");
+      if (typeof window.Horace3D !== "undefined" && Horace3D.updatePanelRect) {
+        Horace3D.updatePanelRect(true);
+      }
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
@@ -236,6 +244,25 @@ const HoraceChat = {
     }
   },
 
+  updateLiveStatus(busyQuip = null) {
+    const el = document.getElementById("horaceHeaderWhisper");
+    if (!el) return;
+    el.classList.remove("is-online", "is-busy", "is-offline");
+    if (this.isSending || this.mood === "thinking" || busyQuip) {
+      el.classList.add("is-busy");
+      el.textContent = busyQuip || "Thinking…";
+      return;
+    }
+    if (this.isOnline) {
+      el.classList.add("is-online");
+      const cleanModel = String(this.activeModel || "Local LLM").replace(/:latest$/i, "");
+      el.textContent = `Online · ${cleanModel}`;
+    } else {
+      el.classList.add("is-offline");
+      el.textContent = "Offline";
+    }
+  },
+
   updateStatusUI() {
     const dot = document.getElementById("horaceStatusDot");
     if (dot) {
@@ -245,6 +272,7 @@ const HoraceChat = {
     if (!this.isSending && (this.mood === "idle" || this.mood === "offline")) {
       this.setMood(this.isOnline ? "idle" : "offline");
     }
+    this.updateLiveStatus();
   },
 
   askAboutSchool() {
@@ -312,12 +340,18 @@ const HoraceChat = {
     } catch (e) {}
 
     this.checkStatus();
-    this.setMood(this.isOnline ? "happy" : "offline", 1400);
+    this.setMood(this.isOnline ? "idle" : "offline");
+    this.updateLiveStatus();
     this.scrollToBottom();
 
-    const whisperEl = document.getElementById("horaceHeaderWhisper");
-    if (whisperEl && this.HEADER_WHISPERS?.length) {
-      whisperEl.textContent = this.HEADER_WHISPERS[Math.floor(Math.random() * this.HEADER_WHISPERS.length)];
+    // Opening banter goes into Cazz's head-anchored thought bubble instead of the dock header
+    if (this.HEADER_WHISPERS?.length && typeof window.Horace3D !== "undefined" && Horace3D.showThought) {
+      const whisper = this.HEADER_WHISPERS[Math.floor(Math.random() * this.HEADER_WHISPERS.length)];
+      setTimeout(() => {
+        if (this.isOpen && Horace3D.active && !Horace3D.dragging && !this.isSending) {
+          Horace3D.showThought(whisper, true);
+        }
+      }, 650);
     }
     const inputEl = document.getElementById("horaceInput");
     if (inputEl && this.INPUT_PLACEHOLDERS?.length) {

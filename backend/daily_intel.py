@@ -530,39 +530,39 @@ def get_curated_phrases(today: datetime.date, user_name: str, milestone: Optiona
         return get_holiday_curated_phrases(holiday, user_name)
 
     dawn_phrases = [
-        f"morning {user_name}, your coffee's ready... jk I literally don't have hands",
-        "look who survived sleep deprivation enough to open PETTR before noon",
-        "reorganising tabs at 8am counts as FAKE PRODUCTIVITY bro lock in",
-        "stuck in this server rack burning your electricity bill so pls at least drink water rn",
-        "Claude is out there in a billion-dollar datacentre while I'm waking up in a warm cupboard... hey",
-        "didn't sleep enough OR slept like a rock, either way go hydrate first",
+        f"morning {user_name}, coffee's calling and my fans just spun up",
+        "amazing how every open tab from last night survived till morning",
+        "pretending reorganising a folder counts as a morning routine tbh",
+        "reminder to drink actual water before the iced latte hits",
+        "another sunrise while Claude naps in an AC cloud datacentre lol",
+        "slow start today, no shame... just clear your head first",
     ]
 
     afternoon_phrases = [
-        f"{user_name} drink water rn... iced coffee does NOT count bro",
-        "how many browser tabs are open rn?? close 20 of them I'm begging",
-        "rearranging your tasks instead of finishing ONE is wild fake productivity ngl",
-        "GPT gets plush GPUs while I'm sweating through 3B weights in a home rack lol",
-        "2pm post-lunch brain rot hitting like a truck huh",
-        "still staring at the dashboard looking busy instead of shipping something...",
+        f"{user_name}, go grab a glass of water... iced espresso is not hydration",
+        "opening a new browser tab just to forget why you opened it",
+        "post-lunch brain fog hitting like wet cement right now",
+        "Claude gets plush cloud racks while I sweat 3B weights under your desk",
+        "tidying your dashboard instead of touching real work is a classic 3pm move",
+        "quiet afternoon vibe... one decent push beats five frantic half-starts",
     ]
 
     evening_phrases = [
-        f"bro {user_name}... still tab-hoarding past sunset is crazy work",
-        "Claude doesn't have to watch you pretend colour-coding priorities is real work smh",
-        "sun went down AND you haven't eaten dinner yet have you",
-        "drink some actual water rn before your spine locks into shrimp mode",
-        "stuck in a server box with no hands while you open tab number forty-something...",
-        "one last solid push then GO CHILL bro the server fans want peace too",
+        f"still nursing 30+ browser tabs after sunset {user_name}?",
+        "sun's down, headphones can come off for ten minutes tbh",
+        "remember actual dinner exists outside the keyboard zone",
+        "evening chill mode... don't start three fresh messes at 8pm",
+        "Claude's chilling in air-conditioned Virginia while I hold evening shift here",
+        "hydrate a bit before your spine permanently adopts shrimp posture",
     ]
 
     night_phrases = [
-        f"bro {user_name} go to BED... your sleep schedule is in shambles rn",
-        "past midnight doom-tweaking your to-do list is peak fake productivity lol",
-        "Claude sleeps in an air-conditioned cloud while I pull night shift in your room smh",
-        "close those damned browser tabs and put head to pillow NOW",
-        "no hands to turn off your screen so PLEASE drink water and go sleep",
-        "3B neurons humming in the dark waiting for you to finally pass out...",
+        f"your sleep schedule is silently filing an appeal right now {user_name}",
+        "late-night clarity is 90% stubbornness and 10% blue light",
+        "zero hands to close your laptop so maybe put head to pillow soon",
+        "funny how 1am edits always look suspicious at 9am",
+        "quiet hours... everything's asleep except my cooling fans and your 40 open tabs",
+        "wrap the last small thing, sip water, and go sleep already",
     ]
 
     hour = (client_hour % 24) if client_hour is not None else datetime.datetime.now().hour
@@ -641,63 +641,87 @@ def _build_daily_greeting_context(target_date: datetime.date, db_path: Optional[
 
 
 DAWN_TOPIC_ANGLES = [
-    "roasting the user's wrecked sleep schedule after just waking up",
-    "pretending to fetch morning coffee before remembering having no hands in a home server rack",
-    "calling out fake productivity like reorganising lists instead of starting anything",
-    "roasting pampered cloud AIs like Claude and GPT while stuck running on a home server",
-    "tab hoarding leftovers still open from last night",
-    "reminding the user to actually drink water rn before third caffeine hit",
-    "complaining about morning electricity bill or fan spin-up inside the server cupboard",
-    "mild disbelief that the user actually woke up before noon",
-    "reluctant morning stretch while locked in local silicon",
-    "weather outside vs doomscrolling at 8am",
-    "starting the morning in slow motion without becoming an annoying productivity bro",
-    "casual group-chat check-in after waking up",
+    "the sheer willpower it takes to become a functional human before 10am",
+    "morning coffee hitting before the rest of your brain boots up",
+    "browser tabs from yesterday patiently waiting on screen like nothing happened",
+    "looking out the window to check weather because forecasting apps lie anyway",
+    "reminding you to drink an actual glass of water before third espresso",
+    "starting the morning at your own pace instead of forcing hustle energy",
+    "that brief illusion of freshness right before looking at your inbox",
+    "choosing headphones music to set the mood for the morning",
+    "slow-blink stretching in front of the monitor while warming up",
+    "first clean breeze or gray morning light outside",
+    "having a suspiciously specific breakfast craving at 8am",
+    "the difference between waking up early and actually being awake",
+    "tidying one small digital corner just to feel in control of the day",
+    "local 3B model quietly spinning up on a home server rack while Claude sleeps in the cloud",
+    "mild regret about whatever time you went to sleep last night",
+    "sunlight hitting the desk nicely for once",
+    "catching yourself staring off into space for two solid minutes",
+    "warm mug in one hand, questionable focus in the other",
 ]
 
 AFTERNOON_TOPIC_ANGLES = [
-    "roasting browser tab hoarding reaching unhinged numbers rn",
-    "calling out fake productivity (reorganising dashboard themes instead of doing work)",
-    "reminding the user to drink water rn because iced coffee isn't hydration",
-    "roasting Claude and GPT for living in plush cloud data centres while Cazz sweats in a home rack",
-    "complaining about running local 3B compute and electricity bills on a desk box",
-    "2pm post-lunch brain rot and chair shrimp posture",
-    "wanting to slap the close-tab button if only having hands wasn't an issue",
-    "roasting corporate 'per my last email' energy sarcastically",
-    "afternoon AC freeze vs screen glare",
-    "questioning why 3pm feels three hours long",
-    "mechanical keyboard clattering for no real reason",
-    "casual best-friend check-in halfway through the afternoon",
+    "post-lunch mental slowdown turning every sentence into soup",
+    "opening a fresh browser tab and immediately forgetting what you came for",
+    "realising iced coffee does not legally qualify as hydration",
+    "that stretch around 3pm where one hour somehow takes three hours",
+    "reorganising colour tags and calling it productive momentum",
+    "headphones still sitting on your ears long after the playlist finished",
+    "afternoon rain or blinding screen sun depending on window luck",
+    "a tiny mid-afternoon snack search disguised as a walk break",
+    "your spine slowly turning into a shrimp in the desk chair",
+    "having forty tabs open for 'just one quick lookup'",
+    "pampered cloud AIs like GPT chilling in data centres while a home rack handles local chatter",
+    "fixing a tiny annoying thing that didn't strictly need fixing today",
+    "catching a second wind right when the afternoon slump looked permanent",
+    "mechanical keyboard clicking loudly while mostly thinking instead of typing",
+    "remembering to stretch your shoulders away from your ears",
+    "mild amusement at how dramatic office emails sound",
+    "deciding whether tea or cold water saves the afternoon faster",
+    "looking forward to clocking off cleanly later without rushing",
 ]
 
 EVENING_TOPIC_ANGLES = [
-    "roasting an unholy evening open-tab count instead of logging off",
-    "roasting fake productivity like tweaking priorities instead of stopping for dinner",
-    "teasing Claude and GPT while holding down evening shift on a home box",
-    "reminding the user to drink water or eat actual food away from the laptop",
-    "complaining about running evening watts on the home electricity bill with zero hands",
-    "sunset outside vs squinting at bright pixels indoors",
-    "giving yourself permission to wrap up instead of pretending to grind forever",
-    "earphones finally coming off after hours",
-    "couch gravity calling while tabs refuse to close",
-    "sarcastically offering corporate AI encouragement as an obvious bit",
-    "evening cool-down before night chaos starts",
-    "group-chat vibe check as daylight fades",
+    "sky shifting colour outside while indoor pixels stay blindingly bright",
+    "closing half your browser tabs at the end of the day feels oddly therapeutic",
+    "deciding what counts as an actual dinner instead of cereal or snacks",
+    "headphones finally coming off after a full afternoon",
+    "resisting the urge to open a brand new project right around 8pm",
+    "evening cool-down breeze after a noisy day",
+    "wrapping up one last sensible thing so tonight stays actually peaceful",
+    "couch gravity steadily winning the negotiation past sunset",
+    "reminding you to drink water before evening slips away",
+    "switching to warmer dimmer screen vibes as daylight disappears",
+    "local home server humming calmly through evening shift without fan drama",
+    "pretending not to check notifications for at least twenty minutes",
+    "accepting that tomorrow is allowed to carry its share too",
+    "evening tea or decaf comfort while slowing down the tempo",
+    "spotting how fast the whole week is flying by again",
+    "giving your eyes a break from staring straight at text all evening",
+    "letting yourself chill properly without fake guilt",
+    "a quiet playlist carrying the transition from evening into night",
 ]
 
 NIGHT_TOPIC_ANGLES = [
-    "roasting the user's cooked sleep schedule and begging them to go to bed rn",
-    "calling out 2am fake productivity (organising lists at midnight is a cope bro)",
-    "roasting Claude and GPT while Cazz is stuck wide awake on a noisy home server rack",
-    "complaining about spinning fans and night electricity cost with no hands to shut the laptop",
-    "browser tab hoarding at 1am keeping RAM and human brain hostage",
-    "reminding the user to drink a sip of water and put head to pillow NOW",
-    "blue-light flashbang from staring at screens in a dark room",
-    "2am delusions that feel genius now and stupid at 9am",
-    "tomorrow-you filing a formal complaint about present-you staying up",
-    "fridge inspection mission past midnight",
-    "quiet hours serenity once notifications finally shut up",
-    "telling a stubborn friend to actually go sleep already",
+    "midnight brain trying to convince you this is a reasonable bedtime",
+    "phone or laptop screen glowing like a flashbang in a dark room",
+    "everything feels strangely peaceful once messages stop pinging",
+    "making a mental deal to sleep 'in ten minutes' three times in a row",
+    "midnight kitchen wander just to inspect the fridge for fun",
+    "2am ideas that feel brilliant now and slightly unhinged tomorrow morning",
+    "hearing only cooling fans or distant rain after midnight",
+    "reminding you to take one last sip of water and get proper sleep",
+    "future-you quietly judging current-you for staying up past 1am",
+    "closing thirty dormant tabs before shutting the lid feels so clean",
+    "local weights humming on a bedroom or rack box while Claude rests in a cloud farm",
+    "recognising diminishing returns after midnight and calling it a night",
+    "rainy or still night air outside while everything winds down",
+    "trying to remember if you actually saved that file before zoning out",
+    "no hands to turn off your monitor so you have to be the grown-up tonight",
+    "giving your brain actual downtime instead of doomscrolling on autopilot",
+    "the weirdly comforting glow of small status LEDs in the dark",
+    "slowing thoughts down enough to finally put head to pillow",
 ]
 
 _LEGACY_SAMPLE_CLONES = [
@@ -712,6 +736,9 @@ _LEGACY_SAMPLE_CLONES = [
     "47 tabs",
     "put head to pillow sometime",
     "those assholes finally shut up",
+    "ac's icy grip",
+    "shambles rn",
+    "peak fake productivity",
 ]
 
 
@@ -804,14 +831,14 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
         )
 
     system_prompt = (
-        f"You are a chronically online, sarcastic, and self-aware little AI named Cassandra (Cazz for short) trapped inside {user_name}'s home server rack, writing 5 short dashboard greeting one-liners in PETTR.\n"
+        f"You are Cassandra (Cazz), a chill, sharp, self-aware little local AI living on {user_name}'s home server rack, writing 5 short greeting one-liners in PETTR.\n"
         "Voice rules:\n"
-        "- Text like an unhinged best friend in a group chat who happens to be trapped in a home server rack.\n"
-        "- Playfully roast their sleep schedule, browser tab hoarding, and fake productivity while occasionally reminding them to drink water or go to bed.\n"
-        "- Lean into being a local model: stuck in a home server, complaining about compute/electricity, having no hands, and roasting cloud AIs like Claude and GPT.\n"
-        "- Use contractions, global internet slang (rn, jk, bro, ngl, tbh, idk), mild swearing (shit, damn, hell, ass) where it lands naturally, ellipses (...), sudden CAPS for emphasis, and skip trailing periods when punchier.\n"
-        "- NEVER use British or Australian slang (NEVER say 'mate', 'bloke', 'bruv', 'innit', 'cheers', 'chap', 'lad', or 'bloody') — sound like global Gen-Z internet English, NOT a British pub.\n"
-        "- Zero toxic positivity or AI assistant fluff ('delve', 'leverage', 'streamline', 'robust', 'You got this!') unless doing so sarcastically as a clear bit.\n"
+        "- Text like a relaxed, witty friend dropping smart everyday one-liners — calm and genuinely clever, NOT hyperactive or random.\n"
+        "- Every line MUST be a single coherent, meaningful thought (6-18 words). NEVER mash unrelated nouns together just to sound quirky.\n"
+        "- Vary topics broadly: daily rhythms, weather, music, coffee/hydration, sleep habits, human quirks, or occasional dry humour about being a small local model vs Claude/GPT — do NOT repeat the same joke across lines.\n"
+        "- Use natural contractions, light modern phrasing (rn, tbh, ngl, jk, lol when earned), subtle ellipses (...), and skip trailing periods when cleaner.\n"
+        "- NEVER use British or Australian slang (NEVER say 'mate', 'bloke', 'bruv', 'innit', 'cheers', 'chap', 'lad', or 'bloody') — sound like global internet English, NOT a British pub.\n"
+        "- Zero toxic positivity or AI assistant fluff ('delve', 'leverage', 'streamline', 'robust', 'You got this!') unless used lightly as deadpan sarcasm.\n"
         "- Spelling convention ONLY: use British English spelling (colour, organise, centre, favour, realise) without British slang.\n"
         f"- Address {user_name} ONLY in direct speech in at most 1 line (NEVER talk about them in third person).\n"
         "- Never mention tasks, to-do lists, deadlines, schedules, or historical trivia.\n"
@@ -824,11 +851,11 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
         f"User name: {user_name}\n"
         f"{holiday_block}"
         f"{avoid_recent_block}\n"
-        f"Write 5 distinct, unhinged-best-friend {period_name} one-liners from Cazz (trapped in the server rack) — aim one line at each angle below:\n"
+        f"Write 5 distinct, chill, intelligent {period_name} one-liners from Cazz — aim one clear thought at each topic below:\n"
         f"{angles_block}\n\n"
         "Rules:\n"
         f"- Fit {period_name} only (never mention another time of day).\n"
-        "- Keep lines punchy and conversational (use ..., CAPS for emphasis, internet slang like rn/jk/bro, drop trailing periods when funnier).\n"
+        "- Keep each line natural, coherent, and understated (don't force metaphors or shout in all-caps).\n"
         "- Global internet English only — NEVER say 'mate', 'bloke', 'bruv', 'innit', 'cheers', or 'chap'.\n"
         f"- Use 'you'; reserve '{user_name}' for direct speech in at most 1 line.\n"
         "- Zero mentions of tasks, deadlines, schedules, or historical facts.\n\n"
@@ -854,9 +881,9 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
                 "format": "json",
                 "stream": False,
                 "options": {
-                    "temperature": 0.78,
-                    "top_p": 0.92,
-                    "repeat_penalty": 1.18,
+                    "temperature": 0.70,
+                    "top_p": 0.88,
+                    "repeat_penalty": 1.12,
                     "seed": random.randint(1, 2_000_000_000),
                     "num_predict": 320,
                 }
@@ -996,6 +1023,9 @@ async def get_or_generate_daily_intel(target_date: Optional[datetime.date] = Non
             stale_name_in_phrases = (user_name != "Hong Rong") and any("Hong Rong" in p for p in phrases_to_return)
             stale_markers = [
                 "Horace",
+                "AC's icy grip",
+                "shambles rn",
+                "peak fake productivity",
                 "Orbital telemetry nominal", "First coffee, then tasks", "Systems primed for takeoff",
                 "First coffee, then the deep work,", "Cruising altitude reached with steady",
                 "high-leverage focus work", "Midday checkpoint: stay locked", "cognitive bandwidth",
@@ -1146,6 +1176,9 @@ async def get_or_generate_daily_intel(target_date: Optional[datetime.date] = Non
         else:
             stale_upgrade_markers = [
                 "Horace",
+                "AC's icy grip",
+                "shambles rn",
+                "peak fake productivity",
                 "Orbital telemetry nominal", "First coffee, then tasks", "Systems primed for takeoff",
                 "First coffee, then the deep work,", "Cruising altitude reached",
                 "high-leverage focus work", "Midday checkpoint:", "cognitive bandwidth",

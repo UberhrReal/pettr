@@ -62,6 +62,15 @@ const Horace3D = {
   _dragBlend: 0,
   _petBlend: 0,
   _boopBlend: 0,
+  _smoothCamSide: -1,
+  _cachedPanelRect: null,
+  _panelAvoidCooldown: 0,
+  _tmpVecA: null,
+  _tmpHeadVec: null,
+  _bubbleX: 0,
+  _bubbleY: 0,
+  _bubbleInited: false,
+  _pickupShockTimer: 0,
   _hopArc: 0,
   _hopScaleX: 1,
   _hopScaleY: 1,
@@ -130,6 +139,7 @@ const Horace3D = {
 
   BOOP_EMOTES: ["yip!", "heh", "boop?", "mrrp~", "hey!"],
   PET_EMOTES: ["soft~", "mmhm, nice", "cosy vibes", "right behind the ears", "purr~"],
+  PICKUP_EMOTES: ["eep!", "hey!", "woah~", "careful!"],
   FLING_EMOTES: ["wheee~", "nyoom!", "woah!", "zoom!"],
   IDLE_MODES: ["sit", "curious", "stretch", "chase_tail", "nap"],
   THOUGHT_POOLS: {
@@ -726,14 +736,14 @@ const Horace3D = {
 
       // Tapered crisp fox muzzle with gentle nasal stop between brow and snout bridge
       if (z > 0.02) {
-        const t = Math.min(1.0, (z - 0.02) / 0.30);
+        const t = Math.min(1.0, (z - 0.02) / 0.31);
         const smoothT = t * t * (3.0 - 2.0 * t);
-        z += smoothT * 0.37;
-        const taper = 1.0 - smoothT * 0.68;
+        z += smoothT * 0.36;
+        const taper = 1.0 - smoothT * 0.66;
         x *= taper;
-        y = y * (1.0 - smoothT * 0.56) - smoothT * 0.054;
+        y = y * (1.0 - smoothT * 0.54) - smoothT * 0.052;
         if (y > -0.02) {
-          y -= smoothT * 0.072;
+          y -= smoothT * 0.068;
         }
       }
 
@@ -1138,7 +1148,7 @@ const Horace3D = {
     return mesh;
   },
 
-  _updateTailGeometry(t, speed, wagPhase, sitBlend = 0, chaseBlend = 0) {
+  _updateTailGeometry(t, speed, wagPhase, sitBlend = 0, chaseBlend = 0, dragBlend = 0) {
     const meta = this._tailMeta;
     if (!meta || !meta.geo) return;
     const { ringCount, radialSegs, geo } = meta;
@@ -1152,28 +1162,32 @@ const Horace3D = {
 
     const sb = Math.max(0, Math.min(1, sitBlend));
     const cb = Math.max(0, Math.min(1, chaseBlend));
+    const db = Math.max(0, Math.min(1, dragBlend));
     const freeBlend = Math.max(0, 1 - sb);
-    const camSide = -Math.sign(this._facingYaw || -1); // Sweeps crescent plume on camera-facing flank
-    const totalLen = 1.68;
+    const camSide = this._smoothCamSide || -Math.sign(this._facingYaw || -1); // Smooth damped side sweep avoids 1-frame snap
+    const totalLen = 1.72;
+    const trailDx = Math.max(-0.55, Math.min(0.55, -this._dragVel.x * 0.045 * db));
+    const trailDy = Math.max(-0.55, Math.min(0.55, -this._dragVel.y * 0.045 * db));
 
     const spinePts = [];
     for (let r = 0; r < ringCount; r++) {
       const u = r / (ringCount - 1); // 0 root -> 1 plume tip
       // Plush swept crescent fox tail: graceful stem -> lush sweeping mid-plume -> soft tapered tip
-      const swell = Math.sin(Math.pow(u, 0.72) * Math.PI);
-      const rad = r === ringCount - 1 ? 0.008 : Math.max(0.015, swell * 0.245 + (1 - u) * 0.060);
+      const swell = Math.sin(Math.pow(u, 0.70) * Math.PI);
+      const rad = r === ringCount - 1 ? 0.008 : Math.max(0.015, swell * 0.268 + (1 - u) * 0.062);
 
-      // Bounding/running sinuous plume
-      const ampBoost = 0.26 + Math.min(0.16, speed * 0.032) + cb * 0.18;
+      // Bounding/running sinuous plume + curled chase curve + pickup inertia trail
+      const ampBoost = 0.26 + Math.min(0.16, speed * 0.032) + cb * 0.20;
       const waveAmp = 0.05 + u * u * ampBoost * (1 - sb * 0.45);
-      const freeX = Math.sin(wagPhase - u * 3.0) * waveAmp + cb * u * 0.58;
-      const freeY = Math.sin(u * Math.PI * 0.92) * 0.34 + Math.cos(t * 2.1 - u * 2.6) * (0.04 * u);
-      const freeZ = -u * totalLen;
+      const chaseCurve = cb * (u * 0.72 + Math.sin(u * Math.PI) * 0.34);
+      const freeX = Math.sin(wagPhase - u * 3.0) * waveAmp + chaseCurve + trailDx * u * 1.15;
+      const freeY = Math.sin(u * Math.PI * 0.92) * 0.36 + Math.cos(t * 2.1 - u * 2.6) * (0.04 * u) + (trailDy * 0.75 - 0.36 * db) * u;
+      const freeZ = -u * totalLen + cb * (u * u * 0.42);
 
-      // Iconic open C-crescent plume sweeping low behind rump, arching proudly upward well behind spine (never touching neck)
-      const sitZ = -Math.sin(u * Math.PI * 0.78) * 1.18 - u * 0.24;
-      const sitY = -Math.sin(u * Math.PI * 0.58) * 0.26 + Math.pow(Math.max(0, u - 0.18) / 0.82, 1.48) * 0.98;
-      const sitX = camSide * (0.12 + Math.sin(u * Math.PI * 0.85) * 0.42) + Math.sin(wagPhase - u * 2.2) * (0.02 * u);
+      // Iconic open C-crescent plume sweeping low behind rump, arching proudly upward well behind spine
+      const sitZ = -Math.sin(u * Math.PI * 0.78) * 1.22 - u * 0.24;
+      const sitY = -Math.sin(u * Math.PI * 0.58) * 0.26 + Math.pow(Math.max(0, u - 0.18) / 0.82, 1.48) * 1.02;
+      const sitX = camSide * (0.12 + Math.sin(u * Math.PI * 0.85) * 0.44) + Math.sin(wagPhase - u * 2.2) * (0.02 * u);
 
       const cx = freeX * freeBlend + sitX * sb;
       const cy = freeY * freeBlend + sitY * sb;
@@ -1357,7 +1371,9 @@ const Horace3D = {
       { x: 0.075, y: 0.23, z: 0.44, rx: 1.25, ry: 0.26, rz: -0.08, w: 0.09, len: 0.22 },
       { x: -0.04, y: 0.14, z: 0.43, rx: 1.32, ry: -0.14, rz: 0.04, w: 0.09, len: 0.21 },
       { x: 0.04, y: 0.14, z: 0.43, rx: 1.32, ry: 0.14, rz: -0.04, w: 0.09, len: 0.21 },
-      { x: 0, y: 0.05, z: 0.39, rx: 1.38, ry: 0, rz: 0, w: 0.09, len: 0.20 },
+      { x: -0.065, y: 0.09, z: 0.40, rx: 1.34, ry: -0.22, rz: 0.06, w: 0.082, len: 0.19 },
+      { x: 0.065, y: 0.09, z: 0.40, rx: 1.34, ry: 0.22, rz: -0.06, w: 0.082, len: 0.19 },
+      { x: 0, y: 0.05, z: 0.39, rx: 1.38, ry: 0, rz: 0, w: 0.095, len: 0.21 },
     ];
     for (const sp of chestSpecs) {
       const m = new T.Mesh(this._createCrystalBladeGeometry(sp.w, sp.len, 0.032, 0.028, "white"), furMat);
@@ -1468,15 +1484,17 @@ const Horace3D = {
 
     const tailPlumes = [];
     const plumeConfig = [
-      { ringIdx: 4, len: 0.24, w: 0.095, sideOffset: -0.2, lift: 0.02 },
-      { ringIdx: 6, len: 0.28, w: 0.110, sideOffset: 0.2, lift: 0.03 },
-      { ringIdx: 7, len: 0.30, w: 0.115, sideOffset: -0.1, lift: 0.04 },
-      { ringIdx: 9, len: 0.32, w: 0.115, sideOffset: 0.15, lift: 0.05 },
-      { ringIdx: 10, len: 0.30, w: 0.105, sideOffset: -0.2, lift: 0.04 },
-      { ringIdx: 12, len: 0.28, w: 0.095, sideOffset: 0.1, lift: 0.03 },
-      { ringIdx: 13, len: 0.26, w: 0.088, sideOffset: -0.1, lift: 0.02 },
-      { ringIdx: 15, len: 0.24, w: 0.075, sideOffset: 0.05, lift: 0.01 },
-      { ringIdx: 16, len: 0.22, w: 0.065, sideOffset: 0.0, lift: 0.0 },
+      { ringIdx: 3, len: 0.24, w: 0.095, sideOffset: -0.18, lift: 0.02 },
+      { ringIdx: 5, len: 0.28, w: 0.112, sideOffset: 0.18, lift: 0.03 },
+      { ringIdx: 7, len: 0.31, w: 0.120, sideOffset: -0.14, lift: 0.04 },
+      { ringIdx: 8, len: 0.33, w: 0.124, sideOffset: 0.14, lift: 0.05 },
+      { ringIdx: 10, len: 0.33, w: 0.120, sideOffset: -0.18, lift: 0.05 },
+      { ringIdx: 11, len: 0.31, w: 0.114, sideOffset: 0.16, lift: 0.04 },
+      { ringIdx: 12, len: 0.29, w: 0.102, sideOffset: -0.12, lift: 0.03 },
+      { ringIdx: 14, len: 0.27, w: 0.092, sideOffset: 0.10, lift: 0.025 },
+      { ringIdx: 15, len: 0.25, w: 0.082, sideOffset: -0.06, lift: 0.02 },
+      { ringIdx: 16, len: 0.23, w: 0.072, sideOffset: 0.04, lift: 0.01 },
+      { ringIdx: 17, len: 0.20, w: 0.062, sideOffset: 0.0, lift: 0.0 },
     ];
     for (let i = 0; i < plumeConfig.length; i++) {
       const cfg = plumeConfig[i];
@@ -1976,12 +1994,30 @@ const Horace3D = {
     };
   },
 
-  _getPanelObstacleRect() {
+  _refreshPanelRect() {
     const panel = document.getElementById("horacePanel");
-    if (!panel || panel.style.display === "none") return null;
+    if (!panel || panel.style.display === "none") {
+      this._cachedPanelRect = null;
+      return null;
+    }
     const r = panel.getBoundingClientRect();
-    if (!r.width || !r.height) return null;
-    return r;
+    if (!r.width || !r.height) {
+      this._cachedPanelRect = null;
+      return null;
+    }
+    this._cachedPanelRect = {
+      left: r.left,
+      top: r.top,
+      right: r.right,
+      bottom: r.bottom,
+      width: r.width,
+      height: r.height,
+    };
+    return this._cachedPanelRect;
+  },
+
+  _getPanelObstacleRect() {
+    return this._cachedPanelRect || this._refreshPanelRect();
   },
 
   _pickRoamWaypoint(preferNearPanel = false) {
@@ -2056,6 +2092,11 @@ const Horace3D = {
     this.vel.y = isNarrow ? 2.8 : 3.8;
     this._facingYaw = -0.84;
     this._facingDir = -1;
+    this._smoothCamSide = 1;
+    this._pickupShockTimer = 0;
+    this._panelAvoidCooldown = 0;
+    this._bubbleInited = false;
+    this._refreshPanelRect();
     this._idleAnim = "sit";
     this._currentPitch = 0;
     this._currentRoll = 0;
@@ -2177,10 +2218,10 @@ const Horace3D = {
     }
   },
 
-  updatePanelRect() {
+  updatePanelRect(recheckRoam = true) {
     if (!this.active) return;
-    const pr = this._getPanelObstacleRect();
-    if (!pr) return;
+    const pr = this._refreshPanelRect();
+    if (!pr || !recheckRoam) return;
     const sp = this.worldToScreen(this.pos.x, this.pos.y);
     if (sp.x >= pr.left - 54 && sp.x <= pr.right + 54 && sp.y >= pr.top - 54 && sp.y <= pr.bottom + 54) {
       this._idlePaused = false;
@@ -2196,7 +2237,10 @@ const Horace3D = {
     this._thoughtTextEl.textContent = String(text);
     this._thoughtTimer = 1.95;
     this._thoughtEl.classList.add("is-emote", "is-visible");
-    this._positionThoughtBubble();
+    this._thoughtEl.classList.remove("is-pop");
+    void this._thoughtEl.offsetWidth;
+    this._thoughtEl.classList.add("is-pop");
+    this._positionThoughtBubble(true);
     if (this._emoteEl) this._emoteEl.classList.remove("is-visible");
   },
 
@@ -2264,16 +2308,75 @@ const Horace3D = {
     if (typeof App !== "undefined" && App.haptic) App.haptic("double");
   },
 
-  _positionThoughtBubble() {
+  _positionThoughtBubble(snap = false) {
     if (!this._thoughtEl) return;
     const { w, h } = this._getFrustumHalfSize();
     const pr = this._getPanelObstacleRect();
-    const sp = this.worldToScreen(this.pos.x, this.pos.y);
-    const maxY = pr ? Math.max(120, pr.top - 16) : h - 100;
-    const tx = Math.max(60, Math.min(w - 180, sp.x + 28));
-    const ty = Math.max(84, Math.min(maxY, sp.y - 108));
-    this._thoughtEl.style.left = `${Math.round(tx)}px`;
-    this._thoughtEl.style.top = `${Math.round(ty)}px`;
+    const shell = this._thoughtEl.firstElementChild;
+    const bw = Math.min(244, Math.max(96, (shell && shell.offsetWidth) || 210));
+    const bh = Math.min(120, Math.max(36, (shell && shell.offsetHeight) || 54));
+
+    let headSx;
+    let headSy;
+    let bodySx;
+    let bodySy;
+    if (!this._useFallback2D && this._rig?.head && this._camera && typeof THREE !== "undefined") {
+      if (!this._tmpHeadVec) this._tmpHeadVec = new THREE.Vector3();
+      if (!this._tmpVecA) this._tmpVecA = new THREE.Vector3();
+      this._rig.head.getWorldPosition(this._tmpHeadVec);
+      this._tmpHeadVec.y += 0.60 * (w <= 768 ? 1.06 : 1.28);
+      this._tmpHeadVec.project(this._camera);
+      headSx = (this._tmpHeadVec.x * 0.5 + 0.5) * w;
+      headSy = (-this._tmpHeadVec.y * 0.5 + 0.5) * h;
+
+      this._rig.root.getWorldPosition(this._tmpVecA);
+      this._tmpVecA.project(this._camera);
+      bodySx = (this._tmpVecA.x * 0.5 + 0.5) * w;
+      bodySy = (-this._tmpVecA.y * 0.5 + 0.5) * h;
+    } else {
+      const sp = this.worldToScreen(this.pos.x, this.pos.y);
+      bodySx = sp.x;
+      bodySy = sp.y;
+      headSx = sp.x + this._facingDir * 24;
+      headSy = sp.y - 84;
+    }
+
+    let tailRight = headSx > w * 0.56;
+    let targetX = tailRight ? (headSx - bw + 14) : (headSx - 14);
+    let targetY = headSy - 26;
+
+    // Never cover Cazz when near the top bar: sidestep horizontally clear of head & body
+    const topSafeBottom = Math.max(58 + bh, 114);
+    if (targetY < topSafeBottom) {
+      targetY = Math.max(topSafeBottom, Math.min(h - 32, Math.max(headSy + 20, bodySy - 34)));
+      if (bodySx > w * 0.5) {
+        tailRight = true;
+        targetX = Math.max(14, Math.min(headSx - bw - 48, bodySx - bw - 72));
+      } else {
+        tailRight = false;
+        targetX = Math.min(w - bw - 14, Math.max(headSx + 48, bodySx + 72));
+      }
+    }
+
+    if (pr && targetY > pr.top - 12 && targetX + bw > pr.left - 14 && targetX < pr.right + 14) {
+      targetY = Math.max(topSafeBottom, pr.top - 16);
+    }
+
+    targetX = Math.max(14, Math.min(w - bw - 14, targetX));
+    targetY = Math.max(52 + bh, Math.min(h - 24, targetY));
+
+    this._thoughtEl.classList.toggle("is-tail-right", tailRight);
+    this._thoughtEl.classList.toggle("is-tail-left", !tailRight);
+
+    if (snap || !this._bubbleInited) {
+      this._bubbleX = targetX;
+      this._bubbleY = targetY;
+      this._bubbleInited = true;
+    } else {
+      this._bubbleX += (targetX - this._bubbleX) * 0.34;
+      this._bubbleY += (targetY - this._bubbleY) * 0.34;
+    }
+    this._thoughtEl.style.transform = `translate3d(${Math.round(this._bubbleX)}px, ${Math.round(this._bubbleY)}px, 0)`;
   },
 
   showThought(categoryOrText = null, isRawText = false) {
@@ -2305,11 +2408,12 @@ const Horace3D = {
     }
     if (!text) return null;
     this._thoughtTextEl.textContent = text;
-    this._thoughtTimer = 4.6;
+    this._thoughtTimer = 4.8;
     this._thoughtCooldown = 14.0 + Math.random() * 6.0;
-    this._thoughtEl.classList.remove("is-emote");
-    this._positionThoughtBubble();
-    this._thoughtEl.classList.add("is-visible");
+    this._thoughtEl.classList.remove("is-emote", "is-pop");
+    this._positionThoughtBubble(true);
+    void this._thoughtEl.offsetWidth;
+    this._thoughtEl.classList.add("is-visible", "is-pop");
     if (this._emoteEl) this._emoteEl.classList.remove("is-visible");
     return text;
   },
@@ -2419,6 +2523,7 @@ const Horace3D = {
 
   _resize() {
     if (!this._canvas) return;
+    this._refreshPanelRect();
     const w = Math.max(320, window.innerWidth);
     const h = Math.max(320, window.innerHeight);
     const dpr = (typeof App !== "undefined" && App.getEffectiveDpr)
@@ -2547,7 +2652,12 @@ const Horace3D = {
       this._dragTarget = { x: this.pos.x, y: this.pos.y };
       this._dragVel = { x: 0, y: 0 };
       this._lastPtr = { x: e.clientX, y: e.clientY, t: performance.now() };
-      this.scaleSpring = { x: 0.92, y: 1.10, z: 0.94 };
+      this._pickupShockTimer = 0.55;
+      this.scaleSpring = { x: 0.88, y: 1.14, z: 0.92 };
+      this._emitSparks(8, true);
+      if (this._thoughtCooldown < 2.5 || Math.random() < 0.72) {
+        this._showEmote(this.PICKUP_EMOTES[Math.floor(Math.random() * this.PICKUP_EMOTES.length)]);
+      }
       if (isTouch && typeof App !== "undefined" && App.haptic) App.haptic("detent");
       if (e.cancelable) e.preventDefault();
     }, { passive: false });
@@ -2559,6 +2669,10 @@ const Horace3D = {
       this._activePointerId = null;
       this._lastInteractAt = Date.now();
       document.body.classList.remove("horace-3d-grabbing");
+      const throwVx = this._dragVel.x;
+      const throwVy = this._dragVel.y;
+      this._dragVel.x = 0;
+      this._dragVel.y = 0;
 
       const moved = Math.hypot(e.clientX - this._downPos.x, e.clientY - this._downPos.y);
       const tapSlop = e.pointerType === "touch" ? 14 : 8;
@@ -2576,8 +2690,8 @@ const Horace3D = {
         }
       } else {
         const cap = 13;
-        this.vel.x = Math.max(-cap, Math.min(cap, this._dragVel.x * 0.45));
-        this.vel.y = Math.max(-cap, Math.min(cap, this._dragVel.y * 0.45));
+        this.vel.x = Math.max(-cap, Math.min(cap, throwVx * 0.45));
+        this.vel.y = Math.max(-cap, Math.min(cap, throwVy * 0.45));
         this.scaleSpring = { x: 1.14, y: 0.88, z: 1.06 };
         if (Math.hypot(this.vel.x, this.vel.y) > 4.2) {
           this._emitSparks(10);
@@ -2609,6 +2723,8 @@ const Horace3D = {
     if (this._petTimer > 0) this._petTimer = Math.max(0, this._petTimer - dt);
     if (this._petEmoteCooldown > 0) this._petEmoteCooldown = Math.max(0, this._petEmoteCooldown - dt);
     if (this._typingAttentionTimer > 0) this._typingAttentionTimer = Math.max(0, this._typingAttentionTimer - dt);
+    if (this._pickupShockTimer > 0) this._pickupShockTimer = Math.max(0, this._pickupShockTimer - dt);
+    if (this._panelAvoidCooldown > 0) this._panelAvoidCooldown = Math.max(0, this._panelAvoidCooldown - dt);
 
     if (this._emoteTimer > 0) {
       this._emoteTimer = Math.max(0, this._emoteTimer - dt);
@@ -2828,7 +2944,8 @@ const Horace3D = {
           const pushDirY = sp.y <= pCy ? 1 : -1;
           this.vel.y += pushDirY * 3.8 * dt;
           this.vel.x += pushDirX * 1.4 * dt;
-          if (this._activity === "none" && sp.x >= pr.left - 34 && sp.x <= pr.right + 34 && sp.y >= pr.top - 34 && sp.y <= pr.bottom + 34) {
+          if (this._panelAvoidCooldown <= 0 && this._activity === "none" && sp.x >= pr.left - 34 && sp.x <= pr.right + 34 && sp.y >= pr.top - 34 && sp.y <= pr.bottom + 34) {
+            this._panelAvoidCooldown = 1.4;
             this._idlePaused = false;
             this._pickRoamWaypoint(true);
           }
@@ -2912,7 +3029,7 @@ const Horace3D = {
 
     const happyTarget = (this._petTimer > 0 || this.mood === "happy" || this._boopTimer > 0) ? 1 : 0;
     const curiousEyeTarget = (this._idleAnim === "curious" && isResting) || this.busyAnim === "gears" || this.mood === "thinking" || this._activity === "pounce_crouch" ? 1 : 0;
-    const surprisedEyeTarget = (this.hovered || this.dragging || this._flipTimer > 0 || this._activity === "pounce_leap" || this._activity === "chase_ball") ? 1 : 0;
+    const surprisedEyeTarget = (this.hovered || this.dragging || this._pickupShockTimer > 0 || this._flipTimer > 0 || this._activity === "pounce_leap" || this._activity === "chase_ball") ? 1 : 0;
     const sleepyEyeTarget = (this.mood === "offline" || this._napBlend > 0.35) ? 1 : 0;
     const eRate = 1 - Math.exp(-10 * dt);
     this._happyEyeBlend += (happyTarget - this._happyEyeBlend) * eRate;
@@ -3027,7 +3144,7 @@ const Horace3D = {
     if (!this._rig) return;
     const { legFL, legFR, legBL, legBR } = this._rig;
     const legs = [legFL, legFR, legBL, legBR];
-    const mb = this._moveBlend;
+    const mb = Math.max(this._moveBlend, this._chaseBlend * 0.90);
     const sb = this._sitBlend;
     const stb = this._stretchBlend;
     const cb = this._curiousBlend;
@@ -3149,15 +3266,18 @@ const Horace3D = {
         ankleX = ankleX * (1 - cb) - 0.35 * cb;
       }
 
-      // Grab-drag pendulum dangle
+      // Grab-drag playful air-paddling dangle & inertia sway
       if (db > 0.005) {
-        const dHip = 0.06 + this._legDragSwayX;
-        const dKnee = (leg.isFront ? -0.18 : 0.22) + Math.sin(this._t * 6 + leg.sideSign) * 0.08;
-        const dAnkle = 0.12;
+        const kickFreq = 10.5 + this._pickupShockTimer * 6.0;
+        const legPhase = leg.sideSign * 1.4 + (leg.isFront ? 0 : Math.PI * 0.85);
+        const airKick = Math.sin(this._t * kickFreq + legPhase) * (0.20 + this._pickupShockTimer * 0.25);
+        const dHip = 0.08 + this._legDragSwayX + airKick;
+        const dKnee = (leg.isFront ? -0.22 : 0.26) + Math.cos(this._t * kickFreq + legPhase) * 0.24;
+        const dAnkle = 0.14 + Math.sin(this._t * kickFreq + legPhase) * 0.14;
         hipX = hipX * (1 - db) + dHip * db;
         kneeX = kneeX * (1 - db) + dKnee * db;
         ankleX = ankleX * (1 - db) + dAnkle * db;
-        hipZ += this._legDragSwayY * db;
+        hipZ += (this._legDragSwayY + leg.sideSign * 0.09) * db;
       }
 
       // Flip / Boop spring tuck
@@ -3189,24 +3309,35 @@ const Horace3D = {
 
     const pranceBounce = this._hopArc;
     const breathBob = Math.sin(t * 2.1) * 0.038 * (1 - this._moveBlend * 0.45);
+    const chaseAng = t * 5.2;
+    const chaseR = 0.36 * this._chaseBlend;
+    const chaseOffsetX = Math.cos(chaseAng) * chaseR;
+    const chaseOffsetY = Math.sin(chaseAng) * chaseR * 0.28 + Math.abs(Math.sin(chaseAng * 2.0)) * 0.10 * this._chaseBlend;
     const bodyYTarget =
       this._sitBlend * -0.02 +
       this._stretchBlend * -0.08 +
       this._pounceCrouchBlend * -0.12 +
       this._napBlend * -0.10 +
-      this._chaseBlend * (Math.sin(t * 5.8) * 0.05);
+      this._dragBlend * 0.05;
     const bodyPitchTarget =
       this._sitBlend * -0.58 +
       this._stretchBlend * 0.22 +
       this._pounceCrouchBlend * 0.18 +
-      this._napBlend * -0.08;
+      this._napBlend * -0.08 +
+      this._dragBlend * -0.18;
 
     const blendRate = expLerp(9.5);
     this._smoothBodyY += (bodyYTarget - this._smoothBodyY) * blendRate;
     this._smoothBodyPitch += (bodyPitchTarget - this._smoothBodyPitch) * blendRate;
+    const targetCamSide = this._facingDir >= 0 ? -1 : 1;
+    this._smoothCamSide += (targetCamSide - this._smoothCamSide) * expLerp(5.5);
 
     const baseScale = window.innerWidth <= 768 ? 1.06 : 1.28;
-    r.root.position.set(this.pos.x, this.pos.y + pranceBounce + breathBob + this._smoothBodyY, 0);
+    r.root.position.set(
+      this.pos.x + chaseOffsetX,
+      this.pos.y + pranceBounce + breathBob + this._smoothBodyY + chaseOffsetY,
+      0
+    );
     r.root.scale.set(
       this.scaleSpring.x * this._hopScaleX * baseScale,
       this.scaleSpring.y * this._hopScaleY * baseScale,
@@ -3229,21 +3360,22 @@ const Horace3D = {
     if (this.busyAnim || this.mood === "thinking" || this._typingAttentionTimer > 0) {
       desiredYaw = -0.52;
     }
-    if (this._chaseBlend > 0.15) {
-      desiredYaw = desiredYaw * (1 - this._chaseBlend) + (t * 4.6) * this._chaseBlend;
+    if (this._chaseBlend > 0.10) {
+      desiredYaw = desiredYaw * (1 - this._chaseBlend) + (chaseAng + Math.PI * 0.5) * this._chaseBlend;
     }
 
     let dyaw = desiredYaw - this._facingYaw;
     while (dyaw > Math.PI) dyaw -= Math.PI * 2;
     while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-    const rawYawStep = dyaw * expLerp(5.8 + this._chaseBlend * 4.5);
-    const maxYawStep = (4.8 + this._chaseBlend * 4.0) * dt;
+    const rawYawStep = dyaw * expLerp(5.8 + this._chaseBlend * 6.0);
+    const maxYawStep = (4.8 + this._chaseBlend * 5.2) * dt;
     this._facingYaw += Math.sign(rawYawStep) * Math.min(Math.abs(rawYawStep), maxYawStep);
 
-    const pitchTarget = Math.max(-0.22, Math.min(0.22, -this.vel.y * 0.042)) + this._smoothBodyPitch + this._hopPitch;
+    const dragPitchTilt = Math.max(-0.24, Math.min(0.24, -this._dragVel.y * 0.025)) * this._dragBlend;
+    const pitchTarget = Math.max(-0.22, Math.min(0.22, -this.vel.y * 0.042)) + this._smoothBodyPitch + this._hopPitch + dragPitchTilt;
     const rollTarget = this.dragging
-      ? Math.max(-0.36, Math.min(0.36, -this._dragVel.x * 0.022))
-      : Math.max(-0.15, Math.min(0.15, -this.vel.x * 0.028)) + this._pounceCrouchBlend * Math.sin(t * 20) * 0.09;
+      ? Math.max(-0.42, Math.min(0.42, -this._dragVel.x * 0.036 + Math.sin(t * 7.5) * 0.08))
+      : Math.max(-0.15, Math.min(0.15, -this.vel.x * 0.028)) + this._pounceCrouchBlend * Math.sin(t * 20) * 0.09 + this._chaseBlend * 0.22;
 
     const orientLerp = expLerp(8.5);
     this._currentPitch += (pitchTarget - this._currentPitch) * orientLerp;
@@ -3321,9 +3453,9 @@ const Horace3D = {
       headPitch += 0.12;
     }
     headRoll += Math.sin(t * 1.4) * 0.28 * this._curiousBlend;
-    headYaw += (Math.sin(t * 1.0) * 0.14) * this._curiousBlend + 0.78 * this._chaseBlend;
-    headRoll += (Math.sin(t * 4.8) * 0.15) * this._petBlend + 0.20 * this._chaseBlend + (this.busyAnim === "gears" ? 0.20 : 0);
-    headPitch += 0.10 * this._petBlend;
+    headYaw += (Math.sin(t * 1.0) * 0.14) * this._curiousBlend + 0.94 * this._chaseBlend;
+    headRoll += (Math.sin(t * 4.8) * 0.15) * this._petBlend + 0.24 * this._chaseBlend + (this.busyAnim === "gears" ? 0.20 : 0);
+    headPitch += 0.10 * this._petBlend + 0.16 * this._chaseBlend + 0.12 * this._dragBlend;
 
     r.head.rotation.x += (headPitch - r.head.rotation.x) * orientLerp;
     r.head.rotation.y += (headYaw - r.head.rotation.y) * orientLerp;
@@ -3336,10 +3468,11 @@ const Horace3D = {
     this._earTwitchL += (twitchCurveL - this._earTwitchL) * earRate;
     this._earTwitchR += (twitchCurveR - this._earTwitchR) * earRate;
     const petFold = this._petBlend * 0.22;
-    r.earL.rotation.z = 0.28 + this._earTwitchL + petFold;
-    r.earR.rotation.z = -0.28 + this._earTwitchR - petFold;
-    r.earL.rotation.x = 0.08 - petFold * 0.7 + this._hopEarLag;
-    r.earR.rotation.x = 0.08 - petFold * 0.7 + this._hopEarLag;
+    const dragSplay = this._dragBlend * 0.28;
+    r.earL.rotation.z = 0.28 + this._earTwitchL + petFold + dragSplay;
+    r.earR.rotation.z = -0.28 + this._earTwitchR - petFold - dragSplay;
+    r.earL.rotation.x = 0.08 - petFold * 0.7 - dragSplay * 0.35 + this._hopEarLag;
+    r.earR.rotation.x = 0.08 - petFold * 0.7 - dragSplay * 0.35 + this._hopEarLag;
 
     // Expressive iris gaze + flush shader/lid closure + happy smile arcs + softly nestled brow
     const gazeRate = expLerp(12);
@@ -3396,7 +3529,7 @@ const Horace3D = {
     this._animateLegs(dt, this._prancePhase);
 
     // Continuous accumulated S-wave tail deformation
-    this._updateTailGeometry(t, this._smoothSpeed, this._tailPhase, Math.min(1, this._sitBlend + this._napBlend * 0.88), this._chaseBlend);
+    this._updateTailGeometry(t, this._smoothSpeed, this._tailPhase, Math.min(1, this._sitBlend + this._napBlend * 0.88), this._chaseBlend, this._dragBlend);
     r.tailTipGlow.scale.setScalar(0.62 + Math.sin(t * 3.8) * 0.10);
 
     if (this.busyAnim === "juggle" && this._props.juggle) {
@@ -3614,7 +3747,8 @@ const Horace3D = {
     const minInterval = targetFps >= 58 ? 0 : Math.max(15, 1000 / Math.max(15, targetFps) - 1.5);
 
     if (targetFps >= 58 || elapsedMs >= minInterval) {
-      const rawDt = Math.min(0.033, Math.max(0.004, (ts - this._lastTs) / 1000));
+      const deltaMs = this._lastTs ? (ts - this._lastTs) : 16.7;
+      const rawDt = deltaMs > 120 ? 0.0167 : Math.min(0.033, Math.max(0.004, deltaMs / 1000));
       this._smoothDt += (rawDt - this._smoothDt) * 0.35;
       const dt = this._smoothDt;
       this._lastTs = ts;

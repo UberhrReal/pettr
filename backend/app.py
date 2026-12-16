@@ -1915,6 +1915,16 @@ async def handle_gdrive_oauth_callback(
 ):
     """Receives Google Drive OAuth 2.0 callback, stores encrypted tokens & returns to Linked Apps Drive view."""
     if error:
+        if error == "access_denied":
+            database.save_gdrive_config(
+                last_status="error",
+                last_error=(
+                    "Google blocked sign-in (403 access_denied): keep OAuth Publishing status in 'Testing' "
+                    "(never Publish App) and add your Gmail under Google Cloud Console -> Google Auth Platform -> Audience -> Test users."
+                ),
+            )
+        else:
+            database.save_gdrive_config(last_status="error", last_error=f"Google OAuth error: {error}")
         return RedirectResponse(url=f"/?tab=linked&app=gdrive&gdrive=error&reason={error}")
     if not code or not gdrive_sync.consume_oauth_state(state):
         return RedirectResponse(url="/?tab=linked&app=gdrive&gdrive=error&reason=invalid_state")

@@ -9099,61 +9099,99 @@ body {
   transform: translate(-50%, -115%) scale(1);
 }
 
-/* Occasional Horace Thought Bubble */
+/* Occasional Cazz Head-Anchored Thought Bubble (Animated + Diurnal Themed) */
 .horace-3d-thought {
   position: fixed;
+  left: 0;
+  top: 0;
   z-index: 10002;
   pointer-events: none;
-  max-width: min(230px, calc(100vw - 36px));
-  padding: 8px 13px;
+  will-change: transform;
+  transform: translate3d(-9999px, -9999px, 0);
+}
+
+.horace-thought-shell {
+  position: relative;
+  max-width: min(236px, calc(100vw - 40px));
+  padding: 9px 14px;
   border-radius: 18px;
   font-size: 12px;
   font-weight: 500;
-  line-height: 1.38;
+  line-height: 1.4;
   color: var(--text-main);
-  background: color-mix(in srgb, #fffbeb 10%, var(--glass-sheet-elevated));
-  border: 1px solid color-mix(in srgb, #f59e0b 38%, var(--glass-edge));
+  background: color-mix(in srgb, var(--focus-indigo) 14%, var(--glass-sheet-elevated));
+  border: 1px solid color-mix(in srgb, var(--accent-cyan) 36%, var(--glass-edge));
   box-shadow:
     var(--glass-inset-gleam),
-    0 12px 28px rgba(0, 0, 0, 0.28),
-    0 0 22px color-mix(in srgb, #fb923c 18%, transparent);
-  backdrop-filter: blur(16px) saturate(155%);
-  -webkit-backdrop-filter: blur(16px) saturate(155%);
-  transform: translate(-18%, -100%) scale(0.88);
+    0 12px 30px rgba(8, 12, 32, 0.34),
+    0 0 22px color-mix(in srgb, var(--focus-indigo) 22%, transparent);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  transform-origin: 24% 100%;
+  transform: translateY(-100%) scale(0.84);
   opacity: 0;
-  transition: opacity 0.28s ease, transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: opacity 0.24s ease, transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.horace-3d-thought::before,
-.horace-3d-thought::after {
-  content: "";
+.horace-3d-thought.is-tail-right .horace-thought-shell {
+  transform-origin: 76% 100%;
+}
+
+.horace-3d-thought.is-visible .horace-thought-shell {
+  opacity: 1;
+  transform: translateY(-100%) scale(1);
+  animation: horaceThoughtFloat 3.4s ease-in-out 0.36s infinite;
+}
+
+.horace-3d-thought.is-pop .horace-thought-shell {
+  animation: horaceThoughtPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1), horaceThoughtFloat 3.4s ease-in-out 0.36s infinite;
+}
+
+@keyframes horaceThoughtFloat {
+  0%, 100% { transform: translateY(-100%) translateY(0px) scale(1); }
+  50% { transform: translateY(-100%) translateY(-4px) scale(1); }
+}
+
+@keyframes horaceThoughtPop {
+  0% { transform: translateY(-100%) scale(0.86); }
+  65% { transform: translateY(-100%) scale(1.04); }
+  100% { transform: translateY(-100%) scale(1); }
+}
+
+.horace-thought-dots i {
   position: absolute;
   border-radius: 50%;
-  background: inherit;
-  border: inherit;
+  background: color-mix(in srgb, var(--focus-indigo) 18%, var(--glass-sheet-elevated));
+  border: 1px solid color-mix(in srgb, var(--accent-cyan) 36%, var(--glass-edge));
   pointer-events: none;
+  box-shadow: 0 3px 10px rgba(8, 12, 32, 0.22);
 }
 
-.horace-3d-thought::before {
+.horace-thought-dots i:first-child {
   width: 9px;
   height: 9px;
-  left: 16px;
+  left: 18px;
   bottom: -12px;
 }
 
-.horace-3d-thought::after {
+.horace-thought-dots i:last-child {
   width: 5.5px;
   height: 5.5px;
-  left: 9px;
+  left: 10px;
   bottom: -20px;
 }
 
-.horace-3d-thought.is-visible {
-  opacity: 1;
-  transform: translate(-18%, -106%) scale(1);
+.horace-3d-thought.is-tail-right .horace-thought-dots i:first-child {
+  left: auto;
+  right: 18px;
 }
 
-.horace-3d-thought.is-emote {
+.horace-3d-thought.is-tail-right .horace-thought-dots i:last-child {
+  left: auto;
+  right: 10px;
+}
+
+.horace-3d-thought.is-emote .horace-thought-shell {
   padding: 5px 12px;
   border-radius: 999px;
   font-size: 11.5px;
@@ -9161,27 +9199,48 @@ body {
   white-space: nowrap;
 }
 
-.horace-3d-thought.is-emote::before {
-  left: 14px;
+.horace-3d-thought.is-emote .horace-thought-dots i:first-child {
   width: 7px;
   height: 7px;
   bottom: -10px;
 }
 
-.horace-3d-thought.is-emote::after {
-  left: 9px;
+.horace-3d-thought.is-emote .horace-thought-dots i:last-child {
   width: 4.5px;
   height: 4.5px;
   bottom: -17px;
 }
 
-:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .horace-3d-thought {
-  background: rgba(255, 253, 248, 0.92);
-  border-color: rgba(245, 158, 11, 0.34);
+[data-theme="evening"] .horace-thought-shell,
+[data-theme="evening"] .horace-thought-dots i {
+  background: color-mix(in srgb, #f59e0b 14%, rgba(28, 20, 14, 0.90));
+  border-color: color-mix(in srgb, #fbbf24 38%, rgba(255, 255, 255, 0.14));
+  color: #fef3c7;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 12px 28px rgba(24, 12, 4, 0.34),
+    0 0 20px rgba(251, 191, 36, 0.16);
+}
+
+[data-theme="morning"] .horace-thought-shell,
+[data-theme="morning"] .horace-thought-dots i {
+  background: color-mix(in srgb, #fb7185 10%, rgba(255, 248, 244, 0.92));
+  border-color: color-mix(in srgb, #ea580c 30%, rgba(251, 146, 60, 0.25));
   color: #292524;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 12px 28px rgba(120, 53, 15, 0.12);
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 12px 28px rgba(124, 45, 18, 0.14);
+}
+
+:is([data-theme="light"], [data-theme="afternoon"]) .horace-thought-shell,
+:is([data-theme="light"], [data-theme="afternoon"]) .horace-thought-dots i {
+  background: color-mix(in srgb, #eff6ff 72%, rgba(255, 255, 255, 0.94));
+  border-color: color-mix(in srgb, var(--focus-indigo) 32%, rgba(148, 163, 184, 0.28));
+  color: #0f172a;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 12px 28px rgba(15, 23, 42, 0.12),
+    0 0 18px color-mix(in srgb, var(--focus-indigo) 12%, transparent);
 }
 
 body.horace-3d-hover .horace-backdrop {
@@ -9356,20 +9415,35 @@ body.horace-3d-grabbing .horace-backdrop {
 }
 
 .horace-header-whisper {
-  font-size: 11.5px;
-  font-weight: 400;
+  font-size: 11px;
+  font-weight: 600;
   color: var(--text-muted);
-  opacity: 0.85;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--glass-edge) 75%, transparent);
+  background: color-mix(in srgb, var(--glass-sheet) 70%, transparent);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  margin-left: 2px;
-  transition: opacity 0.22s ease;
+  margin-left: 4px;
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
 }
 
-.horace-panel.has-messages .horace-header-whisper,
-.horace-panel.thinking .horace-header-whisper {
-  opacity: 0.45;
+.horace-header-whisper.is-online {
+  color: var(--normal-green, #34d399);
+  border-color: color-mix(in srgb, var(--normal-green, #34d399) 34%, transparent);
+  background: color-mix(in srgb, var(--normal-green, #34d399) 10%, transparent);
+}
+
+.horace-header-whisper.is-busy {
+  color: var(--accent-cyan, #38bdf8);
+  border-color: color-mix(in srgb, var(--accent-cyan, #38bdf8) 38%, transparent);
+  background: color-mix(in srgb, var(--accent-cyan, #38bdf8) 12%, transparent);
+}
+
+.horace-header-whisper.is-offline {
+  color: var(--text-dim);
+  opacity: 0.85;
 }
 
 .horace-panel:not(.thinking) .horace-header-eq {

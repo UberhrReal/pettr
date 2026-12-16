@@ -107,7 +107,7 @@ const LinkedApps = {
       statusText: "OAuth 2.0",
       phase: "OAuth 2.0 · Secure Workspace",
       tagline: "Browse folders, read docs inline, upload files, and download securely via OAuth 2.0.",
-      guideSteps: "In Google Cloud Console enable Google Drive API, add your email as an OAuth Test User, add PETTR's Drive callback URI to a Web application OAuth Client, then click Reuse Calendar Client (or Save) and Authorize Drive. (Use localhost:8000 or HTTPS Tailscale Serve, not raw IP.)",
+      guideSteps: "In Google Cloud Console enable Google Drive API, keep Publishing status in 'Testing' (never Publish App), add your Gmail under Google Auth Platform -> Audience -> Test users, add PETTR's Drive callback URI to a Web application OAuth Client, then click Reuse Calendar Client (or Save) and Authorize Drive. (Use localhost:8000 or HTTPS Tailscale Serve, not raw IP.)",
     },
   ],
 
@@ -2716,6 +2716,10 @@ const LinkedApps = {
             <input type="text" id="gdriveClientIdInput" class="modal-input font-mono" placeholder="${hasClient ? "Saved — enter to replace" : "123456-abc.apps.googleusercontent.com"}" autocomplete="off" data-lpignore="true">
             <label class="edim-field-label">OAuth Client Secret</label>
             <input type="text" id="gdriveClientSecretInput" class="modal-input font-mono pettr-secret-mask" placeholder="${hasClient ? "•••••••••••• (saved)" : "GOCSPX-..."}" autocomplete="off" data-lpignore="true">
+            <div style="font-size:11px;color:var(--text-muted);line-height:1.45;margin-top:2px;">
+              Keep GCP Publishing status in <strong>Testing</strong> (never publish) and add your Gmail under <strong>Google Auth Platform &rarr; Audience &rarr; Test users</strong>.
+            </div>
+            ${gd.last_error ? `<div class="linked-provider-error font-mono">${this.escapeHtml(gd.last_error)}</div>` : ""}
             <div class="linked-btn-row" style="flex-wrap:wrap;margin-top:4px;">
               <button type="submit" class="action-icon-btn linked-save-btn">Save Client</button>
               ${hasGcalClient ? `<button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.reuseGcalClientForDrive()">Reuse Calendar Client</button>` : ""}

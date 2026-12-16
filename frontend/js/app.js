@@ -308,9 +308,15 @@ const App = {
       } else if (gdriveState === "error") {
         const reason = params.get("reason") || "Authorization failed";
         setTimeout(() => {
-          this.showToast(`Google Drive: ${reason}`, "error");
+          const msg = reason === "access_denied"
+            ? "Google Drive blocked (403): Keep GCP app in Testing mode and add your Gmail under Google Auth Platform → Audience → Test users."
+            : `Google Drive: ${reason}`;
+          this.showToast(msg, "error");
           if (typeof LinkedApps !== "undefined" && LinkedApps.loadGdriveWorkspace) {
             LinkedApps.loadGdriveWorkspace(false);
+            if (reason === "access_denied" && LinkedApps.toggleGdriveSettings) {
+              LinkedApps.toggleGdriveSettings(true);
+            }
           }
         }, 260);
       }
@@ -2681,10 +2687,15 @@ const App = {
     }
   },
 
-  async loadBackupHistory() {
+  async loadBackupHistory(showFeedback = false) {
     const metaEl = document.getElementById("backupArchivesMeta");
     const listEl = document.getElementById("backupArchivesList");
+    const refreshBtn = document.getElementById("refreshBackupArchivesBtn");
     if (!metaEl && !listEl) return;
+    if (showFeedback && metaEl) {
+      metaEl.textContent = "Refreshing backup archives...";
+    }
+    if (refreshBtn) refreshBtn.disabled = true;
 
     try {
       const res = await fetch("/api/backups");
@@ -2734,8 +2745,14 @@ const App = {
           this.renderIcons();
         }
       }
+      if (showFeedback) {
+        this.showToast(`Loaded ${archives.length} backup archive${archives.length === 1 ? "" : "s"}`, "success");
+      }
     } catch (err) {
       if (metaEl) metaEl.textContent = "Could not load backup archives.";
+      if (showFeedback) this.showToast("Failed to refresh backup archives", true);
+    } finally {
+      if (refreshBtn) refreshBtn.disabled = false;
     }
   },
 
