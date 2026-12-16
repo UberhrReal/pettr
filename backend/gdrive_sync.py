@@ -40,7 +40,7 @@ _OAUTH_STATES: Dict[str, float] = {}
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024        # 50 MB
 MAX_TEXT_PREVIEW_BYTES = 2 * 1024 * 1024   # 2 MB
-MAX_MEDIA_PREVIEW_BYTES = 15 * 1024 * 1024 # 15 MB
+MAX_MEDIA_PREVIEW_BYTES = 64 * 1024 * 1024 # 64 MB
 
 GOOGLE_WORKSPACE_EXPORTS = {
     "application/vnd.google-apps.document": (
@@ -371,7 +371,7 @@ async def list_files(
         "q": " and ".join(q_parts),
         "orderBy": order_by,
         "pageSize": clamped_size,
-        "fields": "nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink,starred,parents,owners(displayName,emailAddress))",
+        "fields": "nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink,starred,parents,thumbnailLink,hasThumbnail,owners(displayName,emailAddress))",
         "supportsAllDrives": "true",
         "includeItemsFromAllDrives": "true",
     }
@@ -415,7 +415,7 @@ async def _fetch_file_metadata(file_id: str, db_path: Optional[Path] = None) -> 
         "GET",
         f"{GOOGLE_DRIVE_API}/files/{clean_id}",
         params={
-            "fields": "id,name,mimeType,size,modifiedTime,webViewLink,starred,parents",
+            "fields": "id,name,mimeType,size,modifiedTime,webViewLink,starred,parents,thumbnailLink,hasThumbnail",
             "supportsAllDrives": "true",
         },
         db_path=db_path,
@@ -487,7 +487,7 @@ async def read_file_preview(file_id: str, db_path: Optional[Path] = None) -> Dic
     # 2. Inline images & PDFs via authenticated same-origin stream endpoint
     if mime.startswith("image/") and mime != "image/svg+xml":
         if raw_size > MAX_MEDIA_PREVIEW_BYTES:
-            return {"file": meta, "kind": "binary", "note": "Image exceeds 15 MB preview limit; use Download."}
+            return {"file": meta, "kind": "binary", "note": "Image exceeds 64 MB preview limit; use Download."}
         return {
             "file": meta,
             "kind": "image",
@@ -496,7 +496,7 @@ async def read_file_preview(file_id: str, db_path: Optional[Path] = None) -> Dic
 
     if mime == "application/pdf":
         if raw_size > MAX_MEDIA_PREVIEW_BYTES:
-            return {"file": meta, "kind": "binary", "note": "PDF exceeds 15 MB preview limit; use Download."}
+            return {"file": meta, "kind": "binary", "note": "PDF exceeds 64 MB preview limit; use Download."}
         return {
             "file": meta,
             "kind": "pdf",
@@ -531,6 +531,45 @@ async def read_file_preview(file_id: str, db_path: Optional[Path] = None) -> Dic
         "kind": "binary",
         "note": "Binary format — click Download to save locally.",
     }
+
+
+async def fetch_file_thumbnail(file_id: str, db_path: Optional[Path] = None) -> Tuple[bytes, str]:
+    """Fetches a visual thumbnail image for a Drive file cleanly via server-side OAuth."""
+    clean_id = validate_drive_id(file_id, allow_root=False)
+    meta = await _fetch_file_metadata(clean_id, db_path=db_path)
+    mime = str(meta.get("mimeType") or "").lower()
+    raw_size = int(meta.get("size") or 0) if str(meta.get("size") or "").isdigit() else 0
+    thumb_url = str(meta.get("thumbnailLink") or "").strip()
+
+    if thumb_url and thumb_url.startswith("https://"):
+        try:
+            resp = await _drive_request("GET", thumb_url, timeout=15.0, db_path=db_path)
+            ct = str(resp.headers.get("content-type") or "").split(";")[0].strip().lower()
+            if resp.status_code == 200 and ct.startswith("image/") and resp.content:
+                return resp.content, ct
+        except Exception:
+            pass
+        try:
+            async with httpx.AsyncClient(timeout=12.0, trust_env=False) as client:
+                r2 = await client.get(thumb_url)
+                ct2 = str(r2.headers.get("content-type") or "").split(";")[0].strip().lower()
+                if r2.status_code == 200 and ct2.startswith("image/") and r2.content:
+                    return r2.content, ct2
+        except Exception:
+            pass
+
+    if mime.startswith("image/") and mime != "image/svg+xml" and raw_size <= 4 * 1024 * 1024:
+        resp = await _drive_request(
+            "GET",
+            f"{GOOGLE_DRIVE_API}/files/{clean_id}",
+            params={"alt": "media", "supportsAllDrives": "true"},
+            timeout=20.0,
+            db_path=db_path,
+        )
+        if resp.status_code == 200 and resp.content:
+            return resp.content, mime
+
+    raise FileNotFoundError("Thumbnail unavailable")
 
 
 async def download_file_bytes(

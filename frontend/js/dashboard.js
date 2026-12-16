@@ -616,7 +616,8 @@ const Dashboard = {
       return words.length >= 6;
     });
 
-    // Guarantee top typewriter phrases NEVER duplicate the bottom subtext
+    // Capitalise first letter cleanly and guarantee top typewriter phrases NEVER duplicate the bottom subtext
+    phrases = phrases.map(p => String(p || "").trim().replace(/^([^a-zA-Z]*)([a-z])/, (_, pre, ch) => `${pre}${ch.toUpperCase()}`));
     phrases = phrases.filter(p => p.trim().toLowerCase() !== sub.trim().toLowerCase());
     if (phrases.length === 0) {
       phrases = [`Good day, ${this.userName}. The workspace is primed for deliberate focus and execution.`];

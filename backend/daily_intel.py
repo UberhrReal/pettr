@@ -502,6 +502,17 @@ def _has_first_person_persona(line: str) -> bool:
     return any(cue in low for cue in embodied_cues)
 
 
+def _capitalise_greeting(text: str) -> str:
+    """Capitalises the first alphabetical character of a greeting line cleanly."""
+    s = str(text or "").strip()
+    if not s:
+        return s
+    for idx, ch in enumerate(s):
+        if ch.isalpha():
+            return s[:idx] + ch.upper() + s[idx + 1:]
+    return s
+
+
 def _to_british_spelling(text: str) -> str:
     """Normalises common American spellings to British English after generation."""
     if not text:
@@ -590,7 +601,7 @@ def get_curated_phrases(today: datetime.date, user_name: str, milestone: Optiona
     else:
         top_phrases = list(night_phrases)
 
-    return top_phrases
+    return [_capitalise_greeting(p) for p in top_phrases]
 
 
 def _build_daily_greeting_context(target_date: datetime.date, db_path: Optional[Path] = None) -> str:
@@ -935,7 +946,7 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
                         if not isinstance(p, str):
                             continue
                         s = re.sub(r"\s+", " ", p).strip().strip('"').strip("'")
-                        s = _to_british_spelling(s)
+                        s = _capitalise_greeting(_to_british_spelling(s))
                         if user_name and " " in user_name:
                             name_parts = [part for part in user_name.split() if len(part) >= 2]
                             for part in name_parts:
@@ -1078,6 +1089,23 @@ async def get_or_generate_daily_intel(target_date: Optional[datetime.date] = Non
                         subtext=cached_subtext,
                         source="single_line_upgrade",
                         db_path=db_path
+                    )
+                except Exception:
+                    pass
+
+            needs_lower_upgrade = any(
+                (p and next((c.islower() for c in p if c.isalpha()), False))
+                for p in phrases_to_return
+            )
+            if needs_lower_upgrade:
+                phrases_to_return = [_capitalise_greeting(p) for p in phrases_to_return]
+                try:
+                    database.save_daily_typewriter_cache(
+                        date_str=period_key,
+                        phrases=phrases_to_return,
+                        subtext=cached_subtext,
+                        source=cached.get("source") or "llm",
+                        db_path=db_path,
                     )
                 except Exception:
                     pass

@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=26.4">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=26.5">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -2375,9 +2375,9 @@ S         Switch Constellation Cloud form (on Exploded View)
                 <span class="guide-step-num">7</span> Google Drive (OAuth 2.0 File Workspace)
               </h4>
               <ol class="guide-ordered-list">
-                <li><strong>Fast Setup (Reuse Calendar Project)</strong>: In the same Google Cloud Console project, enable the <strong>Google Drive API</strong>, confirm Publishing status stays in <strong>Testing</strong> and your Gmail is listed under <strong>Google Auth Platform &rarr; Audience &rarr; Test users</strong>, open your existing <code>Web application</code> OAuth Client ID, and add PETTR's Drive callback URI shown in Drive Settings (<code>&lt;origin&gt;/api/linked/gdrive/callback</code>) under <em>Authorized redirect URIs</em>.</li>
+                <li><strong>Fast Setup (Reuse Calendar Project)</strong>: In the same Google Cloud Console project, enable the <strong>Google Drive API</strong>. Under <strong>Google Auth Platform &rarr; Audience</strong>, choose User Type <strong>External</strong> (personal Gmail accounts cannot set User Type to <em>Internal</em>, which is Workspace-only), keep Publishing status in <strong>Testing</strong> (never click <em>Publish App</em>), and add your Drive Gmail under <strong>Test users</strong>. Open your <code>Web application</code> OAuth Client ID and add PETTR's Drive callback URI shown in Drive Settings (<code>&lt;origin&gt;/api/linked/gdrive/callback</code>) under <em>Authorized redirect URIs</em>.</li>
                 <li>In PETTR open <strong>Linked Apps &rarr; Drive &rarr; Settings (<code>&#9881;</code>)</strong>, click <strong>Reuse Calendar Client</strong> (or enter Client ID &amp; Secret manually and click <strong>Save Client</strong>), then click <strong>Authorize Drive</strong>.</li>
-                <li><strong>Browse, Read, Upload &amp; Download</strong>: Switch between <em>My Drive / Recent / Starred</em>, search files, create folders inline, drag-and-drop or upload files (up to <strong>50 MB</strong> per file), preview Google Docs/Sheets/Slides, PDFs, images, and code inline (text preview caps at 2 MB), or download / export PDFs through PETTR's authenticated proxy.</li>
+                <li><strong>Browse, Read, Upload &amp; Download</strong>: Switch between <em>My Drive / Recent / Starred</em>, browse separated Folders &amp; visual Files cards, search files, create folders inline, drag-and-drop or upload files (up to <strong>50 MB</strong> per file), preview Google Docs/Sheets/Slides, PDFs, images (up to <strong>64 MB</strong>), and code inline (text preview caps at 2 MB) or expand previews full-screen.</li>
               </ol>
             </div>
 
@@ -2385,7 +2385,7 @@ S         Switch Constellation Cloud form (on Exploded View)
               <div class="guide-callout-title"><i data-lucide="wrench" style="width:14px;height:14px;"></i> Troubleshooting Common Linked App Errors</div>
               <div class="guide-troubleshoot-grid">
                 <div><strong><code>Error 400: redirect_uri_mismatch</code></strong><span>The exact scheme + host + path you are browsing (e.g. <code>http://localhost:8000</code> vs <code>https://host.ts.net</code>) must match the Redirect URI pasted in Google Cloud Console with no trailing slash.</span></div>
-                <div><strong><code>Error 403: access_denied</code></strong><span>Even with the Redirect URI authorised, Google blocks Restricted scopes unless the app stays in <strong>Testing</strong> status and your own Gmail address is added under <em>Google Auth Platform &rarr; Audience &rarr; Test users</em>.</span></div>
+                <div><strong><code>Error 403: access_denied</code></strong><span>Personal <code>@gmail.com</code> accounts cannot use <em>Internal</em> (Workspace-only). Keep User Type <strong>External</strong>, Publishing status in <strong>Testing</strong>, and add your Drive Gmail under <em>Google Auth Platform &rarr; Audience &rarr; Test users</em>.</span></div>
                 <div><strong><code>App passwords</code> missing in Google</strong><span>Google hides App Passwords until 2-Step Verification is enabled on the account.</span></div>
                 <div><strong>Org repos / alerts empty in GitHub</strong><span>Use a Classic PAT with <code>repo, read:org, notifications</code> checked, and authorize SAML SSO next to the token if your org enforces SSO.</span></div>
               </div>
@@ -3248,7 +3248,6 @@ WS   /ws                  Real-time multi-device dashboard sync
     <!-- Minimal Drag Header -->
     <div class="horace-panel-header horace-drag-header" id="horaceDragHandle" title="Drag to move · Double-click to recentre">
       <div class="horace-header-info">
-        <span class="horace-status-dot offline" id="horaceStatusDot" aria-hidden="true"></span>
         <span class="horace-title-lockup" title="Cassandra (Cazz)">
           <svg class="horace-title-crest" viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true">
             <path d="M12 2L14.2 9.4L21.5 12L14.2 14.6L12 22L9.8 14.6L2.5 12L9.8 9.4Z" fill="url(#cazzTitleGrad)" stroke="currentColor" stroke-opacity="0.35" stroke-width="0.9"/>
@@ -3262,7 +3261,7 @@ WS   /ws                  Real-time multi-device dashboard sync
           </svg>
           <span class="horace-dock-title">Cassandra</span>
         </span>
-        <span class="horace-header-whisper horace-live-status font-mono is-offline" id="horaceHeaderWhisper">Offline</span>
+        <span class="horace-header-whisper horace-live-status font-mono is-offline" id="horaceHeaderWhisper"><span class="horace-live-dot" aria-hidden="true"></span><span class="horace-live-label">Offline</span></span>
       </div>
       <span class="horace-drag-pill" aria-hidden="true"></span>
       <div class="horace-header-actions">
@@ -3294,6 +3293,9 @@ WS   /ws                  Real-time multi-device dashboard sync
         </button>
         <button type="button" class="horace-icon-btn" id="horaceQuickTask" onclick="HoraceChat.triggerQuickAction('focus')" title="Pick Focus Task" aria-label="Pick Focus Task">
           <i data-lucide="crosshair" style="width:15px;height:15px;"></i><span class="horace-icon-label">Focus</span>
+        </button>
+        <button type="button" class="horace-icon-btn" id="horaceQuickWeek" onclick="HoraceChat.triggerQuickAction('week')" title="Week in Review" aria-label="Week in Review">
+          <i data-lucide="calendar-range" style="width:15px;height:15px;"></i><span class="horace-icon-label">Week</span>
         </button>
         <div class="horace-play-actions">
           <button type="button" class="horace-icon-btn horace-play-btn" id="horaceToyBallBtn" onclick="Horace3D.tossBall()" title="Toss a ball for Cazz" aria-label="Toss a ball for Cazz">
@@ -3468,27 +3470,27 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=26.4"></script>
-  <script src="/static/js/app.js?v=26.4"></script>
-  <script src="/static/js/drag_drop.js?v=26.4"></script>
-  <script src="/static/js/holidays.js?v=26.4"></script>
-  <script src="/static/js/world_gateway.js?v=26.4"></script>
-  <script src="/static/js/world_deepblue.js?v=26.4"></script>
-  <script src="/static/js/wave_canvas.js?v=26.4"></script>
-  <script src="/static/js/tactile.js?v=26.4"></script>
-  <script src="/static/js/entity_modal.js?v=26.4"></script>
-  <script src="/static/js/timeline.js?v=26.4"></script>
-  <script src="/static/js/mindmap.js?v=26.4"></script>
-  <script src="/static/js/dashboard.js?v=26.4"></script>
-  <script src="/static/js/exploded.js?v=26.4"></script>
-  <script src="/static/js/notes.js?v=26.4"></script>
-  <script src="/static/js/history.js?v=26.4"></script>
-  <script src="/static/js/edimension_webview.js?v=26.4"></script>
-  <script src="/static/js/linked_apps.js?v=26.4"></script>
-  <script src="/static/js/command_palette.js?v=26.4"></script>
-  <script src="/static/js/focus_cockpit.js?v=26.4"></script>
-  <script src="/static/js/evening_debrief.js?v=26.4"></script>
-  <script src="/static/js/horace_3d.js?v=26.4"></script>
-  <script src="/static/js/horace_chat.js?v=26.4"></script>
+  <script src="/static/js/pin_lock.js?v=26.5"></script>
+  <script src="/static/js/app.js?v=26.5"></script>
+  <script src="/static/js/drag_drop.js?v=26.5"></script>
+  <script src="/static/js/holidays.js?v=26.5"></script>
+  <script src="/static/js/world_gateway.js?v=26.5"></script>
+  <script src="/static/js/world_deepblue.js?v=26.5"></script>
+  <script src="/static/js/wave_canvas.js?v=26.5"></script>
+  <script src="/static/js/tactile.js?v=26.5"></script>
+  <script src="/static/js/entity_modal.js?v=26.5"></script>
+  <script src="/static/js/timeline.js?v=26.5"></script>
+  <script src="/static/js/mindmap.js?v=26.5"></script>
+  <script src="/static/js/dashboard.js?v=26.5"></script>
+  <script src="/static/js/exploded.js?v=26.5"></script>
+  <script src="/static/js/notes.js?v=26.5"></script>
+  <script src="/static/js/history.js?v=26.5"></script>
+  <script src="/static/js/edimension_webview.js?v=26.5"></script>
+  <script src="/static/js/linked_apps.js?v=26.5"></script>
+  <script src="/static/js/command_palette.js?v=26.5"></script>
+  <script src="/static/js/focus_cockpit.js?v=26.5"></script>
+  <script src="/static/js/evening_debrief.js?v=26.5"></script>
+  <script src="/static/js/horace_3d.js?v=26.5"></script>
+  <script src="/static/js/horace_chat.js?v=26.5"></script>
 </body>
 </html>

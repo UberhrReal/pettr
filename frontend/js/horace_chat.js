@@ -263,18 +263,22 @@ const HoraceChat = {
     const el = document.getElementById("horaceHeaderWhisper");
     if (!el) return;
     el.classList.remove("is-online", "is-busy", "is-offline");
+    const labelEl = el.querySelector(".horace-live-label") || el;
     if (this.isSending || this.mood === "thinking" || busyQuip) {
       el.classList.add("is-busy");
-      el.textContent = busyQuip || "Thinking…";
+      labelEl.textContent = busyQuip || "Thinking…";
+      el.title = `Busy · ${busyQuip || "Thinking..."}`;
       return;
     }
     if (this.isOnline) {
       el.classList.add("is-online");
       const cleanModel = String(this.activeModel || "Local LLM").replace(/:latest$/i, "");
-      el.textContent = `Online · ${cleanModel}`;
+      labelEl.textContent = "Ready";
+      el.title = `Ready · ${cleanModel}`;
     } else {
       el.classList.add("is-offline");
-      el.textContent = "Offline";
+      labelEl.textContent = "Offline";
+      el.title = "Offline (Ollama unreachable)";
     }
   },
 
@@ -661,6 +665,7 @@ const HoraceChat = {
       network: "Network & Tailscale",
       ram: "RAM & LLM Footprint",
       focus: "Today's Focus",
+      week: "Week in Review",
     };
     const userLabel = labels[actionKey] || "Snapshot";
     this.isSending = true;
@@ -672,7 +677,7 @@ const HoraceChat = {
     const panel = document.getElementById("horacePanel");
     if (panel) panel.classList.add("thinking", "has-messages");
     this.setMood("thinking");
-    const busyMap = { server: "gears", network: "radar", ram: "typing", focus: "book" };
+    const busyMap = { server: "gears", network: "radar", ram: "typing", focus: "book", week: "book" };
     this.pickBusyAnimation(busyMap[actionKey] || null);
 
     const pendingRow = this._createPendingBubbleElement(true);

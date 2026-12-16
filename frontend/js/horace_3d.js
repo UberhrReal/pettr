@@ -74,6 +74,11 @@ const Horace3D = {
   _flipDuration: 0.92,
   _flipDir: -1,
   _flipApexBurstDone: false,
+  _smoothTailBaseX: 0,
+  _smoothEarLZ: 0.28,
+  _smoothEarRZ: -0.28,
+  _smoothEarLX: 0.08,
+  _smoothEarRX: 0.08,
   _hopArc: 0,
   _hopScaleX: 1,
   _hopScaleY: 1,
@@ -783,35 +788,40 @@ const Horace3D = {
     });
   },
 
+  _smoothstep(x) {
+    const c = Math.max(0, Math.min(1, x));
+    return c * c * (3 - 2 * c);
+  },
+
   /**
-   * Builds a sculpted angular crystal fur-tuft blade used for chest mane, nape locks,
-   * cheek feathers, and sweeping tail plumes.
+   * Builds a soft, plush rounded crystal fur-tuft dome used for chest mane, gentle neck fluff,
+   * cheek softness, and velvety sweeping tail scallops (zero sharp spikes).
    */
   _createCrystalBladeGeometry(width = 0.10, length = 0.28, thick = 0.04, curveY = 0.04, tintMode = "white") {
     const T = THREE;
-    const hw = width * 0.5;
-    const ht = thick * 0.5;
+    const hw = width * 0.56;
+    const ht = thick * 0.72;
     const positions = new Float32Array([
-      // Base cross-section (v0..v3), mid-flare (v4..v7), pointed tip (v8)
-      0, ht * 0.8, 0,
-      hw * 0.75, 0, 0,
-      0, -ht * 0.8, 0,
-      -hw * 0.75, 0, 0,
+      // Soft rounded base ring (v0..v3)
+      0, ht * 0.75, 0,
+      hw * 0.72, 0, 0,
+      0, -ht * 0.75, 0,
+      -hw * 0.72, 0, 0,
 
-      0, ht + curveY * 0.35, length * 0.36,
-      hw, curveY * 0.35, length * 0.36,
-      0, -ht + curveY * 0.35, length * 0.36,
-      -hw, curveY * 0.35, length * 0.36,
+      // Full plush pillowy mid-cushion (v4..v7)
+      0, ht * 1.15 + curveY * 0.45, length * 0.46,
+      hw * 1.04, curveY * 0.45, length * 0.46,
+      0, -ht * 0.95 + curveY * 0.45, length * 0.46,
+      -hw * 1.04, curveY * 0.45, length * 0.46,
 
-      0, curveY, length,
+      // Soft rounded tip dome (v8)
+      0, curveY * 0.78, length * 0.86,
     ]);
     const indices = [
-      // Root -> mid 4 diamond facets
       0, 1, 5, 0, 5, 4,
       1, 2, 6, 1, 6, 5,
       2, 3, 7, 2, 7, 6,
       3, 0, 4, 3, 4, 7,
-      // Mid -> sharp tip 4 facets
       4, 5, 8,
       5, 6, 8,
       6, 7, 8,
@@ -1151,7 +1161,7 @@ const Horace3D = {
     return mesh;
   },
 
-  _updateTailGeometry(t, speed, wagPhase, sitBlend = 0, chaseBlend = 0, dragBlend = 0) {
+  _updateTailGeometry(t, speed, wagPhase, sitBlend = 0, chaseBlend = 0, dragBlend = 0, napBlend = 0) {
     const meta = this._tailMeta;
     if (!meta || !meta.geo) return;
     const { ringCount, radialSegs, geo } = meta;
@@ -1163,10 +1173,11 @@ const Horace3D = {
     }
     const rv = meta.ringVerts;
 
-    const sb = Math.max(0, Math.min(1, sitBlend));
+    const nb = Math.max(0, Math.min(1, napBlend));
+    const sb = Math.max(0, Math.min(1, sitBlend)) * (1 - nb);
     const cb = Math.max(0, Math.min(1, chaseBlend));
     const db = Math.max(0, Math.min(1, dragBlend));
-    const freeBlend = Math.max(0, 1 - sb);
+    const freeBlend = Math.max(0, 1 - sb - nb);
     const camSide = this._smoothCamSide || -Math.sign(this._facingYaw || -1); // Smooth damped side sweep avoids 1-frame snap
     const totalLen = 1.72;
     const trailDx = Math.max(-0.55, Math.min(0.55, -this._dragVel.x * 0.045 * db));
@@ -1177,7 +1188,7 @@ const Horace3D = {
       const u = r / (ringCount - 1); // 0 root -> 1 plume tip
       // Plush swept crescent fox tail: graceful stem -> lush sweeping mid-plume -> soft tapered tip
       const swell = Math.sin(Math.pow(u, 0.70) * Math.PI);
-      const rad = r === ringCount - 1 ? 0.008 : Math.max(0.015, swell * 0.268 + (1 - u) * 0.062);
+      const rad = r === ringCount - 1 ? 0.010 : Math.max(0.016, swell * 0.274 + (1 - u) * 0.064);
 
       // Bounding/running sinuous plume + curled chase curve + pickup inertia trail
       const ampBoost = 0.26 + Math.min(0.16, speed * 0.032) + cb * 0.20;
@@ -1192,9 +1203,14 @@ const Horace3D = {
       const sitY = -Math.sin(u * Math.PI * 0.58) * 0.26 + Math.pow(Math.max(0, u - 0.18) / 0.82, 1.48) * 1.02;
       const sitX = camSide * (0.12 + Math.sin(u * Math.PI * 0.85) * 0.44) + Math.sin(wagPhase - u * 2.2) * (0.02 * u);
 
-      const cx = freeX * freeBlend + sitX * sb;
-      const cy = freeY * freeBlend + sitY * sb;
-      const cz = freeZ * freeBlend + sitZ * sb;
+      // Cozy sleeping curl: sweeps smoothly around camera-facing flank up in front of resting chin/paws
+      const napX = camSide * (0.14 + Math.sin(u * Math.PI * 0.96) * 0.62 - Math.pow(u, 2.2) * 0.42);
+      const napY = -0.18 + Math.sin(u * Math.PI) * 0.06 + Math.sin(t * 1.35) * 0.015 * u;
+      const napZ = -Math.sin(u * Math.PI * 0.40) * 0.22 + Math.pow(u, 1.05) * 1.28;
+
+      const cx = freeX * freeBlend + sitX * sb + napX * nb;
+      const cy = freeY * freeBlend + sitY * sb + napY * nb;
+      const cz = freeZ * freeBlend + sitZ * sb + napZ * nb;
       spinePts.push({ cx, cy, cz, rad, u });
 
       const twist = (r % 2) * (Math.PI / radialSegs);
@@ -1242,14 +1258,14 @@ const Horace3D = {
         const tz = spNext.cz - sp.cz;
         const tLen = Math.hypot(tx, ty, tz) || 1;
         pm.mesh.position.set(
-          sp.cx + pm.sideOffset * camSide * sp.rad * 0.22,
-          sp.cy + sp.rad * (0.58 + pm.lift),
+          sp.cx + pm.sideOffset * camSide * sp.rad * 0.18,
+          sp.cy + sp.rad * (0.34 + pm.lift * 0.55),
           sp.cz
         );
-        // Orient feathered blades swept back gracefully along tail flow (never radial spines)
+        // Nestle soft plume domes smoothly along the tail flow (never protruding like spikes)
         pm.mesh.lookAt(
           pm.mesh.position.x + tx / tLen,
-          pm.mesh.position.y + ty / tLen + 0.14,
+          pm.mesh.position.y + ty / tLen + 0.04,
           pm.mesh.position.z + tz / tLen
         );
       }
@@ -1364,37 +1380,30 @@ const Horace3D = {
     const torsoMesh = new T.Mesh(this._createSculptedTorsoGeometry(), furMat);
     torsoGroup.add(torsoMesh);
 
-    // Feathered chest mane / ruff cascading smoothly down upper chest (sculpted tight V-tiers)
+    // Soft plush chest ruff cascading gently down upper chest (rounded cozy tiers, zero spikes)
     const chestSpecs = [
-      { x: 0, y: 0.34, z: 0.50, rx: 1.24, ry: 0, rz: 0, w: 0.095, len: 0.22 },
-      { x: -0.055, y: 0.32, z: 0.48, rx: 1.22, ry: -0.20, rz: 0.06, w: 0.085, len: 0.21 },
-      { x: 0.055, y: 0.32, z: 0.48, rx: 1.22, ry: 0.20, rz: -0.06, w: 0.085, len: 0.21 },
-      { x: 0, y: 0.24, z: 0.47, rx: 1.28, ry: 0, rz: 0, w: 0.105, len: 0.24 },
-      { x: -0.075, y: 0.23, z: 0.44, rx: 1.25, ry: -0.26, rz: 0.08, w: 0.09, len: 0.22 },
-      { x: 0.075, y: 0.23, z: 0.44, rx: 1.25, ry: 0.26, rz: -0.08, w: 0.09, len: 0.22 },
-      { x: -0.04, y: 0.14, z: 0.43, rx: 1.32, ry: -0.14, rz: 0.04, w: 0.09, len: 0.21 },
-      { x: 0.04, y: 0.14, z: 0.43, rx: 1.32, ry: 0.14, rz: -0.04, w: 0.09, len: 0.21 },
-      { x: -0.065, y: 0.09, z: 0.40, rx: 1.34, ry: -0.22, rz: 0.06, w: 0.082, len: 0.19 },
-      { x: 0.065, y: 0.09, z: 0.40, rx: 1.34, ry: 0.22, rz: -0.06, w: 0.082, len: 0.19 },
-      { x: 0, y: 0.05, z: 0.39, rx: 1.38, ry: 0, rz: 0, w: 0.095, len: 0.21 },
+      { x: 0, y: 0.30, z: 0.48, rx: 1.46, ry: 0, rz: 0, w: 0.125, len: 0.14 },
+      { x: -0.052, y: 0.28, z: 0.46, rx: 1.44, ry: -0.16, rz: 0.04, w: 0.110, len: 0.13 },
+      { x: 0.052, y: 0.28, z: 0.46, rx: 1.44, ry: 0.16, rz: -0.04, w: 0.110, len: 0.13 },
+      { x: 0, y: 0.21, z: 0.45, rx: 1.50, ry: 0, rz: 0, w: 0.130, len: 0.14 },
+      { x: -0.062, y: 0.20, z: 0.43, rx: 1.48, ry: -0.20, rz: 0.05, w: 0.105, len: 0.13 },
+      { x: 0.062, y: 0.20, z: 0.43, rx: 1.48, ry: 0.20, rz: -0.05, w: 0.105, len: 0.13 },
+      { x: 0, y: 0.11, z: 0.41, rx: 1.56, ry: 0, rz: 0, w: 0.115, len: 0.13 },
     ];
     for (const sp of chestSpecs) {
-      const m = new T.Mesh(this._createCrystalBladeGeometry(sp.w, sp.len, 0.032, 0.028, "white"), furMat);
+      const m = new T.Mesh(this._createCrystalBladeGeometry(sp.w, sp.len, 0.042, 0.010, "white"), furMat);
       m.position.set(sp.x, sp.y, sp.z);
       m.rotation.set(sp.rx, sp.ry, sp.rz);
       torsoGroup.add(m);
     }
 
-    // Swept-back nape & dorsal spine feather locks
+    // Flush-tucked soft scruff softness (replaces spiky dorsal ridge)
     const napeSpecs = [
-      { x: 0, y: 0.44, z: 0.37, rx: -2.55, ry: 0, w: 0.085, len: 0.20 },
-      { x: -0.05, y: 0.37, z: 0.32, rx: -2.62, ry: -0.18, w: 0.075, len: 0.19 },
-      { x: 0.05, y: 0.37, z: 0.32, rx: -2.62, ry: 0.18, w: 0.075, len: 0.19 },
-      { x: 0, y: 0.28, z: 0.22, rx: -2.74, ry: 0, w: 0.085, len: 0.20 },
-      { x: 0, y: 0.19, z: 0.08, rx: -2.84, ry: 0, w: 0.080, len: 0.18 },
+      { x: 0, y: 0.40, z: 0.35, rx: -2.96, ry: 0, w: 0.105, len: 0.11 },
+      { x: 0, y: 0.32, z: 0.26, rx: -3.02, ry: 0, w: 0.100, len: 0.10 },
     ];
     for (const sp of napeSpecs) {
-      const m = new T.Mesh(this._createCrystalBladeGeometry(sp.w, sp.len, 0.030, 0.025, "white"), furMat);
+      const m = new T.Mesh(this._createCrystalBladeGeometry(sp.w, sp.len, 0.036, 0.008, "white"), furMat);
       m.position.set(sp.x, sp.y, sp.z);
       m.rotation.set(sp.rx, sp.ry, 0);
       torsoGroup.add(m);
@@ -1422,14 +1431,14 @@ const Horace3D = {
     const cranium = new T.Mesh(this._createSculptedHeadGeometry(), furMat);
     head.add(cranium);
 
-    // Swept-back feathered cheek blades nestled neatly against jaw
+    // Soft, rounded cheek fluff nestled snugly against jaw (zero sharp whiskers)
     for (const xSign of [-1, 1]) {
-      const cheekA = new T.Mesh(this._createCrystalBladeGeometry(0.062, 0.16, 0.022, 0.015, "white"), furMat);
-      cheekA.position.set(xSign * 0.165, -0.02, 0.06);
-      cheekA.rotation.set(-2.96, xSign * -0.34, xSign * 0.12);
-      const cheekB = new T.Mesh(this._createCrystalBladeGeometry(0.054, 0.14, 0.020, 0.015, "white"), furMat);
-      cheekB.position.set(xSign * 0.145, -0.075, 0.08);
-      cheekB.rotation.set(-2.84, xSign * -0.28, xSign * 0.14);
+      const cheekA = new T.Mesh(this._createCrystalBladeGeometry(0.082, 0.095, 0.028, 0.008, "white"), furMat);
+      cheekA.position.set(xSign * 0.160, -0.028, 0.055);
+      cheekA.rotation.set(-3.04, xSign * -0.22, xSign * 0.08);
+      const cheekB = new T.Mesh(this._createCrystalBladeGeometry(0.072, 0.085, 0.024, 0.006, "white"), furMat);
+      cheekB.position.set(xSign * 0.140, -0.072, 0.070);
+      cheekB.rotation.set(-2.96, xSign * -0.18, xSign * 0.10);
       head.add(cheekA, cheekB);
     }
 
@@ -1447,10 +1456,10 @@ const Horace3D = {
       const outer = new T.Mesh(this._createSculptedEarGeometry(1.0, 1.0, 1.0, false), furMat);
       const inner = new T.Mesh(this._createSculptedEarGeometry(0.56, 0.74, 0.42, true), earInnerMat);
       inner.position.set(0, 0.045, 0.028);
-      // Delicate white fur tuft inside ear base
-      const earTuft = new T.Mesh(this._createCrystalBladeGeometry(0.045, 0.13, 0.018, 0.02, "white"), furMat);
-      earTuft.position.set(-sideSign * 0.03, 0.05, 0.04);
-      earTuft.rotation.set(-1.35, 0, sideSign * 0.38);
+      // Soft little white inner ear fluff
+      const earTuft = new T.Mesh(this._createCrystalBladeGeometry(0.048, 0.068, 0.022, 0.008, "white"), furMat);
+      earTuft.position.set(-sideSign * 0.026, 0.045, 0.036);
+      earTuft.rotation.set(-1.35, 0, sideSign * 0.34);
       earPivot.add(outer, inner, earTuft);
       return earPivot;
     };
@@ -1487,21 +1496,21 @@ const Horace3D = {
 
     const tailPlumes = [];
     const plumeConfig = [
-      { ringIdx: 3, len: 0.24, w: 0.095, sideOffset: -0.18, lift: 0.02 },
-      { ringIdx: 5, len: 0.28, w: 0.112, sideOffset: 0.18, lift: 0.03 },
-      { ringIdx: 7, len: 0.31, w: 0.120, sideOffset: -0.14, lift: 0.04 },
-      { ringIdx: 8, len: 0.33, w: 0.124, sideOffset: 0.14, lift: 0.05 },
-      { ringIdx: 10, len: 0.33, w: 0.120, sideOffset: -0.18, lift: 0.05 },
-      { ringIdx: 11, len: 0.31, w: 0.114, sideOffset: 0.16, lift: 0.04 },
-      { ringIdx: 12, len: 0.29, w: 0.102, sideOffset: -0.12, lift: 0.03 },
-      { ringIdx: 14, len: 0.27, w: 0.092, sideOffset: 0.10, lift: 0.025 },
-      { ringIdx: 15, len: 0.25, w: 0.082, sideOffset: -0.06, lift: 0.02 },
-      { ringIdx: 16, len: 0.23, w: 0.072, sideOffset: 0.04, lift: 0.01 },
-      { ringIdx: 17, len: 0.20, w: 0.062, sideOffset: 0.0, lift: 0.0 },
+      { ringIdx: 3, len: 0.14, w: 0.105, sideOffset: -0.14, lift: 0.01 },
+      { ringIdx: 5, len: 0.16, w: 0.120, sideOffset: 0.14, lift: 0.015 },
+      { ringIdx: 7, len: 0.17, w: 0.128, sideOffset: -0.10, lift: 0.02 },
+      { ringIdx: 8, len: 0.18, w: 0.132, sideOffset: 0.10, lift: 0.02 },
+      { ringIdx: 10, len: 0.17, w: 0.126, sideOffset: -0.12, lift: 0.02 },
+      { ringIdx: 11, len: 0.16, w: 0.120, sideOffset: 0.12, lift: 0.015 },
+      { ringIdx: 12, len: 0.15, w: 0.112, sideOffset: -0.08, lift: 0.015 },
+      { ringIdx: 14, len: 0.14, w: 0.102, sideOffset: 0.06, lift: 0.01 },
+      { ringIdx: 15, len: 0.13, w: 0.092, sideOffset: -0.04, lift: 0.01 },
+      { ringIdx: 16, len: 0.12, w: 0.082, sideOffset: 0.02, lift: 0.005 },
+      { ringIdx: 17, len: 0.11, w: 0.072, sideOffset: 0.0, lift: 0.0 },
     ];
     for (let i = 0; i < plumeConfig.length; i++) {
       const cfg = plumeConfig[i];
-      const bladeGeo = this._createCrystalBladeGeometry(cfg.w, cfg.len, 0.030, 0.04, i % 3 === 0 ? "rose" : "white");
+      const bladeGeo = this._createCrystalBladeGeometry(cfg.w, cfg.len, 0.042, 0.012, i % 3 === 0 ? "rose" : "white");
       const bladeMesh = new T.Mesh(bladeGeo, furMat);
       tailBase.add(bladeMesh);
       tailPlumes.push({ mesh: bladeMesh, ...cfg });
@@ -2096,11 +2105,18 @@ const Horace3D = {
     this._facingYaw = -0.84;
     this._facingDir = -1;
     this._smoothCamSide = 1;
+    this._smoothTailBaseX = 0;
+    this._smoothEarLZ = 0.28;
+    this._smoothEarRZ = -0.28;
+    this._smoothEarLX = 0.08;
+    this._smoothEarRX = 0.08;
     this._pickupShockTimer = 0;
     this._panelAvoidCooldown = 0;
     this._bubbleInited = false;
     this._refreshPanelRect();
-    this._idleAnim = "sit";
+    const isOfflineStart = typeof window.HoraceChat !== "undefined" && !HoraceChat.isOnline;
+    if (isOfflineStart) this.mood = "offline";
+    this._idleAnim = isOfflineStart ? "nap" : "sit";
     this._currentPitch = 0;
     this._currentRoll = 0;
     this._smoothSpeed = 2.0;
@@ -2194,10 +2210,22 @@ const Horace3D = {
   setMood(mood) {
     const prev = this.mood;
     this.mood = mood || "idle";
+    if (this.mood === "offline") {
+      this._idleAnim = "nap";
+      this._idlePaused = true;
+      this._activity = "none";
+      this.target.x = this.pos.x;
+      this.target.y = this.pos.y;
+      this.vel.x *= 0.2;
+      this.vel.y *= 0.2;
+      return;
+    }
     if (this.mood === "thinking" && prev !== "thinking" && this.active && !this.dragging) {
       this._idlePaused = false;
       this._pickRoamWaypoint(true);
       this._waypointTimer = 7.0;
+    } else if (prev === "offline" && this.mood === "idle") {
+      this._idleAnim = "sit";
     }
   },
 
@@ -2916,7 +2944,13 @@ const Horace3D = {
       } else if (this._activity === "none") {
         const distToTarget = Math.hypot(this.target.x - this.pos.x, this.target.y - this.pos.y);
 
-        if (this._idlePaused && (this.mood === "idle" || this.mood === "offline") && !this.busyAnim) {
+        if (this.mood === "offline" && !this.busyAnim && this._boopTimer <= 0 && this._flipTimer <= 0) {
+          // Remain peacefully curled up sleeping whenever LLM is disconnected / offline
+          this._idlePaused = true;
+          this._idleAnim = "nap";
+          this.target.x = this.pos.x;
+          this.target.y = this.pos.y;
+        } else if (this._idlePaused && this.mood === "idle" && !this.busyAnim) {
           this._idleTimer -= dt;
           if (this._ptrWorld.active && this._idleTimer < 2.2) {
             const pd = Math.hypot(this._ptrWorld.x - this.pos.x, this._ptrWorld.y - this.pos.y);
@@ -2938,7 +2972,7 @@ const Horace3D = {
             this._idlePaused = true;
             this._idleAnim = "sit";
             this._idleTimer = 10.0;
-          } else if (distToTarget < 0.34 && (this.mood === "idle" || this.mood === "offline") && !this.busyAnim && this._summonAge > 1.2) {
+          } else if (distToTarget < 0.34 && this.mood === "idle" && !this.busyAnim && this._summonAge > 1.2) {
             this._idlePaused = true;
             this._cycleIdleAnimation();
           } else if (this._waypointTimer <= 0 || distToTarget < 0.28) {
@@ -3019,15 +3053,16 @@ const Horace3D = {
     this._smoothSpeed += (rawSpeed - this._smoothSpeed) * (1 - Math.exp(-10 * dt));
 
     const movingTarget = !this.dragging && (this._smoothSpeed > 0.38 || this._activity === "chase_ball" || this._activity === "zoomies") && this._activity !== "pounce_crouch" ? 1 : 0;
-    const isResting = !this.dragging && this._activity === "none" && movingTarget < 0.5 && (this.mood === "idle" || this.mood === "offline") && !this.busyAnim && this._idlePaused;
+    const isOfflineSleep = !this.dragging && this._activity === "none" && movingTarget < 0.5 && this.mood === "offline" && !this.busyAnim && this._boopTimer <= 0 && this._flipTimer <= 0;
+    const isResting = !this.dragging && this._activity === "none" && movingTarget < 0.5 && this.mood === "idle" && !this.busyAnim && this._idlePaused;
     const isThinkingCalm = !this.dragging && this._activity === "none" && movingTarget < 0.5 && (this.mood === "thinking" || Boolean(this.busyAnim));
-    const bRate = 1 - Math.exp(-7.5 * dt);
-    this._moveBlend += (movingTarget - this._moveBlend) * bRate;
-    this._sitBlend += ((((isResting && this._idleAnim === "sit") || isThinkingCalm) ? 1 : 0) - this._sitBlend) * bRate;
+    const bRate = 1 - Math.exp(-4.8 * dt);
+    this._moveBlend += (movingTarget - this._moveBlend) * (1 - Math.exp(-6.5 * dt));
+    this._sitBlend += ((((isResting && this._idleAnim === "sit") || isThinkingCalm) && !isOfflineSleep ? 1 : 0) - this._sitBlend) * bRate;
     this._stretchBlend += ((isResting && this._idleAnim === "stretch" ? 1 : 0) - this._stretchBlend) * bRate;
     this._curiousBlend += ((isResting && this._idleAnim === "curious" ? 1 : 0) - this._curiousBlend) * bRate;
     this._chaseBlend += ((isResting && this._idleAnim === "chase_tail" ? 1 : 0) - this._chaseBlend) * bRate;
-    this._napBlend += ((isResting && this._idleAnim === "nap" ? 1 : 0) - this._napBlend) * bRate;
+    this._napBlend += (((isOfflineSleep || (isResting && this._idleAnim === "nap")) ? 1 : 0) - this._napBlend) * bRate;
     this._pounceCrouchBlend += ((this._activity === "pounce_crouch" ? 1 : 0) - this._pounceCrouchBlend) * (1 - Math.exp(-14 * dt));
     this._pounceLeapBlend += ((this._activity === "pounce_leap" ? 1 : 0) - this._pounceLeapBlend) * (1 - Math.exp(-14 * dt));
     this._zoomiesBlend += ((this._activity === "zoomies" ? 1 : 0) - this._zoomiesBlend) * (1 - Math.exp(-10 * dt));
@@ -3275,15 +3310,16 @@ const Horace3D = {
         ankleX = ankleX * (1 - pl) + lAnkle * pl;
       }
 
-      // Cozy nap loaf tuck
-      const nb = this._napBlend;
+      // Cozy sleeping curl: tuck all four paws snugly under chest & curled body
+      const nb = this._smoothstep(this._napBlend);
       if (nb > 0.005) {
-        const nHip = leg.isFront ? -0.95 : -1.18;
-        const nKnee = leg.isFront ? 1.45 : 1.50;
-        const nAnkle = leg.isFront ? -0.45 : -0.50;
+        const nHip = leg.isFront ? -1.36 : -1.28;
+        const nKnee = leg.isFront ? 2.18 : 2.18;
+        const nAnkle = leg.isFront ? -0.58 : -0.68;
         hipX = hipX * (1 - nb) + nHip * nb;
         kneeX = kneeX * (1 - nb) + nKnee * nb;
         ankleX = ankleX * (1 - nb) + nAnkle * nb;
+        hipZ += leg.sideSign * 0.24 * nb;
       }
 
       // Curious pose (lifts front-right paw delicately)
@@ -3334,26 +3370,35 @@ const Horace3D = {
       if (sm?.uniforms?.uTime) sm.uniforms.uTime.value = t;
     }
 
-    const pranceBounce = this._hopArc;
-    const breathBob = Math.sin(t * 2.1) * 0.038 * (1 - this._moveBlend * 0.45);
-    const chaseAng = t * 5.2;
-    const chaseR = 0.36 * this._chaseBlend;
-    const chaseOffsetX = Math.cos(chaseAng) * chaseR;
-    const chaseOffsetY = Math.sin(chaseAng) * chaseR * 0.28 + Math.abs(Math.sin(chaseAng * 2.0)) * 0.10 * this._chaseBlend;
-    const bodyYTarget =
-      this._sitBlend * -0.02 +
-      this._stretchBlend * -0.08 +
-      this._pounceCrouchBlend * -0.12 +
-      this._napBlend * -0.10 +
-      this._dragBlend * 0.05;
-    const bodyPitchTarget =
-      this._sitBlend * -0.58 +
-      this._stretchBlend * 0.22 +
-      this._pounceCrouchBlend * 0.18 +
-      this._napBlend * -0.08 +
-      this._dragBlend * -0.18;
+    const sitS = this._smoothstep(this._sitBlend);
+    const stretchS = this._smoothstep(this._stretchBlend);
+    const curiousS = this._smoothstep(this._curiousBlend);
+    const chaseS = this._smoothstep(this._chaseBlend);
+    const napS = this._smoothstep(this._napBlend);
+    const pounceCrouchS = this._smoothstep(this._pounceCrouchBlend);
+    const dragS = this._smoothstep(this._dragBlend);
 
-    const blendRate = expLerp(9.5);
+    const pranceBounce = this._hopArc;
+    const sleepBreath = Math.sin(t * 1.35) * 0.022 * napS;
+    const breathBob = Math.sin(t * 2.1) * 0.036 * (1 - this._moveBlend * 0.45) * (1 - napS) + sleepBreath;
+    const chaseAng = t * 5.2;
+    const chaseR = 0.36 * chaseS;
+    const chaseOffsetX = Math.cos(chaseAng) * chaseR;
+    const chaseOffsetY = Math.sin(chaseAng) * chaseR * 0.28 + Math.abs(Math.sin(chaseAng * 2.0)) * 0.10 * chaseS;
+    const bodyYTarget =
+      sitS * -0.02 +
+      stretchS * -0.08 +
+      pounceCrouchS * -0.12 +
+      napS * -0.34 +
+      dragS * 0.05;
+    const bodyPitchTarget =
+      sitS * -0.58 +
+      stretchS * 0.22 +
+      pounceCrouchS * 0.18 +
+      napS * 0.08 +
+      dragS * -0.18;
+
+    const blendRate = expLerp(7.2);
     this._smoothBodyY += (bodyYTarget - this._smoothBodyY) * blendRate;
     this._smoothBodyPitch += (bodyPitchTarget - this._smoothBodyPitch) * blendRate;
     const targetCamSide = this._facingDir >= 0 ? -1 : 1;
@@ -3422,29 +3467,32 @@ const Horace3D = {
       }
     }
 
-    let desiredYaw = this._facingDir * 0.86;
-    if (this._moveBlend > 0.25) {
-      desiredYaw = this._facingDir * 0.96;
+    const moveWeight = this._smoothstep(Math.min(1, this._moveBlend * 1.15));
+    let desiredYaw = this._facingDir * (0.86 + 0.10 * moveWeight);
+    if ((this.busyAnim || this.mood === "thinking" || this._typingAttentionTimer > 0) && moveWeight < 0.25 && this._smoothSpeed < 0.42) {
+      const atten = 1 - Math.min(1, moveWeight * 4);
+      desiredYaw = desiredYaw * (1 - atten) + (-0.50) * atten;
     }
-    if ((this.busyAnim || this.mood === "thinking" || this._typingAttentionTimer > 0) && this._moveBlend < 0.25 && this._smoothSpeed < 0.42) {
-      desiredYaw = -0.50;
-    }
-    if (this._chaseBlend > 0.10) {
-      desiredYaw = desiredYaw * (1 - this._chaseBlend) + (chaseAng + Math.PI * 0.5) * this._chaseBlend;
+    if (chaseS > 0.01) {
+      let cTarget = (chaseAng + Math.PI * 0.5);
+      while (cTarget - desiredYaw > Math.PI) cTarget -= Math.PI * 2;
+      while (cTarget - desiredYaw < -Math.PI) cTarget += Math.PI * 2;
+      desiredYaw = desiredYaw * (1 - chaseS) + cTarget * chaseS;
     }
 
     let dyaw = desiredYaw - this._facingYaw;
     while (dyaw > Math.PI) dyaw -= Math.PI * 2;
     while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-    const rawYawStep = dyaw * expLerp(5.8 + this._chaseBlend * 6.0);
-    const maxYawStep = (4.8 + this._chaseBlend * 5.2) * dt;
+    const rawYawStep = dyaw * expLerp(5.8 + chaseS * 6.0);
+    const maxYawStep = (4.8 + chaseS * 5.2) * dt;
     this._facingYaw += Math.sign(rawYawStep) * Math.min(Math.abs(rawYawStep), maxYawStep);
 
-    const dragPitchTilt = Math.max(-0.24, Math.min(0.24, -this._dragVel.y * 0.025)) * this._dragBlend;
+    const dragPitchTilt = Math.max(-0.24, Math.min(0.24, -this._dragVel.y * 0.025)) * dragS;
     const pitchTarget = Math.max(-0.22, Math.min(0.22, -this.vel.y * 0.042)) + this._smoothBodyPitch + this._hopPitch + dragPitchTilt;
+    const sleepRoll = this._smoothCamSide * -0.16 * napS;
     const rollTarget = this.dragging
       ? Math.max(-0.42, Math.min(0.42, -this._dragVel.x * 0.036 + Math.sin(t * 7.5) * 0.08))
-      : Math.max(-0.15, Math.min(0.15, -this.vel.x * 0.028)) + this._pounceCrouchBlend * Math.sin(t * 20) * 0.09 + this._chaseBlend * 0.22;
+      : Math.max(-0.15, Math.min(0.15, -this.vel.x * 0.028)) + pounceCrouchS * Math.sin(t * 20) * 0.09 + chaseS * 0.22 + sleepRoll;
 
     const orientLerp = expLerp(8.5);
     this._currentPitch += (pitchTarget - this._currentPitch) * orientLerp;
@@ -3483,30 +3531,32 @@ const Horace3D = {
       m.sprite.material.opacity = 0.45 + 0.45 * twinkle;
     });
 
-    // Counter-pitch tail root cleanly in seated pose so the crescent plume sweeps level from the grounded rump
+    // Smooth damped tail root & curled sleeping posture
     if (r.tailBase) {
-      r.tailBase.rotation.x = -this._smoothBodyPitch * this._sitBlend;
+      const targetTailX = -this._smoothBodyPitch * sitS - 0.14 * napS;
+      this._smoothTailBaseX += (targetTailX - this._smoothTailBaseX) * orientLerp;
+      r.tailBase.rotation.x = this._smoothTailBaseX;
     }
 
-    // Head tracking & continuous idle expression blends (counter-pitch keeps snout poised in sit pose)
-    let headPitch = Math.sin(t * 1.8) * 0.024 + this._sitBlend * 0.54 + this._napBlend * 0.24 - this._pounceCrouchBlend * 0.18;
-    let headYaw = 0;
-    let headRoll = 0;
+    // Head tracking & continuous idle expression blends (curls snugly onto paws during sleep)
+    let headPitch = Math.sin(t * 1.8) * 0.024 * (1 - napS) + sitS * 0.54 + napS * 0.46 - pounceCrouchS * 0.18;
+    let headYaw = this._smoothCamSide * 0.68 * napS;
+    let headRoll = this._smoothCamSide * 0.28 * napS;
     let gazeTargetX = 0;
     let gazeTargetY = 0;
     const trackTarget = this._toyBall.active ? this._toyBall : (this._firefly.active ? this._firefly : null);
-    if (trackTarget && !this.dragging) {
+    if (trackTarget && !this.dragging && napS < 0.4) {
       const tdx = trackTarget.x - this.pos.x;
       const tdy = trackTarget.y - this.pos.y;
-      headYaw = Math.max(-0.36, Math.min(0.36, tdx * 0.10));
-      headPitch += Math.max(-0.24, Math.min(0.24, -tdy * 0.09));
+      headYaw += Math.max(-0.36, Math.min(0.36, tdx * 0.10)) * (1 - napS);
+      headPitch += Math.max(-0.24, Math.min(0.24, -tdy * 0.09)) * (1 - napS);
       gazeTargetX = Math.max(-0.48, Math.min(0.48, tdx * 0.22)) * this._facingDir;
       gazeTargetY = Math.max(-0.42, Math.min(0.42, tdy * 0.22));
-    } else if (this._ptrWorld.active && !this.dragging) {
+    } else if (this._ptrWorld.active && !this.dragging && napS < 0.4) {
       const pdx = this._ptrWorld.x - this.pos.x;
       const pdy = this._ptrWorld.y - this.pos.y;
-      headYaw = Math.max(-0.30, Math.min(0.30, pdx * 0.065));
-      headPitch += Math.max(-0.20, Math.min(0.20, -pdy * 0.055));
+      headYaw += Math.max(-0.30, Math.min(0.30, pdx * 0.065)) * (1 - napS);
+      headPitch += Math.max(-0.20, Math.min(0.20, -pdy * 0.055)) * (1 - napS);
       gazeTargetX = Math.max(-0.45, Math.min(0.45, pdx * 0.14)) * this._facingDir;
       gazeTargetY = Math.max(-0.40, Math.min(0.40, pdy * 0.14));
     }
@@ -3515,36 +3565,47 @@ const Horace3D = {
       gazeTargetY = -0.25;
       headPitch += 0.12;
     }
-    headRoll += Math.sin(t * 1.4) * 0.28 * this._curiousBlend;
-    headYaw += (Math.sin(t * 1.0) * 0.14) * this._curiousBlend + 0.94 * this._chaseBlend;
-    headRoll += (Math.sin(t * 4.8) * 0.15) * this._petBlend + 0.24 * this._chaseBlend + (this.busyAnim === "gears" ? 0.20 : 0);
-    headPitch += 0.10 * this._petBlend + 0.16 * this._chaseBlend + 0.12 * this._dragBlend;
+    headRoll += Math.sin(t * 1.4) * 0.28 * curiousS;
+    headYaw += (Math.sin(t * 1.0) * 0.14) * curiousS + 0.94 * chaseS;
+    headRoll += (Math.sin(t * 4.8) * 0.15) * this._petBlend + 0.24 * chaseS + (this.busyAnim === "gears" ? 0.20 : 0);
+    headPitch += 0.10 * this._petBlend + 0.16 * chaseS + 0.12 * dragS;
 
+    r.head.position.set(this._smoothCamSide * 0.10 * napS, 0.48 - 0.30 * napS, 0.50 - 0.12 * napS);
     r.head.rotation.x += (headPitch - r.head.rotation.x) * orientLerp;
     r.head.rotation.y += (headYaw - r.head.rotation.y) * orientLerp;
     r.head.rotation.z += (headRoll - r.head.rotation.z) * orientLerp;
 
-    // Smooth bell-curve ear twitches (never binary 1-frame snaps)
-    const twitchCurveL = Math.pow(Math.max(0, Math.sin(t * 1.9)), 24) * 0.16;
-    const twitchCurveR = Math.pow(Math.max(0, Math.cos(t * 1.6)), 24) * -0.16;
-    const earRate = expLerp(14);
+    // Smooth bell-curve ear twitches + damped ear posture (relaxed droop while sleeping)
+    const twitchCurveL = Math.pow(Math.max(0, Math.sin(t * 1.9)), 24) * 0.14 * (1 - napS);
+    const twitchCurveR = Math.pow(Math.max(0, Math.cos(t * 1.6)), 24) * -0.14 * (1 - napS);
+    const earRate = expLerp(10);
     this._earTwitchL += (twitchCurveL - this._earTwitchL) * earRate;
     this._earTwitchR += (twitchCurveR - this._earTwitchR) * earRate;
     const petFold = this._petBlend * 0.22;
-    const dragSplay = this._dragBlend * 0.28;
-    r.earL.rotation.z = 0.28 + this._earTwitchL + petFold + dragSplay;
-    r.earR.rotation.z = -0.28 + this._earTwitchR - petFold - dragSplay;
-    r.earL.rotation.x = 0.08 - petFold * 0.7 - dragSplay * 0.35 + this._hopEarLag;
-    r.earR.rotation.x = 0.08 - petFold * 0.7 - dragSplay * 0.35 + this._hopEarLag;
+    const dragSplay = dragS * 0.28;
+    const napDroopZ = napS * 0.22;
+    const napDroopX = -napS * 0.18;
+    const earLZT = 0.28 + this._earTwitchL + petFold + dragSplay + napDroopZ;
+    const earRZT = -0.28 + this._earTwitchR - petFold - dragSplay - napDroopZ;
+    const earLXT = 0.08 - petFold * 0.7 - dragSplay * 0.35 + napDroopX + this._hopEarLag;
+    const earRXT = 0.08 - petFold * 0.7 - dragSplay * 0.35 + napDroopX + this._hopEarLag;
+    this._smoothEarLZ += (earLZT - this._smoothEarLZ) * earRate;
+    this._smoothEarRZ += (earRZT - this._smoothEarRZ) * earRate;
+    this._smoothEarLX += (earLXT - this._smoothEarLX) * earRate;
+    this._smoothEarRX += (earRXT - this._smoothEarRX) * earRate;
+    r.earL.rotation.z = this._smoothEarLZ;
+    r.earR.rotation.z = this._smoothEarRZ;
+    r.earL.rotation.x = this._smoothEarLX;
+    r.earR.rotation.x = this._smoothEarRX;
 
     // Expressive iris gaze + flush shader/lid closure + happy smile arcs + softly nestled brow
     const gazeRate = expLerp(12);
     this._gazeX += (gazeTargetX - this._gazeX) * gazeRate;
     this._gazeY += (gazeTargetY - this._gazeY) * gazeRate;
-    // Serene composed half-lidded fox gaze when seated/resting (opens wide when startled/chasing)
-    const sereneLid = Math.max(0, (this._sitBlend * 0.34) * (1 - this._surprisedEyeBlend * 0.9));
-    const lidCloseMaster = Math.max(this._blinkAmount, sereneLid, this._sleepyEyeBlend * 0.58, this._happyEyeBlend * 0.95);
-    const lowerSquintMaster = Math.max(this._happyEyeBlend * 0.85, this._sleepyEyeBlend * 0.22, sereneLid * 0.35);
+    // Peaceful closed eyes during nap/offline sleep; composed half-lid while seated
+    const sereneLid = Math.max(0, (sitS * 0.34) * (1 - this._surprisedEyeBlend * 0.9));
+    const lidCloseMaster = Math.max(this._blinkAmount, sereneLid, napS * 0.98, this._sleepyEyeBlend * 0.92, this._happyEyeBlend * 0.95);
+    const lowerSquintMaster = Math.max(this._happyEyeBlend * 0.85, napS * 0.45, this._sleepyEyeBlend * 0.36, sereneLid * 0.35);
     if (r.mats?.irisMat?.uniforms) {
       if (r.mats.irisMat.uniforms.uGaze) r.mats.irisMat.uniforms.uGaze.value.set(this._gazeX, this._gazeY);
       if (r.mats.irisMat.uniforms.uLidClose) r.mats.irisMat.uniforms.uLidClose.value = Math.min(1, lidCloseMaster);
@@ -3556,7 +3617,8 @@ const Horace3D = {
       const targetClose = Math.max(
         this._blinkAmount,
         sereneLid,
-        this._sleepyEyeBlend * 0.56,
+        napS * 0.98,
+        this._sleepyEyeBlend * 0.92,
         this._happyEyeBlend * 0.96,
         isLeft ? this._curiousEyeBlend * 0.14 : 0
       );
@@ -3571,14 +3633,14 @@ const Horace3D = {
       eye.happyArc.visible = eye.curHappyScale > 0.04;
       eye.happyArc.scale.set(1.10, Math.max(0.01, eye.curHappyScale), 0.72);
 
-      const glintShow = Math.max(0, 1 - Math.max(this._blinkAmount, this._happyEyeBlend) * 1.15);
+      const glintShow = Math.max(0, 1 - Math.max(this._blinkAmount, this._happyEyeBlend, napS) * 1.15);
       eye.glintA.visible = glintShow > 0.15;
       eye.glintB.visible = glintShow > 0.15;
       if (eye.lashWing) {
         eye.lashWing.visible = eye.curHappyScale < 0.22 && eye.curLidClose < 0.72;
       }
 
-      const browY = 0.046 + this._surprisedEyeBlend * 0.008 + this._petBlend * 0.004 - this._sleepyEyeBlend * 0.006 + (isLeft ? -0.003 : 0.005) * this._curiousEyeBlend;
+      const browY = 0.046 + this._surprisedEyeBlend * 0.008 + this._petBlend * 0.004 - Math.max(napS, this._sleepyEyeBlend) * 0.006 + (isLeft ? -0.003 : 0.005) * this._curiousEyeBlend;
       const browZ = eye.xSign * 0.08 + (isLeft ? 0.09 : 0.06) * this._curiousEyeBlend - this._petBlend * eye.xSign * 0.05;
       eye.curBrowY += (browY - eye.curBrowY) * eyeLerp;
       eye.curBrowZ += (browZ - eye.curBrowZ) * eyeLerp;
@@ -3591,8 +3653,8 @@ const Horace3D = {
     // 3-joint articulated prancing leg kinematics
     this._animateLegs(dt, this._prancePhase);
 
-    // Continuous accumulated S-wave tail deformation
-    this._updateTailGeometry(t, this._smoothSpeed, this._tailPhase, Math.min(1, this._sitBlend + this._napBlend * 0.88), this._chaseBlend, this._dragBlend);
+    // Smoothly curled/S-wave tail deformation (wraps around front when sleeping!)
+    this._updateTailGeometry(t, this._smoothSpeed, this._tailPhase, Math.min(1, sitS), chaseS, dragS, napS);
     r.tailTipGlow.scale.setScalar(0.62 + Math.sin(t * 3.8) * 0.10);
 
     if (this.busyAnim === "juggle" && this._props.juggle) {

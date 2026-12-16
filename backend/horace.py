@@ -691,7 +691,7 @@ def _sanitise_flavour_line(raw_text: str) -> str:
 def _build_quick_action_card(action: str, db_path: Optional[Path] = None, request: Optional[Any] = None) -> Dict[str, Any]:
     """Builds deterministic, exact telemetry/focus card structures without hallucination."""
     key = (action or "").strip().lower()
-    if key not in {"server", "network", "ram", "focus"}:
+    if key not in {"server", "network", "ram", "focus", "week"}:
         raise ValueError(f"Unsupported quick action: {action}")
 
     srv = get_host_server_metrics(db_path=db_path, request=request)
@@ -781,6 +781,75 @@ def _build_quick_action_card(action: str, db_path: Optional[Path] = None, reques
                 {"label": "Active Model", "value": str(model_label)},
             ],
             "items": [],
+        }
+
+    if key == "week":
+        stats = database.get_productivity_stats(db_path=db_path)
+        w = stats.get("weekly") or {}
+        week_days = w.get("days") or []
+        completed_cnt = int(w.get("total_completed") or 0)
+        due_val = w.get("total_tasks") if w.get("total_tasks") is not None else w.get("total_scheduled")
+        due_cnt = int(due_val or 0)
+        rate_val = w.get("week_average") if w.get("week_average") is not None else w.get("overall_rate_pct")
+        avg_rate = int(round(float(rate_val or 0)))
+        rolled_val = w.get("total_rolled_over") if w.get("total_rolled_over") is not None else w.get("rolled_over")
+        rolled_cnt = int(rolled_val or 0)
+        focus_hours = float(w.get("total_focus_hours") or 0.0)
+        focus_sessions = int(w.get("total_focus_sessions") or 0)
+
+        active_days = [
+            d for d in week_days
+            if not d.get("is_future") and (int(d.get("total") or 0) > 0 or int(d.get("completed") or 0) > 0 or float(d.get("focus_hours") or 0) > 0)
+        ]
+        best_day_str = "None logged yet"
+        scored_days = [d for d in active_days if d.get("rate") is not None]
+        if scored_days:
+            best = max(scored_days, key=lambda d: (int(d.get("rate") or 0), int(d.get("completed") or 0)))
+            best_day_str = f"{best.get('day_name', '')} ({best.get('rate', 0)}% · {best.get('completed', 0)}/{best.get('total', 0)})"
+
+        if due_cnt == 0 and focus_sessions == 0:
+            tone, badge = "info", "Fresh Week"
+        elif avg_rate >= 70:
+            tone, badge = "ok", f"{avg_rate}% Avg"
+        elif avg_rate >= 40 or due_cnt == 0:
+            tone, badge = "info", f"{avg_rate}% Avg"
+        else:
+            tone, badge = "warn", f"{avg_rate}% Avg"
+
+        items: List[Dict[str, str]] = []
+        for d in active_days[:4]:
+            t_cnt = int(d.get("total") or 0)
+            c_cnt = int(d.get("completed") or 0)
+            r_val = d.get("rate")
+            f_h = float(d.get("focus_hours") or 0.0)
+            if t_cnt > 0:
+                tag = f"{c_cnt}/{t_cnt} ({r_val}%)" if r_val is not None else f"{c_cnt}/{t_cnt}"
+                d_tone = "ok" if (r_val or 0) >= 70 else ("warn" if (r_val or 0) < 40 else "info")
+            else:
+                tag = f"{f_h:.1f}h focus"
+                d_tone = "info"
+            items.append({
+                "label": str(d.get("short_label") or d.get("day_name") or ""),
+                "tag": tag,
+                "tone": d_tone,
+            })
+
+        return {
+            "__pettr_card__": True,
+            "action": "week",
+            "user_prompt": "Week in Review",
+            "title": "Week in Review",
+            "icon": "calendar-range",
+            "badge": badge,
+            "tone": tone,
+            "rows": [
+                {"label": "Tasks Completed", "value": f"{completed_cnt} / {due_cnt}"},
+                {"label": "Completion Rate", "value": f"{avg_rate}%" if due_cnt > 0 else "No tasks due yet"},
+                {"label": "Focus Time", "value": f"{focus_hours:.1f}h ({focus_sessions} session{'s' if focus_sessions != 1 else ''})"},
+                {"label": "Best Day", "value": best_day_str},
+                {"label": "Rolled Over", "value": "0 (clean)" if rolled_cnt == 0 else str(rolled_cnt)},
+            ],
+            "items": items[:4],
         }
 
     # Focus snapshot card
@@ -886,6 +955,9 @@ _QUICK_ACTION_FALLBACK_FLAVOUR = {
     ("focus", "ok"): "Just one thing at a time — you've got a clean runway ahead.",
     ("focus", "warn"): "Tiny carry-over pile waiting, no panic — pick one small piece to clear.",
     ("focus", "info"): "Quiet slate today — enjoy the breathing room before queuing anything new.",
+    ("week", "ok"): "Solid week taking shape — steady, calm progress always adds up nicely.",
+    ("week", "info"): "Nice honest pace so far this week, with plenty of room left to shape it.",
+    ("week", "warn"): "Bumpy stretch on the numbers, though every completed piece still counts forward.",
 }
 
 

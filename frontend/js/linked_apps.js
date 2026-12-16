@@ -107,7 +107,7 @@ const LinkedApps = {
       statusText: "OAuth 2.0",
       phase: "OAuth 2.0 · Secure Workspace",
       tagline: "Browse folders, read docs inline, upload files, and download securely via OAuth 2.0.",
-      guideSteps: "In Google Cloud Console enable Google Drive API, keep Publishing status in 'Testing' (never Publish App), add your Gmail under Google Auth Platform -> Audience -> Test users, add PETTR's Drive callback URI to a Web application OAuth Client, then click Reuse Calendar Client (or Save) and Authorize Drive. (Use localhost:8000 or HTTPS Tailscale Serve, not raw IP.)",
+      guideSteps: "In Google Cloud Console enable Google Drive API. Under Google Auth Platform -> Audience pick External (personal Gmail accounts cannot set User Type to Internal), keep Publishing status in 'Testing' (never Publish App), and add your Drive Gmail under Test users. Add PETTR's Drive callback URI to a Web application OAuth Client, then click Reuse Calendar Client (or Save) and Authorize Drive.",
     },
   ],
 
@@ -161,6 +161,7 @@ const LinkedApps = {
   gdriveSelectedFile: null,
   gdrivePreview: null,
   gdrivePreviewLoading: false,
+  gdrivePreviewExpanded: false,
   gdriveNextPageToken: "",
   gdriveSearchTimer: null,
   _activeDragItem: null,
@@ -194,6 +195,8 @@ const LinkedApps = {
             this.toggleProviderSettings(false);
           } else if (this.providerQuickRemindOpen) {
             this.toggleProviderQuickRemind(false);
+          } else if (this.gdrivePreviewExpanded) {
+            this.toggleGdrivePreviewExpand(false);
           } else if (this.gdriveSettingsOpen) {
             this.toggleGdriveSettings(false);
           } else if (typeof EdimensionWebview !== "undefined" && EdimensionWebview.vaultOpen) {
@@ -2298,6 +2301,7 @@ const LinkedApps = {
     this.gdriveQuery = "";
     this.gdriveSelectedFile = null;
     this.gdrivePreview = null;
+    this.gdrivePreviewExpanded = false;
     this.gdriveNextPageToken = "";
     this.gdriveFolderStack.push({ id: folderId, name: folderName || "Folder" });
     this.loadGdriveFiles(false);
@@ -2308,6 +2312,9 @@ const LinkedApps = {
     this.gdriveFolderStack = this.gdriveFolderStack.slice(0, idx + 1);
     this.gdriveView = "browse";
     this.gdriveQuery = "";
+    this.gdriveSelectedFile = null;
+    this.gdrivePreview = null;
+    this.gdrivePreviewExpanded = false;
     this.gdriveNextPageToken = "";
     this.loadGdriveFiles(false);
   },
@@ -2315,6 +2322,9 @@ const LinkedApps = {
   setGdriveView(view) {
     this.gdriveView = view || "browse";
     this.gdriveQuery = "";
+    this.gdriveSelectedFile = null;
+    this.gdrivePreview = null;
+    this.gdrivePreviewExpanded = false;
     this.gdriveNextPageToken = "";
     if (this.gdriveView === "browse" && this.gdriveFolderStack.length === 0) {
       this.gdriveFolderStack = [{ id: "root", name: "My Drive" }];
@@ -2331,6 +2341,40 @@ const LinkedApps = {
     }, 320);
   },
 
+  _syncGdriveSelectedRows() {
+    const list = document.getElementById("gdriveFileList");
+    if (!list) return;
+    const selId = this.gdriveSelectedFile?.id || "";
+    list.querySelectorAll("[data-gdrive-id]").forEach((el) => {
+      el.classList.toggle("is-selected", Boolean(selId && el.dataset.gdriveId === selId));
+    });
+  },
+
+  _patchGdrivePreviewDom() {
+    const slot = document.getElementById("gdrivePreviewSlot");
+    if (!slot) {
+      this.renderGdriveWorkspace(true);
+      return;
+    }
+    slot.innerHTML = this.renderGdrivePreviewHtml();
+    if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+  },
+
+  closeGdrivePreview() {
+    this.gdriveSelectedFile = null;
+    this.gdrivePreview = null;
+    this.gdrivePreviewLoading = false;
+    this.gdrivePreviewExpanded = false;
+    this._syncGdriveSelectedRows();
+    this._patchGdrivePreviewDom();
+  },
+
+  toggleGdrivePreviewExpand(forceState) {
+    if (!this.gdriveSelectedFile) return;
+    this.gdrivePreviewExpanded = typeof forceState === "boolean" ? forceState : !this.gdrivePreviewExpanded;
+    this._patchGdrivePreviewDom();
+  },
+
   async readGdriveFile(fileId) {
     const item = this.gdriveFiles.find(f => f.id === fileId) || null;
     if (item && item.mimeType === "application/vnd.google-apps.folder") {
@@ -2340,7 +2384,8 @@ const LinkedApps = {
     this.gdriveSelectedFile = item || { id: fileId, name: "File" };
     this.gdrivePreview = null;
     this.gdrivePreviewLoading = true;
-    this.renderGdriveWorkspace(true);
+    this._syncGdriveSelectedRows();
+    this._patchGdrivePreviewDom();
     try {
       const res = await fetch(`/api/linked/gdrive/files/${encodeURIComponent(fileId)}/read`);
       const data = await res.json().catch(() => ({}));
@@ -2362,7 +2407,8 @@ const LinkedApps = {
       };
     } finally {
       this.gdrivePreviewLoading = false;
-      this.renderGdriveWorkspace(true);
+      this._syncGdriveSelectedRows();
+      this._patchGdrivePreviewDom();
     }
   },
 
@@ -2537,6 +2583,7 @@ const LinkedApps = {
       this.gdriveFolderStack = [{ id: "root", name: "My Drive" }];
       this.gdriveSelectedFile = null;
       this.gdrivePreview = null;
+      this.gdrivePreviewExpanded = false;
       this.gdriveSettingsOpen = false;
       this.updateGdriveHubBadge();
       this.renderHubTicker();
@@ -2552,14 +2599,90 @@ const LinkedApps = {
     }).catch(() => {});
   },
 
+  getDriveTypeAccentClass(mimeType = "") {
+    const mt = String(mimeType || "").toLowerCase();
+    if (mt.includes("spreadsheet") || mt.includes("csv")) return "is-sheet";
+    if (mt.includes("presentation")) return "is-slide";
+    if (mt.includes("document") || mt.startsWith("text/") || mt.includes("json")) return "is-doc";
+    if (mt === "application/pdf") return "is-pdf";
+    if (mt.startsWith("image/")) return "is-image";
+    return "is-file";
+  },
+
+  renderGdriveStorageMeterHtml(gd = {}) {
+    const used = Number(gd.storage_used || 0);
+    const limit = Number(gd.storage_limit || 0);
+    if (!gd.connected) return "";
+    if (limit <= 0) {
+      return `<span class="gdrive-quota-pill font-mono">${used > 0 ? `${this.formatByteSize(used)} used` : "Drive Connected"}</span>`;
+    }
+    const pct = Math.max(0, Math.min(100, Math.round((used / limit) * 100)));
+    const barCls = pct >= 90 ? "is-high" : (pct >= 72 ? "is-warn" : "is-ok");
+    return `
+      <div class="gdrive-storage-meter" title="${this.formatByteSize(used)} used of ${this.formatByteSize(limit)} (${pct}%)">
+        <div class="gdrive-storage-bar-top font-mono">
+          <span>${this.formatByteSize(used)} / ${this.formatByteSize(limit)}</span>
+          <span class="gdrive-storage-pct">${pct}%</span>
+        </div>
+        <div class="gdrive-storage-track"><div class="gdrive-storage-fill ${barCls}" style="width:${pct}%"></div></div>
+      </div>
+    `;
+  },
+
   renderGdrivePreviewHtml() {
     if (!this.gdriveSelectedFile) {
+      const files = Array.isArray(this.gdriveFiles) ? this.gdriveFiles : [];
+      const folders = files.filter((f) => f.mimeType === "application/vnd.google-apps.folder");
+      const regularFiles = files.filter((f) => f.mimeType !== "application/vnd.google-apps.folder");
+      const totalVisibleBytes = regularFiles.reduce((acc, f) => acc + (Number(f.size || 0) || 0), 0);
+      const gd = this.gdriveStatus || {};
+      const curName = this.gdriveQuery
+        ? `Search: "${this.gdriveQuery}"`
+        : (this.gdriveView === "starred"
+            ? "Starred Items"
+            : (this.gdriveView === "recent"
+                ? "Recent Files"
+                : (this.gdriveFolderStack[this.gdriveFolderStack.length - 1]?.name || "My Drive")));
+      const pathStr = this.gdriveView === "browse" && !this.gdriveQuery
+        ? this.gdriveFolderStack.map((c) => c.name).join(" / ")
+        : curName;
+
       return `
-        <div class="gdrive-preview-pane">
-          <div class="linked-empty-state" style="margin:auto;">
-            <i data-lucide="file-search" style="width:24px;height:24px;color:var(--linked-theme-accent, #10b981);"></i>
-            <div class="linked-empty-title">Select a file to read or preview</div>
-            <div style="font-size:12px;color:var(--text-muted);">Docs, Sheets, Slides, PDFs, code &amp; images open inline</div>
+        <div class="gdrive-preview-pane gdrive-inspector-pane" id="gdrivePreviewPane">
+          <div class="gdrive-preview-head">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+              <span class="gdrive-file-icon" style="width:28px;height:28px;border-radius:8px;">
+                <i data-lucide="${this.gdriveView === "browse" ? "folder-open" : "hard-drive"}" style="width:14px;height:14px;"></i>
+              </span>
+              <div style="min-width:0;">
+                <div class="gdrive-preview-title">${this.escapeHtml(curName)}</div>
+                <div class="font-mono" style="font-size:10.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Folder &amp; File Info</div>
+              </div>
+            </div>
+          </div>
+          <div class="gdrive-preview-body gdrive-inspector-body">
+            <div class="gdrive-inspector-stats">
+              <div class="gdrive-stat-tile">
+                <span class="gdrive-stat-val font-mono">${folders.length}</span>
+                <span class="gdrive-stat-lbl">Folders</span>
+              </div>
+              <div class="gdrive-stat-tile">
+                <span class="gdrive-stat-val font-mono">${regularFiles.length}</span>
+                <span class="gdrive-stat-lbl">Files</span>
+              </div>
+              <div class="gdrive-stat-tile">
+                <span class="gdrive-stat-val font-mono">${this.formatByteSize(totalVisibleBytes)}</span>
+                <span class="gdrive-stat-lbl">Listed Size</span>
+              </div>
+            </div>
+            <div class="gdrive-inspector-meta">
+              <div class="gdrive-meta-row"><span>Location</span><strong class="font-mono">${this.escapeHtml(pathStr)}</strong></div>
+              ${gd.account_email ? `<div class="gdrive-meta-row"><span>Account</span><strong class="font-mono">${this.escapeHtml(gd.account_email)}</strong></div>` : ""}
+              ${gd.last_sync_at ? `<div class="gdrive-meta-row"><span>Last Sync</span><strong class="font-mono">${this.escapeHtml(gd.last_sync_at)}</strong></div>` : ""}
+              <div class="gdrive-meta-row"><span>Media Preview Cap</span><strong class="font-mono">64 MB</strong></div>
+            </div>
+            ${gd.storage_limit > 0 ? `<div class="gdrive-inspector-quota">${this.renderGdriveStorageMeterHtml(gd)}</div>` : ""}
+            <div class="gdrive-inspector-hint">Click any folder to open or click any file card for an inline preview.</div>
           </div>
         </div>
       `;
@@ -2570,6 +2693,16 @@ const LinkedApps = {
     const pdfExportBtn = isWorkspaceDoc
       ? `<button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.downloadGdriveFile('${this.escapeHtml(f.id)}', 'pdf')" title="Export as PDF">PDF</button>`
       : "";
+    const expandBtn = `
+      <button type="button" class="action-icon-btn linked-mini-btn" id="gdrivePreviewExpandBtn" onclick="LinkedApps.toggleGdrivePreviewExpand()" title="${this.gdrivePreviewExpanded ? "Restore preview size" : "Expand preview full size"}" aria-label="${this.gdrivePreviewExpanded ? "Restore preview size" : "Expand preview full size"}">
+        <i data-lucide="${this.gdrivePreviewExpanded ? "minimize-2" : "maximize-2"}" style="width:12px;height:12px;"></i>
+      </button>
+    `;
+    const closeBtn = `
+      <button type="button" class="action-icon-btn linked-mini-btn" id="gdrivePreviewCloseBtn" onclick="LinkedApps.closeGdrivePreview()" title="Close preview" aria-label="Close preview">
+        <i data-lucide="x" style="width:12px;height:12px;"></i>
+      </button>
+    `;
 
     let bodyHtml = "";
     if (this.gdrivePreviewLoading) {
@@ -2609,8 +2742,13 @@ const LinkedApps = {
       }
     }
 
+    const backdropHtml = this.gdrivePreviewExpanded
+      ? `<div class="gdrive-expand-backdrop" onclick="LinkedApps.toggleGdrivePreviewExpand(false)"></div>`
+      : "";
+
     return `
-      <div class="gdrive-preview-pane" id="gdrivePreviewPane">
+      ${backdropHtml}
+      <div class="gdrive-preview-pane ${this.gdrivePreviewExpanded ? "is-expanded" : ""}" id="gdrivePreviewPane">
         <div class="gdrive-preview-head">
           <div style="min-width:0;">
             <div class="gdrive-preview-title" title="${this.escapeHtml(f.name || "")}">${this.escapeHtml(f.name || "File")}</div>
@@ -2622,6 +2760,8 @@ const LinkedApps = {
             ${pdfExportBtn}
             ${downloadBtn}
             ${f.webViewLink ? `<a class="action-icon-btn linked-mini-btn" href="${this.escapeHtml(f.webViewLink)}" target="_blank" rel="noopener noreferrer" title="Open in Google Drive">↗</a>` : ""}
+            ${expandBtn}
+            ${closeBtn}
           </div>
         </div>
         <div class="gdrive-preview-body">${bodyHtml}</div>
@@ -2635,17 +2775,72 @@ const LinkedApps = {
     const prevSearch = document.getElementById("gdriveSearchInput");
     const wasSearchFocused = preserveSearchFocus && prevSearch && document.activeElement === prevSearch;
     const selStart = wasSearchFocused ? prevSearch.selectionStart : null;
+    const prevListScrollTop = document.getElementById("gdriveFileList")?.scrollTop || 0;
 
     const gd = this.gdriveStatus || {};
     const connected = Boolean(gd.connected);
     const hasClient = Boolean(gd.has_client_creds);
     const hasGcalClient = Boolean(gd.has_gcal_oauth_client);
-    const quotaText = gd.storage_limit > 0
-      ? `${this.formatByteSize(gd.storage_used)} / ${this.formatByteSize(gd.storage_limit)}`
-      : (connected ? "Drive Connected" : "");
+    const storageMeterHtml = this.renderGdriveStorageMeterHtml(gd);
     const redirectUri = this.gdriveRedirectUri || `${window.location.origin}/api/linked/gdrive/callback`;
 
     const files = Array.isArray(this.gdriveFiles) ? this.gdriveFiles : [];
+    const folders = files.filter((f) => f.mimeType === "application/vnd.google-apps.folder");
+    const regularFiles = files.filter((f) => f.mimeType !== "application/vnd.google-apps.folder");
+
+    const renderFolderTile = (f) => `
+      <div class="gdrive-folder-tile" data-gdrive-id="${this.escapeHtml(f.id)}" onclick="LinkedApps.openGdriveFolder('${this.escapeHtml(f.id)}', '${this.escapeHtml(f.name || "Folder")}')">
+        <span class="gdrive-folder-icon"><i data-lucide="folder" style="width:15px;height:15px;"></i></span>
+        <span class="gdrive-folder-name" title="${this.escapeHtml(f.name || "Folder")}">${this.escapeHtml(f.name || "Folder")}</span>
+        <i data-lucide="chevron-right" style="width:13px;height:13px;color:var(--text-muted);flex-shrink:0;"></i>
+      </div>
+    `;
+
+    const renderFileCard = (f) => {
+      const isSelected = this.gdriveSelectedFile?.id === f.id;
+      const mime = String(f.mimeType || "").toLowerCase();
+      const canShowThumb = (mime.startsWith("image/") && mime !== "image/svg+xml") || Boolean(f.hasThumbnail) || Boolean(f.thumbnailLink);
+      const thumbUrl = `/api/linked/gdrive/files/${encodeURIComponent(f.id)}/thumbnail`;
+      const typeCls = this.getDriveTypeAccentClass(f.mimeType);
+      const typeTag = this.formatDriveTypeTag(f.mimeType);
+      const visualHtml = canShowThumb
+        ? `
+          <div class="gdrive-card-media ${typeCls}">
+            <img class="gdrive-card-thumb" src="${thumbUrl}" alt="" loading="lazy" onerror="this.style.display='none'; if (this.nextElementSibling) this.nextElementSibling.style.display='flex';">
+            <div class="gdrive-card-thumb-fallback ${typeCls}" style="display:none;">
+              <i data-lucide="${this.getDriveLucideIcon(f.mimeType)}" style="width:22px;height:22px;"></i>
+            </div>
+            <span class="gdrive-card-type-pill font-mono">${this.escapeHtml(typeTag)}</span>
+          </div>
+        `
+        : `
+          <div class="gdrive-card-media is-emblem ${typeCls}">
+            <div class="gdrive-card-thumb-fallback ${typeCls}">
+              <i data-lucide="${this.getDriveLucideIcon(f.mimeType)}" style="width:22px;height:22px;"></i>
+            </div>
+            <span class="gdrive-card-type-pill font-mono">${this.escapeHtml(typeTag)}</span>
+          </div>
+        `;
+      return `
+        <div class="gdrive-file-card ${isSelected ? "is-selected" : ""}" data-gdrive-id="${this.escapeHtml(f.id)}" onclick="LinkedApps.readGdriveFile('${this.escapeHtml(f.id)}')">
+          ${visualHtml}
+          <div class="gdrive-file-card-body">
+            <div class="gdrive-file-name" title="${this.escapeHtml(f.name || "Untitled")}">${this.escapeHtml(f.name || "Untitled")}</div>
+            <div class="gdrive-file-card-foot">
+              <span class="gdrive-file-meta font-mono">
+                ${f.size ? this.formatByteSize(f.size) : this.escapeHtml(typeTag)}${f.modifiedTime ? ` · ${this.escapeHtml(this.formatDueShort(f.modifiedTime))}` : ""}
+              </span>
+              <div class="gdrive-file-actions" onclick="event.stopPropagation()">
+                <button type="button" class="action-icon-btn linked-tiny-btn" onclick="LinkedApps.downloadGdriveFile('${this.escapeHtml(f.id)}')" title="Download">
+                  <i data-lucide="download" style="width:11px;height:11px;"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    };
+
     const breadcrumbsHtml = this.gdriveView === "browse" && !this.gdriveQuery
       ? this.gdriveFolderStack.map((cr, idx) => `
           ${idx > 0 ? `<span class="gdrive-crumb-sep">/</span>` : ""}
@@ -2672,7 +2867,7 @@ const LinkedApps = {
               ${connected ? "Connected" : (hasClient ? "Ready to Connect" : "Disconnected")}
             </span>
             ${gd.account_email ? `<span class="linked-account-badge font-mono">${this.escapeHtml(gd.account_email)}</span>` : ""}
-            ${quotaText ? `<span class="gdrive-quota-pill font-mono">${this.escapeHtml(quotaText)}</span>` : ""}
+            ${storageMeterHtml}
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             ${this.buildSignInHelpBadge("gdrive")}
@@ -2717,7 +2912,7 @@ const LinkedApps = {
             <label class="edim-field-label">OAuth Client Secret</label>
             <input type="text" id="gdriveClientSecretInput" class="modal-input font-mono pettr-secret-mask" placeholder="${hasClient ? "•••••••••••• (saved)" : "GOCSPX-..."}" autocomplete="off" data-lpignore="true">
             <div style="font-size:11px;color:var(--text-muted);line-height:1.45;margin-top:2px;">
-              Keep GCP Publishing status in <strong>Testing</strong> (never publish) and add your Gmail under <strong>Google Auth Platform &rarr; Audience &rarr; Test users</strong>.
+              Use User Type <strong>External</strong> (personal Gmail cannot choose Internal), keep Publishing status in <strong>Testing</strong>, and add your Drive email under <strong>Google Auth Platform &rarr; Audience &rarr; Test users</strong>.
             </div>
             ${gd.last_error ? `<div class="linked-provider-error font-mono">${this.escapeHtml(gd.last_error)}</div>` : ""}
             <div class="linked-btn-row" style="flex-wrap:wrap;margin-top:4px;">
@@ -2771,45 +2966,32 @@ const LinkedApps = {
                   <div class="linked-empty-title">No files in this view</div>
                   <button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.triggerGdriveUploadInput()">Upload File</button>
                 </div>
-              ` : files.map((f) => {
-                const isFolder = f.mimeType === "application/vnd.google-apps.folder";
-                const isSelected = this.gdriveSelectedFile?.id === f.id;
-                return `
-                  <div class="gdrive-file-row ${isSelected ? "is-selected" : ""}" onclick="${isFolder ? `LinkedApps.openGdriveFolder('${this.escapeHtml(f.id)}', '${this.escapeHtml(f.name || "Folder")}')` : `LinkedApps.readGdriveFile('${this.escapeHtml(f.id)}')`}">
-                    <div class="gdrive-file-main">
-                      <span class="gdrive-file-icon">
-                        <i data-lucide="${this.getDriveLucideIcon(f.mimeType)}" style="width:15px;height:15px;"></i>
-                      </span>
-                      <div class="gdrive-file-text">
-                        <span class="gdrive-file-name">${this.escapeHtml(f.name || "Untitled")}</span>
-                        <span class="gdrive-file-meta font-mono">
-                          ${this.escapeHtml(this.formatDriveTypeTag(f.mimeType))}${f.size ? ` · ${this.formatByteSize(f.size)}` : ""}${f.modifiedTime ? ` · ${this.escapeHtml(this.formatDueShort(f.modifiedTime))}` : ""}
-                        </span>
-                      </div>
-                    </div>
-                    <div class="gdrive-file-actions" onclick="event.stopPropagation()">
-                      ${!isFolder ? `
-                        <button type="button" class="action-icon-btn linked-tiny-btn" onclick="LinkedApps.readGdriveFile('${this.escapeHtml(f.id)}')" title="Read / preview">
-                          <i data-lucide="eye" style="width:12px;height:12px;"></i>
-                        </button>
-                        <button type="button" class="action-icon-btn linked-tiny-btn" onclick="LinkedApps.downloadGdriveFile('${this.escapeHtml(f.id)}')" title="Download">
-                          <i data-lucide="download" style="width:12px;height:12px;"></i>
-                        </button>
-                      ` : `<i data-lucide="chevron-right" style="width:14px;height:14px;color:var(--text-muted);"></i>`}
-                    </div>
-                  </div>
-                `;
-              }).join("")}
+              ` : `
+                ${folders.length ? `
+                  <div class="gdrive-section-heading">Folders (${folders.length})</div>
+                  <div class="gdrive-folder-grid">${folders.map(renderFolderTile).join("")}</div>
+                ` : ""}
+                ${regularFiles.length ? `
+                  <div class="gdrive-section-heading">Files (${regularFiles.length})</div>
+                  <div class="gdrive-file-grid">${regularFiles.map(renderFileCard).join("")}</div>
+                ` : ""}
+              `}
               ${this.gdriveNextPageToken ? `
                 <button type="button" class="action-icon-btn linked-mini-btn" style="align-self:center;margin-top:6px;" onclick="LinkedApps.loadGdriveFiles(true)">Load More</button>
               ` : ""}
             </div>
-            ${this.renderGdrivePreviewHtml()}
+            <div id="gdrivePreviewSlot" class="gdrive-preview-slot">
+              ${this.renderGdrivePreviewHtml()}
+            </div>
           </div>
         `}
       </div>
     `;
 
+    const nextList = document.getElementById("gdriveFileList");
+    if (nextList && prevListScrollTop > 0) {
+      nextList.scrollTop = prevListScrollTop;
+    }
     if (wasSearchFocused) {
       const nextSearch = document.getElementById("gdriveSearchInput");
       if (nextSearch) {

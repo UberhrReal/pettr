@@ -1954,8 +1954,8 @@ async def handle_gdrive_oauth_callback(
             database.save_gdrive_config(
                 last_status="error",
                 last_error=(
-                    "Google blocked sign-in (403 access_denied): keep OAuth Publishing status in 'Testing' "
-                    "(never Publish App) and add your Gmail under Google Cloud Console -> Google Auth Platform -> Audience -> Test users."
+                    "Google blocked sign-in (403 access_denied): personal Gmail accounts cannot set User Type to Internal (Workspace only). "
+                    "Use External, keep Publishing status in 'Testing' (never Publish App), and add your Drive email under Google Auth Platform -> Audience -> Test users."
                 ),
             )
         else:
@@ -2014,6 +2014,27 @@ async def read_gdrive_file(file_id: str):
         raise HTTPException(status_code=404, detail=str(fnf))
     except RuntimeError as re_err:
         raise HTTPException(status_code=400, detail=str(re_err))
+
+
+@app.get("/api/linked/gdrive/files/{file_id}/thumbnail", dependencies=[Depends(auth.require_auth)])
+async def get_gdrive_file_thumbnail(file_id: str):
+    """Proxies Google Drive image/document thumbnails over authenticated same-origin requests."""
+    try:
+        content, mime_type = await gdrive_sync.fetch_file_thumbnail(file_id)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except FileNotFoundError as fnf:
+        raise HTTPException(status_code=404, detail=str(fnf))
+    except RuntimeError as re_err:
+        raise HTTPException(status_code=400, detail=str(re_err))
+    return Response(
+        content=content,
+        media_type=mime_type,
+        headers={
+            "Cache-Control": "private, max-age=600",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @app.get("/api/linked/gdrive/files/{file_id}/download", dependencies=[Depends(auth.require_auth)])
