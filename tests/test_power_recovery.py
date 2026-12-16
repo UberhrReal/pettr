@@ -187,8 +187,19 @@ def test_docker_compose_and_host_recovery_scripts():
         "gateway_reachable",
         "https_reachable",
         "network_is_online",
+        "tailscale_is_online",
+        "restart_netplan_wpa",
+        "networkctl renew",
+        "reload_wifi_drivers",
+        "iwlmvm",
+        "99-pettr-iwlwifi.conf",
+        "REBOOT_STAMP",
+        "systemctl reboot",
+        "connectivitycheck.gstatic.com/generate_204",
     ]:
         assert tok in harden_txt, f"Missing token in harden_power_recovery.sh: {tok}"
+    assert "|| tailscale_is_running" not in harden_txt
+    assert "tailscale_is_running" not in harden_txt
     for tok in [
         "GRUB_RECORDFAIL_TIMEOUT",
         "fsck.repair=yes",
@@ -205,6 +216,8 @@ def test_docker_compose_and_host_recovery_scripts():
         "controlplane.tailscale.com",
         "/boot/efi",
         "docker exec pettr-app sqlite3",
+        "tailscale_is_online",
+        "Online",
     ]:
         assert tok in verify_txt, f"Missing token in verify_power_recovery.sh: {tok}"
 

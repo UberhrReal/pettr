@@ -134,17 +134,20 @@ import sys, json, datetime
 try:
     d = json.load(sys.stdin)
     state = d.get('BackendState', '')
-    ke = (d.get('Self') or {}).get('KeyExpiry', '')
-    print(state + '|' + str(ke or ''))
+    self_info = d.get('Self') or {}
+    online = 'true' if self_info.get('Online') is True else 'false'
+    ke = self_info.get('KeyExpiry', '')
+    print(state + '|' + online + '|' + str(ke or ''))
 except Exception:
-    print('|')
-" 2>/dev/null || echo '|')"
-  ts_state="${ts_check%%|*}"
-  ts_expiry="${ts_check#*|}"
-  if [[ "$ts_state" == "Running" ]]; then
-    report_pass "Tailscale BackendState=Running."
+    print('|false|')
+" 2>/dev/null || echo '|false|')"
+  IFS='|' read -r ts_state ts_online ts_expiry <<< "$ts_check"
+  if [[ "$ts_state" == "Running" && "$ts_online" == "true" ]]; then
+    report_pass "Tailscale BackendState=Running, Self.Online=true."
+  elif [[ "$ts_state" == "Running" ]]; then
+    report_fail "Tailscale BackendState=Running but Self.Online=false (daemon lost control-plane / Wi-Fi link)."
   else
-    report_fail "Tailscale BackendState='${ts_state}' (expected Running)."
+    report_fail "Tailscale BackendState='${ts_state}', Self.Online=${ts_online} (expected Running & true)."
   fi
 
   if [[ -z "$ts_expiry" || "$ts_expiry" == "0001-01-01T00:00:00Z" || "$ts_expiry" == "None" ]]; then
@@ -233,6 +236,14 @@ if [[ "${#WIFI_IFACES[@]}" -gt 0 ]]; then
       report_pass "Netplan wifis config sets optional: true."
     else
       report_warn "Netplan wifis config missing 'optional: true' (systemd-networkd-wait-online may delay boot)."
+    fi
+  fi
+
+  if [[ -f /usr/local/sbin/pettr-net-watchdog.sh ]]; then
+    if grep -q 'tailscale_is_online' /usr/local/sbin/pettr-net-watchdog.sh && grep -q 'reload_wifi_drivers' /usr/local/sbin/pettr-net-watchdog.sh; then
+      report_pass "Installed pettr-net-watchdog.sh includes Self.Online liveness check & Wi-Fi driver reload escalation."
+    else
+      report_warn "Installed /usr/local/sbin/pettr-net-watchdog.sh is outdated (re-run: sudo bash scripts/harden_power_recovery.sh)."
     fi
   fi
 

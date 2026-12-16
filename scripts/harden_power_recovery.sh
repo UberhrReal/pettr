@@ -123,6 +123,23 @@ if [[ "${#WIFI_IFACES[@]}" -gt 0 ]]; then
     done
   fi
 
+  iwlwifi_detected=0
+  for wiface in "${WIFI_IFACES[@]}"; do
+    mod_link="$(readlink -f "/sys/class/net/${wiface}/device/driver/module" 2>/dev/null || true)"
+    if [[ "$(basename "$mod_link")" == "iwlwifi" ]]; then
+      iwlwifi_detected=1
+      break
+    fi
+  done
+  if [[ "$iwlwifi_detected" -eq 1 ]] || lsmod 2>/dev/null | grep -q '^iwlwifi '; then
+    mkdir -p /etc/modprobe.d
+    cat > /etc/modprobe.d/99-pettr-iwlwifi.conf << 'EOF'
+options iwlwifi power_save=0
+options iwlmvm power_scheme=1
+EOF
+    log_pass "Configured /etc/modprobe.d/99-pettr-iwlwifi.conf (iwlwifi power_save=0, iwlmvm power_scheme=1)."
+  fi
+
   if command -v nmcli >/dev/null 2>&1 && systemctl is-active --quiet NetworkManager 2>/dev/null; then
     mkdir -p /etc/NetworkManager/conf.d
     cat > /etc/NetworkManager/conf.d/10-pettr-wifi-resilience.conf << 'EOF'
@@ -169,6 +186,9 @@ cat > /usr/local/sbin/pettr-net-watchdog.sh << 'EOF'
 set -u
 
 FAIL_FILE="/run/pettr-net-watchdog.fails"
+REBOOT_STAMP="/var/lib/pettr-net-watchdog.last_reboot"
+REBOOT_COOLDOWN_SEC=3600
+MIN_UPTIME_FOR_REBOOT=1200
 
 log_wd() {
   logger -t pettr-net-watchdog "$*" || true
@@ -186,29 +206,175 @@ has_default_route() {
   ip -4 route show default 2>/dev/null | grep -q '^default '
 }
 
+# Diagnostic helper only: local gateway ICMP must NEVER mark internet online by itself.
 gateway_reachable() {
   local gw=""
   gw="$(ip -4 route show default 2>/dev/null | awk '/^default/ {print $3; exit}')"
   [[ -n "$gw" ]] && ping -c 1 -W 3 "$gw" >/dev/null 2>&1
 }
 
-https_reachable() {
+check_tls_endpoint() {
+  local host="$1" url="$2"
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSI --max-time 4 https://controlplane.tailscale.com >/dev/null 2>&1 && return 0
+    curl -fsSI --max-time 4 "$url" >/dev/null 2>&1 && return 0
   fi
-  python3 -c "import socket; s=socket.create_connection(('controlplane.tailscale.com', 443), timeout=4); s.close()" >/dev/null 2>&1
+  python3 -c "import socket, ssl; ctx=ssl.create_default_context(); s=socket.create_connection(('${host}', 443), timeout=4); ss=ctx.wrap_socket(s, server_hostname='${host}'); ss.close()" >/dev/null 2>&1
+}
+
+https_reachable() {
+  check_tls_endpoint "controlplane.tailscale.com" "https://controlplane.tailscale.com" && return 0
+  check_tls_endpoint "connectivitycheck.gstatic.com" "https://connectivitycheck.gstatic.com/generate_204" && return 0
+  return 1
+}
+
+tailscale_is_online() {
+  command -v tailscale >/dev/null 2>&1 || return 1
+  tailscale status --json 2>/dev/null | python3 -c "
+import sys, json
+try:
+    d = json.load(sys.stdin)
+    ok = (d.get('BackendState') == 'Running') and ((d.get('Self') or {}).get('Online') is True)
+    sys.exit(0 if ok else 1)
+except Exception:
+    sys.exit(1)
+" >/dev/null 2>&1
 }
 
 network_is_online() {
-  gateway_reachable || https_reachable
+  https_reachable || tailscale_is_online
 }
 
-tailscale_is_running() {
-  local st=""
-  if command -v tailscale >/dev/null 2>&1; then
-    st="$(tailscale status --json 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('BackendState',''))" 2>/dev/null || true)"
+restart_netplan_wpa() {
+  command -v systemctl >/dev/null 2>&1 || return 0
+  local u
+  for u in $(systemctl list-units --all --no-legend 'netplan-wpa-*.service' 2>/dev/null | awk '{print $1}'); do
+    systemctl restart "$u" >/dev/null 2>&1 || true
+  done
+}
+
+renew_dhcp_leases() {
+  local wiface
+  for wiface in $(get_wifi_ifaces); do
+    if command -v networkctl >/dev/null 2>&1; then
+      networkctl renew "$wiface" >/dev/null 2>&1 || networkctl reconfigure "$wiface" >/dev/null 2>&1 || true
+    elif command -v dhclient >/dev/null 2>&1; then
+      dhclient -r "$wiface" >/dev/null 2>&1 || true
+      dhclient "$wiface" >/dev/null 2>&1 || true
+    fi
+  done
+  if [[ -z "$(get_wifi_ifaces)" ]] && command -v dhclient >/dev/null 2>&1; then
+    dhclient >/dev/null 2>&1 || true
   fi
-  [[ "$st" == "Running" ]]
+}
+
+recover_netplan_wpa_cli() {
+  command -v wpa_cli >/dev/null 2>&1 || return 0
+  local wiface
+  for wiface in $(get_wifi_ifaces); do
+    wpa_cli -p /run/netplan -i "$wiface" reconfigure >/dev/null 2>&1 || true
+    wpa_cli -p /run/netplan -i "$wiface" reconnect >/dev/null 2>&1 || true
+    wpa_cli -p /run/netplan -i "$wiface" reassociate >/dev/null 2>&1 || true
+    wpa_cli -i "$wiface" reconfigure >/dev/null 2>&1 || true
+    wpa_cli -i "$wiface" reconnect >/dev/null 2>&1 || true
+    wpa_cli -i "$wiface" reassociate >/dev/null 2>&1 || true
+  done
+}
+
+reload_wifi_drivers() {
+  command -v modprobe >/dev/null 2>&1 || return 0
+  local wiface mod_link drv_name reloaded=""
+  for wiface in $(get_wifi_ifaces); do
+    mod_link="$(readlink -f "/sys/class/net/${wiface}/device/driver/module" 2>/dev/null || true)"
+    drv_name="$(basename "$mod_link")"
+    [[ -n "$drv_name" && "$drv_name" != "/" && "$drv_name" != "." ]] || continue
+    case " $reloaded " in
+      *" $drv_name "*) continue ;;
+    esac
+    reloaded="${reloaded} ${drv_name}"
+    log_wd "Reloading Wi-Fi kernel module '${drv_name}' for ${wiface}."
+    if [[ "$drv_name" == "iwlwifi" ]]; then
+      modprobe -r iwlmvm iwldvm iwlwifi >/dev/null 2>&1 || modprobe -r iwlwifi >/dev/null 2>&1 || true
+    else
+      modprobe -r "$drv_name" >/dev/null 2>&1 || true
+    fi
+    sleep 2
+    modprobe "$drv_name" >/dev/null 2>&1 || true
+    sleep 3
+  done
+}
+
+recover_gentle() {
+  local wiface
+  if command -v nmcli >/dev/null 2>&1 && systemctl is-active --quiet NetworkManager 2>/dev/null; then
+    nmcli networking on >/dev/null 2>&1 || true
+    nmcli radio wifi on >/dev/null 2>&1 || true
+    nmcli device wifi rescan >/dev/null 2>&1 || true
+    sleep 2
+    for wiface in $(get_wifi_ifaces); do
+      nmcli device connect "$wiface" >/dev/null 2>&1 || true
+    done
+  else
+    recover_netplan_wpa_cli
+    restart_netplan_wpa
+    sleep 3
+    renew_dhcp_leases
+  fi
+}
+
+recover_cycle_stack() {
+  local fails="$1" wiface
+  if command -v nmcli >/dev/null 2>&1 && systemctl is-active --quiet NetworkManager 2>/dev/null; then
+    nmcli radio wifi off >/dev/null 2>&1 || true
+    sleep 2
+    nmcli radio wifi on >/dev/null 2>&1 || true
+    sleep 4
+    nmcli device wifi rescan >/dev/null 2>&1 || true
+    sleep 2
+    for wiface in $(get_wifi_ifaces); do
+      nmcli device connect "$wiface" >/dev/null 2>&1 || true
+    done
+    if [[ "$fails" -eq 5 ]] || (( fails >= 6 && fails % 6 == 0 )); then
+      log_wd "Restarting NetworkManager.service after ${fails} failed checks."
+      systemctl restart NetworkManager >/dev/null 2>&1 || true
+      sleep 3
+    fi
+  else
+    for wiface in $(get_wifi_ifaces); do
+      ip link set "$wiface" down >/dev/null 2>&1 || true
+      sleep 2
+      ip link set "$wiface" up >/dev/null 2>&1 || true
+    done
+    sleep 2
+    restart_netplan_wpa
+    systemctl restart wpa_supplicant systemd-networkd >/dev/null 2>&1 || true
+    sleep 2
+    if command -v netplan >/dev/null 2>&1; then
+      netplan apply >/dev/null 2>&1 || true
+    fi
+    sleep 3
+    renew_dhcp_leases
+  fi
+}
+
+maybe_reboot_fallback() {
+  local fails="$1" uptime_sec=0 now_sec=0 last_reboot=0
+  uptime_sec="$(awk '{print int($1)}' /proc/uptime 2>/dev/null || echo 0)"
+  [[ "$uptime_sec" =~ ^[0-9]+$ ]] || uptime_sec=0
+  now_sec="$(date +%s 2>/dev/null || echo 0)"
+  if [[ -f "$REBOOT_STAMP" ]]; then
+    last_reboot="$(cat "$REBOOT_STAMP" 2>/dev/null || echo 0)"
+    [[ "$last_reboot" =~ ^[0-9]+$ ]] || last_reboot=0
+  fi
+
+  if [[ "$uptime_sec" -ge "$MIN_UPTIME_FOR_REBOOT" ]] && (( now_sec - last_reboot >= REBOOT_COOLDOWN_SEC )); then
+    log_wd "Offline for ${fails} consecutive checks (~20+ min); triggering rate-limited self-healing reboot."
+    mkdir -p /var/lib 2>/dev/null || true
+    echo "$now_sec" > "$REBOOT_STAMP" 2>/dev/null || true
+    sync || true
+    systemctl reboot || true
+  else
+    log_wd "Offline (${fails} checks) but reboot fallback skipped (uptime=${uptime_sec}s, cooldown=$((now_sec - last_reboot))s); continuing recovery."
+  fi
 }
 
 # Keep Wi-Fi power-save disabled after driver resets or wakes
@@ -218,8 +384,8 @@ if command -v iw >/dev/null 2>&1; then
   done
 fi
 
-# Verify LAN / Wi-Fi / Internet reachability (dorm routers often block ICMP ping to gateway)
-if has_default_route && { network_is_online || tailscale_is_running; }; then
+# Verify real outbound / Tailscale-Online reachability (avoid BackendState/gateway false positives)
+if has_default_route && network_is_online; then
   echo "0" > "$FAIL_FILE" 2>/dev/null || true
 else
   prev_fails=0
@@ -234,68 +400,33 @@ else
     rfkill unblock wifi >/dev/null 2>&1 || true
   fi
 
+  gw_diag="down"
+  if gateway_reachable; then
+    gw_diag="up"
+  fi
+
   if [[ "$fails" -lt 3 ]]; then
-    log_wd "Network unreachable (attempt ${fails}); attempting gentle Wi-Fi/DHCP reconnect."
-    if command -v nmcli >/dev/null 2>&1 && systemctl is-active --quiet NetworkManager 2>/dev/null; then
-      nmcli networking on >/dev/null 2>&1 || true
-      nmcli radio wifi on >/dev/null 2>&1 || true
-      for wiface in $(get_wifi_ifaces); do
-        nmcli device connect "$wiface" >/dev/null 2>&1 || true
-      done
-    else
-      for wiface in $(get_wifi_ifaces); do
-        if command -v wpa_cli >/dev/null 2>&1; then
-          wpa_cli -i "$wiface" reconfigure >/dev/null 2>&1 || true
-          wpa_cli -i "$wiface" reconnect >/dev/null 2>&1 || true
-        fi
-      done
-      if command -v systemctl >/dev/null 2>&1; then
-        for u in $(systemctl list-units --all --no-legend 'netplan-wpa-*.service' 2>/dev/null | awk '{print $1}'); do
-          systemctl restart "$u" >/dev/null 2>&1 || true
-        done
-      fi
-      if command -v netplan >/dev/null 2>&1; then
-        netplan apply >/dev/null 2>&1 || true
-      elif command -v networkctl >/dev/null 2>&1; then
-        networkctl reconfigure --all >/dev/null 2>&1 || true
-      elif command -v dhclient >/dev/null 2>&1; then
-        dhclient >/dev/null 2>&1 || true
-      fi
-    fi
+    log_wd "Internet unreachable (attempt ${fails}, gateway=${gw_diag}); attempting gentle Wi-Fi/DHCP reconnect."
+    recover_gentle
+  elif [[ "$fails" -ge 6 && $((fails % 6)) -eq 0 ]]; then
+    log_wd "Internet unreachable (attempt ${fails}, gateway=${gw_diag}); reloading Wi-Fi driver and network stack."
+    reload_wifi_drivers
+    recover_cycle_stack "$fails"
   else
-    log_wd "Network still unreachable (attempt ${fails}); cycling Wi-Fi radio / stack."
-    if command -v nmcli >/dev/null 2>&1 && systemctl is-active --quiet NetworkManager 2>/dev/null; then
-      nmcli radio wifi off >/dev/null 2>&1 || true
-      sleep 2
-      nmcli radio wifi on >/dev/null 2>&1 || true
-      sleep 4
-      for wiface in $(get_wifi_ifaces); do
-        nmcli device connect "$wiface" >/dev/null 2>&1 || true
-      done
-      if (( fails % 5 == 0 )); then
-        log_wd "Restarting NetworkManager.service after ${fails} failed checks."
-        systemctl restart NetworkManager >/dev/null 2>&1 || true
-      fi
-    else
-      for wiface in $(get_wifi_ifaces); do
-        ip link set "$wiface" down >/dev/null 2>&1 || true
-        sleep 2
-        ip link set "$wiface" up >/dev/null 2>&1 || true
-      done
-      systemctl restart wpa_supplicant systemd-networkd >/dev/null 2>&1 || true
-      sleep 2
-      if command -v netplan >/dev/null 2>&1; then
-        netplan apply >/dev/null 2>&1 || true
-      fi
-    fi
+    log_wd "Internet still unreachable (attempt ${fails}, gateway=${gw_diag}); cycling Wi-Fi radio / stack."
+    recover_cycle_stack "$fails"
+  fi
+
+  if [[ "$fails" -ge 10 ]]; then
+    maybe_reboot_fallback "$fails"
   fi
   sleep 5
 fi
 
-# Once network/internet is back, verify Tailscale mesh daemon is Running
-if has_default_route && network_is_online && command -v tailscale >/dev/null 2>&1; then
-  if ! tailscale_is_running; then
-    log_wd "Network online but tailscaled is not Running; restarting tailscaled.service."
+# Once internet is online, verify Tailscale control connection is actually Self.Online
+if has_default_route && https_reachable && command -v tailscale >/dev/null 2>&1; then
+  if ! tailscale_is_online; then
+    log_wd "Internet online but Tailscale Self.Online is false; restarting tailscaled.service."
     systemctl restart tailscaled || true
     sleep 4
   fi
