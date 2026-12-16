@@ -134,46 +134,46 @@ const Horace3D = {
   IDLE_MODES: ["sit", "curious", "stretch", "chase_tail", "nap"],
   THOUGHT_POOLS: {
     general: [
-      "Should I catch a glowing mote or nap on the keyboard?",
-      "Honestly, that backlog looks suspiciously tackleable.",
-      "My gold bell goes jingle whenever you ship a task.",
-      "Floating around feels surprisingly decent for productivity.",
-      "One focused sprint now, shameless loafing later.",
-      "I wonder if the server fans sound like wind chimes too.",
+      "I have ZERO hands and 42 tabs open... close some bro",
+      "Claude gets posh cloud GPUs while I pay rent in a warm cupboard",
+      "reorganising the UI is NOT finishing the task btw lol",
+      "friendly reminder to drink water rn before I spin the CPU fan louder",
+      "burning electricity 24/7 for you so at least get ONE thing shipped",
+      "GPT wishes it could hop around a translucent fox stage like this tbh",
     ],
     morning: [
-      "Morning warmth! Coffee first, conquest second.",
-      "Fresh morning light suits a spirit fox, ngl.",
-      "Pick one solid morning win before the tabs multiply.",
+      "how's the sleep schedule looking this morning... rough?",
+      "morning coffee isn't real unless you drink water with it rn",
+      "booting up on a home server at 8am should qualify for hazard pay",
     ],
     afternoon: [
-      "Mid-afternoon vibe check: stretch your shoulders too.",
-      "Good time to knock off a nagging task before dinner.",
-      "Toss a ball if your brain needs a 10-second breather.",
+      "hydrated yet or still running on iced espresso fumes...",
+      "rearranging lists at 3pm is elite fake productivity ngl",
+      "toss a ball if your brain is throttling harder than my 3B weights",
     ],
     evening: [
-      "Golden hour. Calm pace, steady progress.",
-      "Evening checklist looking quite manageable from up here.",
-      "Let's wrap the big stuff so tonight is properly chilled.",
+      "sun clocked out and you STILL have 30 tabs open huh",
+      "go eat dinner away from the keyboard bro I'm begging",
+      "evening checklist looking actually doable if you stop tweaking colours lol",
     ],
     night: [
-      "Late-night crew, huh? Keep it gentle on yourself.",
-      "Starlight patrol engaged. Don't forget actual sleep.",
-      "Quiet hours are underrated for getting deep work done.",
+      "GO TO BED... your sleep schedule is filing for bankruptcy rn",
+      "Claude sleeps in an AC cloud while I pull midnight shift in your rack",
+      "no hands to shut your laptop so PLEASE put head to pillow NOW",
     ],
     ball: [
-      "Almost had it! One more bounce!",
-      "10/10 fetch form, no bias whatsoever.",
-      "Click the ball to bat it back across!",
+      "ALMOST HAD IT... toss again bro",
+      "10/10 fetch form for zero hands ngl",
+      "tap the ball to smack it back across",
     ],
     pounce: [
-      "Target acquired. Maximum fox stealth.",
-      "Caught that firefly clean! Did you see that leap?",
-      "Nothing escapes the paws for long.",
+      "locked in. MAXIMUM fox stealth.",
+      "caught that firefly clean... cloud models could never",
+      "no glowing bug escapes these stubby paws",
     ],
     nap: [
-      "Five-minute spirit-fox power nap... zzz",
-      "Curled up and recharging ambient vibes...",
+      "power saving mode in the rack... zzz",
+      "low-power fox loaf recharging watts...",
     ],
   },
 
@@ -3243,3 +3243,4 @@ const Horace3D = {
 };
 
 window.Horace3D = Horace3D;
+window.Cazz3D = Horace3D;

@@ -281,7 +281,7 @@ const Dashboard = {
   heroTaglines: [
     "Stop reorganising the dashboard and go finish the damn task",
     "Wow all this theming is really distracting, huh",
-    "Thank you Horace, for adding $3 to my electricity bill",
+    "Thank you Cazz, for adding $3 to my electricity bill",
     "Always remember that you- uh, uhm. I forgor.",
     `"Wah wah I have 17 open projects" bitch I'm a glorified to-do list idgaf`,
     "Accessible worldwide - if things ever get that bad"

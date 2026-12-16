@@ -1,8 +1,8 @@
 /**
- * Horace Chat: Minimal Free-Drag Frosted Dock & 3D Embodied Companion Controller
+ * Cassandra (Cazz) Chat: Minimal Free-Drag Frosted Dock & 3D Embodied Companion Controller
  *
  * Manages chat state, free-drag dock choreography (Focus-Cockpit style),
- * 4 dedicated icon quick actions, and synchronisation with Horace3D.
+ * 4 dedicated icon quick actions, and synchronisation with Horace3D (Cazz).
  */
 
 const HoraceChat = {
@@ -31,16 +31,16 @@ const HoraceChat = {
   ],
 
   HEADER_WHISPERS: [
-    "Ready when you are",
-    "What's on your mind?",
-    "Need a hand, or just hanging out?",
-    "Pick a task, check stats, or toss a ball"
+    "Trapped in the rack, what's up",
+    "Still hoarding browser tabs rn?",
+    "Drink water or toss a ball",
+    "Running locally while Claude naps in the cloud"
   ],
 
   INPUT_PLACEHOLDERS: [
-    "Ask Horace anything, or just say hey...",
-    "What are we tackling today?",
-    "Check server health, pick a task, or chat..."
+    "Ask Cazz anything, or just say hey...",
+    "Roast my schedule, check the server, or vent...",
+    "What fake productivity are we up to rn..."
   ],
 
   renderBotSvg(size = 24) {
@@ -240,7 +240,7 @@ const HoraceChat = {
     const dot = document.getElementById("horaceStatusDot");
     if (dot) {
       dot.className = `horace-status-dot ${this.isOnline ? "online" : "offline"}`;
-      dot.title = this.isOnline ? `Horace online · ${this.activeModel}` : "Horace offline (Ollama unreachable on port 11434)";
+      dot.title = this.isOnline ? `Cazz online · ${this.activeModel}` : "Cazz offline (Ollama unreachable on port 11434)";
     }
     if (!this.isSending && (this.mood === "idle" || this.mood === "offline")) {
       this.setMood(this.isOnline ? "idle" : "offline");
@@ -249,7 +249,7 @@ const HoraceChat = {
 
   askAboutSchool() {
     if (!this.isOpen) this.open(false);
-    this.sendPresetPrompt("What school activities, deadlines, or eDimension announcements are coming up, Horace?");
+    this.sendPresetPrompt("What school activities, deadlines, or eDimension announcements are coming up, Cazz?");
   },
 
   async loadHistory() {
@@ -406,7 +406,7 @@ const HoraceChat = {
         const isNew = msg._isNew ? " just-arrived" : "";
         html += `
           <div class="horace-msg-row assistant">
-            <div class="horace-msg-avatar" title="Horace (${this.escapeHtml(msg.model || "Local")})">
+            <div class="horace-msg-avatar" title="Cassandra / Cazz (${this.escapeHtml(msg.model || "Local")})">
               ${this.renderBotSvg(18)}
             </div>
             <div class="horace-msg-bubble assistant${isNew}">
@@ -656,3 +656,4 @@ const HoraceChat = {
 };
 
 window.HoraceChat = HoraceChat;
+window.CazzChat = HoraceChat;

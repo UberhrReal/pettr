@@ -11,7 +11,7 @@ A 24/7 self-hosted, lightweight personal productivity hub designed to run on a l
 - **Cross-Device Tasking Priority Sequence**: Drag-and-drop daily execution order enforcing single-focus tasking, synchronised in real time across mobile and desktop.
 - **Evening Debrief & Day Sealing**: Guided end-of-day triage that freezes baseline completion rates before rollover, permanently sealing past days to preserve historical score integrity.
 - **Diurnal Solar Theming**: Dynamic theme transitions across 4 diurnal stages (Dawn, Daylight, Golden Hour, Obsidian Night) with an interactive time-scrubbing solar slider.
-- **Local AI Companion (`Alt+H`)**: Collapsible slide-out chat drawer powered by local Ollama models, featuring persistent multi-turn SQLite memory, live server telemetry, and real-time task schedule context.
+- **Local AI Companion — Cassandra (`Cazz`, `Alt+H`)**: Embodied 3D spirit-fox chat companion powered by local Ollama models, featuring persistent multi-turn SQLite memory, live server telemetry, and real-time task schedule context.
 - **Intelligent Categorisation**: Projects automatically segregated into School 🎓 and External 🌐 pools with distinct colours, Focus vs Trivial task tiers, and visual urgency indicators.
 - **Interactive Timeline & 3D Constellation Cloud**: Unified Day, Month, and Year scale timelines paired with a force-directed 3D spherical constellation graph visualising project clusters and dependencies.
 - **Rich Scratchpad & Media Folder**: WYSIWYG note editor with full Markdown formatting, 1-click parser triage, and a dedicated media manager with lightbox previews, direct note embeds, and file deletion.
@@ -88,7 +88,7 @@ PETTR integrates with local Ollama models for natural language task classificati
 
 3. **Usage**:
    - The parser automatically uses the model for ambiguous input and falls back to heuristic parsing if Ollama is offline.
-   - Press <kbd>Alt+H</kbd> or click the robot icon in the navigation bar to open the chat drawer.
+   - Press <kbd>Alt+H</kbd> or click the **Cazz** fox button in the navigation bar to open Cassandra's chat overlay.
    - Models can be switched anytime in Settings or via `/api/llm/select`.
 
 ---

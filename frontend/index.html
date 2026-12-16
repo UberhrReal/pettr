@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=26.0">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=26.1">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -105,7 +105,7 @@
             </div>
           </div>
         </div>
-        <button class="action-icon-btn horace-toggle-btn" id="horaceToggleBtn" onclick="HoraceChat.toggle()" title="Horace [Alt+H]" aria-label="Toggle Horace spirit companion">
+        <button class="action-icon-btn horace-toggle-btn" id="horaceToggleBtn" onclick="HoraceChat.toggle()" title="Cassandra (Cazz) [Alt+H]" aria-label="Toggle Cassandra (Cazz) AI companion">
           <span class="horace-btn-aura" aria-hidden="true"></span>
           <svg class="horace-fox-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path class="fox-ear-l" d="M5.2 10.6L4.2 3.8L9.6 7.4" fill="currentColor" fill-opacity="0.22" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/>
@@ -115,8 +115,8 @@
             <circle cx="14.4" cy="12" r="0.95" fill="currentColor"/>
             <path d="M11.1 15.2L12 16.2L12.9 15.2Z" fill="currentColor"/>
           </svg>
-          <span class="horace-toggle-btn-text">Horace</span>
-          <span class="horace-status-dot online" id="horaceStatusDot" title="Horace Status"></span>
+          <span class="horace-toggle-btn-text">Cazz</span>
+          <span class="horace-status-dot online" id="horaceStatusDot" title="Cazz Status"></span>
         </button>
         <div class="header-clock-pill" id="headerClockPill" title="Live Mission Time">
           <span class="header-clock-pulse"></span>
@@ -2256,7 +2256,7 @@ Order thermal paste whenever
               <div class="guide-code-block">
 /         Focus Quick Log input from any tab
 Shift+K   Open Command Palette (also Alt+K, Ctrl+P, or \)
-Alt+H     Toggle Horace AI companion drawer
+Alt+H     Toggle Cassandra (Cazz) AI companion
               </div>
               <p style="font-size: 12.5px; color: var(--text-muted); line-height: 1.6;">
                 Use the Command Palette to jump straight to any Project, Task, Note, Tab, or launch the Focus Cockpit without touching your mouse.
@@ -2269,7 +2269,7 @@ Alt+H     Toggle Horace AI companion drawer
               </h4>
               <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
                 • <strong>Cap Priority Tasking at 3–5 items</strong>: Queue only today's true deliverables before hitting Lock In; leave overflow unqueued so Lock In stays realistic.<br>
-                • <strong>Keep Focus vs Trivial honest</strong>: Mark chores/errands as <em>Trivial</em> so weekly completion telemetry and Horace stay sharp.<br>
+                • <strong>Keep Focus vs Trivial honest</strong>: Mark chores/errands as <em>Trivial</em> so weekly completion telemetry and Cassandra (Cazz) stay sharp.<br>
                 • <strong>Park mid-sprint ideas in the Scratchpad</strong>: Never leave Focus mode to write down a tangent—dump it in the cockpit scratchpad and sort after the bell.<br>
                 • <strong>Adjust Atmosphere &amp; Worlds</strong>: Click the theme pill next to Travel Mode to drag the <em>Solar Time</em> slider (or toggle <em>Auto</em>), adjust <em>Blur/Dim</em>, and switch between Waves, Nature, Gateway, and Deep Blue—or hide UI chrome for scenic focus.<br>
                 • <strong>Mobile on Tailscale</strong>: Save <code>http://&lt;tailscale-host&gt;:8000</code> as a home-screen shortcut on your phone for instant capture away from your desk.
@@ -2362,7 +2362,7 @@ Alt+H     Toggle Horace AI companion drawer
               <div class="guide-code-block">
 backend/app.py         FastAPI REST + WebSocket broadcast (/ws)
 backend/database.py    SQLite WAL schema, backups, focus telemetry &amp; config
-backend/daily_intel.py Deterministic parser + Ollama LLM / Horace endpoints
+backend/daily_intel.py Deterministic parser + Ollama LLM / Cassandra (Cazz) endpoints
 frontend/index.html    Single-page app shell (7 workspace tabs + modals)
 frontend/css/pettr.css Diurnal CSS tokens, frosted glass &amp; mobile layout
 frontend/js/           Modular UI (dashboard, timeline, exploded, notes, history, worlds)
@@ -3185,7 +3185,7 @@ WS   /ws                  Real-time multi-device dashboard sync
     </div>
   </div>
 
-  <!-- Embodied 3D Free-Roaming Low-Poly Horace Viewport Stage -->
+  <!-- Embodied 3D Free-Roaming Spirit-Fox Cassandra (Cazz) Viewport Stage -->
   <div id="horaceStage3D" class="horace-stage-3d" aria-hidden="true">
     <canvas id="horace3DCanvas"></canvas>
     <div id="horace3DEmote" class="horace-3d-emote font-mono"></div>
@@ -3194,16 +3194,16 @@ WS   /ws                  Real-time multi-device dashboard sync
     </div>
   </div>
 
-  <!-- Horace Minimal Free-Drag Frosted Dock -->
-  <aside class="horace-panel horace-dock-card" id="horacePanel" data-mood="idle" aria-label="Horace Local LLM Chat" style="display:none;">
+  <!-- Cassandra (Cazz) Minimal Free-Drag Frosted Dock -->
+  <aside class="horace-panel horace-dock-card" id="horacePanel" data-mood="idle" aria-label="Cassandra (Cazz) Local LLM Chat" style="display:none;">
     <div class="horace-thinking-bar" id="horaceThinkingBar"></div>
 
     <!-- Minimal Drag Header -->
     <div class="horace-panel-header horace-drag-header" id="horaceDragHandle" title="Drag to move · Double-click to recentre">
       <div class="horace-header-info">
         <span class="horace-status-dot offline" id="horaceStatusDot" aria-hidden="true"></span>
-        <span class="horace-dock-title">Horace</span>
-        <span class="horace-header-whisper" id="horaceHeaderWhisper">Ready when you are</span>
+        <span class="horace-dock-title" title="Cassandra (Cazz)">Cassandra</span>
+        <span class="horace-header-whisper" id="horaceHeaderWhisper">Trapped in the rack, what's up</span>
         <span class="horace-eq-bars horace-header-eq" aria-hidden="true">
           <span class="horace-eq-bar"></span>
           <span class="horace-eq-bar"></span>
@@ -3216,7 +3216,7 @@ WS   /ws                  Real-time multi-device dashboard sync
         <button type="button" class="action-icon-btn horace-action-btn" id="horaceClearBtn" onclick="HoraceChat.clearChat()" title="Clear chat" aria-label="Clear chat">
           <i data-lucide="trash-2" style="width:14px;height:14px;"></i>
         </button>
-        <button type="button" class="action-icon-btn horace-action-btn" onclick="HoraceChat.close()" title="Close (Esc)" aria-label="Close Horace">
+        <button type="button" class="action-icon-btn horace-action-btn" onclick="HoraceChat.close()" title="Close (Esc)" aria-label="Close Cassandra">
           <i data-lucide="x" style="width:15px;height:15px;"></i>
         </button>
       </div>
@@ -3238,8 +3238,8 @@ WS   /ws                  Real-time multi-device dashboard sync
 
     <!-- Dedicated Icons + Play Triggers + Warm Animated Input Dock -->
     <div class="horace-panel-footer horace-dock-footer">
-      <div class="horace-icon-actions" role="toolbar" aria-label="Horace quick telemetry, task & play actions">
-        <button type="button" class="horace-icon-btn" id="horaceQuickServer" onclick="HoraceChat.sendPresetPrompt('How\'s the server doing, Horace?')" title="Server Status" aria-label="Server Status">
+      <div class="horace-icon-actions" role="toolbar" aria-label="Cassandra quick telemetry, task & play actions">
+        <button type="button" class="horace-icon-btn" id="horaceQuickServer" onclick="HoraceChat.sendPresetPrompt('How\'s the server doing, Cazz?')" title="Server Status" aria-label="Server Status">
           <i data-lucide="server" style="width:15px;height:15px;"></i><span class="horace-icon-label">Server</span>
         </button>
         <button type="button" class="horace-icon-btn" id="horaceQuickNetwork" onclick="HoraceChat.sendPresetPrompt('Is Tailscale and the network running properly?')" title="Tailscale & Network" aria-label="Tailscale & Network">
@@ -3252,7 +3252,7 @@ WS   /ws                  Real-time multi-device dashboard sync
           <i data-lucide="crosshair" style="width:15px;height:15px;"></i><span class="horace-icon-label">Focus</span>
         </button>
         <div class="horace-play-actions">
-          <button type="button" class="horace-icon-btn horace-play-btn" id="horaceToyBallBtn" onclick="Horace3D.tossBall()" title="Toss a ball for Horace" aria-label="Toss a ball for Horace">
+          <button type="button" class="horace-icon-btn horace-play-btn" id="horaceToyBallBtn" onclick="Horace3D.tossBall()" title="Toss a ball for Cazz" aria-label="Toss a ball for Cazz">
             <i data-lucide="circle-dot" style="width:15px;height:15px;"></i><span class="horace-icon-label">Ball</span>
           </button>
           <button type="button" class="horace-icon-btn horace-play-btn" id="horaceToyPounceBtn" onclick="Horace3D.triggerPounce()" title="Spawn a firefly to pounce" aria-label="Spawn a firefly to pounce">
@@ -3267,7 +3267,7 @@ WS   /ws                  Real-time multi-device dashboard sync
             <textarea
               id="horaceInput"
               class="horace-textarea"
-              placeholder="Ask Horace anything, or just say hey..."
+              placeholder="Ask Cazz anything, or just say hey..."
               rows="1"
               onkeydown="HoraceChat.handleKeyDown(event)"
               oninput="HoraceChat.autoResizeInput(this)"
@@ -3335,7 +3335,7 @@ WS   /ws                  Real-time multi-device dashboard sync
     </div>
   </aside>
 
-  <!-- Horace Frosted Backdrop (clicking calls Horace over instead of dismissing overlay) -->
+  <!-- Cassandra (Cazz) Frosted Backdrop (clicking calls Cazz over instead of dismissing overlay) -->
   <div class="horace-backdrop" id="horaceBackdrop" onclick="if (window.Horace3D && !Horace3D.wasRecentInteraction() && !Horace3D.isPointNearFox(event.clientX, event.clientY) && !(Horace3D.isPointNearToy && Horace3D.isPointNearToy(event.clientX, event.clientY))) Horace3D.hopToPoint(event.clientX, event.clientY)"></div>
 
   <!-- Scratchpad Media Lightbox Modal -->
@@ -3424,27 +3424,27 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=26.0"></script>
-  <script src="/static/js/app.js?v=26.0"></script>
-  <script src="/static/js/drag_drop.js?v=26.0"></script>
-  <script src="/static/js/holidays.js?v=26.0"></script>
-  <script src="/static/js/world_gateway.js?v=26.0"></script>
-  <script src="/static/js/world_deepblue.js?v=26.0"></script>
-  <script src="/static/js/wave_canvas.js?v=26.0"></script>
-  <script src="/static/js/tactile.js?v=26.0"></script>
-  <script src="/static/js/entity_modal.js?v=26.0"></script>
-  <script src="/static/js/timeline.js?v=26.0"></script>
-  <script src="/static/js/mindmap.js?v=26.0"></script>
-  <script src="/static/js/dashboard.js?v=26.0"></script>
-  <script src="/static/js/exploded.js?v=26.0"></script>
-  <script src="/static/js/notes.js?v=26.0"></script>
-  <script src="/static/js/history.js?v=26.0"></script>
-  <script src="/static/js/edimension_webview.js?v=26.0"></script>
-  <script src="/static/js/linked_apps.js?v=26.0"></script>
-  <script src="/static/js/command_palette.js?v=26.0"></script>
-  <script src="/static/js/focus_cockpit.js?v=26.0"></script>
-  <script src="/static/js/evening_debrief.js?v=26.0"></script>
-  <script src="/static/js/horace_3d.js?v=26.0"></script>
-  <script src="/static/js/horace_chat.js?v=26.0"></script>
+  <script src="/static/js/pin_lock.js?v=26.1"></script>
+  <script src="/static/js/app.js?v=26.1"></script>
+  <script src="/static/js/drag_drop.js?v=26.1"></script>
+  <script src="/static/js/holidays.js?v=26.1"></script>
+  <script src="/static/js/world_gateway.js?v=26.1"></script>
+  <script src="/static/js/world_deepblue.js?v=26.1"></script>
+  <script src="/static/js/wave_canvas.js?v=26.1"></script>
+  <script src="/static/js/tactile.js?v=26.1"></script>
+  <script src="/static/js/entity_modal.js?v=26.1"></script>
+  <script src="/static/js/timeline.js?v=26.1"></script>
+  <script src="/static/js/mindmap.js?v=26.1"></script>
+  <script src="/static/js/dashboard.js?v=26.1"></script>
+  <script src="/static/js/exploded.js?v=26.1"></script>
+  <script src="/static/js/notes.js?v=26.1"></script>
+  <script src="/static/js/history.js?v=26.1"></script>
+  <script src="/static/js/edimension_webview.js?v=26.1"></script>
+  <script src="/static/js/linked_apps.js?v=26.1"></script>
+  <script src="/static/js/command_palette.js?v=26.1"></script>
+  <script src="/static/js/focus_cockpit.js?v=26.1"></script>
+  <script src="/static/js/evening_debrief.js?v=26.1"></script>
+  <script src="/static/js/horace_3d.js?v=26.1"></script>
+  <script src="/static/js/horace_chat.js?v=26.1"></script>
 </body>
 </html>
