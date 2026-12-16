@@ -586,6 +586,9 @@ const HoraceChat = {
       void bubble.offsetWidth;
       bubble.classList.remove("is-veiled");
       bubble.classList.add("is-revealing");
+      if (typeof window.Horace3D !== "undefined" && Horace3D.notifySpeaking) {
+        Horace3D.notifySpeaking(1.3);
+      }
       window.setTimeout(() => {
         bubble.classList.remove("is-revealing");
         if (veil && veil.parentNode) veil.remove();
@@ -796,6 +799,16 @@ const HoraceChat = {
     }
     this.setMood("thinking");
     this.pickBusyAnimation();
+    if (typeof window.Horace3D !== "undefined") {
+      const lowMsg = message.toLowerCase();
+      if (/\b(yawn|sleepy|tired|nap)\b/.test(lowMsg) && Horace3D.triggerYawn) {
+        Horace3D.triggerYawn();
+      } else if (/\b(treat|snack|berry|cookie|food)\b/.test(lowMsg) && Horace3D.tossTreat) {
+        Horace3D.tossTreat();
+      } else if (/\b(good girl|cute|adorable|pat|headpat)\b/.test(lowMsg) && Horace3D.reactAffection) {
+        Horace3D.reactAffection();
+      }
+    }
 
     if (this._busyRotateTimer) clearInterval(this._busyRotateTimer);
     this._busyRotateTimer = setInterval(() => {
