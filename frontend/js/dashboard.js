@@ -2593,10 +2593,20 @@ const Dashboard = {
       targetRow.classList.add("is-striking");
     }
 
-    // Hide/show task Focus button gracefully
+    // Hide or remove task Focus button when completed; restore for active today tasks
     const focusBtn = targetRow.querySelector(".snapshot-unified-focus-btn");
-    if (focusBtn) {
-      focusBtn.style.display = isCompleted ? "none" : "";
+    if (isCompleted) {
+      if (focusBtn) focusBtn.remove();
+    } else if (entityType === "task" && !(this.isPastDay() || this.isDaySealed(this.selectedDate)) && !focusBtn) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "action-icon-btn snapshot-unified-focus-btn";
+      btn.setAttribute("onclick", `Dashboard.launchLockedFocusTask(${entityId})`);
+      btn.title = "Start Deep Work Focus Sprint";
+      btn.setAttribute("aria-label", "Start Focus Sprint");
+      btn.innerHTML = `<i data-lucide="play" class="snapshot-focus-play-icon" style="width:14px;height:14px;"></i>`;
+      targetRow.appendChild(btn);
+      if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
     }
 
     // 3. Reorder DOM smoothly: active rows first, completed retired rows at bottom
@@ -3242,8 +3252,8 @@ const Dashboard = {
             <button type="button" class="action-icon-btn snapshot-unified-notes-btn" onclick="event.stopPropagation(); Notes.openEventNote(${it.id}, ${App.escapeJsAttr(it.title || 'Event')}, ${App.escapeJsAttr(resolvedProjName || '')})" title="Create & open Notes linked to this event" aria-label="Create note for event">
               <i data-lucide="notebook-pen" style="width:13px;height:13px;"></i> <span>Notes</span>
             </button>
-          ` : ((itype === "task" && !isLockedDay) ? `
-            <button type="button" class="action-icon-btn snapshot-unified-focus-btn" style="${isDone ? 'display:none;' : ''}" onclick="Dashboard.launchLockedFocusTask(${it.id})" title="Start Deep Work Focus Sprint" aria-label="Start Focus Sprint">
+          ` : ((itype === "task" && !isLockedDay && !isDone) ? `
+            <button type="button" class="action-icon-btn snapshot-unified-focus-btn" onclick="Dashboard.launchLockedFocusTask(${it.id})" title="Start Deep Work Focus Sprint" aria-label="Start Focus Sprint">
               <i data-lucide="play" class="snapshot-focus-play-icon" style="width:14px;height:14px;"></i>
             </button>
           ` : '')}

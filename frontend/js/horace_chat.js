@@ -35,16 +35,16 @@ const HoraceChat = {
   ],
 
   HEADER_WHISPERS: [
-    "lowkey cozy in the rack tonight, how we doing?",
-    "bestie you still have 37 browser tabs open fr",
-    "gentle nudge: sip some water rn~",
+    "cozy in the rack tonight, how are we doing?",
+    "you still have 37 browser tabs open, don't you",
+    "gentle nudge: sip some water~",
     "holding down the home shelf while cloud AIs nap"
   ],
 
   INPUT_PLACEHOLDERS: [
     "Chat with Cazz, vent, or ask about your day...",
     "Check the server, sort today's focus, or just hang out...",
-    "Tell me what we're locking in rn..."
+    "Tell me what we're focusing on today..."
   ],
 
   renderBotSvg(size = 22) {
@@ -159,23 +159,50 @@ const HoraceChat = {
 
   getPanelSizeBounds() {
     const minW = 340;
-    const minH = 136;
+    let minH = 176;
+    const panel = document.getElementById("horacePanel");
+    if (panel) {
+      const header = panel.querySelector(".horace-panel-header");
+      const footer = panel.querySelector(".horace-panel-footer");
+      const chromeH = (header ? header.offsetHeight : 44) + (footer ? footer.offsetHeight : 118) + 8;
+      if (chromeH > 96) {
+        minH = Math.max(minH, Math.ceil(chromeH));
+      }
+    }
     const maxW = Math.max(minW, (window.innerWidth || 1024) - 32);
     const maxH = Math.max(minH, (window.innerHeight || 768) - 36);
     return { minW, maxW, minH, maxH };
   },
 
+  _ensurePanelFitsFooter() {
+    const panel = document.getElementById("horacePanel");
+    if (!panel || !panel.classList.contains("is-resized") || (window.innerWidth || 1024) <= 768) return;
+    const { minH, maxH } = this.getPanelSizeBounds();
+    const curH = this.customHeight || panel.offsetHeight || minH;
+    const header = panel.querySelector(".horace-panel-header");
+    const footer = panel.querySelector(".horace-panel-footer");
+    const chromeH = (header ? header.offsetHeight : 44) + (footer ? footer.offsetHeight : 118);
+    if (curH < minH) {
+      this.customHeight = Math.min(maxH, minH);
+      panel.style.height = `${this.customHeight}px`;
+    }
+    panel.classList.toggle("is-compact-height", (this.customHeight - chromeH) < 36);
+  },
+
   applyPanelSize(w, h, { persist = false } = {}) {
     const panel = document.getElementById("horacePanel");
     if (!panel || (window.innerWidth || 1024) <= 768) return;
-    const { minW, maxW, minH, maxH } = this.getPanelSizeBounds();
-    const cw = Math.round(Math.max(minW, Math.min(maxW, Number(w) || 580)));
+    const initialBounds = this.getPanelSizeBounds();
+    const cw = Math.round(Math.max(initialBounds.minW, Math.min(initialBounds.maxW, Number(w) || 580)));
+    panel.style.width = `${cw}px`;
+    // Measure minH AFTER width applies so wrapped footer buttons never push the prompt bar out
+    const { minH, maxH } = this.getPanelSizeBounds();
     const ch = Math.round(Math.max(minH, Math.min(maxH, Number(h) || 200)));
     this.customWidth = cw;
     this.customHeight = ch;
-    panel.style.width = `${cw}px`;
     panel.style.height = `${ch}px`;
     panel.classList.add("is-resized");
+    this._ensurePanelFitsFooter();
     if (persist) {
       try {
         localStorage.setItem(this.SIZE_STORAGE_KEY, JSON.stringify({ width: cw, height: ch }));
@@ -624,6 +651,7 @@ const HoraceChat = {
     const hasMsgs = Array.isArray(this.messages) && this.messages.length > 0;
     if (panel) {
       panel.classList.toggle("has-messages", hasMsgs || this.isSending);
+      this._ensurePanelFitsFooter();
     }
 
     if (!hasMsgs) {
@@ -951,6 +979,7 @@ const HoraceChat = {
     textarea.style.height = "auto";
     const newHeight = Math.min(textarea.scrollHeight, 130);
     textarea.style.height = `${newHeight}px`;
+    this._ensurePanelFitsFooter();
     if (typeof window.Horace3D !== "undefined" && Horace3D.notifyUserTyping && textarea.value.trim()) {
       Horace3D.notifyUserTyping();
     }
@@ -997,6 +1026,10 @@ const HoraceChat = {
         Horace3D.triggerYawn();
       } else if (/\b(stretch|stiff|sore)\b/.test(lowMsg) && Horace3D.triggerStretch) {
         Horace3D.triggerStretch();
+      } else if (/\b(groom|wash|clean)\b/.test(lowMsg) && Horace3D.triggerGroom) {
+        Horace3D.triggerGroom();
+      } else if (/\b(snow|dive|burrow)\b/.test(lowMsg) && Horace3D.triggerSnowPounce) {
+        Horace3D.triggerSnowPounce();
       } else if (/\b(treat|snack|berry|cookie|food)\b/.test(lowMsg) && Horace3D.tossTreat) {
         Horace3D.tossTreat();
       } else if (/\b(good girl|cute|adorable|pat|headpat)\b/.test(lowMsg) && Horace3D.reactAffection) {

@@ -85,19 +85,19 @@ const Mindmap = {
     const u = ((index + 0.5) / count);
     const seedA = ((index * 1.6180339887) % 1);
     const seedB = ((index * 2.7182818284) % 1);
-    const jitter = (seedA - 0.5) * 14;
+    const seedC = ((index * 3.3027756377) % 1);
 
     if (shapeType === "tree") {
-      // Massive Tree: roots (+165..+225), trunk (+30..+175), boughs (-45..+45), canopy crown (-245..-20)
+      // Massive Sculpted World Tree: buttress roots, hyperbolic fluted trunk, sweeping boughs & 7-dome tiered canopy
       const role = meta.role || "leaf";
       let region = role;
       if (region === "dust") {
-        region = u < 0.14 ? "root" : (u < 0.32 ? "trunk" : (u < 0.48 ? "bough" : "canopy"));
+        region = u < 0.14 ? "root" : (u < 0.30 ? "trunk" : (u < 0.44 ? "bough" : "canopy"));
       } else if (role === "project") {
         region = "bough";
       } else if (role === "unorganized" || role === "reminder") {
         region = "root";
-      } else if (role === "focus" && index % 3 === 0) {
+      } else if (role === "focus" && index % 4 === 0) {
         region = "trunk";
       } else {
         region = "canopy";
@@ -105,151 +105,200 @@ const Mindmap = {
 
       if (region === "root") {
         const rootIdx = index % 6;
-        const baseAngle = (rootIdx / 6) * Math.PI * 2 + (seedB - 0.5) * 0.25;
-        const frac = seedA; // 0 near trunk base -> 1 root tip
-        const rad = 36 + frac * 145;
-        const arch = Math.sin(frac * Math.PI) * 12;
+        const baseAngle = (rootIdx / 6) * Math.PI * 2 + Math.sin(seedB * Math.PI) * 0.14;
+        const frac = seedA; // 0 trunk flare -> 1 root tip
+        const rad = 42 + Math.pow(frac, 0.85) * 142;
+        const arch = Math.sin(frac * Math.PI) * 16;
         return {
           x: Math.cos(baseAngle) * rad,
-          y: 168 + frac * 54 - arch + jitter * 0.35,
+          y: 168 + frac * 54 - arch,
           z: Math.sin(baseAngle) * rad,
+          region: "buttress",
         };
       }
       if (region === "trunk") {
-        const hFrac = seedA; // 0 bottom -> 1 top
-        const y = 172 - hFrac * 150;
-        const trunkR = (42 - hFrac * 18) * (0.82 + seedB * 0.32);
+        const hFrac = seedA; // 0 base flare -> 1 fork under boughs
+        const y = 176 - hFrac * 154;
+        // Hyperbolic waist flare: wider at base roots & crown junction
+        const flare = Math.pow(1 - hFrac, 2.0) * 26 + Math.pow(hFrac, 2.4) * 18;
+        const flute = Math.cos((index % 7) * 2.0) * 3.5;
+        const trunkR = (27 + flare + flute) * (0.90 + seedB * 0.20);
         const ang = index * goldenAngle;
         return {
           x: Math.cos(ang) * trunkR,
           y,
           z: Math.sin(ang) * trunkR,
+          region: "trunk",
         };
       }
       if (region === "bough") {
         const arm = index % 6;
-        const bAngle = (arm / 6) * Math.PI * 2 + (seedB - 0.5) * 0.28;
-        const span = 0.2 + seedA * 0.8;
-        const rad = 24 + span * 135;
+        const forkSign = (index % 12) >= 6 ? 1 : -1;
+        const span = 0.18 + seedA * 0.82;
+        const bAngle = (arm / 6) * Math.PI * 2 + span * forkSign * 0.26;
+        const rad = 26 + span * 138;
+        const ySweep = 26 - Math.pow(span, 0.82) * 104 + (seedB - 0.5) * 12;
         return {
           x: Math.cos(bAngle) * rad,
-          y: 28 - span * 88 + (seedB - 0.5) * 18,
+          y: ySweep,
           z: Math.sin(bAngle) * rad,
+          region: "bough",
         };
       }
-      // Canopy crown: wide multi-lobed lush dome
+      // Sculpted 7-dome layered botanical canopy silhouette (outer dome shells stay crisp & readable)
+      const clusters = [
+        { cx: 0, cy: -184, cz: 0, r: 92 },     // Zenith crown dome
+        { cx: 102, cy: -128, cz: 58, r: 78 },
+        { cx: -102, cy: -128, cz: 58, r: 78 },
+        { cx: 0, cy: -134, cz: -115, r: 82 },
+        { cx: 118, cy: -86, cz: -66, r: 74 },
+        { cx: -118, cy: -86, cz: -66, r: 74 },
+        { cx: 0, cy: -82, cz: 118, r: 76 },
+      ];
+      const cl = clusters[index % clusters.length];
       const phi = index * goldenAngle;
-      const lobe = index % 5;
-      const lobeOffsetAng = (lobe / 5) * Math.PI * 2;
-      const lobeShift = meta.isDust ? 52 : 38;
-      const shellR = 95 + Math.sqrt(seedA) * 118;
-      const elev = (seedB * 1.1 - 0.15) * (Math.PI * 0.5);
+      const elev = Math.asin(Math.max(-0.32, Math.min(0.98, 1 - 1.32 * seedA)));
+      const shellR = cl.r * (meta.isDust ? (0.86 + seedC * 0.16) : (0.72 + seedC * 0.28));
       return {
-        x: Math.cos(phi) * Math.cos(elev) * shellR + Math.cos(lobeOffsetAng) * lobeShift,
-        y: -78 - Math.sin(elev) * shellR * 0.72 + (seedA - 0.5) * 20,
-        z: Math.sin(phi) * Math.cos(elev) * shellR + Math.sin(lobeOffsetAng) * lobeShift,
+        x: cl.cx + Math.cos(phi) * Math.cos(elev) * shellR,
+        y: cl.cy - Math.sin(elev) * shellR * 0.74,
+        z: cl.cz + Math.sin(phi) * Math.cos(elev) * shellR,
+        region: "canopy",
       };
     }
 
     if (shapeType === "saturn_v") {
-      // Saturn V Rocket (standing vertically from y=-265 tower tip to y=+245 F-1 nozzles)
-      // Regions: escape tower (-265..-192), Apollo CSM (-192..-120), S-IVB (-120..-42),
-      // Interstage (-42..-12), S-II (-12..+72), S-IC (+72..+196), 4 fins & 5 F-1 engine bells (+182..+245)
+      // Iconic Apollo Saturn V Rocket (nose spire y=-274 to F-1 Mach-diamond exhaust plume y=+274)
       let p = meta.normPos !== undefined ? meta.normPos : u;
       if (!meta.isDust && meta.role === "project") {
-        // Place major project nodes evenly up the main spine + Apollo CSM
-        p = 0.15 + ((index % Math.max(1, total)) / Math.max(1, total)) * 0.68;
+        p = 0.14 + ((index % Math.max(1, total)) / Math.max(1, total)) * 0.64;
       }
 
       const ang = index * goldenAngle;
 
-      if (p < 0.10) {
-        // Launch Escape Tower (LES) & nose tip
-        const tFrac = p / 0.10; // 0 tip -> 1 base of tower
-        const y = -265 + tFrac * 73;
-        const r = 3 + tFrac * 11;
-        return { x: Math.cos(ang) * r, y, z: Math.sin(ang) * r };
+      if (p < 0.08) {
+        // Launch Escape System (LES) spire & open lattice skirt
+        const tFrac = p / 0.08;
+        const y = -274 + tFrac * 74;
+        const r = tFrac < 0.55 ? 2.5 + tFrac * 5.0 : 5.5 + (tFrac - 0.55) * 18;
+        return { x: Math.cos(ang) * r, y, z: Math.sin(ang) * r, region: "les" };
       }
-      if (p < 0.24) {
-        // Apollo CM / SM conical adapter
-        const cFrac = (p - 0.10) / 0.14;
-        const y = -192 + cFrac * 72;
-        const r = 14 + cFrac * 24 + (seedB - 0.5) * 3;
-        return { x: Math.cos(ang) * r, y, z: Math.sin(ang) * r };
+      if (p < 0.19) {
+        // Apollo Command & Service Module (CSM) + conical SLA shroud
+        const cFrac = (p - 0.08) / 0.11;
+        const y = -200 + cFrac * 76;
+        const r = cFrac < 0.35 ? 11 + cFrac * 24 : (cFrac < 0.65 ? 20 : 20 + ((cFrac - 0.65) / 0.35) * 16);
+        return { x: Math.cos(ang) * r, y, z: Math.sin(ang) * r, region: "csm" };
       }
-      if (p < 0.40) {
-        // S-IVB third stage + interstage flare
-        const sFrac = (p - 0.24) / 0.16;
-        const y = -120 + sFrac * 108;
-        const r = (sFrac < 0.72 ? 40 : 40 + ((sFrac - 0.72) / 0.28) * 18) * (0.94 + seedB * 0.12);
-        return { x: Math.cos(ang) * r, y, z: Math.sin(ang) * r };
+      if (p < 0.34) {
+        // S-IVB third stage cylinder + conical interstage adapter
+        const sFrac = (p - 0.19) / 0.15;
+        const y = -124 + sFrac * 102;
+        const r = (sFrac < 0.70 ? 36 : 36 + ((sFrac - 0.70) / 0.30) * 20);
+        return { x: Math.cos(ang) * r, y, z: Math.sin(ang) * r, region: "s4b" };
       }
-      if (p < 0.58) {
-        // S-II second stage cylinder
-        const s2Frac = (p - 0.40) / 0.18;
-        const y = -12 + s2Frac * 84;
-        const r = 58 * (0.94 + seedB * 0.12);
-        return { x: Math.cos(ang) * r, y, z: Math.sin(ang) * r };
+      if (p < 0.52) {
+        // S-II second stage cylindrical hull + ullage collar
+        const s2Frac = (p - 0.34) / 0.18;
+        const y = -22 + s2Frac * 84;
+        const r = (s2Frac > 0.90 ? 56 + (s2Frac - 0.90) * 70 : 56);
+        return { x: Math.cos(ang) * r, y, z: Math.sin(ang) * r, region: "s2" };
       }
-      if (p < 0.80) {
-        // S-IC massive first stage cylinder
-        const s1Frac = (p - 0.58) / 0.22;
-        const y = 72 + s1Frac * 124;
-        const r = 64 * (0.94 + seedB * 0.12);
-        return { x: Math.cos(ang) * r, y, z: Math.sin(ang) * r };
+      if (p < 0.76) {
+        // S-IC first stage with classic Apollo roll-pattern checkerboard markings
+        const s1Frac = (p - 0.52) / 0.24;
+        const y = 62 + s1Frac * 126;
+        const r = 64;
+        const qBand = s1Frac < 0.25 ? 0 : (s1Frac > 0.72 ? 2 : 1);
+        const octant = Math.floor((((ang % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 0.5));
+        const isDarkRoll = (qBand === 0 && octant % 2 === 0) || (qBand === 2 && octant % 2 === 1);
+        return {
+          x: Math.cos(ang) * r,
+          y,
+          z: Math.sin(ang) * r,
+          region: isDarkRoll ? "s1_dark" : "s1_light",
+        };
       }
-      if (p < 0.90) {
-        // 4 Swept cruciform aft stabilizer fins
+      if (p < 0.85) {
+        // 4 Crisp swept-delta aft aerodynamic stabilizer fins + engine fairings
         const finIdx = index % 4;
         const finAng = finIdx * (Math.PI / 2);
-        const fSpan = seedA; // 0 inner hull -> 1 outer fin tip
-        const fHeight = seedB;
-        const r = 64 + fSpan * 52;
-        const y = 152 + fSpan * 32 + fHeight * 32;
+        const fSpan = seedA; // 0 hull wall -> 1 swept outer tip
+        const fVert = seedB; // restricted inside trailing delta wedge
+        const r = 64 + fSpan * 56;
+        const y = 142 + fSpan * 36 + fVert * (46 * (1 - fSpan * 0.35));
         return {
           x: Math.cos(finAng) * r,
           y,
           z: Math.sin(finAng) * r,
+          region: "fin",
         };
       }
-      // 5 F-1 Engine Bells at the aft base (center + 4 perimeter bells)
-      const bellIdx = index % 5;
-      const bellCenter = bellIdx === 0
-        ? { bx: 0, bz: 0 }
-        : {
-            bx: Math.cos((bellIdx - 1) * (Math.PI / 2) + Math.PI / 4) * 40,
-            bz: Math.sin((bellIdx - 1) * (Math.PI / 2) + Math.PI / 4) * 40,
-          };
-      const bellY = 198 + seedA * 46;
-      const bellR = 8 + seedA * 11;
+      if (p < 0.93) {
+        // 5 Flared F-1 Engine Bells (1 center + 4 outer perimeter bells)
+        const bellIdx = index % 5;
+        const bellCenter = bellIdx === 0
+          ? { bx: 0, bz: 0 }
+          : {
+              bx: Math.cos((bellIdx - 1) * (Math.PI / 2) + Math.PI / 4) * 39,
+              bz: Math.sin((bellIdx - 1) * (Math.PI / 2) + Math.PI / 4) * 39,
+            };
+        const bFrac = seedA;
+        const bellY = 188 + bFrac * 44;
+        const bellR = 7 + Math.pow(bFrac, 0.78) * 13;
+        return {
+          x: bellCenter.bx + Math.cos(ang) * bellR,
+          y: bellY,
+          z: bellCenter.bz + Math.sin(ang) * bellR,
+          region: "engine",
+        };
+      }
+      // Subtle glowing Mach-diamond exhaust plume below the 5 F-1 bells
+      const plFrac = (p - 0.93) / 0.07;
+      const pinch = 0.65 + 0.35 * Math.sin(plFrac * Math.PI * 3.0);
+      const plR = (10 + plFrac * 24) * pinch * (0.4 + seedB * 0.6);
       return {
-        x: bellCenter.bx + Math.cos(ang) * bellR,
-        y: bellY,
-        z: bellCenter.bz + Math.sin(ang) * bellR,
+        x: Math.cos(ang) * plR,
+        y: 234 + plFrac * 44,
+        z: Math.sin(ang) * plR,
+        region: "plume",
       };
     }
 
-    // Default: Full 3D Sphere (Fibonacci spherical distribution across outer shell & subtle inner core)
-    const R = 252;
+    // Default: Celestial Armillary Sphere (geodesic outer shell + tilted ecliptic rings + project core)
+    const R = 248;
+    if (meta.isDust && u >= 0.72) {
+      const bandT = ((u - 0.72) / 0.28) * Math.PI * 2 * 3.0;
+      const isInclined = u >= 0.85;
+      const tilt = isInclined ? 0.56 : -0.18;
+      const bRad = R * (isInclined ? 1.04 : 1.07);
+      const bx = Math.cos(bandT) * bRad;
+      const bz = Math.sin(bandT) * bRad;
+      const ry = Math.sin(tilt) * bz + (seedA - 0.5) * 8;
+      const rz = Math.cos(tilt) * bz;
+      return { x: bx, y: ry, z: rz, region: "band" };
+    }
     const yNorm = 1 - 2 * ((index + 0.5) / count);
     const radial = Math.sqrt(Math.max(0, 1 - yNorm * yNorm));
     const phiS = (index * goldenAngle) % (Math.PI * 2);
     const shellScale = meta.isDust
-      ? (0.94 + (seedA - 0.5) * 0.14)
-      : (meta.role === "project" ? 0.68 : (meta.role === "event" ? 0.84 : (0.92 + (seedB - 0.5) * 0.16)));
+      ? (0.96 + (seedA - 0.5) * 0.08)
+      : (meta.role === "project" ? 0.60 : (meta.role === "event" ? 0.84 : (0.93 + (seedB - 0.5) * 0.10)));
     const radEff = R * shellScale;
     return {
       x: Math.cos(phiS) * radial * radEff,
       y: yNorm * radEff,
       z: Math.sin(phiS) * radial * radEff,
+      region: meta.role === "project" ? "core" : "shell",
     };
   },
 
   initStardust() {
     this.dustParticles = [];
-    const numStructural = 420;
+    const isEco = typeof App !== "undefined" && App.getPerfProfile && App.getPerfProfile() === "eco";
+    const numStructural = isEco ? 380 : 560;
 
-    // 1. Structural stardust forming the selected 3D silhouette
+    // 1. Structural stardust forming the selected 3D sculpture
     for (let i = 0; i < numStructural; i++) {
       const phi = (i * 2.3999632) % (Math.PI * 2);
       const theta = (i * 3.883222) % (Math.PI * 2);
@@ -272,14 +321,15 @@ const Mindmap = {
         targetX: coords.x,
         targetY: coords.y,
         targetZ: coords.z,
+        region: coords.region || "shell",
         morphDelay: (i % 17) / 70,
         structuralIndex: i,
         structuralTotal: numStructural,
         phi,
         theta,
         rOffset,
-        radius: 0.65 + ((i * 31) % 13) * 0.08,
-        alpha: 0.14 + ((i * 17) % 19) * 0.016,
+        radius: 0.72 + ((i * 31) % 13) * 0.085,
+        alpha: 0.17 + ((i * 17) % 19) * 0.018,
         isStructural: true,
         isTorusMesh: true,
       });
@@ -584,6 +634,7 @@ const Mindmap = {
       d.targetX = next.x;
       d.targetY = next.y;
       d.targetZ = next.z;
+      d.region = next.region || d.region || "shell";
       d.morphDelay = (idx % 19) / 76;
     });
 
@@ -1105,7 +1156,7 @@ const Mindmap = {
   },
 
   drawSphereGuides(ctx, centerX, centerY, isDark, clarityAlphaScale = 1) {
-    const R = 252;
+    const R = 248;
     ctx.save();
     ctx.lineWidth = 1;
     ctx.setLineDash([3, 7]);
@@ -1115,9 +1166,9 @@ const Mindmap = {
 
     // Latitude rings (equator + tropics)
     [
-      { y: 0, rad: R, a: isDark ? 0.16 : 0.19 },
-      { y: -R * 0.52, rad: R * Math.cos(Math.asin(0.52)), a: isDark ? 0.095 : 0.115 },
-      { y: R * 0.52, rad: R * Math.cos(Math.asin(0.52)), a: isDark ? 0.095 : 0.115 },
+      { y: 0, rad: R, a: isDark ? 0.18 : 0.21 },
+      { y: -R * 0.52, rad: R * Math.cos(Math.asin(0.52)), a: isDark ? 0.10 : 0.12 },
+      { y: R * 0.52, rad: R * Math.cos(Math.asin(0.52)), a: isDark ? 0.10 : 0.12 },
     ].forEach((ring) => {
       ctx.beginPath();
       const steps = 48;
@@ -1130,6 +1181,22 @@ const Mindmap = {
       ctx.strokeStyle = strokeCol(ring.a);
       ctx.stroke();
     });
+
+    // Inclined ecliptic armillary gimbal ring
+    ctx.beginPath();
+    const eTilt = 0.56;
+    for (let i = 0; i <= 56; i++) {
+      const th = (i / 56) * Math.PI * 2;
+      const ex = Math.cos(th) * (R * 1.05);
+      const ez = Math.sin(th) * (R * 1.05);
+      const p = this.project3D(ex, Math.sin(eTilt) * ez, Math.cos(eTilt) * ez, centerX, centerY);
+      if (i === 0) ctx.moveTo(p.screenX, p.screenY);
+      else ctx.lineTo(p.screenX, p.screenY);
+    }
+    ctx.strokeStyle = isDark
+      ? `rgba(251, 191, 36, ${(0.16 * clarityAlphaScale).toFixed(3)})`
+      : `rgba(180, 83, 9, ${(0.18 * clarityAlphaScale).toFixed(3)})`;
+    ctx.stroke();
 
     // 2 orthogonal meridian rings
     [0, Math.PI * 0.5].forEach((rotMer) => {
@@ -1144,7 +1211,7 @@ const Mindmap = {
         if (i === 0) ctx.moveTo(p.screenX, p.screenY);
         else ctx.lineTo(p.screenX, p.screenY);
       }
-      ctx.strokeStyle = strokeCol(isDark ? 0.06 : 0.08);
+      ctx.strokeStyle = strokeCol(isDark ? 0.08 : 0.10);
       ctx.stroke();
     });
 
@@ -1170,10 +1237,28 @@ const Mindmap = {
       : `rgba(51, 65, 85, ${(a * clarityAlphaScale).toFixed(3)})`;
 
     if (this.shapeType === "tree") {
+      // Botanical structural guide curves: 6 trunk-to-bough-to-root silhouettes + canopy crown horizons
+      for (let arm = 0; arm < 6; arm++) {
+        const ang = (arm / 6) * Math.PI * 2;
+        const cosA = Math.cos(ang);
+        const sinA = Math.sin(ang);
+        const pRoot = this.project3D(cosA * 150, 212, sinA * 150, centerX, centerY);
+        const pBase = this.project3D(cosA * 32, 160, sinA * 32, centerX, centerY);
+        const pWaist = this.project3D(cosA * 26, 48, sinA * 26, centerX, centerY);
+        const pBough = this.project3D(cosA * 145, -72, sinA * 145, centerX, centerY);
+        ctx.beginPath();
+        ctx.moveTo(pRoot.screenX, pRoot.screenY);
+        ctx.quadraticCurveTo(pBase.screenX, pBase.screenY, pWaist.screenX, pWaist.screenY);
+        ctx.lineTo(pBough.screenX, pBough.screenY);
+        ctx.strokeStyle = isDark
+          ? `rgba(52, 211, 153, ${(0.11 * clarityAlphaScale).toFixed(3)})`
+          : `rgba(4, 120, 87, ${(0.13 * clarityAlphaScale).toFixed(3)})`;
+        ctx.stroke();
+      }
       const rings = [
-        { rad: 215, y: -78, a: 0.08 },
-        { rad: 155, y: -155, a: 0.075 },
-        { rad: 38, y: 120, a: 0.07 },
+        { rad: 205, y: -92, a: 0.09 },
+        { rad: 158, y: -158, a: 0.085 },
+        { rad: 34, y: 120, a: 0.075 },
       ];
       rings.forEach((rg) => {
         ctx.beginPath();
@@ -1187,20 +1272,66 @@ const Mindmap = {
         ctx.stroke();
       });
     } else if (this.shapeType === "saturn_v") {
-      // Stage rings + faint axis spine for Saturn V
-      const axisTop = this.project3D(0, -265, 0, centerX, centerY);
-      const axisBot = this.project3D(0, 235, 0, centerX, centerY);
+      // Crisp Apollo Saturn V hull architecture: spine axis, longitudinal hull stringers, stage rings & 4 swept fins
+      const axisTop = this.project3D(0, -274, 0, centerX, centerY);
+      const axisBot = this.project3D(0, 240, 0, centerX, centerY);
       ctx.beginPath();
       ctx.moveTo(axisTop.screenX, axisTop.screenY);
       ctx.lineTo(axisBot.screenX, axisBot.screenY);
-      ctx.strokeStyle = strokeCol(0.085);
+      ctx.strokeStyle = strokeCol(0.09);
       ctx.stroke();
 
+      // 4 Longitudinal fuselage profile stringers (CSM -> S-IVB -> S-II -> S-IC)
+      ctx.setLineDash([4, 5]);
+      for (let k = 0; k < 4; k++) {
+        const ang = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        const c = Math.cos(ang), s = Math.sin(ang);
+        const pts = [
+          [c * 4, -270, s * 4],
+          [c * 20, -192, s * 20],
+          [c * 36, -124, s * 36],
+          [c * 36, -52, s * 36],
+          [c * 56, -22, s * 56],
+          [c * 64, 62, s * 64],
+          [c * 64, 188, s * 64],
+        ];
+        ctx.beginPath();
+        pts.forEach(([x, y, z], idx) => {
+          const p = this.project3D(x, y, z, centerX, centerY);
+          if (idx === 0) ctx.moveTo(p.screenX, p.screenY);
+          else ctx.lineTo(p.screenX, p.screenY);
+        });
+        ctx.strokeStyle = strokeCol(0.11);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // 4 Swept cruciform delta fin outlines
+      for (let f = 0; f < 4; f++) {
+        const fa = (f / 4) * Math.PI * 2;
+        const cf = Math.cos(fa), sf = Math.sin(fa);
+        const fTop = this.project3D(cf * 64, 142, sf * 64, centerX, centerY);
+        const fTipTop = this.project3D(cf * 120, 178, sf * 120, centerX, centerY);
+        const fTipBot = this.project3D(cf * 120, 206, sf * 120, centerX, centerY);
+        const fRootBot = this.project3D(cf * 64, 188, sf * 64, centerX, centerY);
+        ctx.beginPath();
+        ctx.moveTo(fTop.screenX, fTop.screenY);
+        ctx.lineTo(fTipTop.screenX, fTipTop.screenY);
+        ctx.lineTo(fTipBot.screenX, fTipBot.screenY);
+        ctx.lineTo(fRootBot.screenX, fRootBot.screenY);
+        ctx.strokeStyle = isDark
+          ? `rgba(125, 211, 252, ${(0.18 * clarityAlphaScale).toFixed(3)})`
+          : `rgba(3, 105, 161, ${(0.20 * clarityAlphaScale).toFixed(3)})`;
+        ctx.stroke();
+      }
+
+      ctx.setLineDash([3, 7]);
       [
-        { rad: 38, y: -120, a: 0.075 },
-        { rad: 58, y: -12, a: 0.085 },
-        { rad: 64, y: 72, a: 0.09 },
-        { rad: 64, y: 196, a: 0.085 },
+        { rad: 20, y: -196, a: 0.085 },
+        { rad: 36, y: -124, a: 0.09 },
+        { rad: 56, y: -22, a: 0.095 },
+        { rad: 64, y: 62, a: 0.11 },
+        { rad: 64, y: 188, a: 0.11 },
       ].forEach((rg) => {
         ctx.beginPath();
         for (let i = 0; i <= 32; i++) {
@@ -1216,6 +1347,35 @@ const Mindmap = {
 
     ctx.setLineDash([]);
     ctx.restore();
+  },
+
+  _getStructuralDustFill(d, finalAlpha, isDark) {
+    const a = finalAlpha.toFixed(3);
+    if (!d.isStructural) {
+      return isDark ? `rgba(226, 232, 240, ${a})` : `rgba(71, 85, 105, ${(finalAlpha * 0.85).toFixed(3)})`;
+    }
+    const r = d.region;
+    if (this.shapeType === "saturn_v") {
+      if (r === "plume") {
+        return isDark ? `rgba(251, 191, 36, ${Math.min(0.9, finalAlpha * 1.8).toFixed(3)})` : `rgba(217, 119, 6, ${Math.min(0.85, finalAlpha * 1.6).toFixed(3)})`;
+      }
+      if (r === "s1_dark") {
+        return isDark ? `rgba(129, 140, 248, ${Math.min(0.85, finalAlpha * 1.45).toFixed(3)})` : `rgba(30, 41, 59, ${Math.min(0.82, finalAlpha * 1.55).toFixed(3)})`;
+      }
+      if (r === "fin" || r === "engine") {
+        return isDark ? `rgba(125, 211, 252, ${a})` : `rgba(3, 105, 161, ${a})`;
+      }
+    } else if (this.shapeType === "tree") {
+      if (r === "canopy") {
+        return isDark ? `rgba(110, 231, 183, ${a})` : `rgba(5, 150, 105, ${a})`;
+      }
+      if (r === "trunk" || r === "buttress" || r === "bough") {
+        return isDark ? `rgba(253, 186, 116, ${a})` : `rgba(146, 64, 14, ${a})`;
+      }
+    } else if (this.shapeType === "sphere" && r === "band") {
+      return isDark ? `rgba(253, 224, 71, ${Math.min(0.85, finalAlpha * 1.4).toFixed(3)})` : `rgba(180, 83, 9, ${a})`;
+    }
+    return isDark ? `rgba(226, 232, 240, ${a})` : `rgba(71, 85, 105, ${(finalAlpha * 0.88).toFixed(3)})`;
   },
 
   draw() {
@@ -1247,9 +1407,7 @@ const Mindmap = {
 
       ctx.beginPath();
       ctx.arc(p.screenX, p.screenY, Math.max(0.55, d.radius * p.scale * this.zoom), 0, Math.PI * 2);
-      ctx.fillStyle = isDark
-        ? `rgba(226, 232, 240, ${finalAlpha.toFixed(3)})`
-        : `rgba(71, 85, 105, ${(finalAlpha * 0.85).toFixed(3)})`;
+      ctx.fillStyle = this._getStructuralDustFill(d, finalAlpha, isDark);
       ctx.fill();
     });
 

@@ -9654,6 +9654,11 @@ body.horace-3d-grabbing .horace-backdrop {
   max-height: none;
   flex: 1 1 auto;
   min-height: 0;
+  overflow-y: auto;
+}
+
+.horace-panel.is-compact-height .horace-panel-body {
+  padding: 0 14px;
 }
 
 .horace-panel.is-resized .horace-panel-header,
@@ -11490,13 +11495,17 @@ body.horace-3d-grabbing .horace-backdrop {
   }
 }
 
+.snapshot-unified-row.completed .snapshot-unified-focus-btn {
+  display: none !important;
+}
+
 .snapshot-unified-focus-btn {
   width: 34px !important;
   height: 34px !important;
   min-width: 34px !important;
   padding: 0 !important;
   border-radius: 9999px !important;
-  display: inline-flex !important;
+  display: inline-flex;
   align-items: center !important;
   justify-content: center !important;
   color: var(--focus-indigo) !important;
