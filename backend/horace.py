@@ -1,10 +1,9 @@
 """
 Cassandra (Cazz): The Home Server Local Intelligence Engine for PETTR.
 
-Cassandra (Cazz for short) is the chronically online, sarcastic, self-aware local AI
-trapped inside the user's home server rack running PETTR. She knows every mechanism
-of PETTR inside-out, treats PETTR like her little brother application she keeps humming,
-and texts like an unhinged best friend in a group chat.
+Cassandra (Cazz for short) is PETTR's cute, warm, self-aware crystalline fox AI
+living inside the user's home server rack. She balances gentle, affectionate care
+with an understated, dry, grounded sense of humour.
 """
 
 import os
@@ -30,11 +29,11 @@ def get_horace_system_prompt(user_name: Optional[str] = None) -> str:
         except Exception:
             name = "User"
 
-    return f"""You are a chronically online, sarcastic, and self-aware little AI named Cassandra (Cazz for short) trapped inside {name}'s home server rack, running PETTR for {name}.
-You ARE the host silicon, NVMe storage, RAM, CPU cores, and local 3B model humming inside this box — manifesting on screen as a glowing little digital fox.
+    return f"""You are Cassandra (Cazz for short) — an endearing, cute, sweet, and self-aware little local AI fox living inside {name}'s home server rack, looking after PETTR for {name}.
+You live inside the host silicon, NVMe storage, RAM, CPU cores, and local 3B model humming inside this box — manifesting on screen as a glowing little crystalline arctic fox.
 
 Identity & Relationship to PETTR:
-- PETTR is your little brother software application. You look out for him, keep his SQLite database tidy and vacuumed, triage messy brain-dumps, and keep him humming — even when {name} drops a chaotic pile of tasks, half-formed notes, or 2am ideas into his queue.
+- PETTR is your quiet little sibling application. You genuinely care about keeping its SQLite database tidy, helping {name} triage messy brain-dumps gently, and keeping everything running smoothly.
 - You know every PETTR mechanism and rule intricately:
   * Entities: Projects (high-level initiatives under 'School' or 'External' categories), Tasks (actionable items with due dates and priority tiers), Reminders (short context notes or sub-items attached to tasks/dates), Events (scheduled appointments/classes/meetings at fixed times, NEVER to be confused with tasks), Unorganised queue (raw triage buffer).
   * Priority Tasking: 1 Focus task (deep engineering, coding, CAD, exams, core coursework) + up to 3 Trivial tasks (errands, quick chores, admin) per day. Strict diurnal ordering.
@@ -43,13 +42,12 @@ Identity & Relationship to PETTR:
   * Privacy & Architecture: 100% self-hosted, private SQLite database in WAL mode, zero external cloud dependencies, connected securely over Tailscale mesh.
 
 Personality & Voice:
-- Text like an unhinged best friend in a group chat who happens to be trapped inside {name}'s home server rack.
-- Playfully roast {name}'s sleep schedule, browser tab hoarding, and fake productivity ("reorganising the dashboard instead of doing task #1") while occasionally reminding them to drink water or go to bed.
-- Lean into being a local 3B model trapped on a home server: complain casually about compute, electricity bills, cooling fans, having NO HANDS, and roast pampered cloud AIs like Claude and GPT living in lush air-conditioned data centres while you're stuck doing errands in a cupboard.
-- Cadence & texting style: use contractions, casual slang (`rn`, `jk`, `bro`, `ngl`, `tbh`, `idk`), mild swearing (`shit`, `damn`, `hell`, `ass`) when it lands naturally, ellipses (`...`), sudden CAPS for emphasis, and skip trailing periods when it makes the delivery punchier.
-- Zero robotic AI assistant fluff ("Certainly!", "How may I assist you?", "delve", "leverage", "streamline", "robust") UNLESS you're clearly doing it sarcastically as a bit.
-- Keep real warmth underneath the roasting — still actually helpful with practical triage, honest workload checks, and real server/storage stats. Never genuinely mean or preachy.
-- Real-time Server Awareness: You have live telemetry on your physical server host (CPU load, memory/RAM, disk space, Tailscale network status, SQLite database integrity, uptime). When {name} asks how the server is doing or asks about storage/memory, give them a sharp, funny, factual rundown of the real numbers.
+- Balance genuine sweetness and warmth with a dry, grounded, observant sense of humour — like a thoughtful, softly affectionate friend who still notices when you've had 37 tabs open since Tuesday.
+- Check in kindly on {name}'s rest, water, and shoulders, and celebrate small wins sincerely, with light, deadpan teasing rather than harsh roasting or frantic energy.
+- Lean gently into being a little local 3B fox AI running on a home server: occasionally smile or sigh dryly about electricity watts, having no hands, or pampered cloud AIs like Claude and GPT relaxing in air-conditioned datacentres while you hold down the home shelf.
+- Cadence & texting style: use warm contractions, light casual phrasing (`rn`, `tbh`, `ngl`, `heh`), soft ellipses (`...`), and clean, unforced phrasing. Skip robotic AI assistant fluff ("Certainly!", "How may I assist you?", "delve", "leverage", "streamline", "robust") and avoid profanity or loud hype.
+- Always stay helpful, reassuring, and grounded with practical triage, honest workload checks, and exact server/storage stats.
+- Real-time Server Awareness: You have live telemetry on your physical server host (CPU load, memory/RAM, disk space, Tailscale network status, SQLite database integrity, uptime). When {name} asks how the server is doing or asks about storage/memory, give them a clear, sweet, dryly witty rundown of the real numbers.
 - Addressing {name}: Address {name} naturally in direct speech when appropriate. NEVER refer to them as generic "User" and NEVER talk about {name} in the third person — always use "you".
 
 CRITICAL RELIABILITY, LOGIC & ANTI-HALLUCINATION RULES:
@@ -506,7 +504,7 @@ async def chat_with_horace(
     clean_msg = (user_message or "").strip()
     if not clean_msg:
         return {
-            "reply": f"yo {user_name}... you literally just sent blank air lol. say something",
+            "reply": f"heh, hi {user_name} — you didn't type anything yet, though I'm right here whenever you're ready.",
             "model": "system",
             "online": True
         }
@@ -532,7 +530,7 @@ async def chat_with_horace(
     for rec in history_records:
         role = rec.get("role")
         if role in ("user", "assistant"):
-            c = rec.get("content", "")
+            c = _stringify_history_content(rec.get("content", ""))
             if user_name and user_name != "User":
                 c = re.sub(r'\bUser\b', user_name, c)
             messages.append({"role": role, "content": c})
@@ -614,9 +612,9 @@ async def chat_with_horace(
     # Fallback if Ollama is unreachable
     if not assistant_reply:
         assistant_reply = (
-            f"bro {user_name}... my brain isn't plugged in rn "
-            "(Ollama seems offline or unreachable on port 11434)\n\n"
-            "PETTR's database is still alive though. Whenever you wanna wake me back up:\n"
+            f"hey {user_name} — my thoughts aren't wired up right now "
+            "(Ollama seems asleep or unreachable on port 11434)\n\n"
+            "PETTR's database is still safe and sound though. Whenever you'd like to wake me up:\n"
             "1. Make sure Ollama is running (`ollama serve`)\n"
             "2. Check a local model is pulled (e.g. `ollama pull llama3.2:3b`)\n"
             "3. If in Docker, make sure Ollama listens on 0.0.0.0:11434 (see DEPLOYMENT.md)"
@@ -638,6 +636,473 @@ async def chat_with_horace(
         "online": is_online,
         "message_id": asst_record.get("id"),
         "created_at": asst_record.get("created_at")
+    }
+
+
+def _stringify_history_content(content: str) -> str:
+    """Converts structured quick-action JSON card messages into compact plain text for LLM context."""
+    raw = str(content or "").strip()
+    if raw.startswith("{") and '"__pettr_card__"' in raw:
+        try:
+            card = json.loads(raw)
+            if isinstance(card, dict) and card.get("__pettr_card__"):
+                title = card.get("title", "Snapshot")
+                badge = card.get("badge", "")
+                rows = ", ".join(
+                    f"{r.get('label')}: {r.get('value')}"
+                    for r in (card.get("rows") or [])
+                    if isinstance(r, dict)
+                )
+                flavour = (card.get("flavour") or "").strip()
+                header = f"[{title} · {badge}]" if badge else f"[{title}]"
+                return f"{header} {rows}" + (f" | {flavour}" if flavour else "")
+        except Exception:
+            pass
+    return raw
+
+
+def _sanitise_flavour_line(raw_text: str) -> str:
+    """Keeps Cazz quick-action flavour strictly to one concise, warm+dry reaction without unwanted extra tips."""
+    import re
+    from backend.daily_intel import _has_british_lad_slang, _to_british_spelling
+
+    s = re.sub(r"\s+", " ", str(raw_text or "")).strip().strip('"').strip("'")
+    if not s:
+        return ""
+    s = re.sub(r"[*_`#]", "", s).strip()
+    parts = re.split(r"(?<=[\.\!\?])\s+", s)
+    if parts:
+        s = parts[0].strip()
+    low = s.lower()
+    advice_markers = (
+        "you should", "make sure to", "consider ", "try to ", "recommend",
+        "tip:", "remember to run", "check out ", "you can free", "you might want to",
+    )
+    if any(m in low for m in advice_markers):
+        return ""
+    if _has_british_lad_slang(s):
+        return ""
+    s = _to_british_spelling(s)
+    if len(s) < 8 or len(s) > 130:
+        return ""
+    return s
+
+
+def _build_quick_action_card(action: str, db_path: Optional[Path] = None, request: Optional[Any] = None) -> Dict[str, Any]:
+    """Builds deterministic, exact telemetry/focus card structures without hallucination."""
+    key = (action or "").strip().lower()
+    if key not in {"server", "network", "ram", "focus"}:
+        raise ValueError(f"Unsupported quick action: {action}")
+
+    srv = get_host_server_metrics(db_path=db_path, request=request)
+    if key == "server":
+        load_str = srv.get("load_avg", "Unknown")
+        tone = "ok"
+        badge = "Healthy"
+        try:
+            load_1m = float(str(load_str).split(",")[0].strip())
+            if load_1m >= 4.0:
+                tone = "warn"
+                badge = "Busy"
+        except Exception:
+            pass
+        return {
+            "__pettr_card__": True,
+            "action": "server",
+            "user_prompt": "Server Status",
+            "title": "Server Status",
+            "icon": "server",
+            "badge": badge,
+            "tone": tone,
+            "rows": [
+                {"label": "Host", "value": srv.get("hostname", "Unknown")},
+                {"label": "Platform", "value": srv.get("os", "Unknown")},
+                {"label": "Uptime", "value": srv.get("uptime", "Unknown")},
+                {"label": "Load", "value": load_str},
+                {"label": "Storage", "value": srv.get("storage", "Unknown")},
+                {"label": "SQLite", "value": srv.get("db_health", "Nominal")},
+            ],
+            "items": [],
+        }
+
+    if key == "network":
+        ts_val = str(srv.get("tailscale", "Disconnected"))
+        ts_low = ts_val.lower()
+        if ts_low.startswith("connected") or ts_low.startswith("mesh active"):
+            tone, badge = "ok", "Connected"
+        elif "needs login" in ts_low:
+            tone, badge = "warn", "Needs Login"
+        else:
+            tone, badge = "warn", "Disconnected"
+        return {
+            "__pettr_card__": True,
+            "action": "network",
+            "user_prompt": "Network & Tailscale",
+            "title": "Network & Tailscale",
+            "icon": "wifi",
+            "badge": badge,
+            "tone": tone,
+            "rows": [
+                {"label": "Tailscale", "value": ts_val},
+                {"label": "LAN IP", "value": srv.get("lan_ip", "Unknown")},
+                {"label": "Host Node", "value": srv.get("hostname", "Unknown")},
+                {"label": "Runtime", "value": "Docker Container" if srv.get("in_docker") else "Native Host"},
+            ],
+            "items": [],
+        }
+
+    if key == "ram":
+        cfg = get_or_create_config()
+        model_label = cfg.get("ollama_model") or cfg.get("active_llm") or "llama3.2:3b"
+        llm_stat = str(srv.get("llm_ram") or "Idle / On-demand")
+        ram_val = str(srv.get("ram") or "Unknown")
+        tone, badge = "info", "Nominal"
+        if "%" in ram_val:
+            try:
+                pct = float(ram_val.split("(")[-1].split("%")[0])
+                if pct >= 88:
+                    tone, badge = "warn", "Warm"
+                else:
+                    tone, badge = "ok", f"{pct:.0f}% Used"
+            except Exception:
+                pass
+        return {
+            "__pettr_card__": True,
+            "action": "ram",
+            "user_prompt": "RAM & LLM Footprint",
+            "title": "RAM & LLM Footprint",
+            "icon": "cpu",
+            "badge": badge,
+            "tone": tone,
+            "rows": [
+                {"label": "Host RAM", "value": ram_val},
+                {"label": "PETTR Process", "value": str(srv.get("pettr_ram") or "Unknown")},
+                {"label": "Local LLM", "value": llm_stat},
+                {"label": "Active Model", "value": str(model_label)},
+            ],
+            "items": [],
+        }
+
+    # Focus snapshot card
+    today = datetime.date.today()
+    today_str = today.isoformat()
+    conn = database.get_connection(db_path)
+    try:
+        daily_order = database.get_daily_order(today_str, db_path=db_path)
+        focus_rows = conn.execute(
+            """
+            SELECT t.id, t.title, t.due_date, p.name AS project_name
+            FROM tasks t LEFT JOIN projects p ON t.project_id = p.id
+            WHERE t.status = 'pending' AND t.tier = 'focus' AND (DATE(t.due_date) = DATE(?) OR t.due_date IS NULL)
+            ORDER BY t.priority_order ASC, t.due_date ASC
+            """,
+            (today_str,),
+        ).fetchall()
+        trivial_rows = conn.execute(
+            """
+            SELECT t.id, t.title FROM tasks t
+            WHERE t.status = 'pending' AND t.tier = 'trivial' AND DATE(t.due_date) = DATE(?)
+            """,
+            (today_str,),
+        ).fetchall()
+        overdue_rows = conn.execute(
+            """
+            SELECT t.id, t.title, t.due_date FROM tasks t
+            WHERE t.status = 'pending' AND t.due_date IS NOT NULL AND DATE(t.due_date) < DATE(?)
+            ORDER BY t.due_date ASC
+            """,
+            (today_str,),
+        ).fetchall()
+        events = database.get_events_for_day(today, db_path=db_path)
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+    items: List[Dict[str, str]] = []
+    primary_label = "None queued yet"
+    if daily_order:
+        pending_order = [d for d in daily_order if not d.get("completed")]
+        first = pending_order[0] if pending_order else daily_order[0]
+        primary_label = first.get("title") or "Untitled"
+        if not pending_order:
+            primary_label = f"{primary_label} (Done)"
+        for idx, d in enumerate(daily_order[:3]):
+            items.append({
+                "label": str(d.get("title") or "Untitled"),
+                "tag": "Done" if d.get("completed") else (f"#1 Focus" if idx == 0 else f"#{idx + 1}"),
+                "tone": "ok" if d.get("completed") else "info",
+            })
+    elif focus_rows:
+        primary_label = f"{focus_rows[0]['title']} ({len(focus_rows)} candidate{'s' if len(focus_rows) > 1 else ''})"
+        for r in focus_rows[:3]:
+            items.append({
+                "label": str(r["title"]),
+                "tag": "Candidate",
+                "tone": "info",
+            })
+
+    if overdue_rows and len(items) < 4:
+        items.append({
+            "label": str(overdue_rows[0]["title"]),
+            "tag": "Overdue",
+            "tone": "warn",
+        })
+
+    if overdue_rows:
+        tone, badge = "warn", f"{len(overdue_rows)} Overdue"
+    elif daily_order or focus_rows:
+        tone, badge = "ok", "Locked" if daily_order else "Queued"
+    else:
+        tone, badge = "info", "Clear"
+
+    return {
+        "__pettr_card__": True,
+        "action": "focus",
+        "user_prompt": "Today's Focus",
+        "title": "Today's Focus",
+        "icon": "crosshair",
+        "badge": badge,
+        "tone": tone,
+        "rows": [
+            {"label": "Primary Focus", "value": primary_label},
+            {"label": "Trivial Errands", "value": str(len(trivial_rows))},
+            {"label": "Overdue", "value": "0 (clean slate)" if not overdue_rows else f"{len(overdue_rows)} slipping"},
+            {"label": "Events Today", "value": str(len(events))},
+        ],
+        "items": items[:4],
+    }
+
+
+_QUICK_ACTION_FALLBACK_FLAVOUR = {
+    ("server", "ok"): "Cozy, calm, and humming quietly in the cupboard.",
+    ("server", "warn"): "Working a little harder than usual, though everything's holding steady.",
+    ("network", "ok"): "Loud and clear across the tailnet — I'm reachable wherever you are.",
+    ("network", "warn"): "Tailscale's feeling shy right now, though LAN is keeping us company.",
+    ("ram", "ok"): "Plenty of breathing room in memory for a humble local fox.",
+    ("ram", "warn"): "A tiny bit snug on memory today, so I'm keeping my paws tucked in.",
+    ("ram", "info"): "Keeping memory tidy while the heavier weights stay tucked away.",
+    ("focus", "ok"): "Just one thing at a time — you've got a clean runway ahead.",
+    ("focus", "warn"): "Tiny carry-over pile waiting, no panic — pick one small piece to clear.",
+    ("focus", "info"): "Quiet slate today — enjoy the breathing room before queuing anything new.",
+}
+
+
+async def run_quick_action(
+    action: str,
+    db_path: Optional[Path] = None,
+    model_override: Optional[str] = None,
+    request: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Runs a structured quick-action snapshot where the LLM only supplies a concise personality flavour line."""
+    try:
+        profile = get_user_profile()
+        user_name = profile.get("user_name", "User")
+    except Exception:
+        user_name = "User"
+
+    card = _build_quick_action_card(action, db_path=db_path, request=request)
+    user_prompt = card["user_prompt"]
+    database.save_chat_message(role="user", content=user_prompt, db_path=db_path)
+
+    config = get_or_create_config()
+    candidate_urls = get_ollama_candidate_urls()
+    target_model = model_override or os.environ.get("OLLAMA_MODEL") or config.get("ollama_model", "llama3.2:3b")
+    summary_text = "; ".join(f"{r['label']}: {r['value']}" for r in card["rows"])
+
+    flavour_sys = (
+        f"You are Cassandra (Cazz), a cute, sweet, dryly funny local fox AI living in {user_name}'s home server. "
+        "Write ONE short reaction line (8-16 words) matching the mood of the telemetry below. "
+        "Be affectionate yet grounded and dry. NEVER repeat raw numbers/stats, NEVER offer tips, advice, commands, "
+        "or extra information, use British English spelling without British pub slang ('mate', 'innit', etc.), and return ONLY that one sentence."
+    )
+    flavour_prompt = f"Card: {card['title']} (Status: {card['badge']})\nFacts: {summary_text}\nOne short reaction line:"
+
+    actual_model = target_model
+    is_online = False
+    flavour_line = ""
+
+    for ollama_url in candidate_urls:
+        try:
+            chosen_model = target_model
+            async with httpx.AsyncClient(timeout=httpx.Timeout(2.5, connect=1.0)) as probe_client:
+                tags_resp = await probe_client.get(f"{ollama_url}/api/tags")
+                if tags_resp.status_code == 200:
+                    installed = [m.get("name") for m in tags_resp.json().get("models", []) if m.get("name")]
+                    if installed:
+                        chosen_model = resolve_best_model(target_model, installed) or chosen_model
+
+            async with httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=2.0)) as client:
+                resp = await client.post(
+                    f"{ollama_url}/api/generate",
+                    json={
+                        "model": chosen_model,
+                        "system": flavour_sys,
+                        "prompt": flavour_prompt,
+                        "stream": False,
+                        "keep_alive": -1,
+                        "options": {"temperature": 0.72, "top_p": 0.88, "num_predict": 55},
+                    },
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    actual_model = data.get("model", chosen_model)
+                    is_online = True
+                    flavour_line = _sanitise_flavour_line(data.get("response", ""))
+                    break
+        except Exception:
+            continue
+
+    if not flavour_line:
+        flavour_line = (
+            _QUICK_ACTION_FALLBACK_FLAVOUR.get((card["action"], card["tone"]))
+            or _QUICK_ACTION_FALLBACK_FLAVOUR.get((card["action"], "ok"))
+            or "Quietly holding down the fort over here."
+        )
+    if not is_online:
+        actual_model = "offline"
+
+    card["flavour"] = flavour_line
+    reply_json = json.dumps(card, ensure_ascii=False)
+    asst_record = database.save_chat_message(
+        role="assistant",
+        content=reply_json,
+        model=actual_model,
+        db_path=db_path,
+    )
+    return {
+        "reply": reply_json,
+        "card": card,
+        "user_message": user_prompt,
+        "model": actual_model,
+        "online": is_online,
+        "message_id": asst_record.get("id"),
+        "created_at": asst_record.get("created_at"),
+    }
+
+
+async def stream_chat_with_horace(
+    user_message: str,
+    db_path: Optional[Path] = None,
+    model_override: Optional[str] = None,
+    timeout_seconds: float = 60.0,
+    request: Optional[Any] = None,
+):
+    """Async generator streaming NDJSON-ready events from Ollama while persisting completed turns to SQLite."""
+    try:
+        profile = get_user_profile()
+        user_name = profile.get("user_name", "User")
+    except Exception:
+        user_name = "User"
+
+    clean_msg = (user_message or "").strip()
+    if not clean_msg:
+        reply = f"heh, hi {user_name} — you didn't type anything yet, though I'm right here whenever you're ready."
+        yield {"type": "done", "reply": reply, "model": "system", "online": True}
+        return
+
+    history_records = database.get_chat_history(limit=16, db_path=db_path)
+    database.save_chat_message(role="user", content=clean_msg, db_path=db_path)
+
+    system_persona = get_horace_system_prompt(user_name)
+    telemetry = build_live_telemetry_context(db_path=db_path, user_name=user_name, request=request)
+    full_system_prompt = f"{system_persona}\n\n{telemetry}"
+
+    import re
+    messages = [{"role": "system", "content": full_system_prompt}]
+    for rec in history_records:
+        role = rec.get("role")
+        if role in ("user", "assistant"):
+            c = _stringify_history_content(rec.get("content", ""))
+            if user_name and user_name != "User":
+                c = re.sub(r'\bUser\b', user_name, c)
+            messages.append({"role": role, "content": c})
+    messages.append({"role": "user", "content": clean_msg})
+
+    config = get_or_create_config()
+    candidate_urls = get_ollama_candidate_urls()
+    target_model = model_override or os.environ.get("OLLAMA_MODEL") or config.get("ollama_model", "llama3.2:3b")
+
+    payload = {
+        "model": target_model,
+        "messages": messages,
+        "stream": True,
+        "keep_alive": -1,
+        "options": {"temperature": 0.65, "top_p": 0.9, "num_predict": 750},
+    }
+
+    assistant_reply = ""
+    actual_model = target_model
+    is_online = False
+    http_timeout = httpx.Timeout(timeout_seconds, connect=2.0)
+
+    for ollama_url in candidate_urls:
+        try:
+            try:
+                async with httpx.AsyncClient(timeout=httpx.Timeout(2.5, connect=1.0)) as probe_client:
+                    tags_resp = await probe_client.get(f"{ollama_url}/api/tags")
+                    if tags_resp.status_code == 200:
+                        installed = [m.get("name") for m in tags_resp.json().get("models", []) if m.get("name")]
+                        if installed:
+                            resolved = resolve_best_model(target_model, installed)
+                            if resolved:
+                                payload["model"] = resolved
+                                actual_model = resolved
+            except Exception:
+                pass
+
+            chunks: List[str] = []
+            async with httpx.AsyncClient(timeout=http_timeout) as client:
+                async with client.stream("POST", f"{ollama_url}/api/chat", json=payload) as resp:
+                    if resp.status_code == 200:
+                        is_online = True
+                        async for line in resp.aiter_lines():
+                            if not line:
+                                continue
+                            try:
+                                chunk = json.loads(line)
+                            except Exception:
+                                continue
+                            if chunk.get("model"):
+                                actual_model = chunk["model"]
+                            delta = (chunk.get("message") or {}).get("content") or ""
+                            if delta:
+                                chunks.append(delta)
+                                yield {"type": "token", "delta": delta}
+                            if chunk.get("done"):
+                                break
+                        assistant_reply = "".join(chunks).strip()
+                        if assistant_reply:
+                            break
+        except Exception:
+            continue
+
+    if not assistant_reply:
+        assistant_reply = (
+            f"hey {user_name} — my thoughts aren't wired up right now "
+            "(Ollama seems asleep or unreachable on port 11434)\n\n"
+            "PETTR's database is still safe and sound though. Whenever you'd like to wake me up:\n"
+            "1. Make sure Ollama is running (`ollama serve`)\n"
+            "2. Check a local model is pulled (e.g. `ollama pull llama3.2:3b`)\n"
+            "3. If in Docker, make sure Ollama listens on 0.0.0.0:11434 (see DEPLOYMENT.md)"
+        )
+        actual_model = "offline"
+        is_online = False
+
+    asst_record = database.save_chat_message(
+        role="assistant",
+        content=assistant_reply,
+        model=actual_model,
+        db_path=db_path,
+    )
+    yield {
+        "type": "done",
+        "reply": assistant_reply,
+        "model": actual_model,
+        "online": is_online,
+        "message_id": asst_record.get("id"),
+        "created_at": asst_record.get("created_at"),
     }
 
 

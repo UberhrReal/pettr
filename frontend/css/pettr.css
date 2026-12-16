@@ -9405,13 +9405,49 @@ body.horace-3d-grabbing .horace-backdrop {
   max-width: calc(50% - 30px);
 }
 
+.horace-title-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.horace-title-crest {
+  flex-shrink: 0;
+  color: #f9a8d4;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, #bae6fd 52%, transparent));
+  animation: cazzCrestTwinkle 4.2s ease-in-out infinite;
+}
+
+@keyframes cazzCrestTwinkle {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.9; }
+  50% { transform: scale(1.12) rotate(12deg); opacity: 1; }
+}
+
 .horace-dock-title {
   font-family: var(--font-logo);
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 700;
-  letter-spacing: -0.015em;
-  color: var(--text-main);
+  letter-spacing: 0.015em;
+  background: linear-gradient(110deg, #ffffff 0%, #bae6fd 48%, #fbcfe8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  text-shadow: 0 0 18px rgba(186, 230, 253, 0.22);
   flex-shrink: 0;
+}
+
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .horace-dock-title {
+  background: linear-gradient(110deg, #1e293b 0%, #3b4cca 55%, #be185d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  text-shadow: none;
+}
+
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .horace-title-crest {
+  color: #6366f1;
+  filter: drop-shadow(0 1px 3px rgba(99, 102, 241, 0.24));
 }
 
 .horace-header-whisper {
@@ -9444,16 +9480,6 @@ body.horace-3d-grabbing .horace-backdrop {
 .horace-header-whisper.is-offline {
   color: var(--text-dim);
   opacity: 0.85;
-}
-
-.horace-panel:not(.thinking) .horace-header-eq {
-  display: none;
-  margin-left: 2px;
-}
-
-.horace-panel.thinking .horace-header-eq {
-  display: inline-flex;
-  margin-left: 2px;
 }
 
 .horace-drag-pill {
@@ -9693,17 +9719,24 @@ body.horace-3d-grabbing .horace-backdrop {
 }
 
 .horace-msg-avatar {
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--focus-indigo) 14%, var(--glass-sheet-subtle));
-  border: 1px solid color-mix(in srgb, var(--focus-indigo) 36%, transparent);
+  width: 32px;
+  height: 32px;
+  border-radius: 11px;
+  background: linear-gradient(145deg, color-mix(in srgb, #bae6fd 22%, var(--glass-sheet-subtle)), color-mix(in srgb, #fbcfe8 18%, var(--glass-sheet-subtle)));
+  border: 1px solid color-mix(in srgb, #bae6fd 42%, var(--glass-edge));
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--focus-indigo);
+  color: #e0f2fe;
   flex-shrink: 0;
   margin-top: 2px;
+  box-shadow: var(--glass-inset-gleam), 0 4px 14px color-mix(in srgb, #818cf8 18%, transparent);
+}
+
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .horace-msg-avatar {
+  color: #3730a3;
+  background: linear-gradient(145deg, rgba(224, 242, 254, 0.92), rgba(252, 231, 243, 0.88));
+  border-color: rgba(99, 102, 241, 0.34);
 }
 
 .horace-msg-bubble {
@@ -9732,6 +9765,219 @@ body.horace-3d-grabbing .horace-backdrop {
 
 .horace-msg-bubble.assistant.just-arrived {
   animation: horaceBubblePop 0.55s cubic-bezier(0.22, 1, 0.36, 1), horaceArriveGlow 1.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Live-Generating Opaque Frosted Glass Cover Reveal */
+.horace-msg-bubble.assistant.is-veiled,
+.horace-msg-bubble.assistant.is-revealing {
+  overflow: hidden;
+  min-width: min(240px, 78%);
+  min-height: 54px;
+}
+
+.horace-msg-bubble.assistant .horace-msg-content {
+  transition: filter 0.56s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.56s ease;
+}
+
+.horace-msg-bubble.assistant.is-veiled .horace-msg-content {
+  filter: blur(7px);
+  opacity: 0.22;
+  user-select: none;
+}
+
+.horace-glass-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, #e0f2fe 12%, rgba(16, 22, 42, 0.985)),
+    color-mix(in srgb, #fbcfe8 10%, rgba(22, 28, 52, 0.98))
+  );
+  backdrop-filter: blur(20px) saturate(165%);
+  -webkit-backdrop-filter: blur(20px) saturate(165%);
+  border: 1px solid color-mix(in srgb, #bae6fd 38%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.56s cubic-bezier(0.22, 1, 0.36, 1), backdrop-filter 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:is([data-theme="light"], [data-theme="morning"], [data-theme="afternoon"]) .horace-glass-veil {
+  background: linear-gradient(
+    135deg,
+    rgba(246, 249, 255, 0.985),
+    rgba(255, 244, 248, 0.98)
+  );
+  border-color: rgba(99, 102, 241, 0.30);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.94);
+}
+
+.horace-glass-veil-sheen {
+  position: absolute;
+  inset: -20% -60%;
+  background: linear-gradient(
+    105deg,
+    transparent 34%,
+    rgba(255, 255, 255, 0.22) 50%,
+    transparent 66%
+  );
+  animation: horaceVeilSheen 1.65s ease-in-out infinite;
+}
+
+@keyframes horaceVeilSheen {
+  0% { transform: translateX(-45%); }
+  100% { transform: translateX(45%); }
+}
+
+.horace-msg-bubble.assistant.is-revealing .horace-glass-veil {
+  opacity: 0;
+  backdrop-filter: blur(0px) saturate(100%);
+  -webkit-backdrop-filter: blur(0px) saturate(100%);
+}
+
+.horace-veil-ghost-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 0;
+}
+
+.horace-veil-ghost-lines span {
+  display: block;
+  height: 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-muted) 20%, transparent);
+}
+
+/* Structured Quick-Action Telemetry / Focus Card */
+.horace-struct-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: min(300px, 100%);
+}
+
+.horace-struct-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.horace-struct-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.horace-struct-badge {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-edge);
+  background: color-mix(in srgb, var(--glass-sheet) 75%, transparent);
+  color: var(--text-muted);
+}
+
+.horace-struct-badge.tone-ok {
+  color: var(--normal-green, #34d399);
+  border-color: color-mix(in srgb, var(--normal-green, #34d399) 38%, transparent);
+  background: color-mix(in srgb, var(--normal-green, #34d399) 12%, transparent);
+}
+
+.horace-struct-badge.tone-warn {
+  color: #fbbf24;
+  border-color: color-mix(in srgb, #fbbf24 40%, transparent);
+  background: color-mix(in srgb, #fbbf24 12%, transparent);
+}
+
+.horace-struct-badge.tone-info {
+  color: var(--accent-cyan, #38bdf8);
+  border-color: color-mix(in srgb, var(--accent-cyan, #38bdf8) 38%, transparent);
+  background: color-mix(in srgb, var(--accent-cyan, #38bdf8) 12%, transparent);
+}
+
+.horace-struct-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--bg-secondary) 48%, transparent);
+  border: 1px solid color-mix(in srgb, var(--glass-edge) 72%, transparent);
+}
+
+.horace-struct-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.horace-struct-key {
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.horace-struct-val {
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  text-align: right;
+  word-break: break-word;
+}
+
+.horace-struct-items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.horace-struct-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--glass-sheet) 56%, transparent);
+}
+
+.horace-struct-item-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.horace-struct-item-tag.tone-warn {
+  color: #fbbf24;
+}
+
+.horace-struct-item-tag.tone-ok {
+  color: var(--normal-green, #34d399);
+}
+
+.horace-struct-flavour {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  font-style: italic;
+  padding-top: 2px;
 }
 
 .horace-msg-sender {

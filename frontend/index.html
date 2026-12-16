@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=26.3">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=26.4">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -3249,14 +3249,20 @@ WS   /ws                  Real-time multi-device dashboard sync
     <div class="horace-panel-header horace-drag-header" id="horaceDragHandle" title="Drag to move · Double-click to recentre">
       <div class="horace-header-info">
         <span class="horace-status-dot offline" id="horaceStatusDot" aria-hidden="true"></span>
-        <span class="horace-dock-title" title="Cassandra (Cazz)">Cassandra</span>
-        <span class="horace-header-whisper horace-live-status font-mono is-offline" id="horaceHeaderWhisper">Offline</span>
-        <span class="horace-eq-bars horace-header-eq" aria-hidden="true">
-          <span class="horace-eq-bar"></span>
-          <span class="horace-eq-bar"></span>
-          <span class="horace-eq-bar"></span>
-          <span class="horace-eq-bar"></span>
+        <span class="horace-title-lockup" title="Cassandra (Cazz)">
+          <svg class="horace-title-crest" viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true">
+            <path d="M12 2L14.2 9.4L21.5 12L14.2 14.6L12 22L9.8 14.6L2.5 12L9.8 9.4Z" fill="url(#cazzTitleGrad)" stroke="currentColor" stroke-opacity="0.35" stroke-width="0.9"/>
+            <defs>
+              <linearGradient id="cazzTitleGrad" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#f9a8d4"/>
+                <stop offset="52%" stop-color="#e0f2fe"/>
+                <stop offset="100%" stop-color="#a5b4fc"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <span class="horace-dock-title">Cassandra</span>
         </span>
+        <span class="horace-header-whisper horace-live-status font-mono is-offline" id="horaceHeaderWhisper">Offline</span>
       </div>
       <span class="horace-drag-pill" aria-hidden="true"></span>
       <div class="horace-header-actions">
@@ -3272,30 +3278,21 @@ WS   /ws                  Real-time multi-device dashboard sync
     <!-- Expandable Message History (collapsed cleanly when empty) -->
     <div class="horace-panel-body" id="horaceMessageBody">
       <div class="horace-messages" id="horaceMessages"></div>
-      <div class="horace-typing-indicator" id="horaceTypingIndicator" style="display:none;">
-        <span class="horace-eq-bars" aria-hidden="true">
-          <span class="horace-eq-bar"></span>
-          <span class="horace-eq-bar"></span>
-          <span class="horace-eq-bar"></span>
-          <span class="horace-eq-bar"></span>
-        </span>
-        <span class="typing-label" id="horaceTypingLabel">Thinking...</span>
-      </div>
     </div>
 
     <!-- Dedicated Icons + Play Triggers + Warm Animated Input Dock -->
     <div class="horace-panel-footer horace-dock-footer">
       <div class="horace-icon-actions" role="toolbar" aria-label="Cassandra quick telemetry, task & play actions">
-        <button type="button" class="horace-icon-btn" id="horaceQuickServer" onclick="HoraceChat.sendPresetPrompt('How\'s the server doing, Cazz?')" title="Server Status" aria-label="Server Status">
+        <button type="button" class="horace-icon-btn" id="horaceQuickServer" onclick="HoraceChat.triggerQuickAction('server')" title="Server Status" aria-label="Server Status">
           <i data-lucide="server" style="width:15px;height:15px;"></i><span class="horace-icon-label">Server</span>
         </button>
-        <button type="button" class="horace-icon-btn" id="horaceQuickNetwork" onclick="HoraceChat.sendPresetPrompt('Is Tailscale and the network running properly?')" title="Tailscale & Network" aria-label="Tailscale & Network">
+        <button type="button" class="horace-icon-btn" id="horaceQuickNetwork" onclick="HoraceChat.triggerQuickAction('network')" title="Tailscale & Network" aria-label="Tailscale & Network">
           <i data-lucide="wifi" style="width:15px;height:15px;"></i><span class="horace-icon-label">Network</span>
         </button>
-        <button type="button" class="horace-icon-btn" id="horaceQuickRam" onclick="HoraceChat.sendPresetPrompt('What\'s the host RAM and LLM footprint right now?')" title="RAM & LLM Footprint" aria-label="RAM & LLM Footprint">
+        <button type="button" class="horace-icon-btn" id="horaceQuickRam" onclick="HoraceChat.triggerQuickAction('ram')" title="RAM & LLM Footprint" aria-label="RAM & LLM Footprint">
           <i data-lucide="cpu" style="width:15px;height:15px;"></i><span class="horace-icon-label">RAM</span>
         </button>
-        <button type="button" class="horace-icon-btn" id="horaceQuickTask" onclick="HoraceChat.sendPresetPrompt('Help me pick and conquer my #1 Focus task.')" title="Pick Focus Task" aria-label="Pick Focus Task">
+        <button type="button" class="horace-icon-btn" id="horaceQuickTask" onclick="HoraceChat.triggerQuickAction('focus')" title="Pick Focus Task" aria-label="Pick Focus Task">
           <i data-lucide="crosshair" style="width:15px;height:15px;"></i><span class="horace-icon-label">Focus</span>
         </button>
         <div class="horace-play-actions">
@@ -3471,27 +3468,27 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=26.3"></script>
-  <script src="/static/js/app.js?v=26.3"></script>
-  <script src="/static/js/drag_drop.js?v=26.3"></script>
-  <script src="/static/js/holidays.js?v=26.3"></script>
-  <script src="/static/js/world_gateway.js?v=26.3"></script>
-  <script src="/static/js/world_deepblue.js?v=26.3"></script>
-  <script src="/static/js/wave_canvas.js?v=26.3"></script>
-  <script src="/static/js/tactile.js?v=26.3"></script>
-  <script src="/static/js/entity_modal.js?v=26.3"></script>
-  <script src="/static/js/timeline.js?v=26.3"></script>
-  <script src="/static/js/mindmap.js?v=26.3"></script>
-  <script src="/static/js/dashboard.js?v=26.3"></script>
-  <script src="/static/js/exploded.js?v=26.3"></script>
-  <script src="/static/js/notes.js?v=26.3"></script>
-  <script src="/static/js/history.js?v=26.3"></script>
-  <script src="/static/js/edimension_webview.js?v=26.3"></script>
-  <script src="/static/js/linked_apps.js?v=26.3"></script>
-  <script src="/static/js/command_palette.js?v=26.3"></script>
-  <script src="/static/js/focus_cockpit.js?v=26.3"></script>
-  <script src="/static/js/evening_debrief.js?v=26.3"></script>
-  <script src="/static/js/horace_3d.js?v=26.3"></script>
-  <script src="/static/js/horace_chat.js?v=26.3"></script>
+  <script src="/static/js/pin_lock.js?v=26.4"></script>
+  <script src="/static/js/app.js?v=26.4"></script>
+  <script src="/static/js/drag_drop.js?v=26.4"></script>
+  <script src="/static/js/holidays.js?v=26.4"></script>
+  <script src="/static/js/world_gateway.js?v=26.4"></script>
+  <script src="/static/js/world_deepblue.js?v=26.4"></script>
+  <script src="/static/js/wave_canvas.js?v=26.4"></script>
+  <script src="/static/js/tactile.js?v=26.4"></script>
+  <script src="/static/js/entity_modal.js?v=26.4"></script>
+  <script src="/static/js/timeline.js?v=26.4"></script>
+  <script src="/static/js/mindmap.js?v=26.4"></script>
+  <script src="/static/js/dashboard.js?v=26.4"></script>
+  <script src="/static/js/exploded.js?v=26.4"></script>
+  <script src="/static/js/notes.js?v=26.4"></script>
+  <script src="/static/js/history.js?v=26.4"></script>
+  <script src="/static/js/edimension_webview.js?v=26.4"></script>
+  <script src="/static/js/linked_apps.js?v=26.4"></script>
+  <script src="/static/js/command_palette.js?v=26.4"></script>
+  <script src="/static/js/focus_cockpit.js?v=26.4"></script>
+  <script src="/static/js/evening_debrief.js?v=26.4"></script>
+  <script src="/static/js/horace_3d.js?v=26.4"></script>
+  <script src="/static/js/horace_chat.js?v=26.4"></script>
 </body>
 </html>

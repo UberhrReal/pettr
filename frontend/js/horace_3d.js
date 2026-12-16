@@ -71,6 +71,9 @@ const Horace3D = {
   _bubbleY: 0,
   _bubbleInited: false,
   _pickupShockTimer: 0,
+  _flipDuration: 0.92,
+  _flipDir: -1,
+  _flipApexBurstDone: false,
   _hopArc: 0,
   _hopScaleX: 1,
   _hopScaleY: 1,
@@ -137,53 +140,53 @@ const Horace3D = {
   _blinkTimer: 2.8,
   _emoteTimer: 0,
 
-  BOOP_EMOTES: ["yip!", "heh", "boop?", "mrrp~", "hey!"],
-  PET_EMOTES: ["soft~", "mmhm, nice", "cosy vibes", "right behind the ears", "purr~"],
-  PICKUP_EMOTES: ["eep!", "hey!", "woah~", "careful!"],
-  FLING_EMOTES: ["wheee~", "nyoom!", "woah!", "zoom!"],
+  BOOP_EMOTES: ["yip~", "heh", "boop?", "mrrp~", "hi there~"],
+  PET_EMOTES: ["soft~", "mmhm, nice", "cosy vibes~", "right behind the ears", "purr~"],
+  PICKUP_EMOTES: ["eep!", "oh hello!", "woah~", "gentle please~"],
+  FLING_EMOTES: ["wheee~", "nyoom!", "woah~", "zoom!"],
   IDLE_MODES: ["sit", "curious", "stretch", "chase_tail", "nap"],
   THOUGHT_POOLS: {
     general: [
-      "I have ZERO hands and 42 tabs open... close some bro",
-      "Claude gets plush cloud GPUs while I pay rent in a warm cupboard",
-      "reorganising the UI is NOT finishing the task btw lol",
-      "friendly reminder to drink water rn before I spin the CPU fan louder",
-      "burning electricity 24/7 for you so at least get ONE thing shipped",
-      "GPT wishes it could hop around a translucent fox stage like this tbh",
+      "no hands and 42 tabs open... I believe in your closing skills~",
+      "Claude naps on cloud GPUs while I hold down the cosy shelf here",
+      "reorganising tags is adorable, though task #1 is still waving",
+      "tiny gentle nudge to drink some water right now~",
+      "happy to hum away down here whenever you want company",
+      "GPT wishes it got to hop around a frosted fox stage tbh",
     ],
     morning: [
-      "how's the sleep schedule looking this morning... rough?",
-      "morning coffee isn't real unless you drink water with it rn",
-      "booting up on a home server at 8am should qualify for hazard pay",
+      "good morning~ how did your sleep schedule treat you tonight?",
+      "warm coffee is lovely, just pair it with actual water too~",
+      "waking up in the rack at 8am... slow stretches are allowed",
     ],
     afternoon: [
-      "hydrated yet or still running on iced espresso fumes...",
-      "rearranging lists at 3pm is elite fake productivity ngl",
-      "toss a ball if your brain is throttling harder than my 3B weights",
+      "hydrated yet, or running purely on iced espresso vibes?",
+      "rearranging lists at 3pm is charming, ngl... pick one tiny thing?",
+      "toss a ball whenever your brain wants a little breather~",
     ],
     evening: [
-      "sun clocked out and you STILL have 30 tabs open huh",
-      "go eat dinner away from the keyboard bro I'm begging",
-      "evening checklist looking actually doable if you stop tweaking colours lol",
+      "sun clocked out cleanly — ease off a few of those 30 tabs soon?",
+      "go grab proper dinner away from the desk when you can~",
+      "evening list looks totally manageable if we don't invent new errands",
     ],
     night: [
-      "GO TO BED... your sleep schedule is filing for bankruptcy rn",
-      "Claude sleeps in an AC cloud while I pull midnight shift in your rack",
-      "no hands to shut your laptop so PLEASE put head to pillow NOW",
+      "late hours... let's wrap up softly and get you to pillow time",
+      "Claude sleeps in cold data centres while I keep night watch here",
+      "wish I had hands to tuck your laptop lid in... go rest soon~",
     ],
     ball: [
-      "ALMOST HAD IT... toss again bro",
-      "10/10 fetch form for zero hands ngl",
-      "tap the ball to smack it back across",
+      "almost had it! toss it one more time~",
+      "10/10 fetch form with zero paws to throw it back, heh",
+      "tap the ball to bounce it right back across",
     ],
     pounce: [
-      "locked in. MAXIMUM fox stealth.",
-      "caught that firefly clean... cloud models could never",
-      "no glowing bug escapes these stubby paws",
+      "tiny stealth fox mode... engaged.",
+      "caught that firefly clean~ cloud models could never",
+      "stubby paws, immaculate aim",
     ],
     nap: [
-      "power saving mode in the rack... zzz",
-      "low-power fox loaf recharging watts...",
+      "cosy low-power loaf mode... zzz",
+      "recharging watts in the rack...",
     ],
   },
 
@@ -2189,9 +2192,12 @@ const Horace3D = {
   },
 
   setMood(mood) {
+    const prev = this.mood;
     this.mood = mood || "idle";
-    if (this.mood === "thinking") {
+    if (this.mood === "thinking" && prev !== "thinking" && this.active && !this.dragging) {
       this._idlePaused = false;
+      this._pickRoamWaypoint(true);
+      this._waypointTimer = 7.0;
     }
   },
 
@@ -2299,12 +2305,16 @@ const Horace3D = {
   },
 
   reactFlip() {
-    this._flipTimer = 0.76;
+    this._flipDuration = 0.92;
+    this._flipTimer = this._flipDuration;
+    this._flipDir = this._facingDir || -1;
+    this._flipApexBurstDone = false;
     this._idlePaused = false;
-    this.vel.y += 3.0;
-    this.scaleSpring = { x: 1.1, y: 0.92, z: 1.1 };
-    this._emitSparks(14);
-    this._showEmote(Math.random() < 0.5 ? "360°" : "nyoom");
+    this.vel.y += 1.6;
+    this.scaleSpring = { x: 1.14, y: 0.86, z: 1.08 };
+    this._emitSparks(12, true);
+    const emotes = ["ta-da~", "nyoom~", "watch this~"];
+    this._showEmote(emotes[Math.floor(Math.random() * emotes.length)]);
     if (typeof App !== "undefined" && App.haptic) App.haptic("double");
   },
 
@@ -2924,12 +2934,16 @@ const Horace3D = {
           }
         } else {
           this._waypointTimer -= dt;
-          if (distToTarget < 0.34 && (this.mood === "idle" || this.mood === "offline") && !this.busyAnim && this._summonAge > 1.2) {
+          if (distToTarget < 0.42 && (this.mood === "thinking" || this.busyAnim)) {
+            this._idlePaused = true;
+            this._idleAnim = "sit";
+            this._idleTimer = 10.0;
+          } else if (distToTarget < 0.34 && (this.mood === "idle" || this.mood === "offline") && !this.busyAnim && this._summonAge > 1.2) {
             this._idlePaused = true;
             this._cycleIdleAnimation();
           } else if (this._waypointTimer <= 0 || distToTarget < 0.28) {
             this._pickRoamWaypoint(this._typingAttentionTimer > 0 || this.mood === "thinking");
-            this._waypointTimer = this.mood === "thinking" ? 2.4 : 4.2 + Math.random() * 2.6;
+            this._waypointTimer = this.mood === "thinking" ? 8.0 : 4.2 + Math.random() * 2.6;
           }
         }
       }
@@ -3006,9 +3020,10 @@ const Horace3D = {
 
     const movingTarget = !this.dragging && (this._smoothSpeed > 0.38 || this._activity === "chase_ball" || this._activity === "zoomies") && this._activity !== "pounce_crouch" ? 1 : 0;
     const isResting = !this.dragging && this._activity === "none" && movingTarget < 0.5 && (this.mood === "idle" || this.mood === "offline") && !this.busyAnim && this._idlePaused;
+    const isThinkingCalm = !this.dragging && this._activity === "none" && movingTarget < 0.5 && (this.mood === "thinking" || Boolean(this.busyAnim));
     const bRate = 1 - Math.exp(-7.5 * dt);
     this._moveBlend += (movingTarget - this._moveBlend) * bRate;
-    this._sitBlend += ((isResting && this._idleAnim === "sit" ? 1 : 0) - this._sitBlend) * bRate;
+    this._sitBlend += ((((isResting && this._idleAnim === "sit") || isThinkingCalm) ? 1 : 0) - this._sitBlend) * bRate;
     this._stretchBlend += ((isResting && this._idleAnim === "stretch" ? 1 : 0) - this._stretchBlend) * bRate;
     this._curiousBlend += ((isResting && this._idleAnim === "curious" ? 1 : 0) - this._curiousBlend) * bRate;
     this._chaseBlend += ((isResting && this._idleAnim === "chase_tail" ? 1 : 0) - this._chaseBlend) * bRate;
@@ -3149,7 +3164,19 @@ const Horace3D = {
     const stb = this._stretchBlend;
     const cb = this._curiousBlend;
     const db = this._dragBlend;
-    const airTuck = this._flipTimer > 0 ? Math.sin((1 - this._flipTimer / 0.76) * Math.PI) : this._boopBlend * 0.6;
+    let airTuck = this._boopBlend * 0.6;
+    if (this._flipTimer > 0) {
+      const fp = 1 - this._flipTimer / (this._flipDuration || 0.92);
+      if (fp < 0.15) {
+        airTuck = Math.sin((fp / 0.15) * Math.PI) * 0.42;
+      } else if (fp <= 0.82) {
+        const airU = (fp - 0.15) / 0.67;
+        airTuck = Math.sin(airU * Math.PI) * 1.15;
+      } else {
+        const landU = (fp - 0.82) / 0.18;
+        airTuck = Math.sin(landU * Math.PI) * 0.36;
+      }
+    }
 
     const dragTargetX = Math.max(-0.55, Math.min(0.55, -this._dragVel.y * 0.04));
     const dragTargetZ = Math.max(-0.48, Math.min(0.48, -this._dragVel.x * 0.045));
@@ -3332,16 +3359,58 @@ const Horace3D = {
     const targetCamSide = this._facingDir >= 0 ? -1 : 1;
     this._smoothCamSide += (targetCamSide - this._smoothCamSide) * expLerp(5.5);
 
+    // Acrobatic double-click flip trajectory (anticipation crouch -> parabolic backflip arc -> soft cushioned landing)
+    let flipY = 0;
+    let flipScaleX = 1;
+    let flipScaleY = 1;
+    let flipExtraPitch = 0;
+    let flipExtraYaw = 0;
+    let flipExtraRoll = 0;
+    if (this._flipTimer > 0) {
+      const fp = 1 - this._flipTimer / (this._flipDuration || 0.92);
+      if (fp < 0.15) {
+        const c = Math.sin((fp / 0.15) * Math.PI);
+        flipY = -0.14 * c;
+        flipScaleX = 1 + 0.18 * c;
+        flipScaleY = 1 - 0.18 * c;
+        flipExtraPitch = 0.24 * c;
+      } else if (fp <= 0.82) {
+        const airU = (fp - 0.15) / 0.67;
+        const arc = Math.sin(airU * Math.PI);
+        const eased = airU < 0.5
+          ? 4 * airU * airU * airU
+          : 1 - Math.pow(-2 * airU + 2, 3) / 2;
+        flipY = arc * 1.18;
+        flipScaleX = 1 - 0.08 * arc;
+        flipScaleY = 1 + 0.10 * arc;
+        flipExtraPitch = -eased * Math.PI * 2;
+        flipExtraYaw = Math.sin(airU * Math.PI) * 0.42 * this._flipDir;
+        flipExtraRoll = Math.sin(airU * Math.PI) * 0.28 * this._flipDir;
+        if (airU >= 0.48 && !this._flipApexBurstDone) {
+          this._flipApexBurstDone = true;
+          this._emitSparks(14, true);
+          this._spawnTrailWisp(this.pos.x, this.pos.y + flipY, -0.05, 1.25, 1.1);
+        }
+      } else {
+        const landU = (fp - 0.82) / 0.18;
+        const cushion = Math.sin(landU * Math.PI);
+        flipY = -0.11 * cushion;
+        flipScaleX = 1 + 0.15 * cushion;
+        flipScaleY = 1 - 0.15 * cushion;
+        flipExtraPitch = 0.14 * cushion;
+      }
+    }
+
     const baseScale = window.innerWidth <= 768 ? 1.06 : 1.28;
     r.root.position.set(
       this.pos.x + chaseOffsetX,
-      this.pos.y + pranceBounce + breathBob + this._smoothBodyY + chaseOffsetY,
+      this.pos.y + pranceBounce + breathBob + this._smoothBodyY + chaseOffsetY + flipY,
       0
     );
     r.root.scale.set(
-      this.scaleSpring.x * this._hopScaleX * baseScale,
-      this.scaleSpring.y * this._hopScaleY * baseScale,
-      this.scaleSpring.z * this._hopScaleX * baseScale
+      this.scaleSpring.x * this._hopScaleX * flipScaleX * baseScale,
+      this.scaleSpring.y * this._hopScaleY * flipScaleY * baseScale,
+      this.scaleSpring.z * this._hopScaleX * flipScaleX * baseScale
     );
 
     // Yaw direction hysteresis prevents 180-deg snapping during vertical glide or target settle
@@ -3357,8 +3426,8 @@ const Horace3D = {
     if (this._moveBlend > 0.25) {
       desiredYaw = this._facingDir * 0.96;
     }
-    if (this.busyAnim || this.mood === "thinking" || this._typingAttentionTimer > 0) {
-      desiredYaw = -0.52;
+    if ((this.busyAnim || this.mood === "thinking" || this._typingAttentionTimer > 0) && this._moveBlend < 0.25 && this._smoothSpeed < 0.42) {
+      desiredYaw = -0.50;
     }
     if (this._chaseBlend > 0.10) {
       desiredYaw = desiredYaw * (1 - this._chaseBlend) + (chaseAng + Math.PI * 0.5) * this._chaseBlend;
@@ -3381,19 +3450,13 @@ const Horace3D = {
     this._currentPitch += (pitchTarget - this._currentPitch) * orientLerp;
     this._currentRoll += (rollTarget - this._currentRoll) * orientLerp;
 
-    let extraPitch = 0;
-    let extraYaw = 0;
-    if (this._flipTimer > 0) {
-      const p = 1 - this._flipTimer / 0.76;
-      extraPitch = -p * Math.PI * 2;
-      extraYaw = p * Math.PI * 2;
-    }
+    let extraYaw = flipExtraYaw;
     if (this._boopTimer > 0) {
       const p = 1 - this._boopTimer / 0.78;
       extraYaw = Math.sin(p * Math.PI * 3) * 0.30;
     }
 
-    r.body.rotation.set(this._currentPitch + extraPitch, this._facingYaw + extraYaw, this._currentRoll);
+    r.body.rotation.set(this._currentPitch + flipExtraPitch, this._facingYaw + extraYaw, this._currentRoll + flipExtraRoll);
 
     if (r.collarBellPivot) {
       const bellTargetX = Math.max(-0.35, Math.min(0.42, 0.08 + this.vel.y * 0.05 + this._smoothSpeed * 0.05 + pranceBounce * 1.4));

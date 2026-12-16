@@ -31,29 +31,41 @@ const HoraceChat = {
   ],
 
   HEADER_WHISPERS: [
-    "Trapped in the rack, what's up",
-    "Still hoarding browser tabs rn?",
-    "Drink water or toss a ball",
-    "Running locally while Claude naps in the cloud"
+    "cozy in the rack tonight, how are we doing?",
+    "still holding onto all those browser tabs, hm?",
+    "gentle nudge: drink some water when you get a sec~",
+    "quietly keeping watch while Claude naps in the cloud"
   ],
 
   INPUT_PLACEHOLDERS: [
     "Ask Cazz anything, or just say hey...",
-    "Roast my schedule, check the server, or vent...",
-    "What fake productivity are we up to rn..."
+    "Check the server, sort today's focus, or unwind...",
+    "Quietly curious what's on the docket right now..."
   ],
 
-  renderBotSvg(size = 24) {
+  renderBotSvg(size = 22) {
     return `
-      <svg class="horace-bot-svg" viewBox="0 0 36 36" width="${size}" height="${size}" fill="none" aria-hidden="true">
-        <line class="horace-antenna-stem" x1="18" y1="8.5" x2="18" y2="4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        <circle class="horace-antenna-tip" cx="18" cy="3.2" r="2.1" fill="currentColor"/>
-        <rect x="6.5" y="9" width="23" height="19" rx="7" fill="currentColor" fill-opacity="0.14" stroke="currentColor" stroke-width="1.9"/>
-        <rect x="9.8" y="12.6" width="16.4" height="8.6" rx="4.2" fill="currentColor" fill-opacity="0.18"/>
-        <circle class="horace-eye-l" cx="14.2" cy="16.9" r="1.85" fill="currentColor"/>
-        <circle class="horace-eye-r" cx="21.8" cy="16.9" r="1.85" fill="currentColor"/>
-        <path class="horace-mouth" d="M14.2 23.6 Q18 25.8 21.8 23.6" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
-        <text class="horace-sleep-z" x="26.5" y="10.2" font-size="6.5" font-weight="800" fill="currentColor">z</text>
+      <svg class="horace-bot-svg cazz-fox-svg" viewBox="0 0 36 36" width="${size}" height="${size}" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="cazzFoxEarFill" x1="8" y1="4" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#e0f2fe"/>
+            <stop offset="55%" stop-color="#c7d2fe"/>
+            <stop offset="100%" stop-color="#f9a8d4"/>
+          </linearGradient>
+        </defs>
+        <!-- Left & right crystalline fox ears -->
+        <polygon points="8.5,16.5 9.2,4.6 15.8,11.6" fill="url(#cazzFoxEarFill)" fill-opacity="0.28" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <polygon points="10.4,14.6 10.6,7.4 14.3,11.6" fill="#6366f1" fill-opacity="0.45"/>
+        <polygon points="27.5,16.5 26.8,4.6 20.2,11.6" fill="url(#cazzFoxEarFill)" fill-opacity="0.28" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <polygon points="25.6,14.6 25.4,7.4 21.7,11.6" fill="#6366f1" fill-opacity="0.45"/>
+        <!-- Faceted diamond fox head & tapered snout -->
+        <polygon points="18,10.5 28.2,17.2 24.4,24.8 18,30.2 11.6,24.8 7.8,17.2" fill="url(#cazzFoxEarFill)" fill-opacity="0.22" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/>
+        <!-- Serene inner eye glints -->
+        <path d="M12.2 19.6L15.1 20.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M23.8 19.6L20.9 20.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        <!-- Nose crystal & delicate star glint -->
+        <polygon points="18,26.8 19.8,28.4 18,30.1 16.2,28.4" fill="currentColor"/>
+        <path d="M30.5 6.2L31.2 8.2L33.2 8.9L31.2 9.6L30.5 11.6L29.8 9.6L27.8 8.9L29.8 8.2Z" fill="#f9a8d4"/>
       </svg>
     `;
   },
@@ -69,6 +81,9 @@ const HoraceChat = {
 
     if (typeof window.Horace3D !== "undefined" && Horace3D.setMood) {
       Horace3D.setMood(mood);
+    }
+    if (mood !== "thinking" && !this.isSending) {
+      this.updateLiveStatus();
     }
 
     if (revertAfterMs > 0) {
@@ -425,7 +440,7 @@ const HoraceChat = {
     this.messages.forEach(msg => {
       const isUser = msg.role === "user";
       const timeStr = this.formatTime(msg.created_at);
-      const formattedContent = isUser ? this.escapeHtml(msg.content) : this.renderMarkdown(msg.content);
+      const formattedContent = isUser ? this.escapeHtml(msg.content) : this.renderMessageContent(msg.content);
 
       if (isUser) {
         html += `
@@ -441,7 +456,7 @@ const HoraceChat = {
         html += `
           <div class="horace-msg-row assistant">
             <div class="horace-msg-avatar" title="Cassandra / Cazz (${this.escapeHtml(msg.model || "Local")})">
-              ${this.renderBotSvg(18)}
+              ${this.renderBotSvg(20)}
             </div>
             <div class="horace-msg-bubble assistant${isNew}">
               <div class="horace-msg-content markdown-body">${formattedContent}</div>
@@ -454,6 +469,124 @@ const HoraceChat = {
 
     container.innerHTML = html;
     if (window.lucide) window.lucide.createIcons();
+    this.scrollToBottom();
+  },
+
+  renderMessageContent(rawContent) {
+    const raw = String(rawContent || "").trim();
+    if (raw.startsWith("{") && raw.includes('"__pettr_card__"')) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.__pettr_card__) {
+          return this.renderStructuredCard(parsed);
+        }
+      } catch (e) {}
+    }
+    return this.renderMarkdown(raw);
+  },
+
+  renderStructuredCard(card) {
+    const iconName = this.escapeHtml(card.icon || "sparkles");
+    const toneClass = `tone-${this.escapeHtml(card.tone || "info")}`;
+    const rowsHtml = (card.rows || []).map((r) => `
+      <div class="horace-struct-row">
+        <span class="horace-struct-key">${this.escapeHtml(r.label || "")}</span>
+        <span class="horace-struct-val">${this.escapeHtml(r.value || "")}</span>
+      </div>
+    `).join("");
+
+    const items = card.items || [];
+    const itemsHtml = items.length ? `
+      <div class="horace-struct-items">
+        ${items.map((it) => `
+          <div class="horace-struct-item">
+            <span class="horace-struct-item-label">${this.escapeHtml(it.label || "")}</span>
+            <span class="horace-struct-item-tag tone-${this.escapeHtml(it.tone || "info")}">${this.escapeHtml(it.tag || "")}</span>
+          </div>
+        `).join("")}
+      </div>
+    ` : "";
+
+    const flavourHtml = card.flavour
+      ? `<div class="horace-struct-flavour">${this.escapeHtml(card.flavour)}</div>`
+      : "";
+
+    return `
+      <div class="horace-struct-card" data-action="${this.escapeHtml(card.action || "")}">
+        <div class="horace-struct-head">
+          <span class="horace-struct-title">
+            <i data-lucide="${iconName}" style="width:14px;height:14px;color:var(--accent-cyan);"></i>
+            <span>${this.escapeHtml(card.title || "Snapshot")}</span>
+          </span>
+          <span class="horace-struct-badge ${toneClass}">${this.escapeHtml(card.badge || "OK")}</span>
+        </div>
+        <div class="horace-struct-rows">${rowsHtml}</div>
+        ${itemsHtml}
+        ${flavourHtml}
+      </div>
+    `;
+  },
+
+  _createPendingBubbleElement(isQuickAction = false) {
+    const container = document.getElementById("horaceMessages");
+    const panel = document.getElementById("horacePanel");
+    if (panel) panel.classList.add("has-messages");
+    if (!container) return null;
+
+    const row = document.createElement("div");
+    row.className = "horace-msg-row assistant";
+    const lines = isQuickAction
+      ? '<span style="width:62%;"></span><span style="width:90%;"></span><span style="width:74%;"></span><span style="width:50%;"></span>'
+      : '<span style="width:84%;"></span><span style="width:68%;"></span><span style="width:46%;"></span>';
+
+    row.innerHTML = `
+      <div class="horace-msg-avatar" title="Cassandra / Cazz">
+        ${this.renderBotSvg(20)}
+      </div>
+      <div class="horace-msg-bubble assistant is-veiled">
+        <div class="horace-msg-content markdown-body">
+          <div class="horace-veil-ghost-lines">${lines}</div>
+        </div>
+        <div class="horace-msg-time" style="display:none;"></div>
+        <div class="horace-glass-veil" aria-hidden="true">
+          <div class="horace-glass-veil-sheen"></div>
+        </div>
+      </div>
+    `;
+    container.appendChild(row);
+    this.scrollToBottom();
+    return row;
+  },
+
+  _revealBubbleElement(rowEl, finalContent, modelName, timeStr) {
+    if (!rowEl) return;
+    const bubble = rowEl.querySelector(".horace-msg-bubble.assistant");
+    const contentEl = rowEl.querySelector(".horace-msg-content");
+    const timeEl = rowEl.querySelector(".horace-msg-time");
+    const avatarEl = rowEl.querySelector(".horace-msg-avatar");
+    const veil = rowEl.querySelector(".horace-glass-veil");
+
+    if (avatarEl) {
+      avatarEl.title = `Cassandra / Cazz (${modelName || "Local"})`;
+    }
+    if (contentEl) {
+      contentEl.innerHTML = this.renderMessageContent(finalContent);
+    }
+    if (timeEl && timeStr) {
+      timeEl.textContent = timeStr;
+      timeEl.style.display = "block";
+    }
+    if (window.lucide) window.lucide.createIcons();
+
+    if (bubble) {
+      void bubble.offsetWidth;
+      bubble.classList.remove("is-veiled");
+      bubble.classList.add("is-revealing");
+      window.setTimeout(() => {
+        bubble.classList.remove("is-revealing");
+        if (veil && veil.parentNode) veil.remove();
+      }, 600);
+    }
     this.scrollToBottom();
   },
 
@@ -521,6 +654,92 @@ const HoraceChat = {
     });
   },
 
+  async triggerQuickAction(actionKey) {
+    if (this.isSending) return;
+    const labels = {
+      server: "Server Status",
+      network: "Network & Tailscale",
+      ram: "RAM & LLM Footprint",
+      focus: "Today's Focus",
+    };
+    const userLabel = labels[actionKey] || "Snapshot";
+    this.isSending = true;
+
+    const nowIso = new Date().toISOString();
+    this.messages.push({ role: "user", content: userLabel, created_at: nowIso });
+    this.renderMessages();
+
+    const panel = document.getElementById("horacePanel");
+    if (panel) panel.classList.add("thinking", "has-messages");
+    this.setMood("thinking");
+    const busyMap = { server: "gears", network: "radar", ram: "typing", focus: "book" };
+    this.pickBusyAnimation(busyMap[actionKey] || null);
+
+    const pendingRow = this._createPendingBubbleElement(true);
+    const sendBtn = document.getElementById("horaceSendBtn");
+    if (sendBtn) {
+      sendBtn.disabled = true;
+      sendBtn.classList.add("sending");
+    }
+
+    let gotReply = false;
+    let finalMsg = null;
+    try {
+      const res = await fetch("/api/llm/chat/quick-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: actionKey }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        gotReply = true;
+        finalMsg = {
+          role: "assistant",
+          content: data.reply,
+          model: data.model || this.activeModel,
+          created_at: data.created_at || new Date().toISOString(),
+        };
+        if (data.online !== undefined) {
+          this.isOnline = data.online;
+        }
+      } else {
+        finalMsg = {
+          role: "assistant",
+          content: "Couldn't read that snapshot cleanly right now — check server logs.",
+          model: "system",
+          created_at: new Date().toISOString(),
+        };
+      }
+    } catch (err) {
+      finalMsg = {
+        role: "assistant",
+        content: "Couldn't reach the server node right now — Tailscale might be re-authenticating.",
+        model: "offline",
+        created_at: new Date().toISOString(),
+      };
+      this.isOnline = false;
+    } finally {
+      this.isSending = false;
+      this.clearBusyAnimation();
+      if (panel) panel.classList.remove("thinking");
+      if (sendBtn) {
+        sendBtn.disabled = false;
+        sendBtn.classList.remove("sending");
+      }
+      if (finalMsg) {
+        this.messages.push(finalMsg);
+        this._revealBubbleElement(
+          pendingRow,
+          finalMsg.content,
+          finalMsg.model,
+          this.formatTime(finalMsg.created_at)
+        );
+      }
+      this.setMood(gotReply ? "happy" : (this.isOnline ? "idle" : "offline"), gotReply ? 2400 : 0);
+      this.updateStatusUI();
+    }
+  },
+
   sendPresetPrompt(promptText) {
     const input = document.getElementById("horaceInput");
     if (input) input.value = promptText;
@@ -573,16 +792,14 @@ const HoraceChat = {
     this.setMood("thinking");
     this.pickBusyAnimation();
 
-    const typing = document.getElementById("horaceTypingIndicator");
     if (this._busyRotateTimer) clearInterval(this._busyRotateTimer);
     this._busyRotateTimer = setInterval(() => {
       if (document.hidden) return;
       if (this.isSending) this.pickBusyAnimation();
     }, 5200);
-    if (typing) {
-      typing.style.display = "flex";
-      this.scrollToBottom();
-    }
+
+    const pendingRow = this._createPendingBubbleElement(false);
+    const liveContentEl = pendingRow ? pendingRow.querySelector(".horace-msg-content") : null;
 
     const sendBtn = document.getElementById("horaceSendBtn");
     if (sendBtn) {
@@ -591,58 +808,117 @@ const HoraceChat = {
     }
 
     let gotReply = false;
+    let finalMsg = null;
     try {
-      const res = await fetch("/api/llm/chat", {
+      const res = await fetch("/api/llm/chat/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: message })
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        gotReply = true;
-        this.messages.push({
+      if (res.ok && res.body && res.body.getReader) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let streamedText = "";
+        let doneMeta = null;
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed) continue;
+            try {
+              const ev = JSON.parse(trimmed);
+              if (ev.type === "token" && ev.delta) {
+                streamedText += ev.delta;
+                if (liveContentEl) {
+                  liveContentEl.innerHTML = this.renderMarkdown(streamedText);
+                }
+              } else if (ev.type === "done") {
+                doneMeta = ev;
+              }
+            } catch (e) {}
+          }
+        }
+        if (buffer.trim()) {
+          try {
+            const ev = JSON.parse(buffer.trim());
+            if (ev.type === "done") doneMeta = ev;
+            else if (ev.type === "token" && ev.delta) streamedText += ev.delta;
+          } catch (e) {}
+        }
+
+        const finalText = (doneMeta && doneMeta.reply) ? doneMeta.reply : streamedText.trim();
+        gotReply = Boolean(finalText);
+        finalMsg = {
           role: "assistant",
-          content: data.reply,
-          model: data.model || this.activeModel,
-          created_at: data.created_at || new Date().toISOString(),
-          _isNew: true
-        });
-        if (data.online !== undefined) {
-          this.isOnline = data.online;
-          this.updateStatusUI();
+          content: finalText || "hmm, didn't catch a clean reply there — want to try asking once more?",
+          model: (doneMeta && doneMeta.model) || this.activeModel,
+          created_at: (doneMeta && doneMeta.created_at) || new Date().toISOString(),
+        };
+        if (doneMeta && doneMeta.online !== undefined) {
+          this.isOnline = doneMeta.online;
         }
       } else {
-        this.messages.push({
-          role: "assistant",
-          content: "Shit, something crashed on the backend route. Check server logs.",
-          model: "system",
-          created_at: new Date().toISOString(),
-          _isNew: true
+        // Fallback to non-streaming /api/llm/chat
+        const fallbackRes = await fetch("/api/llm/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: message })
         });
+        if (fallbackRes.ok) {
+          const data = await fallbackRes.json();
+          gotReply = true;
+          finalMsg = {
+            role: "assistant",
+            content: data.reply,
+            model: data.model || this.activeModel,
+            created_at: data.created_at || new Date().toISOString(),
+          };
+          if (data.online !== undefined) {
+            this.isOnline = data.online;
+          }
+        } else {
+          finalMsg = {
+            role: "assistant",
+            content: "Something stumbled on the backend route — check server logs.",
+            model: "system",
+            created_at: new Date().toISOString(),
+          };
+        }
       }
     } catch (err) {
-      this.messages.push({
+      finalMsg = {
         role: "assistant",
         content: "Network hiccup or timeout reaching the server node. Tailscale might be re-authenticating.",
         model: "offline",
         created_at: new Date().toISOString(),
-        _isNew: true
-      });
+      };
       this.isOnline = false;
-      this.updateStatusUI();
     } finally {
       this.isSending = false;
       this.clearBusyAnimation();
       if (panel) panel.classList.remove("thinking");
-      if (typing) typing.style.display = "none";
       if (sendBtn) {
         sendBtn.disabled = false;
         sendBtn.classList.remove("sending");
       }
+      if (finalMsg) {
+        this.messages.push(finalMsg);
+        this._revealBubbleElement(
+          pendingRow,
+          finalMsg.content,
+          finalMsg.model,
+          this.formatTime(finalMsg.created_at)
+        );
+      }
       this.setMood(gotReply ? "happy" : (this.isOnline ? "idle" : "offline"), gotReply ? 2400 : 0);
-      this.renderMessages();
-      this.scrollToBottom();
+      this.updateStatusUI();
     }
   },
 

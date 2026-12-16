@@ -1,4 +1,5 @@
 import os
+import json
 import asyncio
 import datetime
 import zoneinfo
@@ -10,7 +11,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response, HTTPException, Depends, status, UploadFile, File, Form, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel
 
 import httpx
@@ -235,6 +236,10 @@ class SelectLlmModelRequest(BaseModel):
 
 class HoraceChatRequest(BaseModel):
     message: str
+    model: Optional[str] = None
+
+class HoraceQuickActionRequest(BaseModel):
+    action: str
     model: Optional[str] = None
 
 # --- Auth Routes ---
@@ -1479,6 +1484,36 @@ async def post_horace_chat(req: HoraceChatRequest, request: Request):
         "online": result.get("online", False),
         "message_id": result.get("message_id"),
         "created_at": result.get("created_at")
+    }
+
+@app.post("/api/llm/chat/stream", dependencies=[Depends(auth.require_auth)])
+async def post_horace_chat_stream(req: HoraceChatRequest, request: Request):
+    """Streams Cassandra (Cazz) chat tokens over NDJSON and persists finished turns."""
+    from backend.horace import stream_chat_with_horace
+
+    async def _ndjson_gen():
+        async for ev in stream_chat_with_horace(user_message=req.message, model_override=req.model, request=request):
+            yield json.dumps(ev, ensure_ascii=False) + "\n"
+
+    return StreamingResponse(_ndjson_gen(), media_type="application/x-ndjson")
+
+@app.post("/api/llm/chat/quick-action", dependencies=[Depends(auth.require_auth)])
+async def post_horace_quick_action(req: HoraceQuickActionRequest, request: Request):
+    """Returns a structured telemetry/focus card with a short personality-flavoured reaction."""
+    from backend.horace import run_quick_action
+    try:
+        result = await run_quick_action(action=req.action, model_override=req.model, request=request)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {
+        "status": "success",
+        "reply": result["reply"],
+        "card": result["card"],
+        "user_message": result["user_message"],
+        "model": result.get("model", "unknown"),
+        "online": result.get("online", False),
+        "message_id": result.get("message_id"),
+        "created_at": result.get("created_at"),
     }
 
 @app.delete("/api/llm/chat/history", dependencies=[Depends(auth.require_auth)])
