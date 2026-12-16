@@ -995,6 +995,8 @@ const HoraceChat = {
       const lowMsg = message.toLowerCase();
       if (/\b(yawn|sleepy|tired|nap)\b/.test(lowMsg) && Horace3D.triggerYawn) {
         Horace3D.triggerYawn();
+      } else if (/\b(stretch|stiff|sore)\b/.test(lowMsg) && Horace3D.triggerStretch) {
+        Horace3D.triggerStretch();
       } else if (/\b(treat|snack|berry|cookie|food)\b/.test(lowMsg) && Horace3D.tossTreat) {
         Horace3D.tossTreat();
       } else if (/\b(good girl|cute|adorable|pat|headpat)\b/.test(lowMsg) && Horace3D.reactAffection) {
