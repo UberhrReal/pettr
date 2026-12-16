@@ -33,6 +33,7 @@ const WaveCanvas = {
   nextFlockTime: 0,
   // Dark/Night: Zenith twinkling stars & shooting stars
   stars: [],
+  _cloudPuffSprites: {},
   meteors: [],
   nextMeteorTime: 0,
   // v11.2 Activity-Reactive Atmospheric Ripples & Glow Boost
@@ -164,6 +165,47 @@ const WaveCanvas = {
   applyPerfProfile() {
     this._natureStaticKey = "";
     this.resize();
+  },
+
+  _getCloudPuffSprite(bodyRgb, shadowRgb, alpha) {
+    const key = `${bodyRgb}|${shadowRgb}|${alpha.toFixed(2)}`;
+    if (this._cloudPuffSprites[key]) return this._cloudPuffSprites[key];
+    const size = 256;
+    const c = document.createElement("canvas");
+    c.width = size;
+    c.height = size;
+    const sctx = c.getContext("2d");
+    const cx = size * 0.5;
+    const cy = size * 0.456;
+    const r = 104;
+
+    const shadowGrad = sctx.createRadialGradient(
+      cx, cy + r * 0.45, r * 0.05,
+      cx, cy + r * 0.15, r
+    );
+    shadowGrad.addColorStop(0, `rgba(${shadowRgb}, ${(alpha * 0.65).toFixed(3)})`);
+    shadowGrad.addColorStop(0.55, `rgba(${shadowRgb}, ${(alpha * 0.32).toFixed(3)})`);
+    shadowGrad.addColorStop(1, `rgba(${shadowRgb}, 0)`);
+    sctx.beginPath();
+    sctx.arc(cx, cy + r * 0.2, r, 0, Math.PI * 2);
+    sctx.fillStyle = shadowGrad;
+    sctx.fill();
+
+    const sunGrad = sctx.createRadialGradient(
+      cx - r * 0.15, cy - r * 0.28, r * 0.05,
+      cx, cy, r
+    );
+    sunGrad.addColorStop(0, `rgba(${bodyRgb}, ${(alpha * 0.95).toFixed(3)})`);
+    sunGrad.addColorStop(0.45, `rgba(${bodyRgb}, ${(alpha * 0.72).toFixed(3)})`);
+    sunGrad.addColorStop(0.8, `rgba(${bodyRgb}, ${(alpha * 0.28).toFixed(3)})`);
+    sunGrad.addColorStop(1, `rgba(${bodyRgb}, 0)`);
+    sctx.beginPath();
+    sctx.arc(cx, cy, r, 0, Math.PI * 2);
+    sctx.fillStyle = sunGrad;
+    sctx.fill();
+
+    this._cloudPuffSprites[key] = c;
+    return c;
   },
 
   _ensureNatureStaticCache(w, h, dpr, mode) {
@@ -734,14 +776,18 @@ const WaveCanvas = {
         { baseH: 290, speed: 0.80, interval: 430, radius: 135, shadow: "168, 192, 218", body: "255, 255, 255", alpha: 0.40 }
       ];
 
+      const isEcoCloud = (typeof App !== "undefined" && App.getPerfProfile && App.getPerfProfile() === "eco") || this.isMobileViewport();
+      const cloudStep = isEcoCloud ? 36 : 18;
+
       cloudLayers.forEach((layer, lIdx) => {
         const drift = (cloudTime * layer.speed * 180);
         const span = layer.interval;
         const totalPuffs = Math.ceil(w / span) + 3;
+        const puffSprite = this._getCloudPuffSprite(layer.body, layer.shadow, layer.alpha);
 
         ctx.beginPath();
         let firstDeck = true;
-        for (let x = -60; x <= w + 60; x += 18) {
+        for (let x = -60; x <= w + 60; x += cloudStep) {
           const sampleX = x - drift;
           const dy = layer.baseH + Math.sin(sampleX * 0.0032 + lIdx * 1.4) * 24 + Math.cos(sampleX * 0.007) * 12;
           if (firstDeck) {
@@ -767,46 +813,28 @@ const WaveCanvas = {
           const cy = layer.baseH + Math.sin(cx * 0.0028 + lIdx * 2.1) * 28;
           const r = layer.radius + Math.sin(i * 3.1 + lIdx) * 20;
 
-          const clusterPuffs = [
-            { ox: 0, oy: 0, scale: 1.0 },
-            { ox: -r * 0.52, oy: r * 0.12, scale: 0.76 },
-            { ox: r * 0.52, oy: r * 0.10, scale: 0.80 },
-            { ox: -r * 0.24, oy: -r * 0.32, scale: 0.70 },
-            { ox: r * 0.26, oy: -r * 0.28, scale: 0.68 }
-          ];
+          const clusterPuffs = isEcoCloud
+            ? [
+                { ox: 0, oy: 0, scale: 1.0 },
+                { ox: -r * 0.52, oy: r * 0.12, scale: 0.78 },
+                { ox: r * 0.52, oy: r * 0.10, scale: 0.80 }
+              ]
+            : [
+                { ox: 0, oy: 0, scale: 1.0 },
+                { ox: -r * 0.52, oy: r * 0.12, scale: 0.76 },
+                { ox: r * 0.52, oy: r * 0.10, scale: 0.80 },
+                { ox: -r * 0.24, oy: -r * 0.32, scale: 0.70 },
+                { ox: r * 0.26, oy: -r * 0.28, scale: 0.68 }
+              ];
 
-          clusterPuffs.forEach((cp) => {
+          for (let pIdx = 0; pIdx < clusterPuffs.length; pIdx++) {
+            const cp = clusterPuffs[pIdx];
             const px = cx + cp.ox;
             const py = cy + cp.oy;
             const pr = r * cp.scale;
-
-            const shadowGrad = ctx.createRadialGradient(
-              px, py + pr * 0.45, pr * 0.05,
-              px, py + pr * 0.15, pr
-            );
-            shadowGrad.addColorStop(0, `rgba(${layer.shadow}, ${layer.alpha * 0.65})`);
-            shadowGrad.addColorStop(0.55, `rgba(${layer.shadow}, ${layer.alpha * 0.32})`);
-            shadowGrad.addColorStop(1, `rgba(${layer.shadow}, 0)`);
-
-            ctx.beginPath();
-            ctx.arc(px, py + pr * 0.2, pr, 0, Math.PI * 2);
-            ctx.fillStyle = shadowGrad;
-            ctx.fill();
-
-            const sunGrad = ctx.createRadialGradient(
-              px - pr * 0.15, py - pr * 0.28, pr * 0.05,
-              px, py, pr
-            );
-            sunGrad.addColorStop(0, `rgba(${layer.body}, ${layer.alpha * 0.95})`);
-            sunGrad.addColorStop(0.45, `rgba(${layer.body}, ${layer.alpha * 0.72})`);
-            sunGrad.addColorStop(0.8, `rgba(${layer.body}, ${layer.alpha * 0.28})`);
-            sunGrad.addColorStop(1, `rgba(${layer.body}, 0)`);
-
-            ctx.beginPath();
-            ctx.arc(px, py, pr, 0, Math.PI * 2);
-            ctx.fillStyle = sunGrad;
-            ctx.fill();
-          });
+            const boxSize = pr * (256 / 104);
+            ctx.drawImage(puffSprite, px - boxSize * 0.5, py - boxSize * 0.456, boxSize, boxSize);
+          }
         }
       });
 

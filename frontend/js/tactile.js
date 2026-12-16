@@ -71,6 +71,7 @@ const TactileFX = {
       canvas.id = "tactileMotesCanvas";
       canvas.className = "tactile-motes-canvas";
       canvas.setAttribute("aria-hidden", "true");
+      canvas.style.display = "none";
       document.body.appendChild(canvas);
     }
     this.moteCanvas = canvas;
@@ -84,7 +85,9 @@ const TactileFX = {
 
   resizeMoteCanvas() {
     if (!this.moteCanvas) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = (typeof App !== "undefined" && App.getEffectiveDpr)
+      ? App.getEffectiveDpr("canvas")
+      : Math.min(window.devicePixelRatio || 1, 1.5);
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.moteCanvas.width = Math.round(w * dpr);
@@ -141,7 +144,11 @@ const TactileFX = {
   burstMotes({ x, y, color = null, count = 15, spread = 1.0 } = {}) {
     if (this.prefersReducedMotion()) return;
     this.ensureMoteCanvas();
-    if (!this.moteCtx) return;
+    if (!this.moteCtx || !this.moteCanvas) return;
+    if (this.moteCanvas.style.display === "none") {
+      this.moteCanvas.style.display = "block";
+      this.resizeMoteCanvas();
+    }
 
     const originX = (typeof x === "number" && isFinite(x)) ? x : window.innerWidth * 0.5;
     const originY = (typeof y === "number" && isFinite(y)) ? y : window.innerHeight * 0.4;
@@ -253,6 +260,7 @@ const TactileFX = {
       this.moteAnimId = requestAnimationFrame(() => this._tickMotes());
     } else {
       ctx.clearRect(0, 0, w, h);
+      this.moteCanvas.style.display = "none";
       this.moteAnimId = null;
     }
   },

@@ -110,6 +110,17 @@ const App = {
     this.showToast(`Performance mode: ${label}`);
   },
 
+  isLowSpecDevice() {
+    try {
+      const cores = typeof navigator.hardwareConcurrency === "number" ? navigator.hardwareConcurrency : 8;
+      const mem = typeof navigator.deviceMemory === "number" ? navigator.deviceMemory : 8;
+      const saveData = Boolean(navigator.connection && navigator.connection.saveData);
+      return saveData || cores <= 4 || mem <= 4;
+    } catch (_) {
+      return false;
+    }
+  },
+
   getPerfProfile() {
     if (this.perfMode === "eco") return "eco";
     if (this.perfMode === "high") return "high";
@@ -119,7 +130,7 @@ const App = {
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     );
     if (reducedMotion || this._batteryLow) return "eco";
-    if (this.isMobileMode()) return "eco";
+    if (this.isMobileMode() || this.isLowSpecDevice()) return "eco";
     return "balanced";
   },
 
@@ -183,7 +194,9 @@ const App = {
     if (summaryEl) {
       const profileLabel = profile === "eco" ? "Eco (Low Power)" : (profile === "high" ? "High Fidelity" : "Balanced");
       const cap = this.getEffectiveDpr("canvas").toFixed(2).replace(/\.00$/, "");
-      const battNote = this._batteryLow ? " · Low Battery" : "";
+      const battNote = this._batteryLow
+        ? " · Low Battery"
+        : (mode === "auto" && !this.isMobileMode() && this.isLowSpecDevice() ? " · Low-Power Hardware" : "");
       summaryEl.textContent = `Active: ${profileLabel} · DPR ${cap}x · Target ${this.getTargetFps("canvas")} fps${battNote}`;
     }
     const diagPill = document.getElementById("settingsPerfDiagPill");

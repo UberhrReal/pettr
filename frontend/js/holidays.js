@@ -1726,7 +1726,9 @@ const HolidayThemes = {
 
     let w = Math.max(1, window.innerWidth || 1440);
     let h = Math.max(1, window.innerHeight || 900);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = (typeof App !== "undefined" && App.getEffectiveDpr)
+      ? App.getEffectiveDpr("canvas")
+      : Math.min(window.devicePixelRatio || 1, 1.5);
     const syncCelebSize = () => {
       w = Math.max(1, window.innerWidth || 1440);
       h = Math.max(1, window.innerHeight || 900);
@@ -2063,7 +2065,9 @@ const HolidayThemes = {
 
     const w = window.innerWidth || 1440;
     const h = window.innerHeight || 900;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = (typeof App !== "undefined" && App.getEffectiveDpr)
+      ? App.getEffectiveDpr("canvas")
+      : Math.min(window.devicePixelRatio || 1, 1.5);
     const targetW = Math.max(1, Math.round(w * dpr));
     const targetH = Math.max(1, Math.round(h * dpr));
     if (canvas.width !== targetW || canvas.height !== targetH) {

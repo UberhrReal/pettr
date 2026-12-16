@@ -665,7 +665,9 @@ const Mindmap = {
 
   findNodeAt(screenX, screenY) {
     if (!this.canvas) return null;
-    const dpr = Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.5 : 2);
+    const dpr = (typeof App !== "undefined" && App.getEffectiveDpr)
+      ? App.getEffectiveDpr("canvas")
+      : Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.25 : 1.5);
     const centerX = (this.canvas.width / dpr) / 2;
     const centerY = (this.canvas.height / dpr) / 2;
 

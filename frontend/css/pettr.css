@@ -20161,6 +20161,13 @@ body.edim-dragging #dailyOrderContainer {
 }
 
 /* Phase 2: Eliminate redundant nested backdrop-filter overdraw inside frosted parents */
+/* Phase 2: Layout containment + redundant nested backdrop-filter relief */
+.column-card,
+.gdrive-file-card,
+.task-item {
+  contain: layout style;
+}
+
 .column-card .stat-pill,
 .column-card .panel-count-badge,
 .column-card .task-item,
@@ -20221,10 +20228,17 @@ body.perf-eco-mode .briefing-showcase-window,
 body.perf-eco-mode .unorg-permanent-panel,
 body.perf-eco-mode .project-card,
 body.perf-eco-mode .note-editor-card,
-body.perf-eco-mode .timeline-card {
+body.perf-eco-mode .timeline-card,
+body.perf-eco-mode .quick-input-section,
+body.perf-eco-mode .mission-clock-widget,
+body.perf-eco-mode .nav-tabs,
+body.perf-eco-mode .linked-monolith-card,
+body.perf-eco-mode .gdrive-workspace-card,
+body.perf-eco-mode .gdrive-card-type-pill,
+body.perf-eco-mode .horace-thought-shell {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  background: color-mix(in srgb, var(--bg-secondary) 90%, transparent) !important;
+  background: color-mix(in srgb, var(--bg-secondary) 92%, transparent) !important;
 }
 
 body.perf-eco-mode .linked-card-motif.is-logo,
@@ -20375,13 +20389,21 @@ body.horace-summoned {
 @media (max-width: 560px) {
   .horace-icon-actions {
     flex-wrap: nowrap;
-    gap: 5px;
+    gap: 4px;
+    justify-content: space-between;
+  }
+  .horace-play-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
   }
   .horace-icon-btn {
     width: 34px;
     height: 34px;
     padding: 0;
     gap: 0;
+    flex-shrink: 0;
   }
   .horace-icon-label {
     display: none;
@@ -20390,7 +20412,34 @@ body.horace-summoned {
 
 @media (max-width: 420px) {
   .horace-header-whisper {
+    display: inline-flex;
+    font-size: 10px;
+    padding: 2px 7px;
+    max-width: none;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .horace-drag-pill {
     display: none;
+  }
+  .nav-tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    justify-content: flex-start;
+  }
+  .nav-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .nav-tabs .tab-btn {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 768px) and (pointer: coarse) {
+  #quickInput,
+  #horaceInput {
+    font-size: 16px !important;
   }
 }
 
@@ -21032,5 +21081,40 @@ body.horace-summoned {
   .gdrive-preview-pane {
     max-height: 380px;
     min-height: 220px;
+  }
+}
+
+@media (max-width: 600px) {
+  .gdrive-workspace-card {
+    padding: 13px;
+    gap: 10px;
+  }
+  .gdrive-workspace-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .gdrive-storage-meter {
+    min-width: 132px;
+    flex: 1 1 150px;
+  }
+  .gdrive-file-grid {
+    grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+    gap: 8px;
+  }
+  .gdrive-folder-grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+  .gdrive-folder-tile {
+    min-height: 44px;
+  }
+  .gdrive-card-media {
+    height: 86px;
+  }
+  .gdrive-preview-pane.is-expanded {
+    top: max(10px, env(safe-area-inset-top, 10px));
+    bottom: max(10px, env(safe-area-inset-bottom, 10px));
+    left: 10px;
+    right: 10px;
+    max-height: none;
   }
 }
