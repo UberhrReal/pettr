@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=26.1">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=26.2">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -2154,7 +2154,7 @@
           <div id="guideSection_quickstart" class="guide-section-card">
             <h2 class="guide-editorial-title"><i data-lucide="rocket"></i> Quick Start &amp; Capture</h2>
             <p class="guide-lead">
-              Dump thoughts into the Quick Log bar in plain English. Deterministic rules handle dates and priorities immediately, while local Ollama classifies projects and ambiguous items.
+              Dump thoughts into the Quick Log bar in plain English. Deterministic rules parse dates, time spans, and priorities immediately, while local Ollama classifies ambiguous items and projects.
             </p>
 
             <div class="guide-step-card">
@@ -2176,10 +2176,11 @@ Order thermal paste whenever
 
             <div class="guide-step-card">
               <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">2</span> Voice Capture &amp; Unorganised Queue
+                <span class="guide-step-num">2</span> Voice Capture, Dynamic Panels &amp; Triage
               </h4>
               <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                Tap <i data-lucide="mic" style="width:13px;height:13px;display:inline-block;vertical-align:-2px;"></i> to dictate straight into the bar and press Enter to submit. Whenever classification is unsure—or when you pick <em>Unorganised</em> in the Edit modal—items wait safely in the collapsible <strong>Unorganised</strong> queue until triaged.
+                • Tap <i data-lucide="mic" style="width:13px;height:13px;display:inline-block;vertical-align:-2px;"></i> to dictate straight into the bar and press Enter to submit. Uncertain items—or items marked <em>Unorganised</em>—wait safely in the collapsible <strong>Unorganised</strong> queue.<br>
+                • Dashboard panels (<em>Projects, Focus Tasks, Trivial Tasks, Reminders</em>) arrange dynamically so empty panels sink below active ones. Open the subtle <strong>eDimension</strong> drawer anytime to drag upcoming school deadlines directly onto your day.
               </p>
             </div>
           </div>
@@ -2199,8 +2200,9 @@ Order thermal paste whenever
                 Click <strong>+ Queue</strong> on any item or reorder rows in <strong>Tasking Priority</strong> (drag on desktop, or tap <strong>&#9650; / &#9660;</strong> on mobile). Hit <strong>Lock in</strong> to turn the Snapshot into a clean narrative briefing for that date.
               </p>
               <p style="font-size: 12.5px; color: var(--text-muted); line-height: 1.6; margin-top: 6px;">
-                • Click <em>unqueued</em> inside the Lock-In prose to open the unqueued list, check items off, or slot them directly into your sequence.<br>
-                • Hit <strong>Unlock</strong> anytime to jump back into Edit Mode; sequence and lock state stay synced across devices.
+                • Click <em>unqueued</em> inside the Lock-In prose to open remaining items, check them off, or slot them directly into your sequence.<br>
+                • Hit <strong>Unlock</strong> anytime to return to Edit Mode; sequence and lock state stay synced across devices.<br>
+                • <strong>Honest Stats</strong>: Pre-rollover midnight snapshots (and Evening Debrief seals) capture scheduled tasks and undated tasks pinned into Daily Order on their original day—so rolling leftovers tomorrow never inflates past completion rates.
               </p>
             </div>
 
@@ -2209,7 +2211,7 @@ Order thermal paste whenever
                 <span class="guide-step-num">2</span> Evening Debrief (<kbd>18:00+</kbd> or <kbd>Shift+K</kbd>)
               </h4>
               <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                The Debrief button highlights after <strong>18:00</strong> (or run it anytime via the Command Palette). Inspect your completion score, push remaining unfinished items with <strong>Roll to Tomorrow</strong> / <strong>Roll All Remaining</strong>, and log a one-line takeaway.
+                The Debrief button highlights after <strong>18:00</strong> (or run it anytime via the Command Palette). Inspect your completion score, push remaining unfinished items with <strong>Roll to Tomorrow</strong> / <strong>Roll All</strong>, and log a short takeaway.
               </p>
             </div>
           </div>
@@ -2218,7 +2220,7 @@ Order thermal paste whenever
           <div id="guideSection_cockpit" class="guide-section-card" style="display: none;">
             <h2 class="guide-editorial-title"><i data-lucide="clock"></i> Focus Cockpit, Timeline &amp; Notes</h2>
             <p class="guide-lead">
-              Integrated deep-work execution, 24-hour time navigation, and zero-friction note filing.
+              Integrated deep-work execution, multi-scale 24-hour scheduling, 3D project constellations, and zero-friction note filing.
             </p>
 
             <div class="guide-step-card">
@@ -2226,7 +2228,7 @@ Order thermal paste whenever
                 <span class="guide-step-num">1</span> Focus Cockpit &amp; Offline Audio
               </h4>
               <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                Launch Focus on any task for <strong>25m</strong>, <strong>50m</strong>, <strong>90m</strong>, or <strong>Stopwatch</strong> tracking. Built-in Web Audio synthesis provides <em>Brown Noise</em>, <em>Pink Noise</em>, and <em>Rain</em> 100% offline. Use the in-cockpit scratchpad + <em>Save to Task</em> to park distractions without breaking focus.
+                Launch Focus on any task for <strong>25m</strong>, <strong>50m</strong>, <strong>90m</strong>, a <strong>Custom</strong> duration (5m–3h slider), or <strong>Stopwatch</strong> tracking—plus <strong>+5m / +15m</strong> overtime and <strong>Switch Task</strong>. Built-in Web Audio synthesis provides <em>Brown Noise</em>, <em>Pink Noise</em>, and <em>Rain</em> 100% offline. Use the in-cockpit scratchpad + <strong>Save</strong> (Save to Notes) to park tangents without breaking flow.
               </p>
             </div>
 
@@ -2235,9 +2237,9 @@ Order thermal paste whenever
                 <span class="guide-step-num">2</span> Timeline, Exploded View &amp; Auto-Folders
               </h4>
               <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                • <strong>Timeline</strong>: Swipe or scroll horizontally across the 24h ruler; tap any hour mark to jump and track the live beam.<br>
-                • <strong>Exploded View</strong>: Orbit your 3D project/task galaxy to spot stalled clusters at a glance.<br>
-                • <strong>Notes</strong>: Event notes automatically nest inside their parent Project folder; launch from any Snapshot event or Project card.
+                • <strong>Timeline</strong>: Switch between <strong>Day / Month / Year</strong> scales and <strong>Graphic Timeline</strong> vs <strong>Detailed List</strong>; use the header <strong>Google Cal</strong> button to sync scheduled events two-way.<br>
+                • <strong>Exploded View</strong>: Switch between the interactive 3D <strong>Constellation Cloud</strong> (press <kbd>S</kbd> or click <strong>Form</strong> to morph between <em>Sphere, Tree, and Saturn V</em> as tasks grow) and split <strong>School / External Project Cards</strong>.<br>
+                • <strong>Notes</strong>: Event notes automatically nest inside their parent Project folder; drag images or media directly into the workspace.
               </p>
             </div>
           </div>
@@ -2246,33 +2248,34 @@ Order thermal paste whenever
           <div id="guideSection_tips" class="guide-section-card" data-guide-track="user" style="display: none;">
             <h2 class="guide-editorial-title"><i data-lucide="sparkles"></i> Tips &amp; Tricks for Optimal Use</h2>
             <p class="guide-lead">
-              Small habits and hidden shortcuts that keep PETTR fast, calm, and high-signal.
+              Shortcuts, Cassandra (`Cazz`) AI companion tricks, and battery/network tweaks that keep PETTR fast across laptop and mobile.
             </p>
 
             <div class="guide-step-card">
               <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">1</span> Keyboard-First Speed
+                <span class="guide-step-num">1</span> Keyboard-First Speed &amp; Cassandra (`Cazz`)
               </h4>
               <div class="guide-code-block">
 /         Focus Quick Log input from any tab
 Shift+K   Open Command Palette (also Alt+K, Ctrl+P, or \)
-Alt+H     Toggle Cassandra (Cazz) AI companion
+Alt+H     Toggle Cassandra (Cazz) 3D companion overlay
+S         Switch Constellation Cloud form (on Exploded View)
               </div>
               <p style="font-size: 12.5px; color: var(--text-muted); line-height: 1.6;">
-                Use the Command Palette to jump straight to any Project, Task, Note, Tab, or launch the Focus Cockpit without touching your mouse.
+                • Open <strong>Cazz</strong> anytime via the top bar pill or <kbd>Alt+H</kbd>: use quick icons for Server pulse, Network, RAM footprint, or Task Picker, pet/drag the 3D crystal fox, click open backdrop space to make her hop over, or toss a ball / spawn a firefly.<br>
+                • Note: Cazz is a grounded advisory companion—she never alters tasks or deadlines behind your back.
               </p>
             </div>
 
             <div class="guide-step-card">
               <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">2</span> High-Signal Daily Workflow
+                <span class="guide-step-num">2</span> High-Signal Workflow, Battery &amp; Tailscale
               </h4>
               <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                • <strong>Cap Priority Tasking at 3–5 items</strong>: Queue only today's true deliverables before hitting Lock In; leave overflow unqueued so Lock In stays realistic.<br>
-                • <strong>Keep Focus vs Trivial honest</strong>: Mark chores/errands as <em>Trivial</em> so weekly completion telemetry and Cassandra (Cazz) stay sharp.<br>
-                • <strong>Park mid-sprint ideas in the Scratchpad</strong>: Never leave Focus mode to write down a tangent—dump it in the cockpit scratchpad and sort after the bell.<br>
-                • <strong>Adjust Atmosphere &amp; Worlds</strong>: Click the theme pill next to Travel Mode to drag the <em>Solar Time</em> slider (or toggle <em>Auto</em>), adjust <em>Blur/Dim</em>, and switch between Waves, Nature, Gateway, and Deep Blue—or hide UI chrome for scenic focus.<br>
-                • <strong>Mobile on Tailscale</strong>: Save <code>http://&lt;tailscale-host&gt;:8000</code> as a home-screen shortcut on your phone for instant capture away from your desk.
+                • <strong>Cap Priority Tasking at 3–5 items</strong>: Queue only today's true deliverables before Lock In; leave overflow unqueued.<br>
+                • <strong>Performance &amp; Battery (Settings)</strong>: Switch between <em>Auto</em>, <em>High Fidelity</em>, and <em>Eco Mode</em> (caps FPS &amp; lowers DPR to save laptop/phone battery), and toggle mobile <em>Haptic Vibrations</em>.<br>
+                • <strong>Worlds &amp; Atmosphere</strong>: Click the theme pill to adjust <em>Solar Time</em> (or <em>Auto</em>), dial in <em>Blur / Dim</em>, and switch between <em>Waves, Nature, Gateway, and Deep Blue</em> (or hide UI chrome for Scenic mode).<br>
+                • <strong>Remote &amp; OAuth Access</strong>: Bookmark <code>http://&lt;tailscale-host&gt;:8000</code> on mobile for capture; use HTTPS via <code>https://&lt;host&gt;.&lt;tailnet&gt;.ts.net</code> (<code>tailscale serve</code>) or <code>http://localhost:8000</code> when authorizing Google Calendar/Drive OAuth.
               </p>
             </div>
           </div>
@@ -2281,70 +2284,108 @@ Alt+H     Toggle Cassandra (Cazz) AI companion
           <div id="guideSection_linkedapps" class="guide-section-card" data-guide-track="user" style="display: none;">
             <h2 class="guide-editorial-title"><i data-lucide="blocks"></i> Linked Apps, Courses &amp; Sign-In Setup</h2>
             <p class="guide-lead">
-              How to connect SUTD eDimension, Outlook, Gmail, and GitHub securely—and how manual Courses &amp; Reminders keep your Dashboard uncluttered.
+              Step-by-step setup for all 5 Linked Apps in the Hub (<strong>eDimension, GitHub, Outlook, Gmail, Google Drive</strong>) plus <strong>Google Calendar</strong> inside Timeline.
             </p>
 
-            <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">1</span> SUTD eDimension &amp; Outlook Webview (SUTD Network ID)
-              </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                • <strong>Blackboard Calendar (.ics)</strong>: Open eDimension &rarr; Calendar &rarr; <em>Get External Calendar Link</em>, copy the <code>learn.ics</code> URL, and paste it into the Upcoming Feed gear icon.<br>
-                • <strong>Login Vault &amp; 2FA</strong>: Save your numeric <strong>SUTD Network ID</strong> (e.g. <code>1007890</code>) and SSO password in the eDimension <strong>Vault</strong>. Credentials are Fernet-encrypted on the PETTR server (never synced to backups) and Autofill pauses cleanly at Microsoft 2FA.<br>
-                • <strong>Outlook Webview</strong>: Outlook opens straight into the same persistent Microsoft SSO browser so you do not need IMAP enabled by SUTD.
+            <div class="guide-callout is-info">
+              <div class="guide-callout-title"><i data-lucide="shield-check" style="width:14px;height:14px;"></i> How Linked Apps Work (Security &amp; Isolation)</div>
+              <p>
+                • <strong>3D Slate Hub</strong>: Hover any frosted slate to slide it out, click to expand its workspace, jump between apps using the top icon dock, or press <kbd>Esc</kbd> (or grid button) to return to the Hub ticker.<br>
+                • <strong>Strict Privacy Boundary</strong>: Linked Apps <strong>never spawn PETTR tasks automatically</strong>—only optional clearly labelled Dashboard Reminders (e.g. <code>[Gmail]</code>, <code>[GitHub]</code>), and Google Calendar syncs <strong>Events only</strong>.<br>
+                • <strong>On-Server Encryption</strong>: All passwords, PATs, and OAuth tokens are Fernet-encrypted on your host (<code>config/.webview_key</code>) and excluded from <code>.zip</code> backups and Git.<br>
+                • <strong>Google OAuth URL Rule</strong>: Google blocks OAuth callbacks to raw Tailscale/LAN IPs (<code>100.x.x.x</code>). Authorize Google Calendar &amp; Drive from <code>http://localhost:8000</code> on the host or an HTTPS Tailscale Serve domain (<code>https://&lt;host&gt;.&lt;tailnet&gt;.ts.net</code>).
               </p>
             </div>
 
             <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">2</span> Manual Courses &amp; Dismissing Assignments
+              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">
+                <span class="guide-step-num">1</span> SUTD eDimension (.ics Feed &amp; Live 2FA Webview)
               </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                • Click the <strong>Courses Manager</strong> book icon in eDimension to add custom courses (code, name, color) and tag upcoming assignments, regular PETTR tasks, or projects.<br>
-                • Dismiss irrelevant upcoming assignments directly from eDimension or the Dashboard drawer—recover dismissed items anytime under <strong>History &rarr; Archive &rarr; Dismissed eDimension</strong>.
+              <ol class="guide-ordered-list">
+                <li><strong>Blackboard Calendar (.ics)</strong>: Sign in to eDimension &rarr; open <strong>Calendar</strong> (left navigation) &rarr; click the gear / <code>...</code> menu &rarr; <strong>Share Calendar / Get External Calendar Link</strong> &rarr; copy the URL ending in <code>learn.ics</code>.</li>
+                <li>In PETTR open <strong>Linked Apps &rarr; eDimension</strong> &rarr; click the Upcoming Feed gear (<code>&#9881;</code>), paste the URL, enable <strong>Background sync</strong> (15m–2h) and optional <strong>24h Dashboard reminder</strong>, then click <strong>Save</strong> (or upload a file with <strong>Import .ics</strong>).</li>
+                <li><strong>Live Portal &amp; Login Vault</strong>: On the embedded browser toolbar click <strong>Vault</strong>, enter your <strong>numeric SUTD Network ID</strong> (e.g. <code>1007890</code>, not your email) and SUTD SSO password, and click <strong>Save</strong>.</li>
+                <li>Click <strong>Launch eDimension</strong>, then hit <strong>Autofill</strong> at the Microsoft/SUTD sign-in screen—PETTR enters your ID + password and pauses cleanly for Microsoft Authenticator 2FA. Once approved, cookies stay persisted; click the power icon (<strong>Sleep browser</strong>) anytime to free RAM without signing out.</li>
+              </ol>
+            </div>
+
+            <div class="guide-step-card">
+              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">
+                <span class="guide-step-num">2</span> Courses Manager &amp; Dismissing Deadlines
+              </h4>
+              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.65;">
+                • Click the <strong>Courses Manager</strong> book icon in eDimension's Upcoming Feed header to add courses (code, name, auto-picked unique colour tag—duplicates are blocked automatically).<br>
+                • Tag eDimension deadlines, regular PETTR tasks, or projects to a course, or open the Dashboard's <strong>eDimension</strong> drawer to pull relevant deadlines onto your day (click outside the drawer to close).<br>
+                • Dismiss irrelevant eDimension assignments anytime and recover them later in <strong>History &rarr; Archive &rarr; Dismissed eDimension</strong>.
               </p>
             </div>
 
             <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">3</span> Gmail (Google App Password) &amp; Reminders Safety
+              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">
+                <span class="guide-step-num">3</span> Outlook (Shared Microsoft SSO Webview)
               </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                • Because standard Google account passwords are blocked for IMAP, visit <strong>Google Account &rarr; Security &rarr; 2-Step Verification &rarr; App passwords</strong>, create an App Password named <code>PETTR</code>, and enter your full <code>@gmail.com</code> address + the 16-character App Password.<br>
-                • Click any email card to read its full message—PETTR syncs its unread status automatically both locally and in Gmail (<code>\Seen</code>). Use <strong>Load More</strong> to fetch older threads and <strong>+ Remind / Reminded</strong> to toggle Dashboard reminders.<br>
-                • Automatic reminders only consider priority emails from the <strong>last 7 days</strong> and Linked Apps <strong>never spawn PETTR tasks automatically</strong>.
+              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.65;">
+                • <strong>No SUTD IMAP needed</strong>: Outlook shares the exact same persistent Microsoft 2FA Chromium session and Login Vault as eDimension. Sign in once in either tab and switch seamlessly via the <strong>Inbox</strong> and <strong>Calendar</strong> toolbar chips.<br>
+                • Use <strong>+ Remind</strong> in Outlook's header bar to create labelled <code>[Outlook]</code> Dashboard reminders. Personal Microsoft accounts with IMAP/Graph can optionally save credentials under Connection (<code>&#9881;</code>).
               </p>
             </div>
 
             <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">4</span> GitHub (Personal &amp; Organization Repositories)
+              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">
+                <span class="guide-step-num">4</span> Gmail (2-Step Verification + Google App Password)
               </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                • In GitHub &rarr; <strong>Settings &rarr; Developer settings &rarr; Personal access tokens</strong>, create a read-only token (classic <code>repo, read:org, notifications</code> or Fine-grained read access to <em>Metadata, Contents, Pull Requests, Issues</em>).<br>
-                • Click any repository card to inspect commits, open PRs, open issues, and README inside PETTR, or click any PR review, assigned issue, or alert card to view comments inline and mark notifications read.
-              </p>
+              <ol class="guide-ordered-list">
+                <li><strong>Prerequisite</strong>: Standard Gmail passwords are blocked by Google IMAP, and the <em>App passwords</em> page is hidden until <strong>2-Step Verification</strong> is turned on in your Google Account.</li>
+                <li>Open <strong>Google Account &rarr; Security &rarr; 2-Step Verification &rarr; App passwords</strong> (or visit <code>myaccount.google.com/apppasswords</code>), name it <code>PETTR</code>, click <strong>Create</strong>, and copy the 16-character password.</li>
+                <li>In PETTR open <strong>Linked Apps &rarr; Gmail &rarr; Connection (<code>&#9881;</code>)</strong>, enter your full <code>you@gmail.com</code> address and 16-character App Password (spaces optional), toggle <strong>Background sync</strong> / <strong>Auto-remind priority (7d)</strong> (only checks <strong>starred</strong> emails from the past 7 days), click <strong>Save</strong>, then <strong>Sync</strong>.</li>
+                <li>Click any email card to read the full body inline (automatically syncs read status <code>\Seen</code> to Gmail), click <strong>Load More</strong> to fetch older threads, or toggle <strong>+ Remind / Reminded</strong> per email.</li>
+              </ol>
             </div>
 
             <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">5</span> Google Calendar in Timeline (Two-Way Events Only)
+              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">
+                <span class="guide-step-num">5</span> GitHub (Personal &amp; Organization Repositories)
               </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                • Google Calendar lives right inside the <strong>Timeline</strong> tab via the <strong>Google Cal</strong> button in the header bar—and strictly syncs <strong>Timeline Events only</strong> (your PETTR Tasks &amp; Reminders never leave PETTR).<br>
-                • <strong>Two-Way OAuth 2.0</strong>: In Google Cloud Console create a Desktop/Web OAuth 2.0 Client ID (<code>calendar</code> + <code>userinfo.email</code> scopes), paste the shown PETTR callback URL into <em>Authorized redirect URIs</em>, enter Client ID &amp; Secret, and click <strong>Connect Google</strong>. Events created or deleted on Timeline mirror directly to your chosen Google Calendar.<br>
-                • <strong>Quick Read-Only (.ics)</strong>: For zero Google Cloud setup, paste your Google Calendar <em>Secret address in iCal format</em> to pull external events into Timeline.
-              </p>
+              <ol class="guide-ordered-list">
+                <li><strong>Recommended — Classic PAT</strong>: On GitHub go to <strong>Settings &rarr; Developer settings &rarr; Personal access tokens &rarr; Tokens (classic) &rarr; Generate new token (classic)</strong> and check <code>repo</code> (personal &amp; org repos), <code>read:org</code>, and <code>notifications</code>. If your organization uses SAML SSO, click <strong>Configure SSO &rarr; Authorize</strong> next to the created token.</li>
+                <li><em>Fine-grained PAT note</em>: Read-only <em>Metadata, Contents, Pull Requests, Issues</em> permissions work for browsing repos (remember to set each org under <em>Resource owner</em>), though GitHub currently restricts the <code>/notifications</code> API endpoint to classic tokens.</li>
+                <li>In PETTR open <strong>Linked Apps &rarr; GitHub &rarr; Connection (<code>&#9881;</code>)</strong>, paste your token (GitHub Handle is auto-detected if left blank), click <strong>Save</strong>, then <strong>Sync</strong>.</li>
+                <li>Filter repos by organization/owner or search inline; click any repo to inspect <strong>Overview / README</strong>, <strong>Commits</strong>, and <strong>Open PRs &amp; Issues</strong> inside PETTR, or click alerts/reviews to view comments and mark notifications read.</li>
+              </ol>
             </div>
 
             <div class="guide-step-card">
-              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">
-                <span class="guide-step-num">6</span> Google Drive (Secure OAuth 2.0 File Workspace)
+              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">
+                <span class="guide-step-num">6</span> Google Calendar in Timeline (Two-Way Events Only)
               </h4>
-              <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                • In <strong>Google Cloud Console</strong>, enable the <em>Google Drive API</em>, add PETTR's Drive callback Redirect URI (shown in Drive's settings gear), and save your OAuth Client ID &amp; Secret (or click <em>Reuse Calendar Client</em> if already set).<br>
-                • Browse folders, search files, read Google Docs/Sheets/Slides, PDFs, code, and images inline, upload new files into any folder, or export &amp; download securely through PETTR's authenticated proxy.
-              </p>
+              <ol class="guide-ordered-list">
+                <li>Google Calendar lives inside the <strong>Timeline</strong> tab (header <strong>Google Cal</strong> button) and strictly syncs <strong>Timeline Events only</strong>—PETTR Tasks &amp; Reminders never leave PETTR.</li>
+                <li><strong>Two-Way OAuth 2.0</strong>: Open <a href="https://console.cloud.google.com" target="_blank" rel="noopener noreferrer" style="color:var(--accent-cyan);font-weight:600;">Google Cloud Console</a> &rarr; enable <strong>Google Calendar API</strong> &rarr; configure <strong>OAuth consent screen</strong> (External) and add your Gmail address under <strong>Test users</strong>.</li>
+                <li>Under <strong>Credentials &rarr; Create Credentials &rarr; OAuth client ID</strong>, choose Application type <code>Web application</code>, copy PETTR's <strong>Authorized Redirect URI</strong> shown in the Google Cal popover (<code>&lt;origin&gt;/api/integrations/gcal/callback</code>), and paste it into <em>Authorized redirect URIs</em>.</li>
+                <li>Paste the <strong>Client ID</strong> and <strong>Client Secret</strong> back into PETTR, pick your target calendar, toggle <em>Push PETTR events two-way</em> / <em>Auto-sync every 5 min</em>, and click <strong>Connect Google</strong>.</li>
+                <li><strong>Zero-Cloud Option</strong>: Switch the Google Cal popover to <strong>Quick .ics</strong> and paste Google Calendar's <em>Secret address in iCal format</em> for read-only event pull.</li>
+              </ol>
+            </div>
+
+            <div class="guide-step-card">
+              <h4 style="font-size: 15px; font-weight: 700; color: var(--text-main); margin-bottom: 8px;">
+                <span class="guide-step-num">7</span> Google Drive (OAuth 2.0 File Workspace)
+              </h4>
+              <ol class="guide-ordered-list">
+                <li><strong>Fast Setup (Reuse Calendar Project)</strong>: In the same Google Cloud Console project, enable the <strong>Google Drive API</strong>, open your existing <code>Web application</code> OAuth Client ID, and add PETTR's Drive callback URI shown in Drive Settings (<code>&lt;origin&gt;/api/linked/gdrive/callback</code>) under <em>Authorized redirect URIs</em>.</li>
+                <li>In PETTR open <strong>Linked Apps &rarr; Drive &rarr; Settings (<code>&#9881;</code>)</strong>, click <strong>Reuse Calendar Client</strong> (or enter Client ID &amp; Secret manually and click <strong>Save Client</strong>), then click <strong>Authorize Drive</strong>.</li>
+                <li><strong>Browse, Read, Upload &amp; Download</strong>: Switch between <em>My Drive / Recent / Starred</em>, search files, create folders inline, drag-and-drop or upload files (up to <strong>50 MB</strong> per file), preview Google Docs/Sheets/Slides, PDFs, images, and code inline (text preview caps at 2 MB), or download / export PDFs through PETTR's authenticated proxy.</li>
+              </ol>
+            </div>
+
+            <div class="guide-callout is-warn">
+              <div class="guide-callout-title"><i data-lucide="wrench" style="width:14px;height:14px;"></i> Troubleshooting Common Linked App Errors</div>
+              <div class="guide-troubleshoot-grid">
+                <div><strong><code>Error 400: redirect_uri_mismatch</code></strong><span>The exact scheme + host + path you are browsing (e.g. <code>http://localhost:8000</code> vs <code>https://host.ts.net</code>) must match the Redirect URI pasted in Google Cloud Console with no trailing slash.</span></div>
+                <div><strong><code>Error 403: access_denied</code></strong><span>Your Google Cloud OAuth Consent Screen is in Testing mode—add your own Gmail address under <em>OAuth consent screen &rarr; Test users</em>.</span></div>
+                <div><strong><code>App passwords</code> missing in Google</strong><span>Google hides App Passwords until 2-Step Verification is enabled on the account.</span></div>
+                <div><strong>Org repos / alerts empty in GitHub</strong><span>Use a Classic PAT with <code>repo, read:org, notifications</code> checked, and authorize SAML SSO next to the token if your org enforces SSO.</span></div>
+              </div>
             </div>
           </div>
 
@@ -3424,27 +3465,27 @@ WS   /ws                  Real-time multi-device dashboard sync
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=26.1"></script>
-  <script src="/static/js/app.js?v=26.1"></script>
-  <script src="/static/js/drag_drop.js?v=26.1"></script>
-  <script src="/static/js/holidays.js?v=26.1"></script>
-  <script src="/static/js/world_gateway.js?v=26.1"></script>
-  <script src="/static/js/world_deepblue.js?v=26.1"></script>
-  <script src="/static/js/wave_canvas.js?v=26.1"></script>
-  <script src="/static/js/tactile.js?v=26.1"></script>
-  <script src="/static/js/entity_modal.js?v=26.1"></script>
-  <script src="/static/js/timeline.js?v=26.1"></script>
-  <script src="/static/js/mindmap.js?v=26.1"></script>
-  <script src="/static/js/dashboard.js?v=26.1"></script>
-  <script src="/static/js/exploded.js?v=26.1"></script>
-  <script src="/static/js/notes.js?v=26.1"></script>
-  <script src="/static/js/history.js?v=26.1"></script>
-  <script src="/static/js/edimension_webview.js?v=26.1"></script>
-  <script src="/static/js/linked_apps.js?v=26.1"></script>
-  <script src="/static/js/command_palette.js?v=26.1"></script>
-  <script src="/static/js/focus_cockpit.js?v=26.1"></script>
-  <script src="/static/js/evening_debrief.js?v=26.1"></script>
-  <script src="/static/js/horace_3d.js?v=26.1"></script>
-  <script src="/static/js/horace_chat.js?v=26.1"></script>
+  <script src="/static/js/pin_lock.js?v=26.2"></script>
+  <script src="/static/js/app.js?v=26.2"></script>
+  <script src="/static/js/drag_drop.js?v=26.2"></script>
+  <script src="/static/js/holidays.js?v=26.2"></script>
+  <script src="/static/js/world_gateway.js?v=26.2"></script>
+  <script src="/static/js/world_deepblue.js?v=26.2"></script>
+  <script src="/static/js/wave_canvas.js?v=26.2"></script>
+  <script src="/static/js/tactile.js?v=26.2"></script>
+  <script src="/static/js/entity_modal.js?v=26.2"></script>
+  <script src="/static/js/timeline.js?v=26.2"></script>
+  <script src="/static/js/mindmap.js?v=26.2"></script>
+  <script src="/static/js/dashboard.js?v=26.2"></script>
+  <script src="/static/js/exploded.js?v=26.2"></script>
+  <script src="/static/js/notes.js?v=26.2"></script>
+  <script src="/static/js/history.js?v=26.2"></script>
+  <script src="/static/js/edimension_webview.js?v=26.2"></script>
+  <script src="/static/js/linked_apps.js?v=26.2"></script>
+  <script src="/static/js/command_palette.js?v=26.2"></script>
+  <script src="/static/js/focus_cockpit.js?v=26.2"></script>
+  <script src="/static/js/evening_debrief.js?v=26.2"></script>
+  <script src="/static/js/horace_3d.js?v=26.2"></script>
+  <script src="/static/js/horace_chat.js?v=26.2"></script>
 </body>
 </html>

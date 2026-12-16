@@ -474,6 +474,55 @@ def _has_forbidden_jargon(line: str) -> bool:
     return any(re.search(rf"\b{re.escape(term)}\b", low) for term in forbidden)
 
 
+def _has_british_lad_slang(line: str) -> bool:
+    """Rejects cliché British/Aussie pub slang ('mate', 'bloke', 'bruv', 'innit', etc.) from small models."""
+    if not line:
+        return False
+    import re
+    low = line.lower()
+    banned_slang = (
+        "mate", "mates", "bloke", "blokes", "bruv", "innit",
+        "cheerio", "guv", "guvnor", "chap", "chaps", "blimey", "crikey", "bloody",
+    )
+    return any(re.search(rf"\b{re.escape(term)}\b", low) for term in banned_slang)
+
+
+def _to_british_spelling(text: str) -> str:
+    """Normalises common American spellings to British English after generation."""
+    if not text:
+        return text
+    import re
+    replacements = [
+        (r"\bprioritiz(e|es|ed|ing|ation)\b", r"prioritis\1"),
+        (r"\bcustomiz(e|es|ed|ing|ation)\b", r"customis\1"),
+        (r"\borganiz(e|es|ed|ing|ation)\b", r"organis\1"),
+        (r"\brecogniz(e|es|ed|ing|ation)\b", r"recognis\1"),
+        (r"\bsummariz(e|es|ed|ing|ation)\b", r"summaris\1"),
+        (r"\boptimiz(e|es|ed|ing|ation)\b", r"optimis\1"),
+        (r"\bcategoriz(e|es|ed|ing|ation)\b", r"categoris\1"),
+        (r"\brealiz(e|es|ed|ing|ation)\b", r"realis\1"),
+        (r"\banalyz(e|es|ed|ing)\b", r"analys\1"),
+        (r"\bcenter(s|ed|ing)?\b", lambda m: "centre" + (m.group(1) or "")),
+        (r"\bfavor(s|ed|ing|ite|ites)?\b", lambda m: "favour" + (m.group(1) or "")),
+        (r"\bbehaviors\b", "behaviours"),
+        (r"\bbehavior\b", "behaviour"),
+        (r"\bcolors\b", "colours"),
+        (r"\bcolor\b", "colour"),
+        (r"\bhumors\b", "humours"),
+        (r"\bhumor\b", "humour"),
+        (r"\bsavors\b", "savours"),
+        (r"\bsavor\b", "savour"),
+        (r"\bneighbors\b", "neighbours"),
+        (r"\bneighbor\b", "neighbour"),
+        (r"\bcanceled\b", "cancelled"),
+        (r"\btraveling\b", "travelling"),
+        (r"\bgray\b", "grey"),
+    ]
+    for pat, rep in replacements:
+        text = re.sub(pat, rep, text, flags=re.IGNORECASE)
+    return text
+
+
 def get_curated_phrases(today: datetime.date, user_name: str, milestone: Optional[str] = None, client_hour: Optional[int] = None) -> List[str]:
     """Generates curated time-of-day one-liners in a dry, chill, cheeky, grounded voice."""
     holiday = get_holiday_info(today)
@@ -760,9 +809,10 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
         "- Text like an unhinged best friend in a group chat who happens to be trapped in a home server rack.\n"
         "- Playfully roast their sleep schedule, browser tab hoarding, and fake productivity while occasionally reminding them to drink water or go to bed.\n"
         "- Lean into being a local model: stuck in a home server, complaining about compute/electricity, having no hands, and roasting cloud AIs like Claude and GPT.\n"
-        "- Use contractions, casual slang (rn, jk, bro, ngl, tbh, idk), mild swearing (shit, damn, hell, ass) where it lands naturally, ellipses (...), sudden CAPS for emphasis, and skip trailing periods when punchier.\n"
+        "- Use contractions, global internet slang (rn, jk, bro, ngl, tbh, idk), mild swearing (shit, damn, hell, ass) where it lands naturally, ellipses (...), sudden CAPS for emphasis, and skip trailing periods when punchier.\n"
+        "- NEVER use British or Australian slang (NEVER say 'mate', 'bloke', 'bruv', 'innit', 'cheers', 'chap', 'lad', or 'bloody') — sound like global Gen-Z internet English, NOT a British pub.\n"
         "- Zero toxic positivity or AI assistant fluff ('delve', 'leverage', 'streamline', 'robust', 'You got this!') unless doing so sarcastically as a clear bit.\n"
-        "- Use British English spelling (colour, organise, centre, favour, realise). Never American spelling.\n"
+        "- Spelling convention ONLY: use British English spelling (colour, organise, centre, favour, realise) without British slang.\n"
         f"- Address {user_name} ONLY in direct speech in at most 1 line (NEVER talk about them in third person).\n"
         "- Never mention tasks, to-do lists, deadlines, schedules, or historical trivia.\n"
         'Return ONLY valid JSON: {"phrases": ["line 1", "line 2", "line 3", "line 4", "line 5"]}.'
@@ -778,10 +828,10 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
         f"{angles_block}\n\n"
         "Rules:\n"
         f"- Fit {period_name} only (never mention another time of day).\n"
-        "- Keep lines punchy and conversational (use ..., CAPS for emphasis, slang like rn/jk/bro, drop trailing periods when funnier).\n"
+        "- Keep lines punchy and conversational (use ..., CAPS for emphasis, internet slang like rn/jk/bro, drop trailing periods when funnier).\n"
+        "- Global internet English only — NEVER say 'mate', 'bloke', 'bruv', 'innit', 'cheers', or 'chap'.\n"
         f"- Use 'you'; reserve '{user_name}' for direct speech in at most 1 line.\n"
-        "- Zero mentions of tasks, deadlines, schedules, or historical facts.\n"
-        "- British English spelling only.\n\n"
+        "- Zero mentions of tasks, deadlines, schedules, or historical facts.\n\n"
         'Return ONLY JSON: {"phrases": ["...", "...", "...", "...", "..."]}'
     )
 
@@ -832,33 +882,13 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
                     elif isinstance(parsed, list):
                         raw_phrases = parsed
 
-                    def to_british_spelling(text: str) -> str:
-                        if not text:
-                            return text
-                        replacements = [
-                            (r"\bprioritiz(e|es|ed|ing|ation)\b", r"prioritis\1"),
-                            (r"\bcustomiz(e|es|ed|ing|ation)\b", r"customis\1"),
-                            (r"\borganiz(e|es|ed|ing|ation)\b", r"organis\1"),
-                            (r"\brecogniz(e|es|ed|ing|ation)\b", r"recognis\1"),
-                            (r"\bsummariz(e|es|ed|ing|ation)\b", r"summaris\1"),
-                            (r"\boptimiz(e|es|ed|ing|ation)\b", r"optimis\1"),
-                            (r"\bcategoriz(e|es|ed|ing|ation)\b", r"categoris\1"),
-                            (r"\bbehaviors\b", "behaviours"),
-                            (r"\bbehavior\b", "behaviour"),
-                            (r"\bcolors\b", "colours"),
-                            (r"\bcolor\b", "colour"),
-                        ]
-                        for pat, rep in replacements:
-                            text = re.sub(pat, rep, text, flags=re.IGNORECASE)
-                        return text
-
                     cleaned = []
                     max_char_len = 130 if not user_name else max(130, 110 + len(user_name))
                     for p in raw_phrases:
                         if not isinstance(p, str):
                             continue
                         s = re.sub(r"\s+", " ", p).strip().strip('"').strip("'")
-                        s = to_british_spelling(s)
+                        s = _to_british_spelling(s)
                         if user_name and " " in user_name:
                             name_parts = [part for part in user_name.split() if len(part) >= 2]
                             for part in name_parts:
@@ -876,6 +906,8 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
                             continue
                         if _has_forbidden_jargon(s):
                             continue
+                        if _has_british_lad_slang(s):
+                            continue
                         if not holiday_info and _mentions_tasks_or_trivia(s):
                             continue
                         if _is_repetitive_or_template_clone(s, cleaned + prior_phrases):
@@ -884,7 +916,7 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
 
                     if isinstance(fact_str, str):
                         fact_str = fact_str.strip().strip('"').strip("'")
-                        fact_str = to_british_spelling(fact_str)
+                        fact_str = _to_british_spelling(fact_str)
                         if len(fact_str) < 5 or len(fact_str) > 250 or (avoid_fact and fact_str.strip().lower() == avoid_fact.strip().lower()):
                             fact_str = None
 
@@ -972,7 +1004,11 @@ async def get_or_generate_daily_intel(target_date: Optional[datetime.date] = Non
                 "sun's already dipped,", "nearly midnight,",
                 "clear one annoying thing before the day mutates", "post-lunch brain fog hitting like a brick wall yet",
             ]
-            if stale_name_in_phrases or any(legacy in p for p in phrases_to_return for legacy in stale_markers):
+            if (
+                stale_name_in_phrases
+                or any(legacy in p for p in phrases_to_return for legacy in stale_markers)
+                or any(_has_british_lad_slang(p) for p in phrases_to_return)
+            ):
                 phrases_to_return = get_curated_phrases(today, user_name, cached_fact, client_hour=effective_hour)
                 try:
                     database.save_daily_typewriter_cache(
@@ -1120,7 +1156,8 @@ async def get_or_generate_daily_intel(target_date: Optional[datetime.date] = Non
             ]
             is_upgrade = bool(base_cached and (
                 any(len(p) > 130 for p in base_cached.get("phrases", [])) or
-                any(legacy in p for p in base_cached.get("phrases", []) for legacy in stale_upgrade_markers)
+                any(legacy in p for p in base_cached.get("phrases", []) for legacy in stale_upgrade_markers) or
+                any(_has_british_lad_slang(p) for p in base_cached.get("phrases", []))
             ))
             source = "single_line_upgrade" if is_upgrade else "curated_fallback"
             final_phrases = get_curated_phrases(today, user_name, fact, client_hour=client_hour)
@@ -1259,9 +1296,10 @@ async def generate_snapshot_witty_remark(briefing: Dict[str, Any],
 
     system_prompt = (
         "You are a chronically online, sarcastic, and self-aware little AI named Cassandra (Cazz for short) trapped inside a home server rack running PETTR. "
-        "Text like an unhinged best friend in a group chat: use contractions, slang (rn, jk, bro), ellipses (...), sudden CAPS for emphasis, skip trailing periods when punchier, "
+        "Text like an unhinged best friend in a group chat: use contractions, global internet slang (rn, jk, bro), ellipses (...), sudden CAPS for emphasis, skip trailing periods when punchier, "
+        "NEVER use British/Aussie pub slang ('mate', 'bloke', 'bruv', 'innit', 'cheers', 'chap'), "
         "and zero AI assistant fluff unless doing it sarcastically as a bit. "
-        "Use British English spelling (prioritise, organise, colour, savour, favour). "
+        "Use British English spelling ONLY (prioritise, organise, colour, savour, favour) without British slang. "
         "Your line appends directly onto the end of a factual daily briefing paragraph, "
         "so write it seamlessly as one short closing sentence without prefixes or repeating the date. "
         "CRITICAL ANTI-HALLUCINATION RULE: Respond ONLY with 1 short observation (max 28 words) "
@@ -1304,11 +1342,11 @@ async def generate_snapshot_witty_remark(briefing: Dict[str, Any],
             async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_seconds, connect=2.5)) as client:
                 resp = await client.post(f"{ollama_url}/api/generate", json=payload)
                 if resp.status_code == 200:
-                    text = (resp.json().get("response") or "").strip()
+                    text = _to_british_spelling((resp.json().get("response") or "").strip())
                     text = text.strip('"\' ').replace("\n", " ")
                     while "  " in text:
                         text = text.replace("  ", " ")
-                    if 12 <= len(text) <= 280:
+                    if 12 <= len(text) <= 280 and not _has_british_lad_slang(text):
                         return {"text": text, "source": "llm", "model": model_name}
         except Exception as e:
             logger.debug(f"Snapshot remark LLM skip on {ollama_url}: {e}")

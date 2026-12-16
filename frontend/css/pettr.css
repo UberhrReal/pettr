@@ -4744,6 +4744,67 @@ html[data-holiday] body:not(.scenic-hidden-mode) .mission-beacon-dot {
   color: #f8fafc;
 }
 
+.guide-callout {
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent-cyan) 34%, var(--glass-edge));
+  background: color-mix(in srgb, var(--accent-cyan) 8%, var(--glass-sheet-subtle, var(--bg-secondary)));
+}
+.guide-callout.is-warn {
+  border-color: color-mix(in srgb, var(--urgent-orange, #f59e0b) 36%, var(--glass-edge));
+  background: color-mix(in srgb, var(--urgent-orange, #f59e0b) 8%, var(--glass-sheet-subtle, var(--bg-secondary)));
+}
+.guide-callout-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 6px;
+}
+.guide-callout p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.62;
+}
+.guide-ordered-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.8px;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+.guide-ordered-list strong {
+  color: var(--text-main);
+}
+.guide-troubleshoot-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.guide-troubleshoot-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.guide-troubleshoot-grid strong {
+  color: var(--text-main);
+}
+@media (max-width: 720px) {
+  .guide-troubleshoot-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 900px) {
   /* --- Guide Tab Mobile & Narrow Viewport Ergonomics --- */
   .guide-container {

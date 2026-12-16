@@ -1250,7 +1250,7 @@ const Timeline = {
         <div class="timeline-gcal-help-box">
           <strong>Setup Guide (Events Only)</strong>
           <ol>
-            <li><strong>Two-Way OAuth:</strong> In Google Cloud Console create an OAuth 2.0 Client ID (<code>Web application</code>), add the Redirect URI below under <em>Authorized redirect URIs</em>, and enable the <em>Google Calendar API</em>.</li>
+            <li><strong>Two-Way OAuth:</strong> In Google Cloud Console enable the <em>Google Calendar API</em>, add your email under OAuth Consent Screen &rarr; <em>Test users</em>, create an OAuth Client ID (<code>Web application</code>), and paste the Redirect URI below under <em>Authorized redirect URIs</em> (use <code>localhost:8000</code> or <code>https://&lt;host&gt;.ts.net</code>, not a raw IP).</li>
             <li><strong>Privacy boundary:</strong> Only Timeline <strong>Events</strong> sync. PETTR Tasks, Focus queues &amp; Reminders stay strictly inside PETTR.</li>
             <li><strong>Zero-OAuth Option:</strong> Switch to <em>Quick .ics</em> and paste Google Calendar's <em>Secret address in iCal format</em> for one-way pull.</li>
           </ol>
