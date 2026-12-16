@@ -249,6 +249,18 @@ def _ensure_edimension_tables(conn: sqlite3.Connection) -> None:
         calendars_json TEXT DEFAULT '[]',
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
+
+    CREATE TABLE IF NOT EXISTS gdrive_config (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        account_email TEXT DEFAULT '',
+        storage_used INTEGER DEFAULT 0,
+        storage_limit INTEGER DEFAULT 0,
+        recent_files_json TEXT DEFAULT '[]',
+        last_sync_at TEXT DEFAULT '',
+        last_status TEXT DEFAULT 'idle',
+        last_error TEXT DEFAULT '',
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
     """)
     for stmt in (
         "ALTER TABLE edimension_courses ADD COLUMN color TEXT DEFAULT ''",
@@ -6764,3 +6776,87 @@ def disconnect_gcal(purge_imported: bool = False, db_path: Optional[Path] = None
             WHERE id = 1
         """)
     return {"ok": True, "deleted_events": deleted_events}
+
+
+# --- Linked Apps Google Drive Config Storage (Strict Credentials Isolation) ---
+
+def _sanitize_gdrive_config_row(raw: Dict[str, Any], db_path: Optional[Path] = None) -> Dict[str, Any]:
+    row = dict(raw)
+    try:
+        recents = json.loads(row.pop("recent_files_json", "[]") or "[]")
+        row["recent_files"] = recents if isinstance(recents, list) else []
+    except Exception:
+        row["recent_files"] = []
+
+    client_creds = get_webview_credentials_status("gdrive_oauth_client", db_path=db_path)
+    token_creds = get_webview_credentials_status("gdrive_oauth_tokens", db_path=db_path)
+    gcal_client_creds = get_webview_credentials_status("gcal_oauth_client", db_path=db_path)
+
+    row["has_client_creds"] = bool(client_creds.get("has_credentials"))
+    row["client_id_masked"] = client_creds.get("masked_username") or ""
+    row["has_tokens"] = bool(token_creds.get("has_credentials"))
+    row["has_gcal_oauth_client"] = bool(gcal_client_creds.get("has_credentials"))
+    if not row.get("account_email") and token_creds.get("account_label"):
+        row["account_email"] = token_creds["account_label"]
+    row["storage_used"] = int(row.get("storage_used") or 0)
+    row["storage_limit"] = int(row.get("storage_limit") or 0)
+    row["connected"] = bool(row["has_tokens"])
+    return row
+
+
+def get_or_init_gdrive_config(db_path: Optional[Path] = None) -> Dict[str, Any]:
+    conn = get_connection(db_path)
+    with conn:
+        conn.execute("INSERT OR IGNORE INTO gdrive_config (id) VALUES (1)")
+    row = dict(conn.execute("SELECT * FROM gdrive_config WHERE id = 1").fetchone())
+    return _sanitize_gdrive_config_row(row, db_path=db_path)
+
+
+def save_gdrive_config(
+    account_email: Optional[str] = None,
+    storage_used: Optional[int] = None,
+    storage_limit: Optional[int] = None,
+    recent_files: Optional[List[Dict[str, Any]]] = None,
+    last_sync_at: Optional[str] = None,
+    last_status: Optional[str] = None,
+    last_error: Optional[str] = None,
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    conn = get_connection(db_path)
+    with conn:
+        conn.execute("INSERT OR IGNORE INTO gdrive_config (id) VALUES (1)")
+        cur = dict(conn.execute("SELECT * FROM gdrive_config WHERE id = 1").fetchone())
+
+        new_acct = cur.get("account_email") or "" if account_email is None else str(account_email).strip()
+        new_used = int(cur.get("storage_used") or 0) if storage_used is None else max(0, int(storage_used))
+        new_lim = int(cur.get("storage_limit") or 0) if storage_limit is None else max(0, int(storage_limit))
+        new_recents = cur.get("recent_files_json") or "[]" if recent_files is None else json.dumps(recent_files[:10])
+        new_sync = cur.get("last_sync_at") or "" if last_sync_at is None else str(last_sync_at).strip()
+        new_st = cur.get("last_status") or "idle" if last_status is None else str(last_status).strip()
+        new_err = cur.get("last_error") or "" if last_error is None else str(last_error).strip()[:320]
+
+        conn.execute("""
+            UPDATE gdrive_config
+            SET account_email = ?, storage_used = ?, storage_limit = ?, recent_files_json = ?,
+                last_sync_at = ?, last_status = ?, last_error = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = 1
+        """, (new_acct, new_used, new_lim, new_recents, new_sync, new_st, new_err))
+
+    return get_or_init_gdrive_config(db_path=db_path)
+
+
+def disconnect_gdrive(clear_client_creds: bool = False, db_path: Optional[Path] = None) -> Dict[str, Any]:
+    """Clears Google Drive OAuth tokens (and optionally client credentials) and resets Drive config."""
+    delete_webview_credentials("gdrive_oauth_tokens", db_path=db_path)
+    if clear_client_creds:
+        delete_webview_credentials("gdrive_oauth_client", db_path=db_path)
+    conn = get_connection(db_path)
+    with conn:
+        conn.execute("INSERT OR IGNORE INTO gdrive_config (id) VALUES (1)")
+        conn.execute("""
+            UPDATE gdrive_config
+            SET account_email = '', storage_used = 0, storage_limit = 0, recent_files_json = '[]',
+                last_sync_at = '', last_status = 'idle', last_error = '', updated_at = CURRENT_TIMESTAMP
+            WHERE id = 1
+        """)
+    return {"ok": True}

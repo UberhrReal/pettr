@@ -270,11 +270,16 @@ const App = {
     try {
       const params = new URLSearchParams(window.location.search);
       const tab = params.get("tab");
+      const appParam = params.get("app");
       const gcalState = params.get("gcal");
-      if (!tab && !gcalState) return;
+      const gdriveState = params.get("gdrive");
+      if (!tab && !gcalState && !gdriveState) return;
 
       if (tab) {
         this.switchTab(tab);
+      }
+      if (tab === "linked" && appParam && typeof LinkedApps !== "undefined" && LinkedApps.selectApp) {
+        setTimeout(() => LinkedApps.selectApp(appParam), 120);
       }
       if (gcalState === "connected") {
         setTimeout(() => {
@@ -292,6 +297,22 @@ const App = {
             Timeline.loadGcalStatus(true);
           }
         }, 250);
+      }
+      if (gdriveState === "connected") {
+        setTimeout(() => {
+          this.showToast("Google Drive connected!", "success");
+          if (typeof LinkedApps !== "undefined" && LinkedApps.loadGdriveWorkspace) {
+            LinkedApps.loadGdriveWorkspace(true);
+          }
+        }, 260);
+      } else if (gdriveState === "error") {
+        const reason = params.get("reason") || "Authorization failed";
+        setTimeout(() => {
+          this.showToast(`Google Drive: ${reason}`, "error");
+          if (typeof LinkedApps !== "undefined" && LinkedApps.loadGdriveWorkspace) {
+            LinkedApps.loadGdriveWorkspace(false);
+          }
+        }, 260);
       }
       window.history.replaceState({}, document.title, window.location.pathname);
     } catch (_) {}

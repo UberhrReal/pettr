@@ -8,14 +8,14 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, Response, HTTPException, Depends, status, UploadFile, File, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, Response, HTTPException, Depends, status, UploadFile, File, Form, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
 import httpx
 from config.config import get_or_create_config, update_pin, verify_pin, get_user_profile, update_user_name, get_current_pin, save_config, get_ollama_candidate_urls
-from backend import database, auth, network, daily_intel, edimension_sync, edimension_webview, linked_providers, gcal_sync
+from backend import database, auth, network, daily_intel, edimension_sync, edimension_webview, linked_providers, gcal_sync, gdrive_sync
 from backend.parser.pipeline import process_user_input
 from backend.backup import run_backup, backup_scheduler_loop
 
@@ -1847,6 +1847,195 @@ def _validate_phase3_provider(provider: str) -> str:
     if clean not in database.PHASE3_PROVIDERS:
         raise HTTPException(status_code=400, detail=f"Unsupported provider: {provider}")
     return clean
+
+
+# --- Linked Apps: Google Drive OAuth 2.0 & Secure File Workspace (Isolated — Never Spawns Tasks) ---
+
+class GDriveConfigRequest(BaseModel):
+    client_id: Optional[str] = None
+    client_secret: Optional[str] = None
+    reuse_gcal_client: bool = False
+
+
+class GDriveFolderRequest(BaseModel):
+    name: str
+    parent_id: str = "root"
+
+
+def _derive_gdrive_redirect_uri(request: Request) -> str:
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip()
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc).split(",")[0].strip()
+    return f"{proto}://{host}/api/linked/gdrive/callback"
+
+
+@app.get("/api/linked/gdrive/status", dependencies=[Depends(auth.require_auth)])
+async def get_gdrive_status(request: Request):
+    """Returns Google Drive connection status, masked client info, storage quota, and cached recents."""
+    return {
+        "status": "success",
+        "redirect_uri": _derive_gdrive_redirect_uri(request),
+        "gdrive": database.get_or_init_gdrive_config(),
+    }
+
+
+@app.put("/api/linked/gdrive/config", dependencies=[Depends(auth.require_auth)])
+async def save_gdrive_client_config(req: GDriveConfigRequest):
+    """Saves Fernet-encrypted Google Drive OAuth client credentials or imports from Calendar OAuth client."""
+    if req.reuse_gcal_client:
+        gcal_client = database.get_decrypted_webview_credentials("gcal_oauth_client")
+        if not gcal_client or not gcal_client.get("username") or not gcal_client.get("password"):
+            raise HTTPException(status_code=400, detail="No saved Google Calendar OAuth client found to reuse")
+        database.save_webview_credentials("gdrive_oauth_client", gcal_client["username"].strip(), gcal_client["password"].strip())
+    elif req.client_id is not None and req.client_secret is not None and req.client_id.strip() and req.client_secret.strip():
+        database.save_webview_credentials("gdrive_oauth_client", req.client_id.strip(), req.client_secret.strip())
+    elif req.client_id is not None and req.client_id.strip():
+        existing = database.get_decrypted_webview_credentials("gdrive_oauth_client")
+        if not existing or not existing.get("password"):
+            raise HTTPException(status_code=400, detail="Client Secret is required")
+        database.save_webview_credentials("gdrive_oauth_client", req.client_id.strip(), existing["password"])
+    return {"status": "success", "gdrive": database.get_or_init_gdrive_config()}
+
+
+@app.get("/api/linked/gdrive/auth-url", dependencies=[Depends(auth.require_auth)])
+async def get_gdrive_auth_url(request: Request):
+    """Builds CSRF-protected Google Drive OAuth 2.0 consent URL."""
+    redirect_uri = _derive_gdrive_redirect_uri(request)
+    res = gdrive_sync.build_oauth_authorize_url(redirect_uri)
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res.get("error") or "Google Drive OAuth not configured")
+    return {"status": "success", "auth_url": res["auth_url"], "redirect_uri": redirect_uri}
+
+
+@app.get("/api/linked/gdrive/callback")
+async def handle_gdrive_oauth_callback(
+    request: Request,
+    code: Optional[str] = None,
+    state: Optional[str] = None,
+    error: Optional[str] = None,
+):
+    """Receives Google Drive OAuth 2.0 callback, stores encrypted tokens & returns to Linked Apps Drive view."""
+    if error:
+        return RedirectResponse(url=f"/?tab=linked&app=gdrive&gdrive=error&reason={error}")
+    if not code or not gdrive_sync.consume_oauth_state(state):
+        return RedirectResponse(url="/?tab=linked&app=gdrive&gdrive=error&reason=invalid_state")
+    redirect_uri = _derive_gdrive_redirect_uri(request)
+    ex = await gdrive_sync.exchange_oauth_code(code, redirect_uri)
+    if not ex.get("ok"):
+        database.save_gdrive_config(last_status="error", last_error=ex.get("error") or "OAuth exchange failed")
+        return RedirectResponse(url="/?tab=linked&app=gdrive&gdrive=error&reason=exchange_failed")
+    return RedirectResponse(url="/?tab=linked&app=gdrive&gdrive=connected")
+
+
+@app.delete("/api/linked/gdrive", dependencies=[Depends(auth.require_auth)])
+async def disconnect_gdrive_endpoint(clear_client: bool = False):
+    """Disconnects Google Drive and clears encrypted OAuth tokens cleanly."""
+    res = database.disconnect_gdrive(clear_client_creds=clear_client)
+    return {"status": "success", "disconnected": res, "gdrive": database.get_or_init_gdrive_config()}
+
+
+@app.get("/api/linked/gdrive/files", dependencies=[Depends(auth.require_auth)])
+async def list_gdrive_files(
+    folder_id: str = "root",
+    q: str = "",
+    view: str = "browse",
+    page_token: str = "",
+    page_size: int = 40,
+):
+    """Lists or searches Google Drive files/folders cleanly using encrypted server-side tokens."""
+    try:
+        res = await gdrive_sync.list_files(
+            folder_id=folder_id,
+            query=q,
+            view=view,
+            page_token=page_token,
+            page_size=page_size,
+        )
+        return {"status": "success", **res, "gdrive": database.get_or_init_gdrive_config()}
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except RuntimeError as re_err:
+        raise HTTPException(status_code=400, detail=str(re_err))
+
+
+@app.get("/api/linked/gdrive/files/{file_id}/read", dependencies=[Depends(auth.require_auth)])
+async def read_gdrive_file(file_id: str):
+    """Reads/exports a bounded preview of a Google Drive file for secure in-app viewing."""
+    try:
+        res = await gdrive_sync.read_file_preview(file_id)
+        return {"status": "success", **res}
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except FileNotFoundError as fnf:
+        raise HTTPException(status_code=404, detail=str(fnf))
+    except RuntimeError as re_err:
+        raise HTTPException(status_code=400, detail=str(re_err))
+
+
+@app.get("/api/linked/gdrive/files/{file_id}/download", dependencies=[Depends(auth.require_auth)])
+async def download_gdrive_file(
+    file_id: str,
+    inline: bool = False,
+    export_format: Optional[str] = None,
+):
+    """Securely downloads raw bytes or exports a Google Workspace file from Drive."""
+    try:
+        content, mime_type, safe_name = await gdrive_sync.download_file_bytes(
+            file_id,
+            export_format=export_format,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except FileNotFoundError as fnf:
+        raise HTTPException(status_code=404, detail=str(fnf))
+    except RuntimeError as re_err:
+        raise HTTPException(status_code=400, detail=str(re_err))
+
+    disp = "inline" if inline else "attachment"
+    # Prevent inline active HTML/SVG execution when previewing
+    if inline and mime_type.lower() in ("text/html", "image/svg+xml", "application/javascript"):
+        disp = "attachment"
+    return Response(
+        content=content,
+        media_type=mime_type,
+        headers={
+            "Content-Disposition": f'{disp}; filename="{safe_name}"',
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
+    )
+
+
+@app.post("/api/linked/gdrive/files/upload", dependencies=[Depends(auth.require_auth)])
+async def upload_gdrive_file(
+    file: UploadFile = File(...),
+    folder_id: str = Form("root"),
+):
+    """Securely uploads a file into the target Google Drive folder."""
+    raw = await file.read()
+    try:
+        created = await gdrive_sync.upload_file(
+            filename=file.filename or "upload.bin",
+            content=raw,
+            content_type=file.content_type or "application/octet-stream",
+            folder_id=folder_id,
+        )
+        return {"status": "success", "file": created}
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except RuntimeError as re_err:
+        raise HTTPException(status_code=400, detail=str(re_err))
+
+
+@app.post("/api/linked/gdrive/folders", dependencies=[Depends(auth.require_auth)])
+async def create_gdrive_folder(req: GDriveFolderRequest):
+    """Creates a new folder inside Google Drive."""
+    try:
+        folder = await gdrive_sync.create_folder(name=req.name, parent_id=req.parent_id)
+        return {"status": "success", "folder": folder}
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except RuntimeError as re_err:
+        raise HTTPException(status_code=400, detail=str(re_err))
 
 
 @app.get("/api/linked/overview", dependencies=[Depends(auth.require_auth)])

@@ -11,6 +11,7 @@ const LinkedApps = {
     github: '<svg class="linked-brand-svg" viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.77.11 3.06.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.07.78 2.15v3.19c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>',
     outlook: '<svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="8.8" y="4.4" width="12.8" height="15.2" rx="2.2" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.2"/><path d="M9.2 8.2L15.2 12.6L21.2 8.2" stroke="#ffffff" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/><rect x="2" y="6.2" width="11.2" height="11.6" rx="2.4" fill="#0284c7" stroke="#bae6fd" stroke-width="1.1"/><circle cx="7.6" cy="12" r="2.8" stroke="#ffffff" stroke-width="1.9" fill="none"/></svg>',
     gmail: '<svg class="linked-brand-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 7.4C2.5 6.2 3.85 5.5 4.85 6.2L7 7.8V18.2H4.2C3.26 18.2 2.5 17.44 2.5 16.5V7.4Z" fill="#4285F4"/><path d="M21.5 7.4C21.5 6.2 20.15 5.5 19.15 6.2L17 7.8V18.2H19.8C20.74 18.2 21.5 17.44 21.5 16.5V7.4Z" fill="#34A853"/><path d="M17 7.8L12 11.55L7 7.8V12.55L12 16.3L17 12.55V7.8Z" fill="#EA4335"/><path d="M2.5 7.4L7 10.8V7.8L4.85 6.2C3.85 5.5 2.5 6.2 2.5 7.4Z" fill="#C5221F"/><path d="M21.5 7.4L17 10.8V7.8L19.15 6.2C20.15 5.5 21.5 6.2 21.5 7.4Z" fill="#FBBC05"/></svg>',
+    gdrive: '<svg class="linked-brand-svg" viewBox="0 0 87.3 78" fill="none" aria-hidden="true"><path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8H0c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/><path d="M43.65 25 29.9 1.2C28.55 2 27.4 3.1 26.6 4.5L1.2 48.5C.4 49.9 0 51.45 0 53h27.5z" fill="#00ac47"/><path d="M73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5H59.8l5.85 11.5z" fill="#ea4335"/><path d="M43.65 25 57.4 1.2C56.05.4 54.5 0 52.9 0H34.4c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/><path d="M59.8 53H27.5L13.75 76.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/><path d="M73.4 26.5l-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3L43.65 25 59.8 53h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/></svg>',
   },
 
   APPS: [
@@ -96,6 +97,18 @@ const LinkedApps = {
       helpText: "Use a 16-char Google App Password over IMAP SSL. Auto-reminders only check starred mail from the last 7 days.",
       guideSteps: "Google Account -> Security -> 2-Step Verification -> App passwords -> Generate password for 'PETTR', then enter your @gmail.com address & App Password.",
     },
+    {
+      id: "gdrive",
+      name: "Google Drive",
+      shortName: "Drive",
+      icon: "hard-drive",
+      accentColor: "#10b981",
+      accentVar: "--accent-cyan",
+      statusText: "OAuth 2.0",
+      phase: "OAuth 2.0 · Secure Workspace",
+      tagline: "Browse folders, read docs inline, upload files, and download securely via OAuth 2.0.",
+      guideSteps: "Enable Google Drive API in Google Cloud Console, add PETTR's Drive callback URI under Authorized Redirect URIs, save Client ID & Secret (or reuse Calendar OAuth client), then Authorize.",
+    },
   ],
 
   PHASE3_IDS: ["github", "outlook", "gmail"],
@@ -135,6 +148,21 @@ const LinkedApps = {
   pickerWindow: "14d",
   pickerQuery: "",
   feedSettingsOpen: false,
+  gdriveStatus: null,
+  gdriveRedirectUri: "",
+  gdriveFiles: [],
+  gdriveFolderStack: [{ id: "root", name: "My Drive" }],
+  gdriveView: "browse",
+  gdriveQuery: "",
+  gdriveLoading: false,
+  gdriveUploading: false,
+  gdriveSettingsOpen: false,
+  gdriveNewFolderOpen: false,
+  gdriveSelectedFile: null,
+  gdrivePreview: null,
+  gdrivePreviewLoading: false,
+  gdriveNextPageToken: "",
+  gdriveSearchTimer: null,
   _activeDragItem: null,
   _escapeBound: false,
   _outsideBound: false,
@@ -166,6 +194,8 @@ const LinkedApps = {
             this.toggleProviderSettings(false);
           } else if (this.providerQuickRemindOpen) {
             this.toggleProviderQuickRemind(false);
+          } else if (this.gdriveSettingsOpen) {
+            this.toggleGdriveSettings(false);
           } else if (typeof EdimensionWebview !== "undefined" && EdimensionWebview.vaultOpen) {
             EdimensionWebview.toggleVaultPopover(false);
           } else if (
@@ -230,6 +260,15 @@ const LinkedApps = {
           const cBtn = document.getElementById("edimCoursesBtn");
           if (cPop && !cPop.contains(tgt) && (!cBtn || !cBtn.contains(tgt))) {
             this.toggleCoursesPopover(false);
+          }
+        }
+
+        // 6. Click outside Google Drive settings popover -> dismiss
+        if (this.gdriveSettingsOpen) {
+          const gPop = document.getElementById("gdriveSettingsPopover");
+          const gBtn = document.getElementById("gdriveGearBtn");
+          if (gPop && !gPop.contains(tgt) && (!gBtn || !gBtn.contains(tgt))) {
+            this.toggleGdriveSettings(false);
           }
         }
       });
@@ -725,6 +764,7 @@ const LinkedApps = {
     if (idx >= 0) this.focusedHubIndex = idx;
     this.toggleFeedSettings(false);
     this.toggleCoursesPopover(false);
+    this.gdriveSettingsOpen = false;
     this.syncStageState(true);
 
     if (startRect && startRect.width > 40 && startRect.height > 40) {
@@ -849,6 +889,7 @@ const LinkedApps = {
     this.expandedGithubItemId = null;
     this.providerSettingsOpen = false;
     this.providerQuickRemindOpen = false;
+    this.gdriveSettingsOpen = false;
     this.setHoveredHubIndex(-1);
     this.toggleFeedSettings(false);
     this.syncStageState(true);
@@ -863,12 +904,14 @@ const LinkedApps = {
     const stage = document.getElementById("linkedAppStage");
     const viewEdim = document.getElementById("linkedViewEdimension");
     const viewProv = document.getElementById("linkedViewProvider");
+    const viewGdrive = document.getElementById("linkedViewGdrive");
     const viewPrev = document.getElementById("linkedViewPreview");
 
     const hasApp = this.selectedApp !== null;
     const isEdim = this.selectedApp === "edimension";
     const isPhase3 = this.PHASE3_IDS.includes(this.selectedApp);
-    const isPreview = hasApp && !isEdim && !isPhase3;
+    const isGdrive = this.selectedApp === "gdrive";
+    const isPreview = hasApp && !isEdim && !isPhase3 && !isGdrive;
 
     if (pane) {
       pane.dataset.state = hasApp ? "app" : "hub";
@@ -902,6 +945,10 @@ const LinkedApps = {
     if (viewProv) {
       viewProv.style.display = isPhase3 ? "block" : "none";
       if (isPhase3) this.renderProviderWorkspace(this.selectedApp);
+    }
+    if (viewGdrive) {
+      viewGdrive.style.display = isGdrive ? "block" : "none";
+      if (isGdrive) this.loadGdriveWorkspace(false);
     }
     if (viewPrev) {
       viewPrev.style.display = isPreview ? "block" : "none";
@@ -1077,8 +1124,50 @@ const LinkedApps = {
         slotDot.classList.toggle("is-live", st.connected);
       }
     }
+    this.updateGdriveHubBadge();
     this.renderHubTicker();
     if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+  },
+
+  updateGdriveHubBadge() {
+    const gd = this.gdriveStatus || {};
+    const connected = Boolean(gd.connected);
+    const badgeEl = document.getElementById("linkedHubBadgeGdrive");
+    const metaEl = document.getElementById("linkedHubMetaGdrive");
+    const dockDot = document.getElementById("linkedDockDotGdrive");
+    const slotDot = document.getElementById("linkedSlotDotGdrive");
+    if (badgeEl) {
+      if (connected) {
+        badgeEl.textContent = "Connected";
+        badgeEl.className = "linked-status-pill is-connected";
+      } else if (gd.last_status === "error") {
+        badgeEl.textContent = "Error";
+        badgeEl.className = "linked-status-pill is-error";
+      } else {
+        badgeEl.textContent = "Disconnected";
+        badgeEl.className = "linked-status-pill is-idle";
+      }
+    }
+    if (metaEl) {
+      if (connected) {
+        const recCnt = Array.isArray(gd.recent_files) ? gd.recent_files.length : 0;
+        const quotaTxt = gd.storage_limit > 0
+          ? `${this.formatByteSize(gd.storage_used)} / ${this.formatByteSize(gd.storage_limit)}`
+          : `${recCnt} recent`;
+        metaEl.textContent = gd.account_email ? `${gd.account_email} · ${quotaTxt}` : `Drive Ready · ${quotaTxt}`;
+      } else {
+        metaEl.textContent = gd.has_client_creds ? "Ready to authorize Drive" : "Connect Google Drive OAuth";
+      }
+    }
+    const recents = Array.isArray(gd.recent_files) ? gd.recent_files : [];
+    const rows = recents.slice(0, 2).map((f) => ({
+      text: f.name || "Untitled file",
+      tag: this.formatDriveTypeTag(f.mimeType),
+    }));
+    const fallback = connected ? "Browse & upload Drive files" : "Connect OAuth to view & transfer files";
+    this._renderHubPreview("linkedHubPreviewGdrive", rows, fallback);
+    if (dockDot) dockDot.classList.toggle("is-live", connected);
+    if (slotDot) slotDot.classList.toggle("is-live", connected);
   },
 
   renderHubTicker() {
@@ -1179,6 +1268,29 @@ const LinkedApps = {
         color: "#f43f5e",
         text: "Connect Gmail for unread briefs",
         tag: "Idle",
+      });
+    }
+
+    // 5. Google Drive recent files
+    const gd = this.gdriveStatus || {};
+    const gdRecents = Array.isArray(gd.recent_files) ? gd.recent_files : [];
+    if (gd.connected && gdRecents.length > 0) {
+      gdRecents.slice(0, 2).forEach((f) => {
+        briefs.push({
+          appId: "gdrive",
+          appName: "Drive",
+          color: "#10b981",
+          text: f.name || "Drive file",
+          tag: this.formatDriveTypeTag(f.mimeType),
+        });
+      });
+    } else {
+      briefs.push({
+        appId: "gdrive",
+        appName: "Drive",
+        color: "#10b981",
+        text: gd.connected ? "Google Drive connected · Ready" : "Connect Drive for secure file access",
+        tag: gd.connected ? "Live" : "Idle",
       });
     }
 
@@ -2051,6 +2163,661 @@ const LinkedApps = {
     } catch (_) {}
   },
 
+  /* --- Google Drive Secure OAuth 2.0 File Workspace (View / Read / Upload / Download) --- */
+
+  formatByteSize(bytes) {
+    const n = Number(bytes || 0);
+    if (!Number.isFinite(n) || n <= 0) return "0 B";
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+    return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  },
+
+  formatDriveTypeTag(mimeType = "") {
+    const mt = String(mimeType || "").toLowerCase();
+    if (mt === "application/vnd.google-apps.folder") return "Folder";
+    if (mt === "application/vnd.google-apps.document") return "Doc";
+    if (mt === "application/vnd.google-apps.spreadsheet") return "Sheet";
+    if (mt === "application/vnd.google-apps.presentation") return "Slide";
+    if (mt === "application/pdf") return "PDF";
+    if (mt.startsWith("image/")) return "Image";
+    if (mt.startsWith("text/") || mt.includes("json")) return "Text";
+    return "File";
+  },
+
+  getDriveLucideIcon(mimeType = "") {
+    const mt = String(mimeType || "").toLowerCase();
+    if (mt === "application/vnd.google-apps.folder") return "folder";
+    if (mt.includes("spreadsheet") || mt.includes("csv")) return "table";
+    if (mt.includes("presentation")) return "presentation";
+    if (mt.includes("document") || mt.startsWith("text/") || mt.includes("json")) return "file-text";
+    if (mt.startsWith("image/")) return "image";
+    if (mt === "application/pdf") return "file-type-2";
+    return "file";
+  },
+
+  toggleGdriveSettings(forceState) {
+    this.gdriveSettingsOpen = typeof forceState === "boolean" ? forceState : !this.gdriveSettingsOpen;
+    if (this.gdriveSettingsOpen) this.gdriveNewFolderOpen = false;
+    const pop = document.getElementById("gdriveSettingsPopover");
+    if (pop) pop.style.display = this.gdriveSettingsOpen ? "block" : "none";
+    const nb = document.getElementById("gdriveNewFolderBar");
+    if (nb && this.gdriveSettingsOpen) nb.style.display = "none";
+  },
+
+  toggleGdriveNewFolderBar(forceState) {
+    if (!this.gdriveStatus?.connected) {
+      this.toggleGdriveSettings(true);
+      return;
+    }
+    this.gdriveNewFolderOpen = typeof forceState === "boolean" ? forceState : !this.gdriveNewFolderOpen;
+    if (this.gdriveNewFolderOpen) this.gdriveSettingsOpen = false;
+    const nb = document.getElementById("gdriveNewFolderBar");
+    if (nb) {
+      nb.style.display = this.gdriveNewFolderOpen ? "flex" : "none";
+      if (this.gdriveNewFolderOpen) {
+        document.getElementById("gdriveNewFolderInput")?.focus();
+      }
+    }
+    const pop = document.getElementById("gdriveSettingsPopover");
+    if (pop && this.gdriveNewFolderOpen) pop.style.display = "none";
+  },
+
+  async loadGdriveStatus() {
+    try {
+      const res = await fetch("/api/linked/gdrive/status");
+      if (!res.ok) return;
+      const data = await res.json();
+      this.gdriveStatus = data.gdrive || null;
+      this.gdriveRedirectUri = data.redirect_uri || "";
+      this.updateGdriveHubBadge();
+      this.renderHubTicker();
+    } catch (_) {}
+  },
+
+  async loadGdriveWorkspace(forceReload = false) {
+    this.renderGdriveWorkspace();
+    await this.loadGdriveStatus();
+    if (this.gdriveStatus?.connected && (forceReload || this.gdriveFiles.length === 0)) {
+      await this.loadGdriveFiles(false);
+    } else {
+      this.renderGdriveWorkspace();
+    }
+  },
+
+  async loadGdriveFiles(append = false) {
+    if (!this.gdriveStatus?.connected) {
+      this.renderGdriveWorkspace();
+      return;
+    }
+    this.gdriveLoading = true;
+    this.renderGdriveWorkspace(true);
+    try {
+      const curFolder = this.gdriveFolderStack[this.gdriveFolderStack.length - 1]?.id || "root";
+      const params = new URLSearchParams({
+        folder_id: curFolder,
+        q: this.gdriveQuery || "",
+        view: this.gdriveView || "browse",
+        page_size: "40",
+      });
+      if (append && this.gdriveNextPageToken) {
+        params.set("page_token", this.gdriveNextPageToken);
+      }
+      const res = await fetch(`/api/linked/gdrive/files?${params.toString()}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (typeof App !== "undefined" && App.showToast) {
+          App.showToast(data.detail || "Could not load Google Drive files", "error");
+        }
+      } else {
+        const incoming = Array.isArray(data.files) ? data.files : [];
+        if (append) {
+          const seen = new Set(this.gdriveFiles.map(f => f.id));
+          this.gdriveFiles = [...this.gdriveFiles, ...incoming.filter(f => !seen.has(f.id))];
+        } else {
+          this.gdriveFiles = incoming;
+        }
+        this.gdriveNextPageToken = data.nextPageToken || "";
+        if (data.gdrive) this.gdriveStatus = data.gdrive;
+        this.updateGdriveHubBadge();
+        this.renderHubTicker();
+      }
+    } catch (_) {
+      if (typeof App !== "undefined" && App.showToast) {
+        App.showToast("Failed to reach Google Drive", "error");
+      }
+    } finally {
+      this.gdriveLoading = false;
+      this.renderGdriveWorkspace(true);
+    }
+  },
+
+  openGdriveFolder(folderId, folderName) {
+    this.gdriveView = "browse";
+    this.gdriveQuery = "";
+    this.gdriveSelectedFile = null;
+    this.gdrivePreview = null;
+    this.gdriveNextPageToken = "";
+    this.gdriveFolderStack.push({ id: folderId, name: folderName || "Folder" });
+    this.loadGdriveFiles(false);
+  },
+
+  navigateGdriveBreadcrumb(index) {
+    const idx = Math.max(0, Math.min(this.gdriveFolderStack.length - 1, Number(index)));
+    this.gdriveFolderStack = this.gdriveFolderStack.slice(0, idx + 1);
+    this.gdriveView = "browse";
+    this.gdriveQuery = "";
+    this.gdriveNextPageToken = "";
+    this.loadGdriveFiles(false);
+  },
+
+  setGdriveView(view) {
+    this.gdriveView = view || "browse";
+    this.gdriveQuery = "";
+    this.gdriveNextPageToken = "";
+    if (this.gdriveView === "browse" && this.gdriveFolderStack.length === 0) {
+      this.gdriveFolderStack = [{ id: "root", name: "My Drive" }];
+    }
+    this.loadGdriveFiles(false);
+  },
+
+  setGdriveQuery(q) {
+    this.gdriveQuery = (q || "").trim();
+    if (this.gdriveSearchTimer) clearTimeout(this.gdriveSearchTimer);
+    this.gdriveSearchTimer = setTimeout(() => {
+      this.gdriveNextPageToken = "";
+      this.loadGdriveFiles(false);
+    }, 320);
+  },
+
+  async readGdriveFile(fileId) {
+    const item = this.gdriveFiles.find(f => f.id === fileId) || null;
+    if (item && item.mimeType === "application/vnd.google-apps.folder") {
+      this.openGdriveFolder(item.id, item.name);
+      return;
+    }
+    this.gdriveSelectedFile = item || { id: fileId, name: "File" };
+    this.gdrivePreview = null;
+    this.gdrivePreviewLoading = true;
+    this.renderGdriveWorkspace(true);
+    try {
+      const res = await fetch(`/api/linked/gdrive/files/${encodeURIComponent(fileId)}/read`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        this.gdrivePreview = {
+          kind: "binary",
+          file: this.gdriveSelectedFile,
+          note: data.detail || "Preview unavailable; use Download instead.",
+        };
+      } else {
+        this.gdrivePreview = data;
+        if (data.file) this.gdriveSelectedFile = data.file;
+      }
+    } catch (_) {
+      this.gdrivePreview = {
+        kind: "binary",
+        file: this.gdriveSelectedFile,
+        note: "Preview failed; try Download.",
+      };
+    } finally {
+      this.gdrivePreviewLoading = false;
+      this.renderGdriveWorkspace(true);
+    }
+  },
+
+  downloadGdriveFile(fileId, exportFormat = "") {
+    if (!fileId) return;
+    const qs = exportFormat ? `?export_format=${encodeURIComponent(exportFormat)}` : "";
+    const url = `/api/linked/gdrive/files/${encodeURIComponent(fileId)}/download${qs}`;
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "";
+    a.rel = "noopener noreferrer";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    if (typeof App !== "undefined" && App.haptic) App.haptic("light");
+  },
+
+  triggerGdriveUploadInput() {
+    document.getElementById("gdriveFileInput")?.click();
+  },
+
+  async uploadGdriveFiles(fileList) {
+    const files = Array.from(fileList || []).filter(Boolean);
+    if (files.length === 0) return;
+    if (!this.gdriveStatus?.connected) {
+      this.toggleGdriveSettings(true);
+      return;
+    }
+    const curFolder = this.gdriveView === "browse"
+      ? (this.gdriveFolderStack[this.gdriveFolderStack.length - 1]?.id || "root")
+      : "root";
+    this.gdriveUploading = true;
+    this.renderGdriveWorkspace(true);
+    let uploadedCount = 0;
+    try {
+      for (const f of files) {
+        const fd = new FormData();
+        fd.append("file", f, f.name);
+        fd.append("folder_id", curFolder);
+        const res = await fetch("/api/linked/gdrive/files/upload", {
+          method: "POST",
+          body: fd,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (typeof App !== "undefined" && App.showToast) {
+            App.showToast(data.detail || `Failed to upload ${f.name}`, "error");
+          }
+        } else {
+          uploadedCount += 1;
+        }
+      }
+      if (uploadedCount > 0) {
+        if (typeof App !== "undefined" && App.haptic) App.haptic("success");
+        if (typeof App !== "undefined" && App.showToast) {
+          App.showToast(`Uploaded ${uploadedCount} file${uploadedCount === 1 ? "" : "s"} to Google Drive`);
+        }
+        await this.loadGdriveFiles(false);
+      }
+    } catch (_) {
+      if (typeof App !== "undefined" && App.showToast) {
+        App.showToast("Upload failed", "error");
+      }
+    } finally {
+      this.gdriveUploading = false;
+      const inp = document.getElementById("gdriveFileInput");
+      if (inp) inp.value = "";
+      this.renderGdriveWorkspace(true);
+    }
+  },
+
+  async createGdriveFolder(event) {
+    if (event) event.preventDefault();
+    if (!this.gdriveStatus?.connected) {
+      this.toggleGdriveSettings(true);
+      return;
+    }
+    const inp = document.getElementById("gdriveNewFolderInput");
+    const name = (inp?.value || "").trim();
+    if (!name) return;
+    const parentId = this.gdriveView === "browse"
+      ? (this.gdriveFolderStack[this.gdriveFolderStack.length - 1]?.id || "root")
+      : "root";
+    try {
+      const res = await fetch("/api/linked/gdrive/folders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, parent_id: parentId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (typeof App !== "undefined" && App.showToast) App.showToast(data.detail || "Could not create folder", "error");
+        return;
+      }
+      this.gdriveNewFolderOpen = false;
+      if (inp) inp.value = "";
+      if (typeof App !== "undefined" && App.showToast) App.showToast(`Created folder: ${data.folder?.name || name}`);
+      await this.loadGdriveFiles(false);
+    } catch (_) {}
+  },
+
+  async saveGdriveConfig(event) {
+    if (event) event.preventDefault();
+    const clientId = (document.getElementById("gdriveClientIdInput")?.value || "").trim();
+    const clientSecret = (document.getElementById("gdriveClientSecretInput")?.value || "").trim();
+    if (!clientId && !this.gdriveStatus?.has_client_creds) {
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Enter your Google OAuth Client ID & Secret", "error");
+      return;
+    }
+    try {
+      const res = await fetch("/api/linked/gdrive/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          client_id: clientId || null,
+          client_secret: clientSecret || null,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (typeof App !== "undefined" && App.showToast) App.showToast(data.detail || "Could not save OAuth client", "error");
+        return;
+      }
+      this.gdriveStatus = data.gdrive || this.gdriveStatus;
+      this.updateGdriveHubBadge();
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Saved Google Drive OAuth client");
+      this.renderGdriveWorkspace();
+    } catch (_) {}
+  },
+
+  async reuseGcalClientForDrive() {
+    try {
+      const res = await fetch("/api/linked/gdrive/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reuse_gcal_client: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (typeof App !== "undefined" && App.showToast) App.showToast(data.detail || "No Calendar OAuth client saved", "error");
+        return;
+      }
+      this.gdriveStatus = data.gdrive || this.gdriveStatus;
+      this.updateGdriveHubBadge();
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Imported Google OAuth client from Timeline");
+      this.renderGdriveWorkspace();
+    } catch (_) {}
+  },
+
+  async connectGdriveOAuth() {
+    try {
+      const res = await fetch("/api/linked/gdrive/auth-url");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.auth_url) {
+        if (typeof App !== "undefined" && App.showToast) App.showToast(data.detail || "Save OAuth Client credentials first", "error");
+        this.toggleGdriveSettings(true);
+        return;
+      }
+      window.location.href = data.auth_url;
+    } catch (_) {
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Failed to launch Google OAuth", "error");
+    }
+  },
+
+  async disconnectGdrive() {
+    try {
+      const res = await fetch("/api/linked/gdrive", { method: "DELETE" });
+      if (!res.ok) return;
+      const data = await res.json();
+      this.gdriveStatus = data.gdrive || null;
+      this.gdriveFiles = [];
+      this.gdriveFolderStack = [{ id: "root", name: "My Drive" }];
+      this.gdriveSelectedFile = null;
+      this.gdrivePreview = null;
+      this.gdriveSettingsOpen = false;
+      this.updateGdriveHubBadge();
+      this.renderHubTicker();
+      this.renderGdriveWorkspace();
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Google Drive disconnected");
+    } catch (_) {}
+  },
+
+  copyGdriveRedirectUri() {
+    const uri = this.gdriveRedirectUri || `${window.location.origin}/api/linked/gdrive/callback`;
+    navigator.clipboard?.writeText(uri).then(() => {
+      if (typeof App !== "undefined" && App.showToast) App.showToast("Copied Drive OAuth redirect URI");
+    }).catch(() => {});
+  },
+
+  renderGdrivePreviewHtml() {
+    if (!this.gdriveSelectedFile) {
+      return `
+        <div class="gdrive-preview-pane">
+          <div class="linked-empty-state" style="margin:auto;">
+            <i data-lucide="file-search" style="width:24px;height:24px;color:var(--linked-theme-accent, #10b981);"></i>
+            <div class="linked-empty-title">Select a file to read or preview</div>
+            <div style="font-size:12px;color:var(--text-muted);">Docs, Sheets, Slides, PDFs, code &amp; images open inline</div>
+          </div>
+        </div>
+      `;
+    }
+    const f = this.gdriveSelectedFile;
+    const isWorkspaceDoc = String(f.mimeType || "").startsWith("application/vnd.google-apps.");
+    const downloadBtn = `<button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.downloadGdriveFile('${this.escapeHtml(f.id)}')" title="Download file"><i data-lucide="download" style="width:12px;height:12px;"></i> Download</button>`;
+    const pdfExportBtn = isWorkspaceDoc
+      ? `<button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.downloadGdriveFile('${this.escapeHtml(f.id)}', 'pdf')" title="Export as PDF">PDF</button>`
+      : "";
+
+    let bodyHtml = "";
+    if (this.gdrivePreviewLoading) {
+      bodyHtml = `<div style="margin:auto;font-size:12px;color:var(--text-muted);">Loading preview…</div>`;
+    } else if (this.gdrivePreview) {
+      const p = this.gdrivePreview;
+      if (p.kind === "text") {
+        bodyHtml = `
+          <pre class="gdrive-reader-pre">${this.escapeHtml(p.text || "")}</pre>
+          ${p.truncated ? `<div class="font-mono" style="margin-top:8px;font-size:11px;color:var(--text-muted);">Preview truncated at 2 MB — Download for full file.</div>` : ""}
+        `;
+      } else if (p.kind === "csv" && Array.isArray(p.rows)) {
+        const rows = p.rows;
+        const head = rows[0] || [];
+        const bodyRows = rows.slice(1);
+        bodyHtml = `
+          <div style="overflow:auto;">
+            <table class="gdrive-csv-table">
+              ${head.length ? `<thead><tr>${head.map(c => `<th>${this.escapeHtml(c)}</th>`).join("")}</tr></thead>` : ""}
+              <tbody>
+                ${bodyRows.map(r => `<tr>${r.map(c => `<td>${this.escapeHtml(c)}</td>`).join("")}</tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } else if (p.kind === "image" && p.preview_url) {
+        bodyHtml = `<img class="gdrive-preview-img" src="${this.escapeHtml(p.preview_url)}" alt="${this.escapeHtml(f.name || "Drive image")}">`;
+      } else if (p.kind === "pdf" && p.preview_url) {
+        bodyHtml = `<iframe class="gdrive-preview-pdf" src="${this.escapeHtml(p.preview_url)}" title="${this.escapeHtml(f.name || "PDF Preview")}"></iframe>`;
+      } else {
+        bodyHtml = `
+          <div class="linked-empty-state" style="margin:auto;">
+            <i data-lucide="${this.getDriveLucideIcon(f.mimeType)}" style="width:24px;height:24px;color:var(--linked-theme-accent, #10b981);"></i>
+            <div class="linked-empty-title">${this.escapeHtml(p.note || "Ready to download")}</div>
+          </div>
+        `;
+      }
+    }
+
+    return `
+      <div class="gdrive-preview-pane" id="gdrivePreviewPane">
+        <div class="gdrive-preview-head">
+          <div style="min-width:0;">
+            <div class="gdrive-preview-title" title="${this.escapeHtml(f.name || "")}">${this.escapeHtml(f.name || "File")}</div>
+            <div class="font-mono" style="font-size:10.5px;color:var(--text-muted);">
+              ${this.escapeHtml(this.formatDriveTypeTag(f.mimeType))}${f.size ? ` · ${this.formatByteSize(f.size)}` : ""}
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+            ${pdfExportBtn}
+            ${downloadBtn}
+            ${f.webViewLink ? `<a class="action-icon-btn linked-mini-btn" href="${this.escapeHtml(f.webViewLink)}" target="_blank" rel="noopener noreferrer" title="Open in Google Drive">↗</a>` : ""}
+          </div>
+        </div>
+        <div class="gdrive-preview-body">${bodyHtml}</div>
+      </div>
+    `;
+  },
+
+  renderGdriveWorkspace(preserveSearchFocus = false) {
+    const host = document.getElementById("linkedViewGdrive");
+    if (!host) return;
+    const prevSearch = document.getElementById("gdriveSearchInput");
+    const wasSearchFocused = preserveSearchFocus && prevSearch && document.activeElement === prevSearch;
+    const selStart = wasSearchFocused ? prevSearch.selectionStart : null;
+
+    const gd = this.gdriveStatus || {};
+    const connected = Boolean(gd.connected);
+    const hasClient = Boolean(gd.has_client_creds);
+    const hasGcalClient = Boolean(gd.has_gcal_oauth_client);
+    const quotaText = gd.storage_limit > 0
+      ? `${this.formatByteSize(gd.storage_used)} / ${this.formatByteSize(gd.storage_limit)}`
+      : (connected ? "Drive Connected" : "");
+    const redirectUri = this.gdriveRedirectUri || `${window.location.origin}/api/linked/gdrive/callback`;
+
+    const files = Array.isArray(this.gdriveFiles) ? this.gdriveFiles : [];
+    const breadcrumbsHtml = this.gdriveView === "browse" && !this.gdriveQuery
+      ? this.gdriveFolderStack.map((cr, idx) => `
+          ${idx > 0 ? `<span class="gdrive-crumb-sep">/</span>` : ""}
+          <button type="button" class="gdrive-crumb-btn ${idx === this.gdriveFolderStack.length - 1 ? "active" : ""}" onclick="LinkedApps.navigateGdriveBreadcrumb(${idx})">
+            ${this.escapeHtml(cr.name)}
+          </button>
+        `).join("")
+      : `<span class="font-mono" style="font-size:11.5px;color:var(--text-muted);">${this.gdriveQuery ? `Search: "${this.escapeHtml(this.gdriveQuery)}"` : (this.gdriveView === "starred" ? "Starred files" : "Recent files")}</span>`;
+
+    host.innerHTML = `
+      <div class="column-card linked-provider-card gdrive-workspace-card" id="gdriveWorkspaceCard"
+           ondragover="event.preventDefault(); this.classList.add('gdrive-drop-active');"
+           ondragleave="if (!this.contains(event.relatedTarget)) this.classList.remove('gdrive-drop-active');"
+           ondrop="event.preventDefault(); this.classList.remove('gdrive-drop-active'); if (event.dataTransfer?.files?.length) LinkedApps.uploadGdriveFiles(event.dataTransfer.files);">
+        <input type="file" id="gdriveFileInput" multiple style="display:none;" onchange="LinkedApps.uploadGdriveFiles(this.files)">
+
+        <div class="linked-provider-header">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap;">
+            <span class="linked-monolith-icon is-gdrive" style="width:36px;height:36px;border-radius:11px;">
+              ${this.BRAND_SVGS.gdrive}
+            </span>
+            <h3 class="column-title" style="margin:0;">Google Drive</h3>
+            <span class="linked-status-pill ${connected ? "is-connected" : "is-idle"}">
+              ${connected ? "Connected" : (hasClient ? "Ready to Connect" : "Disconnected")}
+            </span>
+            ${gd.account_email ? `<span class="linked-account-badge font-mono">${this.escapeHtml(gd.account_email)}</span>` : ""}
+            ${quotaText ? `<span class="gdrive-quota-pill font-mono">${this.escapeHtml(quotaText)}</span>` : ""}
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            ${this.buildSignInHelpBadge("gdrive")}
+            ${connected ? `
+              <button type="button" class="action-icon-btn linked-mini-btn is-accent" id="gdriveUploadBtn" onclick="LinkedApps.triggerGdriveUploadInput()" ${this.gdriveUploading ? "disabled" : ""}>
+                <i data-lucide="upload" style="width:12px;height:12px;"></i> ${this.gdriveUploading ? "Uploading…" : "Upload"}
+              </button>
+              <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.toggleGdriveNewFolderBar()" title="New folder">
+                <i data-lucide="folder-plus" style="width:12px;height:12px;"></i>
+              </button>
+              <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.loadGdriveFiles(false)" title="Refresh files" ${this.gdriveLoading ? "disabled" : ""}>
+                <i data-lucide="refresh-cw" style="width:12px;height:12px;"></i>
+              </button>
+            ` : ""}
+            <button type="button" class="action-icon-btn" id="gdriveGearBtn" onclick="LinkedApps.toggleGdriveSettings()" title="Google Drive OAuth settings" style="padding:5px 8px;">
+              <i data-lucide="settings-2" style="width:13px;height:13px;"></i>
+            </button>
+          </div>
+        </div>
+
+        <form id="gdriveNewFolderBar" onsubmit="LinkedApps.createGdriveFolder(event)" class="linked-quick-remind-bar" style="display:${this.gdriveNewFolderOpen ? "flex" : "none"};" autocomplete="off">
+          <input type="text" id="gdriveNewFolderInput" class="modal-input" placeholder="New folder name..." autocomplete="off" data-lpignore="true" style="flex:1 1 auto;">
+          <button type="submit" class="action-icon-btn linked-save-btn">Create</button>
+          <button type="button" class="action-icon-btn" onclick="LinkedApps.toggleGdriveNewFolderBar(false)">Cancel</button>
+        </form>
+
+        <div id="gdriveSettingsPopover" class="edim-popover-panel linked-provider-popover gdrive-oauth-popover" style="display:${this.gdriveSettingsOpen ? "block" : "none"};">
+          <div class="edim-popover-head">
+            <span>Google Drive OAuth 2.0</span>
+            <button type="button" class="action-icon-btn linked-tiny-btn" onclick="LinkedApps.toggleGdriveSettings(false)" aria-label="Close"><i data-lucide="x" style="width:12px;height:12px;"></i></button>
+          </div>
+          <form onsubmit="LinkedApps.saveGdriveConfig(event)" class="edim-popover-form" autocomplete="off">
+            <label class="edim-field-label">PETTR Authorized Redirect URI</label>
+            <div class="gdrive-redirect-box font-mono">
+              <code title="${this.escapeHtml(redirectUri)}">${this.escapeHtml(redirectUri)}</code>
+              <button type="button" class="action-icon-btn linked-tiny-btn" onclick="LinkedApps.copyGdriveRedirectUri()" title="Copy redirect URI">
+                <i data-lucide="copy" style="width:11px;height:11px;"></i>
+              </button>
+            </div>
+            <label class="edim-field-label">OAuth Client ID ${hasClient ? `<span class="linked-field-status font-mono">(${this.escapeHtml(gd.client_id_masked || "Saved")})</span>` : ""}</label>
+            <input type="text" id="gdriveClientIdInput" class="modal-input font-mono" placeholder="${hasClient ? "Saved — enter to replace" : "123456-abc.apps.googleusercontent.com"}" autocomplete="off" data-lpignore="true">
+            <label class="edim-field-label">OAuth Client Secret</label>
+            <input type="text" id="gdriveClientSecretInput" class="modal-input font-mono pettr-secret-mask" placeholder="${hasClient ? "•••••••••••• (saved)" : "GOCSPX-..."}" autocomplete="off" data-lpignore="true">
+            <div class="linked-btn-row" style="flex-wrap:wrap;margin-top:4px;">
+              <button type="submit" class="action-icon-btn linked-save-btn">Save Client</button>
+              ${hasGcalClient ? `<button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.reuseGcalClientForDrive()">Reuse Calendar Client</button>` : ""}
+              ${hasClient ? `<button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.connectGdriveOAuth()">${connected ? "Re-authorize" : "Authorize Drive"}</button>` : ""}
+              ${connected ? `<button type="button" class="action-icon-btn" onclick="LinkedApps.disconnectGdrive()" style="color:var(--urgent-orange);">Disconnect</button>` : ""}
+            </div>
+          </form>
+        </div>
+
+        ${!connected ? `
+          <div class="linked-empty-state" style="min-height:240px;">
+            <i data-lucide="hard-drive" style="width:28px;height:28px;color:var(--linked-theme-accent, #10b981);"></i>
+            <div class="linked-empty-title">${hasClient ? "Ready to authorize your Google Drive" : "Connect Google Drive OAuth 2.0"}</div>
+            <div style="font-size:12px;color:var(--text-muted);max-width:420px;text-align:center;">
+              View folders, read Docs &amp; files inline, upload files, and download securely using encrypted server-side OAuth tokens.
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+              ${hasClient
+                ? `<button type="button" class="action-icon-btn linked-save-btn" onclick="LinkedApps.connectGdriveOAuth()">Authorize Google Drive</button>`
+                : (hasGcalClient
+                    ? `<button type="button" class="action-icon-btn linked-save-btn" onclick="LinkedApps.reuseGcalClientForDrive()">Reuse Calendar OAuth Client</button>`
+                    : `<button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.toggleGdriveSettings(true)">Configure OAuth Client</button>`)}
+              <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.toggleGdriveSettings(true)">OAuth Settings</button>
+            </div>
+          </div>
+        ` : `
+          <div class="gdrive-toolbar">
+            <div class="gdrive-breadcrumbs">${breadcrumbsHtml}</div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div class="edim-range-switch">
+                <button type="button" class="edim-range-btn ${this.gdriveView === "browse" ? "active" : ""}" onclick="LinkedApps.setGdriveView('browse')">My Drive</button>
+                <button type="button" class="edim-range-btn ${this.gdriveView === "recent" ? "active" : ""}" onclick="LinkedApps.setGdriveView('recent')">Recent</button>
+                <button type="button" class="edim-range-btn ${this.gdriveView === "starred" ? "active" : ""}" onclick="LinkedApps.setGdriveView('starred')">Starred</button>
+              </div>
+              <div class="edim-picker-search-wrap" style="min-width:170px;">
+                <i data-lucide="search" style="width:12px;height:12px;color:var(--text-muted);flex-shrink:0;"></i>
+                <input type="text" id="gdriveSearchInput" class="edim-picker-search-input" placeholder="Search Drive..." value="${this.escapeHtml(this.gdriveQuery)}" oninput="LinkedApps.setGdriveQuery(this.value)" autocomplete="off" data-lpignore="true">
+              </div>
+            </div>
+          </div>
+
+          <div class="linked-gdrive-grid">
+            <div class="gdrive-file-list" id="gdriveFileList">
+              ${this.gdriveLoading && files.length === 0 ? `
+                <div class="linked-empty-state"><div class="linked-empty-title">Loading Drive files…</div></div>
+              ` : files.length === 0 ? `
+                <div class="linked-empty-state">
+                  <i data-lucide="folder-open" style="width:22px;height:22px;color:var(--text-muted);"></i>
+                  <div class="linked-empty-title">No files in this view</div>
+                  <button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="LinkedApps.triggerGdriveUploadInput()">Upload File</button>
+                </div>
+              ` : files.map((f) => {
+                const isFolder = f.mimeType === "application/vnd.google-apps.folder";
+                const isSelected = this.gdriveSelectedFile?.id === f.id;
+                return `
+                  <div class="gdrive-file-row ${isSelected ? "is-selected" : ""}" onclick="${isFolder ? `LinkedApps.openGdriveFolder('${this.escapeHtml(f.id)}', '${this.escapeHtml(f.name || "Folder")}')` : `LinkedApps.readGdriveFile('${this.escapeHtml(f.id)}')`}">
+                    <div class="gdrive-file-main">
+                      <span class="gdrive-file-icon">
+                        <i data-lucide="${this.getDriveLucideIcon(f.mimeType)}" style="width:15px;height:15px;"></i>
+                      </span>
+                      <div class="gdrive-file-text">
+                        <span class="gdrive-file-name">${this.escapeHtml(f.name || "Untitled")}</span>
+                        <span class="gdrive-file-meta font-mono">
+                          ${this.escapeHtml(this.formatDriveTypeTag(f.mimeType))}${f.size ? ` · ${this.formatByteSize(f.size)}` : ""}${f.modifiedTime ? ` · ${this.escapeHtml(this.formatDueShort(f.modifiedTime))}` : ""}
+                        </span>
+                      </div>
+                    </div>
+                    <div class="gdrive-file-actions" onclick="event.stopPropagation()">
+                      ${!isFolder ? `
+                        <button type="button" class="action-icon-btn linked-tiny-btn" onclick="LinkedApps.readGdriveFile('${this.escapeHtml(f.id)}')" title="Read / preview">
+                          <i data-lucide="eye" style="width:12px;height:12px;"></i>
+                        </button>
+                        <button type="button" class="action-icon-btn linked-tiny-btn" onclick="LinkedApps.downloadGdriveFile('${this.escapeHtml(f.id)}')" title="Download">
+                          <i data-lucide="download" style="width:12px;height:12px;"></i>
+                        </button>
+                      ` : `<i data-lucide="chevron-right" style="width:14px;height:14px;color:var(--text-muted);"></i>`}
+                    </div>
+                  </div>
+                `;
+              }).join("")}
+              ${this.gdriveNextPageToken ? `
+                <button type="button" class="action-icon-btn linked-mini-btn" style="align-self:center;margin-top:6px;" onclick="LinkedApps.loadGdriveFiles(true)">Load More</button>
+              ` : ""}
+            </div>
+            ${this.renderGdrivePreviewHtml()}
+          </div>
+        `}
+      </div>
+    `;
+
+    if (wasSearchFocused) {
+      const nextSearch = document.getElementById("gdriveSearchInput");
+      if (nextSearch) {
+        nextSearch.focus();
+        if (typeof selStart === "number") {
+          nextSearch.setSelectionRange(selStart, selStart);
+        }
+      }
+    }
+    if (typeof App !== "undefined" && App.renderIcons) App.renderIcons();
+  },
+
   /* --- eDimension Status Pill & Streamlined .ics Rail --- */
 
   computeFeedSyncStatus() {
@@ -2200,14 +2967,20 @@ const LinkedApps = {
 
   async refresh(showFeedback = false) {
     try {
-      const [edimRes, p3Res] = await Promise.all([
+      const [edimRes, p3Res, gdRes] = await Promise.all([
         fetch("/api/integrations/edimension"),
         fetch("/api/linked/overview"),
+        fetch("/api/linked/gdrive/status"),
       ]);
       if (edimRes.ok) {
         const data = await edimRes.json();
         this.overview = data;
         this.renderOverview(data);
+      }
+      if (gdRes.ok) {
+        const gdata = await gdRes.json();
+        this.gdriveStatus = gdata.gdrive || null;
+        this.gdriveRedirectUri = gdata.redirect_uri || "";
       }
       if (p3Res.ok) {
         const pdata = await p3Res.json();
@@ -2217,6 +2990,11 @@ const LinkedApps = {
         if (this.PHASE3_IDS.includes(this.selectedApp)) {
           this.renderProviderWorkspace(this.selectedApp);
         }
+      } else {
+        this.updateGdriveHubBadge();
+      }
+      if (this.selectedApp === "gdrive") {
+        this.renderGdriveWorkspace();
       }
       if (this.selectedApp === null) {
         requestAnimationFrame(() => this.layoutConstellation());
