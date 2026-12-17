@@ -15,16 +15,28 @@ const Notes = {
   multiSelectMode: false,
   selectedNoteIds: new Set(),
   saveTimeout: null,
-  viewMode: "notes", // "notes" | "media"
+  viewMode: "notes", // "notes" | "pinboard" | "media"
   mediaItems: [],
   activeMediaFilter: "all",
   mediaSearchQuery: "",
   activeLightboxItem: null,
+  allPins: [],
+  currentNotePins: [],
+  pinboardFilter: "all",
+  pinboardSearchQuery: "",
+  pinboardRailCollapsed: false,
+  pinPickerProvider: "all",
+  pinPickerQuery: "",
+  pinPickerLinkedData: null,
+  pinPickerEdimData: null,
+  pinPickerDriveFiles: [],
+  pinPickerDriveLoading: false,
+  pinPickerGlobalMode: false,
 
   async init() {
     this.bindEvents();
     await this.loadNotes();
-    await this.loadMediaList();
+    await Promise.all([this.loadMediaList(), this.loadAllPins()]);
   },
 
   bindEvents() {
@@ -91,6 +103,32 @@ const Notes = {
         } else if (e.key === "Tab") {
           e.preventDefault();
           document.execCommand("insertHTML", false, "&nbsp;&nbsp;&nbsp;&nbsp;");
+        }
+      });
+
+      // Interactive inline Linked App reference cards inside note body
+      editor.addEventListener("click", (e) => {
+        const removeBtn = e.target.closest(".note-inline-pin-remove");
+        if (removeBtn) {
+          e.preventDefault();
+          e.stopPropagation();
+          const card = removeBtn.closest(".note-inline-pin-card");
+          if (card) {
+            card.remove();
+            this.scheduleAutoSave();
+          }
+          return;
+        }
+        const extLink = e.target.closest(".note-inline-pin-ext");
+        if (extLink) {
+          e.stopPropagation();
+          return;
+        }
+        const card = e.target.closest(".note-inline-pin-card");
+        if (card) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.openInlinePinCard(card);
         }
       });
 
@@ -531,7 +569,7 @@ const Notes = {
       }
       this.multiSelectMode = false;
       this.selectedNoteIds.clear();
-      await this.loadNotes();
+      await Promise.all([this.loadNotes(), this.loadAllPins()]);
       if (typeof App !== "undefined") App.showToast(`Deleted ${ids.length} note${ids.length === 1 ? "" : "s"}`);
     } catch (err) {
       console.error(err);
@@ -546,10 +584,12 @@ const Notes = {
     const isSelected = this.selectedNoteIds.has(String(n.id));
     btn.className = `tab-btn notes-tree-note-btn ${isNested ? 'is-nested' : ''} ${isActive ? 'active' : ''} ${isSelected ? 'is-multi-selected' : ''}`;
     btn.dataset.noteId = n.id;
+    const pinCount = Number(n.pin_count || 0);
     btn.innerHTML = `
       ${this.multiSelectMode ? `<input type="checkbox" class="notes-tree-select-cb" ${isSelected ? "checked" : ""} aria-label="Select note" onclick="event.stopPropagation(); Notes.toggleNoteSelection(${n.id})">` : ''}
       <i data-lucide="file-text" class="notes-tree-note-icon"></i>
       <span class="notes-tree-note-title">${this.escapeHtml(n.title || "Untitled Note")}</span>
+      ${pinCount > 0 ? `<span class="notes-tree-pin-badge font-mono" title="${pinCount} pinned reference${pinCount === 1 ? '' : 's'}"><i data-lucide="pin" style="width:9px;height:9px;"></i>${pinCount}</span>` : ''}
     `;
     btn.onclick = (e) => {
       if (this.multiSelectMode || e.ctrlKey || e.metaKey || e.shiftKey) {
@@ -886,6 +926,7 @@ const Notes = {
 
     this.renderSidebar(this.allNotes);
     this.renderFolderContextBar();
+    this.loadPinsForCurrentNote(note.id);
   },
 
   createNewNoteInContext({ projectName = null, folderName = null, eventId = null, eventTitle = null, defaultTitle = "Untitled Note" } = {}) {
@@ -916,6 +957,8 @@ const Notes = {
     const statusEl = document.getElementById("noteSaveStatus");
     if (statusEl) statusEl.textContent = "Unsaved draft";
 
+    this.currentNotePins = [];
+    this.renderNoteEditorPinboard();
     this.renderSidebar(this.allNotes);
     this.renderFolderContextBar();
     if (editor) editor.focus();
@@ -1069,12 +1112,14 @@ const Notes = {
     try {
       await fetch(`/api/notes/${this.currentNoteId}`, { method: "DELETE" });
       this.currentNoteId = null;
+      this.currentNotePins = [];
       this.currentProjectName = null;
       this.currentFolderName = null;
       this.currentEventId = null;
       this.currentEventTitle = null;
-      await this.loadNotes();
+      await Promise.all([this.loadNotes(), this.loadAllPins()]);
       this.renderFolderContextBar();
+      this.renderNoteEditorPinboard();
       App.showToast("Note deleted");
     } catch (err) {
       console.error(err);
@@ -1420,26 +1465,34 @@ const Notes = {
   switchView(mode) {
     this.viewMode = mode;
     const notesBtn = document.getElementById("notesNavNotesBtn");
+    const pinBtn = document.getElementById("notesNavPinboardBtn");
     const mediaBtn = document.getElementById("notesNavMediaBtn");
     const notesListView = document.getElementById("notesListViewSection");
+    const pinFiltersView = document.getElementById("notesPinboardFiltersSection");
     const mediaFiltersView = document.getElementById("notesMediaFiltersSection");
     const editorCard = document.getElementById("notesEditorCard");
+    const pinboardCard = document.getElementById("notesPinboardCard");
     const mediaFolderCard = document.getElementById("notesMediaFolderCard");
     const activeNoteTitle = document.getElementById("notesMediaActiveNoteTitle");
 
     if (notesBtn) notesBtn.classList.toggle("active", mode === "notes");
+    if (pinBtn) pinBtn.classList.toggle("active", mode === "pinboard");
     if (mediaBtn) mediaBtn.classList.toggle("active", mode === "media");
 
     if (notesListView) notesListView.style.display = mode === "notes" ? "block" : "none";
+    if (pinFiltersView) pinFiltersView.style.display = mode === "pinboard" ? "block" : "none";
     if (mediaFiltersView) mediaFiltersView.style.display = mode === "media" ? "block" : "none";
 
     if (editorCard) editorCard.style.display = mode === "notes" ? "flex" : "none";
+    if (pinboardCard) pinboardCard.style.display = mode === "pinboard" ? "flex" : "none";
     if (mediaFolderCard) mediaFolderCard.style.display = mode === "media" ? "flex" : "none";
 
     if (mode === "media") {
       const titleInput = document.getElementById("noteTitleInput");
       if (activeNoteTitle) activeNoteTitle.textContent = (titleInput && titleInput.value.trim()) || "Untitled Note";
       this.loadMediaList();
+    } else if (mode === "pinboard") {
+      this.loadAllPins();
     }
     if (window.lucide) window.lucide.createIcons();
   },
@@ -1764,6 +1817,726 @@ const Notes = {
     }
   },
 
+  // =========================================================================
+  // Linked Apps Pinboard & Inline Reference Cards (Zero Local Media Caching)
+  // =========================================================================
+
+  getPinProviderMeta(provider) {
+    const p = String(provider || "clip").toLowerCase();
+    const map = {
+      gmail: { label: "Gmail", icon: "mail", cls: "is-prov-gmail" },
+      gdrive: { label: "Drive", icon: "hard-drive", cls: "is-prov-gdrive" },
+      github: { label: "GitHub", icon: "git-branch", cls: "is-prov-github" },
+      edimension: { label: "eDimension", icon: "graduation-cap", cls: "is-prov-edimension" },
+      outlook: { label: "Outlook", icon: "inbox", cls: "is-prov-outlook" },
+      clip: { label: "Clip", icon: "bookmark", cls: "is-prov-clip" }
+    };
+    return map[p] || map.clip;
+  },
+
+  async ensureCurrentNoteSaved() {
+    if (this.currentNoteId) return this.currentNoteId;
+    await this.saveCurrentNote();
+    return this.currentNoteId;
+  },
+
+  async loadAllPins(showFeedback = false) {
+    try {
+      const res = await fetch("/api/notes/pins");
+      if (!res.ok) return [];
+      const data = await res.json();
+      this.allPins = Array.isArray(data.pins) ? data.pins : [];
+      this.updatePinboardCounts();
+      if (this.currentNoteId) {
+        this.currentNotePins = this.allPins.filter(p => String(p.note_id) === String(this.currentNoteId));
+        this.renderNoteEditorPinboard();
+      }
+      this.renderGlobalPinboard();
+      if (showFeedback && typeof App !== "undefined") App.showToast("Refreshed Pinboard");
+      return this.allPins;
+    } catch (err) {
+      console.error("Failed to load note pins:", err);
+      return [];
+    }
+  },
+
+  async loadPinsForCurrentNote(noteId) {
+    const targetId = noteId || this.currentNoteId;
+    if (!targetId) {
+      this.currentNotePins = [];
+      this.renderNoteEditorPinboard();
+      return [];
+    }
+    try {
+      const res = await fetch(`/api/notes/${targetId}/pins`);
+      if (!res.ok) return [];
+      const data = await res.json();
+      this.currentNotePins = Array.isArray(data.pins) ? data.pins : [];
+      this.renderNoteEditorPinboard();
+      return this.currentNotePins;
+    } catch (err) {
+      console.error("Failed to load pins for note:", err);
+      return [];
+    }
+  },
+
+  updatePinboardCounts() {
+    const pins = Array.isArray(this.allPins) ? this.allPins : [];
+    const navBadge = document.getElementById("notesPinboardCountBadge");
+    const totalBadge = document.getElementById("notesPinboardTotalBadge");
+    if (navBadge) navBadge.textContent = pins.length;
+    if (totalBadge) totalBadge.textContent = `${pins.length} pin${pins.length === 1 ? "" : "s"}`;
+
+    const setTxt = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
+    setTxt("pinFilterAllCount", pins.length);
+    setTxt("pinFilterGmailCount", pins.filter(p => p.provider === "gmail").length);
+    setTxt("pinFilterGdriveCount", pins.filter(p => p.provider === "gdrive").length);
+    setTxt("pinFilterGithubCount", pins.filter(p => p.provider === "github").length);
+    setTxt("pinFilterEdimCount", pins.filter(p => p.provider === "edimension").length);
+    setTxt("pinFilterOtherCount", pins.filter(p => p.provider === "outlook" || p.provider === "clip").length);
+  },
+
+  toggleNotePinboardRail() {
+    this.pinboardRailCollapsed = !this.pinboardRailCollapsed;
+    this.renderNoteEditorPinboard();
+  },
+
+  renderNoteEditorPinboard() {
+    const rail = document.getElementById("noteEditorPinboard");
+    const list = document.getElementById("noteEditorPinboardList");
+    const countEl = document.getElementById("noteEditorPinCount");
+    const chev = document.getElementById("noteEditorPinChevron");
+    if (!rail || !list) return;
+
+    const pins = Array.isArray(this.currentNotePins) ? this.currentNotePins : [];
+    if (pins.length === 0) {
+      rail.style.display = "none";
+      list.innerHTML = "";
+      return;
+    }
+
+    rail.style.display = "block";
+    rail.classList.toggle("is-collapsed", Boolean(this.pinboardRailCollapsed));
+    if (countEl) countEl.textContent = pins.length;
+    if (chev) chev.style.transform = this.pinboardRailCollapsed ? "rotate(-90deg)" : "rotate(0deg)";
+
+    if (this.pinboardRailCollapsed) {
+      list.style.display = "none";
+      return;
+    }
+    list.style.display = "flex";
+
+    list.innerHTML = pins.map(pin => {
+      const pm = this.getPinProviderMeta(pin.provider);
+      const thumbHtml = pin.thumbnail_url
+        ? `<img class="note-pin-chip-thumb" src="${this.escapeAttr(pin.thumbnail_url)}" alt="" loading="lazy" onerror="this.style.display='none';">`
+        : `<span class="note-pin-chip-icon ${pm.cls}"><i data-lucide="${pm.icon}" style="width:13px;height:13px;"></i></span>`;
+      return `
+        <div class="note-pin-chip-card ${pm.cls}" onclick="Notes.openPinPreviewById(${pin.id})" title="${this.escapeAttr(pin.title)}">
+          ${thumbHtml}
+          <div class="note-pin-chip-meta">
+            <div class="note-pin-chip-title">${this.escapeHtml(pin.title || "Pinned Item")}</div>
+            <div class="note-pin-chip-sub font-mono">${this.escapeHtml(pm.label)}${pin.subtitle ? ` · ${this.escapeHtml(pin.subtitle)}` : ""}</div>
+          </div>
+          <div class="note-pin-chip-actions" onclick="event.stopPropagation()">
+            <button type="button" class="action-icon-btn linked-tiny-btn" onclick="Notes.insertInlinePinById(${pin.id})" title="Insert inline card in note"><i data-lucide="corner-down-left" style="width:11px;height:11px;"></i></button>
+            <button type="button" class="action-icon-btn linked-tiny-btn" onclick="Notes.unpinItem(${pin.id})" title="Unpin from note"><i data-lucide="x" style="width:11px;height:11px;"></i></button>
+          </div>
+        </div>
+      `;
+    }).join("");
+    if (window.lucide) window.lucide.createIcons();
+  },
+
+  setPinboardFilter(provider) {
+    this.pinboardFilter = provider || "all";
+    document.querySelectorAll("#notesPinboardProviderChips .media-filter-chip").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.pinProvider === this.pinboardFilter);
+    });
+    this.renderGlobalPinboard();
+  },
+
+  setPinboardSearch(query) {
+    this.pinboardSearchQuery = (query || "").trim().toLowerCase();
+    this.renderGlobalPinboard();
+  },
+
+  renderGlobalPinboard() {
+    const grid = document.getElementById("notesPinboardGrid");
+    const empty = document.getElementById("notesPinboardEmptyState");
+    if (!grid) return;
+
+    const filter = this.pinboardFilter || "all";
+    const q = this.pinboardSearchQuery || "";
+    const filtered = (this.allPins || []).filter(pin => {
+      if (filter !== "all") {
+        if (filter === "outlook") {
+          if (pin.provider !== "outlook" && pin.provider !== "clip") return false;
+        } else if (pin.provider !== filter) {
+          return false;
+        }
+      }
+      if (q) {
+        const hay = `${pin.title || ""} ${pin.subtitle || ""} ${pin.snippet || ""} ${pin.note_title || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      grid.innerHTML = "";
+      if (empty) empty.style.display = "flex";
+      if (window.lucide) window.lucide.createIcons();
+      return;
+    }
+    if (empty) empty.style.display = "none";
+
+    grid.innerHTML = filtered.map(pin => {
+      const pm = this.getPinProviderMeta(pin.provider);
+      const thumbSection = pin.thumbnail_url
+        ? `<div class="notes-pinboard-thumb-wrap"><img class="notes-pinboard-thumb" src="${this.escapeAttr(pin.thumbnail_url)}" alt="" loading="lazy" onerror="this.parentElement.style.display='none';"></div>`
+        : "";
+      return `
+        <article class="notes-pinboard-item ${pm.cls}" onclick="Notes.openPinPreviewById(${pin.id})">
+          ${thumbSection}
+          <div class="notes-pinboard-item-body">
+            <div class="notes-pinboard-item-top">
+              <span class="note-pin-prov-pill ${pm.cls}"><i data-lucide="${pm.icon}" style="width:11px;height:11px;"></i> ${this.escapeHtml(pm.label)}</span>
+              <span class="font-mono" style="font-size:10px; color:var(--text-muted);">${this.escapeHtml(pin.item_kind || "item")}</span>
+            </div>
+            <div class="notes-pinboard-item-title">${this.escapeHtml(pin.title || "Untitled")}</div>
+            ${pin.subtitle ? `<div class="notes-pinboard-item-sub font-mono">${this.escapeHtml(pin.subtitle)}</div>` : ""}
+            ${pin.snippet ? `<div class="notes-pinboard-item-snippet">${this.escapeHtml(pin.snippet)}</div>` : ""}
+            <div class="notes-pinboard-item-foot" onclick="event.stopPropagation()">
+              <button type="button" class="notes-pin-note-link-btn" onclick="Notes.jumpToPinnedNote(${pin.note_id})" title="Open note">
+                <i data-lucide="file-text" style="width:11px;height:11px;"></i>
+                <span>${this.escapeHtml(pin.note_title || "Note")}</span>
+              </button>
+              <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+                <button type="button" class="action-icon-btn linked-tiny-btn" onclick="Notes.insertInlinePinInTargetNote(${pin.id})" title="Insert inline into note"><i data-lucide="corner-down-left" style="width:11px;height:11px;"></i></button>
+                ${pin.external_url ? `<a class="action-icon-btn linked-tiny-btn" href="${this.escapeAttr(pin.external_url)}" target="_blank" rel="noopener noreferrer" title="Open externally"><i data-lucide="external-link" style="width:11px;height:11px;"></i></a>` : ""}
+                <button type="button" class="action-icon-btn linked-tiny-btn" onclick="Notes.unpinItem(${pin.id})" title="Unpin" style="color:var(--urgent-orange);"><i data-lucide="trash-2" style="width:11px;height:11px;"></i></button>
+              </div>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join("");
+    if (window.lucide) window.lucide.createIcons();
+  },
+
+  async jumpToPinnedNote(noteId) {
+    const match = (this.allNotes || []).find(n => String(n.id) === String(noteId));
+    this.switchView("notes");
+    if (match) {
+      this.selectNote(match);
+    } else {
+      await this.loadNotes(noteId);
+    }
+  },
+
+  buildInlinePinCardHtml(pin) {
+    const pm = this.getPinProviderMeta(pin.provider);
+    const thumbHtml = pin.thumbnail_url
+      ? `<img class="note-inline-pin-thumb" src="${this.escapeAttr(pin.thumbnail_url)}" alt="" loading="lazy" onerror="this.style.display='none';">`
+      : `<span class="note-inline-pin-emblem ${pm.cls}"><i data-lucide="${pm.icon}" style="width:14px;height:14px;"></i></span>`;
+    return `<div class="note-inline-pin-card ${pm.cls}" contenteditable="false" data-pin-id="${Number(pin.id || 0)}" data-provider="${this.escapeAttr(pin.provider || "clip")}" data-item-kind="${this.escapeAttr(pin.item_kind || "item")}" data-linked-item-id="${this.escapeAttr(pin.linked_item_id || "")}" data-external-id="${this.escapeAttr(pin.external_id || "")}" data-external-url="${this.escapeAttr(pin.external_url || "")}" data-mime-type="${this.escapeAttr(pin.mime_type || "")}" data-thumb-url="${this.escapeAttr(pin.thumbnail_url || "")}" data-pin-title="${this.escapeAttr(pin.title || "")}" data-pin-subtitle="${this.escapeAttr(pin.subtitle || "")}" data-pin-snippet="${this.escapeAttr(pin.snippet || "")}">${thumbHtml}<span class="note-inline-pin-body"><span class="note-inline-pin-top"><span class="note-pin-prov-pill ${pm.cls}">${this.escapeHtml(pm.label)}</span><span class="note-inline-pin-title">${this.escapeHtml(pin.title || "Pinned Reference")}</span></span>${pin.subtitle ? `<span class="note-inline-pin-sub font-mono">${this.escapeHtml(pin.subtitle)}</span>` : ""}</span><span class="note-inline-pin-actions">${pin.external_url ? `<a class="action-icon-btn linked-tiny-btn note-inline-pin-ext" href="${this.escapeAttr(pin.external_url)}" target="_blank" rel="noopener noreferrer" title="Open externally">↗</a>` : ""}<button type="button" class="action-icon-btn linked-tiny-btn note-inline-pin-remove" title="Remove inline reference">×</button></span></div>`;
+  },
+
+  insertInlinePinReference(pin) {
+    const editor = document.getElementById("noteContentArea");
+    if (!editor || !pin) return;
+    if (this.viewMode !== "notes") this.switchView("notes");
+    editor.focus();
+    this.restoreSelection();
+    const cardHtml = `${this.buildInlinePinCardHtml(pin)}<p><br></p>`;
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && editor.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      const tpl = document.createElement("template");
+      tpl.innerHTML = cardHtml;
+      const frag = tpl.content;
+      const lastChild = frag.lastChild;
+      range.insertNode(frag);
+      if (lastChild) {
+        const nextRange = document.createRange();
+        nextRange.selectNodeContents(lastChild);
+        nextRange.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(nextRange);
+      }
+    } else {
+      editor.insertAdjacentHTML("beforeend", cardHtml);
+    }
+    this.saveSelection();
+    this.scheduleAutoSave();
+    if (window.lucide) window.lucide.createIcons();
+    if (typeof App !== "undefined") App.showToast(`Inserted inline: ${pin.title || "Reference"}`);
+  },
+
+  insertInlinePinById(pinId) {
+    const pin = (this.currentNotePins || []).find(p => Number(p.id) === Number(pinId))
+      || (this.allPins || []).find(p => Number(p.id) === Number(pinId));
+    if (!pin) return;
+    this.insertInlinePinReference(pin);
+  },
+
+  async insertInlinePinInTargetNote(pinId) {
+    const pin = (this.allPins || []).find(p => Number(p.id) === Number(pinId));
+    if (!pin) return;
+    await this.jumpToPinnedNote(pin.note_id);
+    setTimeout(() => this.insertInlinePinReference(pin), 120);
+  },
+
+  openInlinePinCard(cardEl) {
+    if (!cardEl) return;
+    const pid = Number(cardEl.dataset.pinId || 0);
+    const known = (this.allPins || []).find(p => Number(p.id) === pid)
+      || (this.currentNotePins || []).find(p => Number(p.id) === pid);
+    if (known) {
+      this.openPinPreview(known);
+      return;
+    }
+    this.openPinPreview({
+      id: pid,
+      provider: cardEl.dataset.provider || "clip",
+      item_kind: cardEl.dataset.itemKind || "item",
+      linked_item_id: cardEl.dataset.linkedItemId ? Number(cardEl.dataset.linkedItemId) : null,
+      external_id: cardEl.dataset.externalId || "",
+      external_url: cardEl.dataset.externalUrl || "",
+      mime_type: cardEl.dataset.mimeType || "",
+      thumbnail_url: cardEl.dataset.thumbUrl || "",
+      title: cardEl.dataset.pinTitle || "Pinned Reference",
+      subtitle: cardEl.dataset.pinSubtitle || "",
+      snippet: cardEl.dataset.pinSnippet || ""
+    });
+  },
+
+  async unpinItem(pinId) {
+    try {
+      const res = await fetch(`/api/notes/pins/${pinId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Delete pin failed");
+      await Promise.all([this.loadAllPins(), this.loadNotes(this.currentNoteId)]);
+      if (typeof App !== "undefined") App.showToast("Removed from Pinboard");
+    } catch (err) {
+      console.error(err);
+      if (typeof App !== "undefined") App.showToast("Could not unpin item", true);
+    }
+  },
+
+  openPinPreviewById(pinId) {
+    const pin = (this.currentNotePins || []).find(p => Number(p.id) === Number(pinId))
+      || (this.allPins || []).find(p => Number(p.id) === Number(pinId));
+    if (pin) this.openPinPreview(pin);
+  },
+
+  async openPinPreview(pin) {
+    const modal = document.getElementById("notePinPreviewModal");
+    const badgesEl = document.getElementById("notePinPreviewBadges");
+    const titleEl = document.getElementById("notePinPreviewTitle");
+    const subEl = document.getElementById("notePinPreviewSubtitle");
+    const actionsEl = document.getElementById("notePinPreviewHeaderActions");
+    const bodyEl = document.getElementById("notePinPreviewBody");
+    if (!modal || !bodyEl || !pin) return;
+
+    const pm = this.getPinProviderMeta(pin.provider);
+    if (badgesEl) {
+      badgesEl.innerHTML = `
+        <span class="note-pin-prov-pill ${pm.cls}"><i data-lucide="${pm.icon}" style="width:11px;height:11px;"></i> ${this.escapeHtml(pm.label)}</span>
+        <span class="linked-due-chip font-mono">${this.escapeHtml(pin.item_kind || "reference")}</span>
+        ${pin.note_title ? `<span class="linked-due-chip">${this.escapeHtml(pin.note_title)}</span>` : ""}
+      `;
+    }
+    if (titleEl) titleEl.textContent = pin.title || "Pinned Reference";
+    if (subEl) subEl.textContent = pin.subtitle || "";
+    if (actionsEl) {
+      actionsEl.innerHTML = `
+        ${pin.provider === "gdrive" && pin.external_id ? `<a class="action-icon-btn linked-mini-btn is-accent" href="/api/linked/gdrive/files/${encodeURIComponent(pin.external_id)}/download" target="_blank" rel="noopener noreferrer"><i data-lucide="download" style="width:12px;height:12px;"></i> Download</a>` : ""}
+        ${pin.external_url ? `<a class="action-icon-btn linked-mini-btn" href="${this.escapeAttr(pin.external_url)}" target="_blank" rel="noopener noreferrer"><i data-lucide="external-link" style="width:12px;height:12px;"></i> Open</a>` : ""}
+        <button type="button" class="action-icon-btn" onclick="Notes.closePinPreviewModal()" aria-label="Close"><i data-lucide="x" style="width:14px;height:14px;"></i></button>
+      `;
+    }
+    bodyEl.innerHTML = `<div class="gmail-body-loading font-mono">Loading live preview...</div>`;
+    modal.style.display = "flex";
+    if (window.lucide) window.lucide.createIcons();
+
+    const fallbackHtml = () => {
+      const thumb = pin.thumbnail_url
+        ? `<div style="margin-bottom:12px;"><img src="${this.escapeAttr(pin.thumbnail_url)}" alt="" style="max-width:100%;max-height:280px;border-radius:10px;border:1px solid var(--card-border);"></div>`
+        : "";
+      return `${thumb}<pre class="gmail-body-pre">${this.escapeHtml(pin.snippet || "(No preview snippet stored. Use Open to inspect externally.)")}</pre>`;
+    };
+
+    try {
+      if (pin.provider === "gmail" && pin.linked_item_id) {
+        const res = await fetch(`/api/linked/items/${pin.linked_item_id}/body`);
+        if (res.ok) {
+          const data = await res.json();
+          bodyEl.innerHTML = `<pre class="gmail-body-pre">${this.escapeHtml(data.body || data.body_text || pin.snippet || "(Empty email)")}</pre>`;
+          return;
+        }
+      } else if (pin.provider === "gdrive" && pin.external_id) {
+        const res = await fetch(`/api/linked/gdrive/files/${encodeURIComponent(pin.external_id)}/read`);
+        if (res.ok) {
+          const p = await res.json();
+          if (p.kind === "text") {
+            bodyEl.innerHTML = `<pre class="gdrive-reader-pre">${this.escapeHtml(p.text || "")}</pre>`;
+            return;
+          }
+          if (p.kind === "csv" && Array.isArray(p.rows)) {
+            const head = p.rows[0] || [];
+            const rows = p.rows.slice(1);
+            bodyEl.innerHTML = `<div style="overflow:auto;"><table class="gdrive-csv-table">${head.length ? `<thead><tr>${head.map(c => `<th>${this.escapeHtml(String(c))}</th>`).join("")}</tr></thead>` : ""}<tbody>${rows.map(r => `<tr>${r.map(c => `<td>${this.escapeHtml(String(c))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+            return;
+          }
+          if (p.kind === "image" && p.preview_url) {
+            bodyEl.innerHTML = `<img class="gdrive-preview-img" src="${this.escapeAttr(p.preview_url)}" alt="${this.escapeAttr(pin.title || "Drive image")}">`;
+            return;
+          }
+          if (p.kind === "pdf" && p.preview_url) {
+            bodyEl.innerHTML = `<iframe class="gdrive-preview-pdf" src="${this.escapeAttr(p.preview_url)}" title="${this.escapeAttr(pin.title || "PDF Preview")}"></iframe>`;
+            return;
+          }
+          bodyEl.innerHTML = `<pre class="gmail-body-pre">${this.escapeHtml(p.note || pin.snippet || "Ready to download from Google Drive.")}</pre>`;
+          return;
+        }
+      } else if (pin.provider === "github" && pin.linked_item_id) {
+        const res = await fetch(`/api/linked/items/${pin.linked_item_id}/detail`);
+        if (res.ok) {
+          const raw = await res.json();
+          const d = raw.detail || raw;
+          const comments = Array.isArray(d.comments) ? d.comments : [];
+          bodyEl.innerHTML = `
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <pre class="gmail-body-pre">${this.escapeHtml(d.body || pin.snippet || "(No description)")}</pre>
+              ${comments.length ? `<div class="font-mono" style="font-size:11px; color:var(--text-muted); margin-top:4px;">Recent comments (${comments.length})</div>${comments.map(c => `<div class="github-comment-card"><div class="font-mono" style="font-size:11px; color:var(--accent-cyan);">${this.escapeHtml(c.author || c.user || "contributor")}</div><div style="font-size:12.5px; margin-top:3px; white-space:pre-wrap;">${this.escapeHtml(c.body || "")}</div></div>`).join("")}` : ""}
+            </div>
+          `;
+          return;
+        }
+      }
+      bodyEl.innerHTML = fallbackHtml();
+    } catch (err) {
+      console.warn("Live preview fetch fallback:", err);
+      bodyEl.innerHTML = fallbackHtml();
+    }
+  },
+
+  closePinPreviewModal() {
+    const modal = document.getElementById("notePinPreviewModal");
+    if (modal) modal.style.display = "none";
+  },
+
+  async openPinPickerModal(globalMode = false) {
+    this.pinPickerGlobalMode = Boolean(globalMode);
+    this.pinPickerQuery = "";
+    const modal = document.getElementById("notePinPickerModal");
+    const searchInput = document.getElementById("notePinPickerSearchInput");
+    const targetRow = document.getElementById("notePinPickerTargetRow");
+    const targetSelect = document.getElementById("notePinPickerTargetSelect");
+    if (!modal) return;
+    if (searchInput) searchInput.value = "";
+
+    if (targetRow && targetSelect) {
+      if (this.pinPickerGlobalMode || !this.currentNoteId) {
+        targetRow.style.display = "flex";
+        const notes = Array.isArray(this.allNotes) ? this.allNotes : [];
+        let opts = notes.map(n => `<option value="${n.id}" ${String(n.id) === String(this.currentNoteId) ? "selected" : ""}>${this.escapeHtml(n.title || "Untitled Note")}</option>`).join("");
+        opts += `<option value="__new__">+ New Note (Untitled)</option>`;
+        targetSelect.innerHTML = opts;
+      } else {
+        targetRow.style.display = "none";
+      }
+    }
+
+    modal.style.display = "flex";
+    this.setPinPickerProvider("all");
+    await this.loadPinPickerSources();
+    if (window.lucide) window.lucide.createIcons();
+  },
+
+  closePinPickerModal() {
+    const modal = document.getElementById("notePinPickerModal");
+    if (modal) modal.style.display = "none";
+  },
+
+  async loadPinPickerSources() {
+    const body = document.getElementById("notePinPickerBody");
+    if (body) body.innerHTML = `<div class="gmail-body-loading font-mono">Loading Linked Apps items...</div>`;
+    try {
+      const [linkedRes, edimRes] = await Promise.all([
+        fetch("/api/linked/overview").catch(() => null),
+        fetch("/api/integrations/edimension?window_days=30").catch(() => null)
+      ]);
+      this.pinPickerLinkedData = (linkedRes && linkedRes.ok) ? await linkedRes.json() : null;
+      this.pinPickerEdimData = (edimRes && edimRes.ok) ? await edimRes.json() : null;
+    } catch (err) {
+      console.error("Failed loading pin picker sources:", err);
+    }
+    this.renderPinPickerResults();
+  },
+
+  async loadPinPickerDriveFiles(query = "") {
+    if (this.pinPickerDriveLoading) return;
+    this.pinPickerDriveLoading = true;
+    this.renderPinPickerResults();
+    try {
+      const qParam = query ? `&q=${encodeURIComponent(query)}` : "";
+      const res = await fetch(`/api/linked/gdrive/files?view=recent${qParam}`);
+      if (res.ok) {
+        const data = await res.json();
+        this.pinPickerDriveFiles = Array.isArray(data.files) ? data.files : [];
+      }
+    } catch (err) {
+      console.warn("Drive picker fetch skipped:", err);
+    } finally {
+      this.pinPickerDriveLoading = false;
+      this.renderPinPickerResults();
+    }
+  },
+
+  setPinPickerProvider(provider) {
+    this.pinPickerProvider = provider || "all";
+    document.querySelectorAll("#notePinPickerTabs .media-filter-chip").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.pickerProv === this.pinPickerProvider);
+    });
+    const searchRow = document.getElementById("notePinPickerSearchRow");
+    if (searchRow) searchRow.style.display = this.pinPickerProvider === "clip" ? "none" : "flex";
+    if (this.pinPickerProvider === "gdrive" && this.pinPickerDriveFiles.length === 0) {
+      this.loadPinPickerDriveFiles(this.pinPickerQuery);
+    } else {
+      this.renderPinPickerResults();
+    }
+  },
+
+  setPinPickerQuery(query) {
+    this.pinPickerQuery = (query || "").trim();
+    if (this.pinPickerProvider === "gdrive") {
+      clearTimeout(this._drivePickerDebounce);
+      this._drivePickerDebounce = setTimeout(() => this.loadPinPickerDriveFiles(this.pinPickerQuery), 260);
+    } else {
+      this.renderPinPickerResults();
+    }
+  },
+
+  renderPinPickerResults() {
+    const body = document.getElementById("notePinPickerBody");
+    if (!body) return;
+    const prov = this.pinPickerProvider || "all";
+    const q = (this.pinPickerQuery || "").toLowerCase();
+
+    if (prov === "clip") {
+      body.innerHTML = `
+        <form id="noteQuickClipForm" onsubmit="Notes.submitQuickClipPin(event)" class="note-quick-clip-form">
+          <div class="linked-config-field-row" style="display:flex; gap:8px; flex-wrap:wrap;">
+            <select id="noteQuickClipProvider" class="modal-input" style="width:140px;">
+              <option value="edimension">eDimension</option>
+              <option value="outlook">Outlook</option>
+              <option value="clip" selected>Web Clip</option>
+            </select>
+            <input type="text" id="noteQuickClipTitle" class="modal-input" placeholder="Reference title (e.g. Week 7 Lab Brief)" style="flex:1 1 220px;" required>
+          </div>
+          <input type="url" id="noteQuickClipUrl" class="modal-input" placeholder="https://... (optional link)">
+          <textarea id="noteQuickClipSnippet" class="modal-input" style="height:86px; resize:vertical;" placeholder="Paste announcement, message excerpt, or note summary..."></textarea>
+          <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+            <button type="submit" class="action-icon-btn linked-mini-btn" onclick="Notes._quickClipInlineNext=false;">Pin to Pinboard</button>
+            <button type="submit" class="quick-submit-btn" style="position:static; transform:none; padding:7px 14px;" onclick="Notes._quickClipInlineNext=true;">Pin &amp; Insert Inline</button>
+          </div>
+        </form>
+      `;
+      if (window.lucide) window.lucide.createIcons();
+      return;
+    }
+
+    const candidates = [];
+    const linked = this.pinPickerLinkedData?.providers || {};
+    if (prov === "all" || prov === "gmail") {
+      (linked.gmail?.items || []).forEach(it => {
+        candidates.push({
+          source: "linked_item",
+          id: it.id,
+          provider: "gmail",
+          title: it.title || "Email",
+          subtitle: it.subtitle || "",
+          snippet: it.snippet || ""
+        });
+      });
+    }
+    if (prov === "all" || prov === "github") {
+      (linked.github?.items || []).forEach(it => {
+        candidates.push({
+          source: "linked_item",
+          id: it.id,
+          provider: "github",
+          title: it.title || "GitHub",
+          subtitle: [it.category, it.subtitle].filter(Boolean).join(" · "),
+          snippet: it.snippet || ""
+        });
+      });
+    }
+    if (prov === "all" || prov === "edimension") {
+      const ed = this.pinPickerEdimData || {};
+      const edItems = Array.isArray(ed.all_upcoming_items)
+        ? ed.all_upcoming_items
+        : [...(ed.upcoming_deadlines || []), ...(ed.upcoming_classes || [])];
+      edItems.forEach(it => {
+        candidates.push({
+          source: "edimension_item",
+          id: it.id,
+          provider: "edimension",
+          title: it.title || "eDimension Item",
+          subtitle: [it.course_code || it.project_name, it.due_date || it.start_time || it.due_or_start].filter(Boolean).join(" · "),
+          snippet: it.description || ""
+        });
+      });
+    }
+    if (prov === "gdrive") {
+      if (this.pinPickerDriveLoading) {
+        body.innerHTML = `<div class="gmail-body-loading font-mono">Loading Google Drive files...</div>`;
+        return;
+      }
+      (this.pinPickerDriveFiles || []).filter(f => f.mimeType !== "application/vnd.google-apps.folder").forEach(f => {
+        candidates.push({
+          source: "gdrive_file",
+          id: f.id,
+          provider: "gdrive",
+          title: f.name || "Drive File",
+          subtitle: String(f.mimeType || "").split("/").pop(),
+          snippet: "",
+          fileMeta: f
+        });
+      });
+    }
+
+    const filtered = q
+      ? candidates.filter(c => `${c.title} ${c.subtitle} ${c.snippet}`.toLowerCase().includes(q))
+      : candidates;
+
+    if (filtered.length === 0) {
+      const msg = prov === "gdrive"
+        ? "No Google Drive files loaded. Connect Google Drive in Linked Apps or switch to Quick Clip."
+        : "No matching items found. Sync your Linked Apps or switch to Quick Clip to pin any link/excerpt.";
+      body.innerHTML = `<div class="linked-empty-state"><i data-lucide="pin" style="width:24px;height:24px;color:var(--text-muted);"></i><div class="linked-empty-title">No items to pick</div><p class="linked-empty-sub">${this.escapeHtml(msg)}</p></div>`;
+      if (window.lucide) window.lucide.createIcons();
+      return;
+    }
+
+    this._pickerCandidates = filtered.slice(0, 40);
+    body.innerHTML = this._pickerCandidates.map((c, idx) => {
+      const pm = this.getPinProviderMeta(c.provider);
+      return `
+        <div class="note-pin-picker-row">
+          <div class="note-pin-picker-row-info">
+            <div style="display:flex; align-items:center; gap:6px; margin-bottom:3px; flex-wrap:wrap;">
+              <span class="note-pin-prov-pill ${pm.cls}"><i data-lucide="${pm.icon}" style="width:11px;height:11px;"></i> ${this.escapeHtml(pm.label)}</span>
+              ${c.subtitle ? `<span class="font-mono" style="font-size:10.5px; color:var(--text-muted);">${this.escapeHtml(c.subtitle)}</span>` : ""}
+            </div>
+            <div class="note-pin-picker-row-title">${this.escapeHtml(c.title)}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+            <button type="button" class="action-icon-btn linked-mini-btn" onclick="Notes.pinFromPicker(${idx}, false)" title="Pin to Pinboard">Pin</button>
+            ${!this.pinPickerGlobalMode ? `<button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="Notes.pinFromPicker(${idx}, true)" title="Pin & insert inline in note">+ Inline</button>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+    if (window.lucide) window.lucide.createIcons();
+  },
+
+  async resolvePickerTargetNoteId() {
+    const sel = document.getElementById("notePinPickerTargetSelect");
+    if (sel && sel.offsetParent !== null) {
+      if (sel.value === "__new__") return null;
+      return sel.value ? Number(sel.value) : null;
+    }
+    return await this.ensureCurrentNoteSaved();
+  },
+
+  async pinFromPicker(idx, alsoInsertInline = false) {
+    const cand = (this._pickerCandidates || [])[idx];
+    if (!cand) return;
+    try {
+      const targetNoteId = await this.resolvePickerTargetNoteId();
+      let endpoint = "";
+      let payload = { note_id: targetNoteId, item_source: cand.source };
+      if (cand.source === "gdrive_file") {
+        endpoint = `/api/linked/gdrive/files/${encodeURIComponent(cand.id)}/pin-to-note`;
+        payload.file_meta = cand.fileMeta || {};
+      } else {
+        endpoint = `/api/linked/items/${cand.id}/pin-to-note`;
+      }
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Pin failed");
+      await Promise.all([this.loadNotes(data.note_id || this.currentNoteId), this.loadAllPins()]);
+      this.closePinPickerModal();
+      if (alsoInsertInline && data.pin && String(data.note_id) === String(this.currentNoteId)) {
+        this.insertInlinePinReference(data.pin);
+      } else if (typeof App !== "undefined") {
+        App.showToast(`Pinned "${cand.title}"`);
+      }
+    } catch (err) {
+      console.error(err);
+      if (typeof App !== "undefined") App.showToast(err.message || "Could not pin item", true);
+    }
+  },
+
+  async submitQuickClipPin(e) {
+    e.preventDefault();
+    const prov = document.getElementById("noteQuickClipProvider")?.value || "clip";
+    const title = (document.getElementById("noteQuickClipTitle")?.value || "").trim();
+    const url = (document.getElementById("noteQuickClipUrl")?.value || "").trim();
+    const snippet = (document.getElementById("noteQuickClipSnippet")?.value || "").trim();
+    if (!title) return;
+
+    const alsoInline = Boolean(this._quickClipInlineNext) && !this.pinPickerGlobalMode;
+    try {
+      let noteId = await this.resolvePickerTargetNoteId();
+      if (!noteId) {
+        const cr = await fetch("/api/notes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: title, content: "" })
+        });
+        const cd = await cr.json();
+        noteId = cd.note?.id;
+      }
+      const res = await fetch(`/api/notes/${noteId}/pins`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provider: prov,
+          item_kind: "clip",
+          external_id: `${prov}:${Date.now()}`,
+          title,
+          subtitle: url ? url.replace(/^https?:\/\//, "").slice(0, 60) : "Manual clip",
+          snippet,
+          external_url: url
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Clip pin failed");
+      await Promise.all([this.loadNotes(noteId), this.loadAllPins()]);
+      this.closePinPickerModal();
+      if (alsoInline && data.pin && String(noteId) === String(this.currentNoteId)) {
+        this.insertInlinePinReference(data.pin);
+      } else if (typeof App !== "undefined") {
+        App.showToast(`Pinned "${title}"`);
+      }
+    } catch (err) {
+      console.error(err);
+      if (typeof App !== "undefined") App.showToast(err.message || "Could not pin clip", true);
+    }
+  },
+
   simpleMarkdownToHtml(text) {
     if (!text) return '<p><br></p>';
     let html = this.escapeHtml(text);
@@ -1814,7 +2587,17 @@ const Notes = {
 
   escapeHtml(text) {
     if (!text) return "";
-    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  },
+
+  escapeAttr(text) {
+    if (text === null || text === undefined) return "";
+    return String(text)
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
   }
 };
 

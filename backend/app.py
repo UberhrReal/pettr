@@ -125,6 +125,26 @@ class BulkMoveNotesRequest(BaseModel):
 class BulkDeleteNotesRequest(BaseModel):
     note_ids: List[int]
 
+class NotePinCreateRequest(BaseModel):
+    provider: str
+    item_kind: str = "item"
+    linked_item_id: Optional[int] = None
+    external_id: str = ""
+    title: str
+    subtitle: str = ""
+    snippet: str = ""
+    external_url: str = ""
+    mime_type: str = ""
+    meta: Optional[Dict[str, Any]] = None
+
+class PinToNoteQuickRequest(BaseModel):
+    note_id: Optional[int] = None
+    new_note_title: Optional[str] = None
+    project_name: Optional[str] = None
+    folder_name: Optional[str] = None
+    item_source: str = "linked_item"
+    file_meta: Optional[Dict[str, Any]] = None
+
 class CreateUnorganizedRequest(BaseModel):
     raw_input: Optional[str] = None
     title: Optional[str] = None
@@ -753,10 +773,59 @@ async def bulk_delete_notes_endpoint(req: BulkDeleteNotesRequest):
     deleted = database.bulk_delete_notes(req.note_ids)
     return {"status": "success", "deleted": deleted}
 
+@app.get("/api/notes/pins", dependencies=[Depends(auth.require_auth)])
+async def list_all_note_pins(
+    provider: Optional[str] = None,
+    note_id: Optional[int] = None,
+    q: Optional[str] = None,
+):
+    pins = database.get_all_note_pins(provider=provider, note_id=note_id, q=q)
+    return {"pins": pins, "total": len(pins)}
+
+@app.delete("/api/notes/pins/{pin_id}", dependencies=[Depends(auth.require_auth)])
+async def delete_note_pin_global(pin_id: int):
+    deleted = database.delete_note_pin(pin_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Pin not found")
+    return {"status": "success", "deleted": deleted}
+
+@app.get("/api/notes/{note_id}/pins", dependencies=[Depends(auth.require_auth)])
+async def list_note_pins(note_id: int):
+    pins = database.get_note_pins(note_id)
+    return {"note_id": note_id, "pins": pins}
+
+@app.post("/api/notes/{note_id}/pins", dependencies=[Depends(auth.require_auth)])
+async def create_note_pin_endpoint(note_id: int, req: NotePinCreateRequest):
+    try:
+        pin = database.create_note_pin(
+            note_id=note_id,
+            provider=req.provider,
+            title=req.title,
+            item_kind=req.item_kind,
+            linked_item_id=req.linked_item_id,
+            external_id=req.external_id,
+            subtitle=req.subtitle,
+            snippet=req.snippet,
+            external_url=req.external_url,
+            mime_type=req.mime_type,
+            meta=req.meta,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
+    return {"status": "success", "pin": pin, "pins": database.get_note_pins(note_id)}
+
+@app.delete("/api/notes/{note_id}/pins/{pin_id}", dependencies=[Depends(auth.require_auth)])
+async def delete_note_pin_scoped(note_id: int, pin_id: int):
+    deleted = database.delete_note_pin(pin_id, note_id=note_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Pin not found for note")
+    return {"status": "success", "deleted": deleted}
+
 @app.delete("/api/notes/{note_id}", dependencies=[Depends(auth.require_auth)])
 async def delete_note(note_id: int):
     conn = database.get_connection()
     with conn:
+        conn.execute("DELETE FROM note_linked_pins WHERE note_id = ?", (note_id,))
         conn.execute("DELETE FROM notes WHERE id = ?", (note_id,))
     return {"status": "success"}
 
@@ -2246,6 +2315,152 @@ async def create_manual_phase3_reminder(provider: str, req: LinkedReminderReques
         reminder_date=req.reminder_date,
     )
     return {"status": "success", "reminder": rem, "providers": database.get_linked_apps_overview()}
+
+
+@app.post("/api/linked/items/{item_id}/pin-to-note", dependencies=[Depends(auth.require_auth)])
+async def pin_linked_item_to_note(item_id: int, req: Optional[PinToNoteQuickRequest] = None):
+    """Pins a Linked App item (Gmail/GitHub/eDimension) to an existing or newly created note."""
+    source = (req.item_source if req else "linked_item") or "linked_item"
+    target_note_id = req.note_id if req else None
+    new_title = (req.new_note_title if req else None) or None
+    proj_name = (req.project_name if req else None) or None
+    folder_name = (req.folder_name if req else None) or None
+
+    if source == "edimension_item":
+        item = database.get_edimension_item(item_id)
+        if not item:
+            raise HTTPException(status_code=404, detail="eDimension item not found")
+        prov = "edimension"
+        kind = "class" if (item.get("item_type") or "").lower() == "event" else "assignment"
+        ext_id = str(item.get("external_uid") or f"edim-{item_id}")
+        title = item.get("title") or "eDimension Item"
+        course = item.get("joined_course_code") or item.get("course_code") or item.get("project_name") or ""
+        due = item.get("due_or_start") or ""
+        subtitle = " · ".join(p for p in (course, due) if p)
+        snippet = item.get("description") or ""
+        url = item.get("source_url") or ""
+        meta = {
+            "item_type": item.get("item_type") or "",
+            "course_code": item.get("joined_course_code") or item.get("course_code") or "",
+            "course_name": item.get("joined_course_name") or item.get("project_name") or "",
+            "due_or_start": due,
+        }
+        linked_id = item_id
+    else:
+        item = database.get_linked_app_item(item_id)
+        if not item:
+            raise HTTPException(status_code=404, detail="Linked app item not found")
+        prov = (item.get("provider") or "clip").lower()
+        cat = (item.get("category") or "").lower()
+        kind = "email" if prov == "gmail" else (cat if cat in ("repo", "issue", "pr", "notification") else "item")
+        ext_id = str(item.get("external_uid") or f"{prov}-{item_id}")
+        title = item.get("title") or "Linked Reference"
+        subtitle = item.get("subtitle") or ""
+        snippet = (item.get("body_text") or item.get("snippet") or "")[:900]
+        url = item.get("source_url") or ""
+        extra = item.get("extra") if isinstance(item.get("extra"), dict) else {}
+        meta = {
+            "category": item.get("category") or "",
+            "occurred_at": item.get("occurred_at") or "",
+            **{k: extra[k] for k in ("stars", "open_issues", "language", "default_branch", "private", "from") if k in extra},
+        }
+        linked_id = item_id
+
+    if target_note_id is None:
+        created_note = database.save_note(
+            title=(new_title or title or "Pinned Note")[:180],
+            content="",
+            project_name=proj_name,
+            folder_name=folder_name,
+        )
+        target_note_id = int(created_note["id"])
+
+    try:
+        pin = database.create_note_pin(
+            note_id=int(target_note_id),
+            provider=prov,
+            title=title,
+            item_kind=kind,
+            linked_item_id=linked_id,
+            external_id=ext_id,
+            subtitle=subtitle,
+            snippet=snippet,
+            external_url=url,
+            meta=meta,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
+
+    return {"status": "success", "note_id": int(target_note_id), "pin": pin}
+
+
+@app.post("/api/linked/gdrive/files/{file_id}/pin-to-note", dependencies=[Depends(auth.require_auth)])
+async def pin_gdrive_file_to_note(file_id: str, req: Optional[PinToNoteQuickRequest] = None):
+    """Pins a live Google Drive file reference into a Note (zero local media caching)."""
+    try:
+        clean_id = gdrive_sync.validate_drive_id(file_id, allow_root=False)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+    fmeta = dict(req.file_meta) if (req and isinstance(req.file_meta, dict)) else {}
+    if not fmeta.get("name"):
+        try:
+            fmeta = await gdrive_sync._fetch_file_metadata(clean_id)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Could not fetch Google Drive file metadata: {exc}")
+
+    mime = str(fmeta.get("mimeType") or fmeta.get("mime_type") or "")
+    title = str(fmeta.get("name") or fmeta.get("title") or clean_id)
+    size_val = fmeta.get("size")
+    mod_time = fmeta.get("modifiedTime") or ""
+    web_link = fmeta.get("webViewLink") or f"https://drive.google.com/file/d/{clean_id}/view"
+    kind = "image" if mime.lower().startswith("image/") else ("folder" if mime == "application/vnd.google-apps.folder" else "file")
+
+    subtitle_parts = []
+    if mime:
+        subtitle_parts.append(mime.split("/")[-1].replace("vnd.google-apps.", "Google "))
+    if size_val:
+        try:
+            s_num = int(size_val)
+            subtitle_parts.append(f"{max(1, s_num // 1024)} KB" if s_num < 1048576 else f"{s_num / 1048576:.1f} MB")
+        except Exception:
+            pass
+    subtitle = " · ".join(subtitle_parts)
+
+    target_note_id = req.note_id if req else None
+    if target_note_id is None:
+        created_note = database.save_note(
+            title=((req.new_note_title if req else None) or title or "Drive Reference")[:180],
+            content="",
+            project_name=(req.project_name if req else None),
+            folder_name=(req.folder_name if req else None),
+        )
+        target_note_id = int(created_note["id"])
+
+    try:
+        pin = database.create_note_pin(
+            note_id=int(target_note_id),
+            provider="gdrive",
+            title=title,
+            item_kind=kind,
+            linked_item_id=None,
+            external_id=clean_id,
+            subtitle=subtitle,
+            snippet=str(fmeta.get("description") or ""),
+            external_url=web_link,
+            mime_type=mime,
+            meta={
+                "size": size_val,
+                "modifiedTime": mod_time,
+                "hasThumbnail": bool(fmeta.get("hasThumbnail") or fmeta.get("thumbnailLink")),
+                "thumbnailLink": fmeta.get("thumbnailLink") or "",
+                "iconLink": fmeta.get("iconLink") or "",
+            },
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
+
+    return {"status": "success", "note_id": int(target_note_id), "pin": pin}
 
 # --- Static Frontend Serving ---
 

@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=27.2">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=27.3">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -786,9 +786,14 @@
               <span>Notes</span>
               <span class="notes-badge-count" id="notesCountBadge">0</span>
             </button>
+            <button type="button" class="notes-folder-nav-btn" id="notesNavPinboardBtn" onclick="Notes.switchView('pinboard')" title="Linked App Pinboard">
+              <i data-lucide="pin" style="width:14px;height:14px;"></i>
+              <span>Pinboard</span>
+              <span class="notes-badge-count" id="notesPinboardCountBadge">0</span>
+            </button>
             <button type="button" class="notes-folder-nav-btn" id="notesNavMediaBtn" onclick="Notes.switchView('media')" title="Media Folder">
               <i data-lucide="folder-image" style="width:14px;height:14px;"></i>
-              <span>Media Folder</span>
+              <span>Media</span>
               <span class="notes-badge-count" id="notesMediaCountBadge">0</span>
             </button>
           </div>
@@ -845,6 +850,26 @@
               <div style="font-size: 13px; font-weight: 700; color: var(--text-main); margin-top: 2px;" id="notesMediaTotalSize">0 B</div>
             </div>
           </div>
+
+          <!-- Pinboard Filters Section (active in 'pinboard' mode) -->
+          <div id="notesPinboardFiltersSection" style="display: none; margin-top: 10px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Filter Pinboard</span>
+              <button type="button" class="action-icon-btn" onclick="Notes.loadAllPins(true)" title="Refresh Pinboard" style="font-size: 11px;"><i data-lucide="rotate-cw" style="width:11px;height:11px;"></i></button>
+            </div>
+            <div class="notes-media-search-wrapper" style="margin-bottom: 10px;">
+              <i data-lucide="search" style="width:13px;height:13px;color:var(--text-muted);"></i>
+              <input type="text" id="notesPinboardSearchInput" placeholder="Search pins..." class="notes-media-search-input" oninput="Notes.setPinboardSearch(this.value)">
+            </div>
+            <div class="notes-media-filter-chips" id="notesPinboardProviderChips">
+              <button type="button" class="media-filter-chip active" data-pin-provider="all" onclick="Notes.setPinboardFilter('all')"><span>All</span><span class="notes-badge-count" id="pinFilterAllCount">0</span></button>
+              <button type="button" class="media-filter-chip" data-pin-provider="gmail" onclick="Notes.setPinboardFilter('gmail')"><span>Gmail</span><span class="notes-badge-count" id="pinFilterGmailCount">0</span></button>
+              <button type="button" class="media-filter-chip" data-pin-provider="gdrive" onclick="Notes.setPinboardFilter('gdrive')"><span>Drive</span><span class="notes-badge-count" id="pinFilterGdriveCount">0</span></button>
+              <button type="button" class="media-filter-chip" data-pin-provider="github" onclick="Notes.setPinboardFilter('github')"><span>GitHub</span><span class="notes-badge-count" id="pinFilterGithubCount">0</span></button>
+              <button type="button" class="media-filter-chip" data-pin-provider="edimension" onclick="Notes.setPinboardFilter('edimension')"><span>eDimension</span><span class="notes-badge-count" id="pinFilterEdimCount">0</span></button>
+              <button type="button" class="media-filter-chip" data-pin-provider="outlook" onclick="Notes.setPinboardFilter('outlook')"><span>Outlook &amp; Clips</span><span class="notes-badge-count" id="pinFilterOtherCount">0</span></button>
+            </div>
+          </div>
         </div>
 
         <!-- Note Editor Card (active in 'notes' mode) -->
@@ -878,6 +903,9 @@
             </div>
             <div class="notes-toolbar-divider"></div>
             <div class="notes-toolbar-group">
+              <button type="button" id="noteBtnPinLinked" class="notes-tool-btn notes-pin-linked-btn" onmousedown="event.preventDefault()" onclick="Notes.openPinPickerModal()" title="Pin Email, Drive File, Repo, eDimension or Clip from Linked Apps">
+                <i data-lucide="pin" style="width:13px;height:13px;"></i> <span style="font-size:11px; margin-left:3px;">Pin</span>
+              </button>
               <button type="button" class="notes-tool-btn upload-media-btn" onclick="document.getElementById('noteMediaFileInput').click()" title="Upload Image / Media">
                 <i data-lucide="upload" style="width:13px;height:13px;"></i> <span style="font-size:11px; margin-left:3px;">Upload</span>
               </button>
@@ -886,6 +914,22 @@
               </button>
               <input type="file" id="noteMediaFileInput" accept="image/*,video/*,audio/*,.pdf,.zip" style="display: none;" onchange="Notes.handleFileInput(event)">
             </div>
+          </div>
+
+          <!-- Per-Note Linked Apps Pinboard Rail (hidden cleanly when 0 pins attached) -->
+          <div id="noteEditorPinboard" class="note-pinboard-rail" style="display: none;">
+            <div class="note-pinboard-rail-head">
+              <button type="button" class="note-pinboard-collapse-btn" onclick="Notes.toggleNotePinboardRail()" title="Toggle Pinboard rail">
+                <i data-lucide="pin" style="width:12px;height:12px;color:var(--accent-cyan);"></i>
+                <span>Pinboard</span>
+                <span class="notes-badge-count" id="noteEditorPinCount">0</span>
+                <i data-lucide="chevron-down" id="noteEditorPinChevron" style="width:12px;height:12px;transition:transform 0.18s;"></i>
+              </button>
+              <button type="button" class="action-icon-btn linked-tiny-btn" onclick="Notes.openPinPickerModal()" title="Pin another reference from Linked Apps">
+                <i data-lucide="plus" style="width:11px;height:11px;"></i> Pin
+              </button>
+            </div>
+            <div id="noteEditorPinboardList" class="note-pinboard-rail-list"></div>
           </div>
 
           <div class="notes-edit-pane" id="notesEditPane">
@@ -954,6 +998,37 @@
             <div class="notes-media-empty-state" id="notesMediaEmptyState" style="display: none;">
               <i data-lucide="image-off" style="width:36px;height:36px;color:var(--text-muted);margin-bottom:8px;"></i>
               <div style="font-weight: 600; font-size: 14px; color: var(--text-main);">No media yet</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Global Linked Apps Pinboard Card (active in 'pinboard' mode) -->
+        <div class="notes-editor-card notes-pinboard-card" id="notesPinboardCard" style="display: none;">
+          <div class="notes-media-folder-header">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <h3 style="font-size: 18px; font-weight: 700; letter-spacing: -0.02em; margin: 0; display: flex; align-items: center; gap: 8px;">
+                <i data-lucide="pin" style="width:19px;height:19px;color:var(--accent-cyan);"></i> Pinboard
+              </h3>
+              <span class="panel-count-badge" id="notesPinboardTotalBadge">0 pins</span>
+              <span style="font-size: 12px; color: var(--text-muted);">Live Linked App references across your notes</span>
+            </div>
+            <div class="notes-media-header-actions">
+              <button type="button" class="action-icon-btn notes-media-upload-btn" onclick="Notes.openPinPickerModal(true)">
+                <i data-lucide="plus" style="width:13px;height:13px;display:inline-block;vertical-align:-1px;"></i> Pin Item
+              </button>
+              <button type="button" class="notes-media-return-btn" onclick="Notes.switchView('notes')">
+                Back to Notes ➔
+              </button>
+            </div>
+          </div>
+
+          <div class="notes-pinboard-scroll" id="notesPinboardScroll">
+            <div class="notes-pinboard-grid" id="notesPinboardGrid"></div>
+            <div class="notes-media-empty-state" id="notesPinboardEmptyState" style="display: none;">
+              <i data-lucide="pin" style="width:34px;height:34px;color:var(--text-muted);margin-bottom:8px;"></i>
+              <div style="font-weight: 600; font-size: 14px; color: var(--text-main);">Nothing pinned yet</div>
+              <p style="font-size: 12.5px; color: var(--text-muted); margin: 4px 0 12px;">Pin Gmail threads, Google Drive files, GitHub repos/issues, eDimension deadlines, or Webview clips directly into your notes.</p>
+              <button type="button" class="action-icon-btn notes-media-upload-btn" onclick="Notes.openPinPickerModal(true)">+ Pin from Linked Apps</button>
             </div>
           </div>
         </div>
@@ -1805,6 +1880,9 @@
                 <button type="button" class="action-icon-btn linked-mini-btn" id="edimVaultTriggerBtn" onclick="EdimensionWebview.toggleVaultPopover()" title="Login Vault">
                   <i data-lucide="shield-check" style="width:12px;height:12px;"></i> Vault <span class="edim-vault-trigger-dot" id="edimVaultTriggerDot" aria-hidden="true"></span>
                 </button>
+                <button type="button" class="action-icon-btn linked-mini-btn" id="edimWebviewClipBtn" onclick="LinkedApps.openWebviewClipToNote()" title="Clip portal reference into Notes Pinboard">
+                  <i data-lucide="pin" style="width:12px;height:12px;"></i> Clip
+                </button>
                 <button type="button" class="action-icon-btn linked-mini-btn edim-theme-toggle-btn active edim-only-nav" id="edimThemeMatchBtn" onclick="EdimensionWebview.toggleThemeMatch()" title="Match PETTR theme">
                   <i data-lucide="palette" style="width:12px;height:12px;"></i>
                 </button>
@@ -2276,6 +2354,7 @@ S         Switch Constellation Cloud form (on Exploded View)
               </h4>
               <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
                 • <strong>Cap Priority Tasking at 3–5 items</strong>: Queue only today's true deliverables before Lock In; leave overflow unqueued.<br>
+                • <strong>Notes Pinboard &amp; Inline References</strong>: Click <strong>Pin</strong> in the Notes toolbar (or the Pin icon on any Gmail email, Google Drive file, GitHub repo/issue, eDimension item, or Webview <em>Clip</em>) to attach live references to a note's Pinboard or drop interactive reference cards inline inside your text—zero duplicate Drive files saved locally.<br>
                 • <strong>Performance &amp; Battery (Settings)</strong>: Switch between <em>Auto</em>, <em>High Fidelity</em>, and <em>Eco Mode</em> (caps FPS &amp; lowers DPR to save laptop/phone battery), and toggle mobile <em>Haptic Vibrations</em>.<br>
                 • <strong>Worlds &amp; Atmosphere</strong>: Click the theme pill to adjust <em>Solar Time</em> (or <em>Auto</em>), dial in <em>Blur / Dim</em>, and switch between <em>Waves, Nature, Gateway, and Deep Blue</em> (or hide UI chrome for Scenic mode).<br>
                 • <strong>Remote &amp; OAuth Access</strong>: Bookmark <code>http://&lt;tailscale-host&gt;:8000</code> on mobile for capture; use HTTPS via <code>https://&lt;host&gt;.&lt;tailnet&gt;.ts.net</code> (<code>tailscale serve</code>) or <code>http://localhost:8000</code> when authorizing Google Calendar/Drive OAuth.
@@ -2294,6 +2373,7 @@ S         Switch Constellation Cloud form (on Exploded View)
               <div class="guide-callout-title"><i data-lucide="shield-check" style="width:14px;height:14px;"></i> How Linked Apps Work (Security &amp; Isolation)</div>
               <p>
                 • <strong>3D Slate Hub</strong>: Hover any frosted slate to slide it out, click to expand its workspace, jump between apps using the top icon dock, or press <kbd>Esc</kbd> (or grid button) to return to the Hub ticker.<br>
+                • <strong>Pin to Notes Pinboard &amp; Inline References</strong>: Every email, Drive file/photo, GitHub repo/issue, eDimension deadline, and Outlook/eDimension Webview clip has a compact <strong>Pin</strong> trigger. Pins live on that note's <em>Pinboard</em> (plus the global <em>Notes &rarr; Pinboard</em> tab) and can be inserted inline inside any note body—Google Drive references link live via Drive API with <strong>no local media caching</strong>.<br>
                 • <strong>Strict Privacy Boundary</strong>: Linked Apps <strong>never spawn PETTR tasks automatically</strong>—only optional clearly labelled Dashboard Reminders (e.g. <code>[Gmail]</code>, <code>[GitHub]</code>), and Google Calendar syncs <strong>Events only</strong>.<br>
                 • <strong>On-Server Encryption</strong>: All passwords, PATs, and OAuth tokens are Fernet-encrypted on your host (<code>config/.webview_key</code>) and excluded from <code>.zip</code> backups and Git.<br>
                 • <strong>Google OAuth URL Rule</strong>: Google blocks OAuth callbacks to raw Tailscale/LAN IPs (<code>100.x.x.x</code>). Authorize Google Calendar &amp; Drive from <code>http://localhost:8000</code> on the host or an HTTPS Tailscale Serve domain (<code>https://&lt;host&gt;.&lt;tailnet&gt;.ts.net</code>).
@@ -2565,11 +2645,15 @@ echo "balance_power" | sudo tee /sys/devices/system/cpu/cpu*/cpufreq/energy_perf
                 <span class="guide-step-num">2</span> Core Endpoints
               </h4>
               <div class="guide-code-block">
-GET  /api/dashboard       Full day payload, queue, projects &amp; lock state
-POST /api/ingest          Parse &amp; store natural-language capture
-GET  /api/focus/metrics   Weekly hours, 7-day chart, project share &amp; history
-GET  /api/productivity    Task completion telemetry
-WS   /ws                  Real-time multi-device dashboard sync
+GET    /api/dashboard                         Full day payload, queue, projects &amp; lock state
+POST   /api/ingest                            Parse &amp; store natural-language capture
+GET    /api/notes/pins                        Global Notes Pinboard (all Linked App pins)
+POST   /api/notes/{id}/pins                   Pin Linked App ref to note (zero local Drive cache)
+POST   /api/linked/items/{id}/pin-to-note     Push Gmail/GitHub/eDimension item to note
+POST   /api/linked/gdrive/files/{id}/pin-to-note  Push live Drive file ref to note
+GET    /api/focus/metrics                     Weekly hours, 7-day chart, project share &amp; history
+GET    /api/productivity                      Task completion telemetry
+WS     /ws                                    Real-time multi-device dashboard sync
               </div>
             </div>
           </div>
@@ -3476,31 +3560,120 @@ WS   /ws                  Real-time multi-device dashboard sync
     </div>
   </div>
 
+  <!-- Notes: Pin from Linked Apps Picker Modal -->
+  <div id="notePinPickerModal" class="modal-overlay" style="display: none;" onclick="if(event.target===this) Notes.closePinPickerModal()">
+    <div class="modal-card modal-structured note-pin-picker-modal">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <i data-lucide="pin" style="width:16px;height:16px;color:var(--accent-cyan);"></i>
+          <h3 style="margin:0; font-size:16px; font-weight:700; color:var(--text-main);">Pin from Linked Apps</h3>
+        </div>
+        <button type="button" class="action-icon-btn" onclick="Notes.closePinPickerModal()" aria-label="Close"><i data-lucide="x" style="width:14px;height:14px;"></i></button>
+      </div>
+      <div class="modal-body" style="padding: 14px 18px; display:flex; flex-direction:column; gap:12px;">
+        <div class="note-pin-picker-tabs" id="notePinPickerTabs">
+          <button type="button" class="media-filter-chip active" data-picker-prov="all" onclick="Notes.setPinPickerProvider('all')">All</button>
+          <button type="button" class="media-filter-chip" data-picker-prov="gmail" onclick="Notes.setPinPickerProvider('gmail')">Gmail</button>
+          <button type="button" class="media-filter-chip" data-picker-prov="gdrive" onclick="Notes.setPinPickerProvider('gdrive')">Google Drive</button>
+          <button type="button" class="media-filter-chip" data-picker-prov="github" onclick="Notes.setPinPickerProvider('github')">GitHub</button>
+          <button type="button" class="media-filter-chip" data-picker-prov="edimension" onclick="Notes.setPinPickerProvider('edimension')">eDimension</button>
+          <button type="button" class="media-filter-chip" data-picker-prov="clip" onclick="Notes.setPinPickerProvider('clip')">Quick Clip</button>
+        </div>
+        <div id="notePinPickerSearchRow" class="notes-media-search-wrapper" style="width:100%;">
+          <i data-lucide="search" style="width:13px;height:13px;color:var(--text-muted);"></i>
+          <input type="text" id="notePinPickerSearchInput" class="notes-media-search-input" placeholder="Filter emails, Drive files, repos, deadlines..." oninput="Notes.setPinPickerQuery(this.value)">
+        </div>
+        <div id="notePinPickerTargetRow" class="note-pin-picker-target-row" style="display:none;">
+          <label for="notePinPickerTargetSelect" style="font-size:11.5px; color:var(--text-muted); font-weight:600;">Target Note</label>
+          <select id="notePinPickerTargetSelect" class="modal-input" style="flex:1;"></select>
+        </div>
+        <div id="notePinPickerBody" class="note-pin-picker-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notes: Unified Pin Preview Modal (Live Gmail / Drive 64MB / GitHub / Clip Viewer) -->
+  <div id="notePinPreviewModal" class="modal-overlay" style="display: none;" onclick="if(event.target===this) Notes.closePinPreviewModal()">
+    <div class="modal-card modal-structured note-pin-preview-modal">
+      <div class="modal-header" style="gap:10px;">
+        <div style="min-width:0; flex:1;">
+          <div id="notePinPreviewBadges" style="display:flex; align-items:center; gap:6px; margin-bottom:4px; flex-wrap:wrap;"></div>
+          <h3 id="notePinPreviewTitle" style="margin:0; font-size:16px; font-weight:700; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Pinned Reference</h3>
+          <div id="notePinPreviewSubtitle" class="font-mono" style="font-size:11px; color:var(--text-muted); margin-top:2px;"></div>
+        </div>
+        <div id="notePinPreviewHeaderActions" style="display:flex; align-items:center; gap:6px; flex-shrink:0;"></div>
+      </div>
+      <div id="notePinPreviewBody" class="modal-body note-pin-preview-body"></div>
+    </div>
+  </div>
+
+  <!-- Linked Apps: Push to Note Quick Picker Modal -->
+  <div id="linkedPushToNoteModal" class="modal-overlay" style="display: none;" onclick="if(event.target===this) LinkedApps.closePushToNoteModal()">
+    <div class="modal-card modal-structured linked-push-note-modal">
+      <div class="modal-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <i data-lucide="pin" style="width:16px;height:16px;color:var(--accent-cyan);"></i>
+          <h3 style="margin:0; font-size:16px; font-weight:700; color:var(--text-main);" id="linkedPushToNoteHeading">Pin to Note</h3>
+        </div>
+        <button type="button" class="action-icon-btn" onclick="LinkedApps.closePushToNoteModal()" aria-label="Close"><i data-lucide="x" style="width:14px;height:14px;"></i></button>
+      </div>
+      <form onsubmit="LinkedApps.submitPushToNote(event)" class="modal-body" style="padding: 16px 18px; display:flex; flex-direction:column; gap:12px;">
+        <div id="linkedPushToNoteSummary" class="linked-push-note-preview"></div>
+        <div id="linkedPushToNoteClipFields" style="display:none; flex-direction:column; gap:8px;">
+          <div>
+            <label for="linkedPushClipTitle" style="font-size:11.5px; color:var(--text-muted); display:block; margin-bottom:4px;">Clip Title</label>
+            <input type="text" id="linkedPushClipTitle" class="modal-input" placeholder="e.g. Week 8 Lecture Slides / Submission Rules">
+          </div>
+          <div>
+            <label for="linkedPushClipSnippet" style="font-size:11.5px; color:var(--text-muted); display:block; margin-bottom:4px;">Excerpt / Notes (optional)</label>
+            <textarea id="linkedPushClipSnippet" class="modal-input" style="height:68px; resize:vertical;" placeholder="Paste announcement text or summary..."></textarea>
+          </div>
+        </div>
+        <div>
+          <label for="linkedPushNoteSelect" style="font-size:11.5px; color:var(--text-muted); display:block; margin-bottom:5px;">Destination Note</label>
+          <select id="linkedPushNoteSelect" class="modal-input" onchange="LinkedApps.onPushNoteSelectChange(this.value)"></select>
+        </div>
+        <div id="linkedPushNewTitleRow" style="display:none;">
+          <label for="linkedPushNewTitleInput" style="font-size:11.5px; color:var(--text-muted); display:block; margin-bottom:5px;">New Note Title</label>
+          <input type="text" id="linkedPushNewTitleInput" class="modal-input" placeholder="Enter title for new note...">
+        </div>
+        <label class="linked-push-inline-toggle">
+          <input type="checkbox" id="linkedPushAlsoInlineCb" checked>
+          <span>Also insert interactive inline reference card in note body</span>
+        </label>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+          <button type="button" class="action-icon-btn" onclick="LinkedApps.closePushToNoteModal()">Cancel</button>
+          <button type="submit" class="quick-submit-btn" style="position:static; transform:none; padding: 7px 16px;" id="linkedPushSubmitBtn">Pin to Note</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=27.2"></script>
-  <script src="/static/js/app.js?v=27.2"></script>
-  <script src="/static/js/drag_drop.js?v=27.2"></script>
-  <script src="/static/js/holidays.js?v=27.2"></script>
-  <script src="/static/js/world_gateway.js?v=27.2"></script>
-  <script src="/static/js/world_deepblue.js?v=27.2"></script>
-  <script src="/static/js/wave_canvas.js?v=27.2"></script>
-  <script src="/static/js/tactile.js?v=27.2"></script>
-  <script src="/static/js/entity_modal.js?v=27.2"></script>
-  <script src="/static/js/timeline.js?v=27.2"></script>
-  <script src="/static/js/mindmap.js?v=27.2"></script>
-  <script src="/static/js/dashboard.js?v=27.2"></script>
-  <script src="/static/js/exploded.js?v=27.2"></script>
-  <script src="/static/js/notes.js?v=27.2"></script>
-  <script src="/static/js/history.js?v=27.2"></script>
-  <script src="/static/js/edimension_webview.js?v=27.2"></script>
-  <script src="/static/js/linked_apps.js?v=27.2"></script>
-  <script src="/static/js/command_palette.js?v=27.2"></script>
-  <script src="/static/js/focus_cockpit.js?v=27.2"></script>
-  <script src="/static/js/evening_debrief.js?v=27.2"></script>
-  <script src="/static/js/horace_3d.js?v=27.2"></script>
-  <script src="/static/js/horace_chat.js?v=27.2"></script>
+  <script src="/static/js/pin_lock.js?v=27.3"></script>
+  <script src="/static/js/app.js?v=27.3"></script>
+  <script src="/static/js/drag_drop.js?v=27.3"></script>
+  <script src="/static/js/holidays.js?v=27.3"></script>
+  <script src="/static/js/world_gateway.js?v=27.3"></script>
+  <script src="/static/js/world_deepblue.js?v=27.3"></script>
+  <script src="/static/js/wave_canvas.js?v=27.3"></script>
+  <script src="/static/js/tactile.js?v=27.3"></script>
+  <script src="/static/js/entity_modal.js?v=27.3"></script>
+  <script src="/static/js/timeline.js?v=27.3"></script>
+  <script src="/static/js/mindmap.js?v=27.3"></script>
+  <script src="/static/js/dashboard.js?v=27.3"></script>
+  <script src="/static/js/exploded.js?v=27.3"></script>
+  <script src="/static/js/notes.js?v=27.3"></script>
+  <script src="/static/js/history.js?v=27.3"></script>
+  <script src="/static/js/edimension_webview.js?v=27.3"></script>
+  <script src="/static/js/linked_apps.js?v=27.3"></script>
+  <script src="/static/js/command_palette.js?v=27.3"></script>
+  <script src="/static/js/focus_cockpit.js?v=27.3"></script>
+  <script src="/static/js/evening_debrief.js?v=27.3"></script>
+  <script src="/static/js/horace_3d.js?v=27.3"></script>
+  <script src="/static/js/horace_chat.js?v=27.3"></script>
 </body>
 </html>

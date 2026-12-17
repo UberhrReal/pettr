@@ -31,6 +31,24 @@ def _ensure_notes_folder_columns(conn: sqlite3.Connection) -> None:
             name TEXT UNIQUE NOT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )""",
+        """CREATE TABLE IF NOT EXISTS note_linked_pins (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+            provider TEXT NOT NULL,
+            item_kind TEXT NOT NULL DEFAULT 'item',
+            linked_item_id INTEGER,
+            external_id TEXT DEFAULT '',
+            title TEXT NOT NULL,
+            subtitle TEXT DEFAULT '',
+            snippet TEXT DEFAULT '',
+            external_url TEXT DEFAULT '',
+            mime_type TEXT DEFAULT '',
+            meta_json TEXT DEFAULT '{}',
+            position INTEGER DEFAULT 0,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )""",
+        "CREATE INDEX IF NOT EXISTS idx_note_pins_note ON note_linked_pins(note_id, position, created_at DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_note_pins_provider ON note_linked_pins(provider, created_at DESC)",
     ):
         try:
             conn.execute(ddl)
@@ -1406,7 +1424,16 @@ def get_notes(db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
         LEFT JOIN projects np ON LOWER(TRIM(n.project_name)) = LOWER(TRIM(np.name))
         ORDER BY n.updated_at DESC, n.id DESC
     """).fetchall()
-    return [_enrich_note_row(dict(r), proj_colors) for r in rows]
+    pin_counts = {
+        int(r["note_id"]): int(r["cnt"] or 0)
+        for r in conn.execute("SELECT note_id, COUNT(*) AS cnt FROM note_linked_pins GROUP BY note_id").fetchall()
+    }
+    res = []
+    for r in rows:
+        item = _enrich_note_row(dict(r), proj_colors)
+        item["pin_count"] = pin_counts.get(int(item["id"]), 0)
+        res.append(item)
+    return res
 
 def save_note(content: str,
               title: str = "Quick Note",
@@ -1540,8 +1567,175 @@ def bulk_delete_notes(note_ids: List[int], db_path: Optional[Path] = None) -> in
     conn = get_connection(db_path)
     with conn:
         placeholders = ",".join("?" for _ in clean_ids)
+        conn.execute(f"DELETE FROM note_linked_pins WHERE note_id IN ({placeholders})", clean_ids)
         cur = conn.execute(f"DELETE FROM notes WHERE id IN ({placeholders})", clean_ids)
         return cur.rowcount
+
+# --- Notes Pinboard & Linked App References (Zero Local Media Caching) ---
+
+def _deserialize_note_pin(row: Any) -> Dict[str, Any]:
+    """Converts a note_linked_pins SQLite row to a clean dict with live Drive thumbnail URL (no local cache)."""
+    d = dict(row)
+    try:
+        d["meta"] = json.loads(d.get("meta_json") or "{}")
+        if not isinstance(d["meta"], dict):
+            d["meta"] = {}
+    except Exception:
+        d["meta"] = {}
+    d.pop("meta_json", None)
+    prov = (d.get("provider") or "").lower().strip()
+    ext_id = (d.get("external_id") or "").strip()
+    mime = (d.get("mime_type") or "").lower()
+    has_thumb = bool(d["meta"].get("hasThumbnail") or d["meta"].get("thumbnailLink"))
+    if prov == "gdrive" and ext_id and ((mime.startswith("image/") and mime != "image/svg+xml") or has_thumb):
+        from urllib.parse import quote
+        d["thumbnail_url"] = f"/api/linked/gdrive/files/{quote(ext_id, safe='')}/thumbnail"
+    else:
+        d["thumbnail_url"] = ""
+    return d
+
+def get_note_pins(note_id: int, db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
+    """Lists all Linked App pins attached to a specific note."""
+    conn = get_connection(db_path)
+    rows = conn.execute("""
+        SELECT p.*, n.title AS note_title, n.project_name, n.folder_name
+        FROM note_linked_pins p
+        JOIN notes n ON p.note_id = n.id
+        WHERE p.note_id = ?
+        ORDER BY p.position ASC, p.created_at DESC, p.id DESC
+    """, (int(note_id),)).fetchall()
+    return [_deserialize_note_pin(r) for r in rows]
+
+def get_all_note_pins(
+    provider: Optional[str] = None,
+    note_id: Optional[int] = None,
+    q: Optional[str] = None,
+    db_path: Optional[Path] = None,
+) -> List[Dict[str, Any]]:
+    """Lists all Linked App pins across all notes for the global Notes Pinboard."""
+    conn = get_connection(db_path)
+    clauses: List[str] = []
+    params: List[Any] = []
+    if provider and provider.strip().lower() not in ("", "all"):
+        clauses.append("LOWER(p.provider) = LOWER(?)")
+        params.append(provider.strip())
+    if note_id is not None:
+        clauses.append("p.note_id = ?")
+        params.append(int(note_id))
+    if q and q.strip():
+        like = f"%{q.strip()}%"
+        clauses.append("(p.title LIKE ? OR p.subtitle LIKE ? OR p.snippet LIKE ? OR n.title LIKE ?)")
+        params.extend([like, like, like, like])
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    rows = conn.execute(f"""
+        SELECT p.*, n.title AS note_title, n.project_name, n.folder_name
+        FROM note_linked_pins p
+        JOIN notes n ON p.note_id = n.id
+        {where_sql}
+        ORDER BY p.created_at DESC, p.id DESC
+    """, params).fetchall()
+    return [_deserialize_note_pin(r) for r in rows]
+
+def get_note_pin(pin_id: int, db_path: Optional[Path] = None, conn: Optional[sqlite3.Connection] = None) -> Optional[Dict[str, Any]]:
+    """Fetches a single pin record by ID."""
+    c = conn if conn is not None else get_connection(db_path)
+    row = c.execute("""
+        SELECT p.*, n.title AS note_title, n.project_name, n.folder_name
+        FROM note_linked_pins p
+        JOIN notes n ON p.note_id = n.id
+        WHERE p.id = ?
+    """, (int(pin_id),)).fetchone()
+    return _deserialize_note_pin(row) if row else None
+
+def create_note_pin(
+    note_id: int,
+    provider: str,
+    title: str,
+    item_kind: str = "item",
+    linked_item_id: Optional[int] = None,
+    external_id: str = "",
+    subtitle: str = "",
+    snippet: str = "",
+    external_url: str = "",
+    mime_type: str = "",
+    meta: Optional[Dict[str, Any]] = None,
+    db_path: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Attaches a Linked App reference pin to a note (deduping identical note+provider+external_id)."""
+    clean_prov = (provider or "clip").strip().lower() or "clip"
+    clean_title = (title or "Untitled Reference").strip()[:300]
+    clean_ext_id = str(external_id or "").strip()
+    clean_kind = (item_kind or "item").strip().lower() or "item"
+    meta_str = json.dumps(meta or {})
+    conn = get_connection(db_path)
+    with conn:
+        note_row = conn.execute("SELECT id, title FROM notes WHERE id = ?", (int(note_id),)).fetchone()
+        if not note_row:
+            raise ValueError("Target note not found")
+
+        if clean_ext_id:
+            existing = conn.execute("""
+                SELECT id FROM note_linked_pins
+                WHERE note_id = ? AND LOWER(provider) = LOWER(?) AND external_id = ?
+                LIMIT 1
+            """, (int(note_id), clean_prov, clean_ext_id)).fetchone()
+            if existing:
+                conn.execute("""
+                    UPDATE note_linked_pins
+                    SET item_kind = ?, linked_item_id = COALESCE(?, linked_item_id),
+                        title = ?, subtitle = ?, snippet = ?, external_url = ?,
+                        mime_type = ?, meta_json = ?
+                    WHERE id = ?
+                """, (
+                    clean_kind, linked_item_id, clean_title, str(subtitle or "")[:300],
+                    str(snippet or "")[:1200], str(external_url or "")[:1000],
+                    str(mime_type or "")[:200], meta_str, int(existing["id"]),
+                ))
+                pin = get_note_pin(int(existing["id"]), db_path=db_path, conn=conn)
+                if pin:
+                    pin["already_pinned"] = True
+                return pin or {}
+
+        pos_row = conn.execute(
+            "SELECT COALESCE(MAX(position), -1) + 1 AS next_pos FROM note_linked_pins WHERE note_id = ?",
+            (int(note_id),),
+        ).fetchone()
+        next_pos = int(pos_row["next_pos"] if pos_row else 0)
+        cur = conn.execute("""
+            INSERT INTO note_linked_pins (
+                note_id, provider, item_kind, linked_item_id, external_id,
+                title, subtitle, snippet, external_url, mime_type, meta_json, position
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            int(note_id), clean_prov, clean_kind, linked_item_id, clean_ext_id,
+            clean_title, str(subtitle or "")[:300], str(snippet or "")[:1200],
+            str(external_url or "")[:1000], str(mime_type or "")[:200], meta_str, next_pos,
+        ))
+        pin = get_note_pin(int(cur.lastrowid), db_path=db_path, conn=conn)
+        if pin:
+            pin["already_pinned"] = False
+        return pin or {}
+
+def delete_note_pin(pin_id: int, note_id: Optional[int] = None, db_path: Optional[Path] = None) -> bool:
+    """Removes a pinned Linked App reference from a note (or globally by pin_id)."""
+    conn = get_connection(db_path)
+    with conn:
+        if note_id is not None:
+            cur = conn.execute("DELETE FROM note_linked_pins WHERE id = ? AND note_id = ?", (int(pin_id), int(note_id)))
+        else:
+            cur = conn.execute("DELETE FROM note_linked_pins WHERE id = ?", (int(pin_id),))
+        return cur.rowcount > 0
+
+def get_edimension_item(item_id: int, db_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    """Fetches a single eDimension calendar/assignment row joined with course info."""
+    conn = get_connection(db_path)
+    row = conn.execute("""
+        SELECT ei.*, c.course_code AS joined_course_code, c.course_name AS joined_course_name, c.color AS joined_course_color
+        FROM edimension_items ei
+        LEFT JOIN edimension_courses c ON ei.course_id = c.id
+        WHERE ei.id = ?
+    """, (int(item_id),)).fetchone()
+    return dict(row) if row else None
 
 # --- History Log Operations ---
 

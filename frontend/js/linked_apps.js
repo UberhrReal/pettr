@@ -1501,6 +1501,9 @@ const LinkedApps = {
                     <button type="button" class="action-icon-btn linked-mini-btn ${it.is_reminded ? "is-checked" : "is-accent"}" onclick="event.stopPropagation(); ${it.is_reminded ? `LinkedApps.unremindProviderItem(${it.id})` : `LinkedApps.remindProviderItem(${it.id})`}">
                       <i data-lucide="${it.is_reminded ? "check-circle-2" : "bell-plus"}" style="width:12px;height:12px;"></i> ${it.is_reminded ? "Reminded" : "+ Remind"}
                     </button>
+                    <button type="button" class="action-icon-btn linked-mini-btn" onclick="event.stopPropagation(); LinkedApps.openPushToNoteModal('linked_item', ${it.id})" title="Pin to Notes Pinboard">
+                      <i data-lucide="pin" style="width:12px;height:12px;"></i> Pin
+                    </button>
                     ${it.source_url ? `<a class="action-icon-btn linked-mini-btn" href="${this.escapeHtml(it.source_url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="Open on GitHub">↗</a>` : ""}
                   </div>
                 </article>
@@ -1556,6 +1559,9 @@ const LinkedApps = {
                 <div class="linked-item-actions" style="margin-top:8px;" onclick="event.stopPropagation()">
                   <button type="button" class="action-icon-btn linked-mini-btn ${it.is_reminded ? "is-checked" : "is-accent"}" onclick="event.stopPropagation(); ${it.is_reminded ? `LinkedApps.unremindProviderItem(${it.id})` : `LinkedApps.remindProviderItem(${it.id})`}">
                     <i data-lucide="${it.is_reminded ? "check-circle-2" : "bell-plus"}" style="width:12px;height:12px;"></i> ${it.is_reminded ? "Reminded" : "+ Remind"}
+                  </button>
+                  <button type="button" class="action-icon-btn linked-mini-btn" onclick="event.stopPropagation(); LinkedApps.openPushToNoteModal('linked_item', ${it.id})" title="Pin to Notes Pinboard">
+                    <i data-lucide="pin" style="width:12px;height:12px;"></i> Pin
                   </button>
                   ${isUnreadGh ? `
                     <button type="button" class="action-icon-btn linked-mini-btn" onclick="event.stopPropagation(); LinkedApps.markGithubNotificationRead(${it.id})">
@@ -2758,6 +2764,7 @@ const LinkedApps = {
           </div>
           <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
             ${pdfExportBtn}
+            <button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.openPushToNoteModal('gdrive_file', '${this.escapeHtml(f.id)}')" title="Pin to Notes Pinboard (live reference, no local cache)"><i data-lucide="pin" style="width:12px;height:12px;"></i> Pin</button>
             ${downloadBtn}
             ${f.webViewLink ? `<a class="action-icon-btn linked-mini-btn" href="${this.escapeHtml(f.webViewLink)}" target="_blank" rel="noopener noreferrer" title="Open in Google Drive">↗</a>` : ""}
             ${expandBtn}
@@ -2831,6 +2838,9 @@ const LinkedApps = {
                 ${f.size ? this.formatByteSize(f.size) : this.escapeHtml(typeTag)}${f.modifiedTime ? ` · ${this.escapeHtml(this.formatDueShort(f.modifiedTime))}` : ""}
               </span>
               <div class="gdrive-file-actions" onclick="event.stopPropagation()">
+                <button type="button" class="action-icon-btn linked-tiny-btn" onclick="LinkedApps.openPushToNoteModal('gdrive_file', '${this.escapeHtml(f.id)}')" title="Pin to Notes Pinboard">
+                  <i data-lucide="pin" style="width:11px;height:11px;"></i>
+                </button>
                 <button type="button" class="action-icon-btn linked-tiny-btn" onclick="LinkedApps.downloadGdriveFile('${this.escapeHtml(f.id)}')" title="Download">
                   <i data-lucide="download" style="width:11px;height:11px;"></i>
                 </button>
@@ -3525,6 +3535,9 @@ const LinkedApps = {
             </button>
             ${isEventList ? `<button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.pullItem(${it.id}, 'event', false, false)">+ Event</button>` : ""}
             ${this.renderCourseSelectorHtml(it)}
+            <button type="button" class="action-icon-btn linked-tiny-btn" onclick="event.stopPropagation(); LinkedApps.openPushToNoteModal('edimension_item', ${it.id})" title="Pin to Notes Pinboard">
+              <i data-lucide="pin" style="width:12px;height:12px;"></i>
+            </button>
             <button type="button" class="action-icon-btn linked-tiny-btn" onclick="LinkedApps.dismissEdimItem(${it.id})" title="Dismiss assignment (restore later in History → Archive)" style="margin-left:auto; color:var(--text-muted);">
               <i data-lucide="archive-x" style="width:12px;height:12px;"></i>
             </button>
@@ -3808,6 +3821,9 @@ const LinkedApps = {
             </button>
             ${isEv ? `<button type="button" class="action-icon-btn linked-mini-btn" onclick="LinkedApps.pullItem(${it.id}, 'event', false)" title="Add as Event">+ Event</button>` : ""}
             ${this.renderCourseSelectorHtml(it)}
+            <button type="button" class="action-icon-btn linked-tiny-btn" onclick="event.stopPropagation(); LinkedApps.openPushToNoteModal('edimension_item', ${it.id})" title="Pin to Notes Pinboard">
+              <i data-lucide="pin" style="width:12px;height:12px;"></i>
+            </button>
             <button type="button" class="action-icon-btn linked-tiny-btn" onclick="LinkedApps.dismissEdimItem(${it.id})" title="Dismiss assignment (restore in Archive)" style="margin-left:auto; color:var(--text-muted);">
               <i data-lucide="archive-x" style="width:12px;height:12px;"></i>
             </button>
@@ -4040,6 +4056,236 @@ const LinkedApps = {
       }
     } catch (e) {
       if (typeof App !== "undefined" && App.showToast) App.showToast("Failed to pull eDimension item", true);
+    }
+  },
+
+  async openPushToNoteModal(sourceType, itemId, prefillClip = null) {
+    const modal = document.getElementById("linkedPushToNoteModal");
+    const summaryEl = document.getElementById("linkedPushToNoteSummary");
+    const clipFields = document.getElementById("linkedPushToNoteClipFields");
+    const selectEl = document.getElementById("linkedPushNoteSelect");
+    const newTitleRow = document.getElementById("linkedPushNewTitleRow");
+    const newTitleInput = document.getElementById("linkedPushNewTitleInput");
+    const inlineCb = document.getElementById("linkedPushAlsoInlineCb");
+    const headingEl = document.getElementById("linkedPushToNoteHeading");
+    if (!modal || !selectEl) return;
+
+    let displayTitle = "Reference";
+    let displaySub = "";
+    let fileMeta = null;
+
+    if (sourceType === "gdrive_file") {
+      const f = (this.gdriveFiles || []).find(x => String(x.id) === String(itemId))
+        || (this.gdriveSelectedFile && String(this.gdriveSelectedFile.id) === String(itemId) ? this.gdriveSelectedFile : null);
+      fileMeta = f || { id: itemId, name: String(itemId) };
+      displayTitle = fileMeta.name || "Google Drive File";
+      displaySub = "Google Drive · Live reference (no local copy cached)";
+    } else if (sourceType === "edimension_item") {
+      const allEdim = [
+        ...(this.overview?.all_upcoming_items || []),
+        ...(this.overview?.deadlines || []),
+        ...(this.overview?.classes || [])
+      ];
+      const ed = allEdim.find(x => Number(x.id) === Number(itemId));
+      displayTitle = ed?.title || `eDimension Item #${itemId}`;
+      displaySub = [ed?.course_code || ed?.project_name, ed?.due_date || ed?.start_time].filter(Boolean).join(" · ") || "eDimension";
+    } else if (sourceType === "webview_clip") {
+      displayTitle = prefillClip?.title || "Portal Web Clip";
+      displaySub = prefillClip?.url || prefillClip?.provider || "Webview Clip";
+    } else {
+      if (!this.providerOverview) {
+        try {
+          const pr = await fetch("/api/linked/overview");
+          if (pr.ok) this.providerOverview = await pr.json();
+        } catch (_) {}
+      }
+      let found = null;
+      const provs = this.providerOverview?.providers || {};
+      for (const p of Object.values(provs)) {
+        const hit = (p?.items || []).find(x => Number(x.id) === Number(itemId));
+        if (hit) { found = hit; break; }
+      }
+      displayTitle = found?.title || `Linked Item #${itemId}`;
+      displaySub = [found?.provider, found?.subtitle].filter(Boolean).join(" · ") || "Linked App";
+    }
+
+    this._pendingPushToNote = { sourceType, itemId, fileMeta, prefillClip, displayTitle };
+
+    if (headingEl) {
+      headingEl.textContent = sourceType === "webview_clip" ? "Clip Portal Reference to Note" : "Pin to Note";
+    }
+    if (summaryEl) {
+      summaryEl.innerHTML = `<div style="font-weight:700; margin-bottom:2px;">${this.escapeHtml(displayTitle)}</div><div class="font-mono" style="font-size:11px; color:var(--text-muted);">${this.escapeHtml(displaySub)}</div>`;
+    }
+    if (clipFields) {
+      if (sourceType === "webview_clip") {
+        clipFields.style.display = "flex";
+        const ct = document.getElementById("linkedPushClipTitle");
+        const cs = document.getElementById("linkedPushClipSnippet");
+        if (ct) ct.value = prefillClip?.title || "";
+        if (cs) cs.value = prefillClip?.snippet || "";
+      } else {
+        clipFields.style.display = "none";
+      }
+    }
+
+    let notesList = (typeof Notes !== "undefined" && Array.isArray(Notes.allNotes) && Notes.allNotes.length)
+      ? Notes.allNotes
+      : [];
+    if (notesList.length === 0) {
+      try {
+        const nr = await fetch("/api/notes");
+        if (nr.ok) notesList = await nr.json();
+      } catch (_) {}
+    }
+
+    const activeNoteId = (typeof Notes !== "undefined" && Notes.currentNoteId) ? String(Notes.currentNoteId) : "";
+    let opts = (notesList || []).map(n =>
+      `<option value="${n.id}" ${String(n.id) === activeNoteId ? "selected" : ""}>${this.escapeHtml(n.title || "Untitled Note")}</option>`
+    ).join("");
+    opts += `<option value="__new__"${(notesList || []).length === 0 ? " selected" : ""}>+ Create New Note</option>`;
+    selectEl.innerHTML = opts;
+
+    const isNew = selectEl.value === "__new__";
+    if (newTitleRow) newTitleRow.style.display = isNew ? "block" : "none";
+    if (newTitleInput) newTitleInput.value = displayTitle.slice(0, 120);
+    if (inlineCb) inlineCb.checked = true;
+
+    modal.style.display = "flex";
+    if (window.lucide) window.lucide.createIcons();
+  },
+
+  openWebviewClipToNote() {
+    const prov = this.selectedApp === "outlook" ? "outlook" : "edimension";
+    const urlText = (document.getElementById("edimWebviewUrlLabel")?.textContent || "").trim();
+    const cleanUrl = /^https?:\/\//i.test(urlText) ? urlText : "";
+    const defaultTitle = prov === "outlook"
+      ? (urlText && urlText !== "Sleeping" ? `Outlook — ${urlText}` : "Outlook Message Clip")
+      : (urlText && urlText !== "Sleeping" ? `eDimension — ${urlText}` : "eDimension Portal Clip");
+    this.openPushToNoteModal("webview_clip", null, {
+      provider: prov,
+      title: defaultTitle,
+      url: cleanUrl,
+      snippet: ""
+    });
+  },
+
+  onPushNoteSelectChange(val) {
+    const row = document.getElementById("linkedPushNewTitleRow");
+    if (row) row.style.display = val === "__new__" ? "block" : "none";
+  },
+
+  closePushToNoteModal() {
+    const modal = document.getElementById("linkedPushToNoteModal");
+    if (modal) modal.style.display = "none";
+    this._pendingPushToNote = null;
+  },
+
+  async submitPushToNote(event) {
+    event.preventDefault();
+    const ctx = this._pendingPushToNote;
+    if (!ctx) return;
+
+    const selectEl = document.getElementById("linkedPushNoteSelect");
+    const newTitle = (document.getElementById("linkedPushNewTitleInput")?.value || "").trim() || ctx.displayTitle;
+    const alsoInline = Boolean(document.getElementById("linkedPushAlsoInlineCb")?.checked);
+    const chosenVal = selectEl ? selectEl.value : "__new__";
+    const noteId = chosenVal && chosenVal !== "__new__" ? Number(chosenVal) : null;
+
+    try {
+      let result = null;
+      if (ctx.sourceType === "webview_clip") {
+        let targetNoteId = noteId;
+        const clipTitle = (document.getElementById("linkedPushClipTitle")?.value || "").trim() || ctx.displayTitle;
+        const clipSnippet = (document.getElementById("linkedPushClipSnippet")?.value || "").trim();
+        const clipUrl = ctx.prefillClip?.url || "";
+        const clipProv = ctx.prefillClip?.provider || "clip";
+        if (!targetNoteId) {
+          const cr = await fetch("/api/notes", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: newTitle || clipTitle, content: "" })
+          });
+          const cd = await cr.json();
+          targetNoteId = cd.note?.id;
+        }
+        const res = await fetch(`/api/notes/${targetNoteId}/pins`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            provider: clipProv,
+            item_kind: "clip",
+            external_id: `${clipProv}:${Date.now()}`,
+            title: clipTitle,
+            subtitle: clipUrl ? clipUrl.replace(/^https?:\/\//, "").slice(0, 60) : `${clipProv} webview clip`,
+            snippet: clipSnippet,
+            external_url: clipUrl
+          })
+        });
+        result = await res.json();
+        if (!res.ok) throw new Error(result.detail || "Could not clip to note");
+        result.note_id = targetNoteId;
+      } else {
+        const endpoint = ctx.sourceType === "gdrive_file"
+          ? `/api/linked/gdrive/files/${encodeURIComponent(ctx.itemId)}/pin-to-note`
+          : `/api/linked/items/${ctx.itemId}/pin-to-note`;
+        const payload = {
+          note_id: noteId,
+          new_note_title: noteId ? null : newTitle,
+          item_source: ctx.sourceType,
+          file_meta: ctx.fileMeta || null
+        };
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        result = await res.json();
+        if (!res.ok) throw new Error(result.detail || "Could not pin to note");
+      }
+
+      const targetNoteId = result.note_id || noteId;
+      const pin = result.pin;
+
+      if (alsoInline && pin && targetNoteId && typeof Notes !== "undefined") {
+        if (String(Notes.currentNoteId) === String(targetNoteId) && document.getElementById("noteContentArea")) {
+          const cardHtml = `${Notes.buildInlinePinCardHtml(pin)}<p><br></p>`;
+          document.getElementById("noteContentArea").insertAdjacentHTML("beforeend", cardHtml);
+          await Notes.saveCurrentNote();
+        } else {
+          const notesRes = await fetch("/api/notes");
+          const allNotes = notesRes.ok ? await notesRes.json() : [];
+          const targetNote = (allNotes || []).find(n => String(n.id) === String(targetNoteId));
+          if (targetNote) {
+            const cardHtml = `${Notes.buildInlinePinCardHtml(pin)}<p><br></p>`;
+            await fetch("/api/notes", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                id: targetNote.id,
+                title: targetNote.title || newTitle,
+                content: `${targetNote.content || ""}${cardHtml}`,
+                project_name: targetNote.project_name || null,
+                folder_name: targetNote.folder_name || null,
+                event_id: targetNote.event_id || null,
+                event_title: targetNote.event_title || null,
+                update_links: true
+              })
+            });
+          }
+        }
+      }
+
+      this.closePushToNoteModal();
+      if (typeof Notes !== "undefined") {
+        await Promise.all([Notes.loadAllPins(), Notes.loadNotes(Notes.currentNoteId || targetNoteId)]);
+      }
+      if (typeof App !== "undefined" && App.showToast) {
+        App.showToast(`Pinned to Notes${alsoInline ? " (with inline reference)" : ""}`);
+      }
+    } catch (err) {
+      console.error(err);
+      if (typeof App !== "undefined" && App.showToast) App.showToast(err.message || "Failed to pin to note", true);
     }
   },
 };
