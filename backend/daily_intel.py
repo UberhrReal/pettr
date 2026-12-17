@@ -5,6 +5,7 @@ with curated aerospace/engineering historical milestones and non-duplication saf
 """
 
 import os
+import re
 import json
 import logging
 import asyncio
@@ -671,87 +672,63 @@ def _build_daily_greeting_context(target_date: datetime.date, db_path: Optional[
 
 
 DAWN_TOPIC_ANGLES = [
-    "the sheer willpower it takes to become a functional human before 10am",
-    "morning coffee hitting before the rest of your brain boots up",
-    "browser tabs from yesterday patiently waiting on screen like nothing happened",
-    "looking out the window to check weather because forecasting apps lie anyway",
-    "a gentle nudge to drink an actual glass of water before third espresso",
-    "starting the morning at your own pace instead of forcing hustle energy",
-    "that brief illusion of freshness right before checking notifications",
-    "picking headphones music to set a calm tone for the morning",
-    "slow-blink stretching in front of the monitor while warming up",
-    "first clean breeze or grey morning light outside",
-    "having a suspiciously specific breakfast craving at 8am",
-    "the gap between waking up early and actually being awake",
-    "tidying one small digital corner just to feel organised before noon",
-    "fresh morning air hitting better than five rushed alarms",
-    "mild regret about whatever time the lights went out last night",
-    "sunlight hitting the desk nicely for once",
-    "catching a quiet two-minute daydream with a warm mug in hand",
-    "cool morning stillness before daytime noise kicks in",
+    "waking up before morning coffee works",
+    "drinking water before your next coffee",
+    "yesterday's browser tabs still waiting open",
+    "checking the weather through a real window",
+    "easing into the morning without rushing",
+    "morning silence before messages start arriving",
+    "picking music before starting anything heavy",
+    "stretching after sitting down at the desk",
+    "feeling half awake despite getting up early",
+    "deciding what sounds good for breakfast",
+    "fresh morning air hitting the room",
+    "tidying up one small tab before starting",
 ]
 
 AFTERNOON_TOPIC_ANGLES = [
-    "post-lunch mental slowdown turning ordinary sentences into soup",
-    "opening a fresh browser tab and forgetting what brought you there",
-    "realising iced coffee does not legally qualify as hydration",
-    "that stretch around 3pm where one hour somehow takes three",
-    "reorganising colour tags and calling it productive momentum",
-    "headphones still sitting on your ears long after the playlist finished",
-    "afternoon rain or bright screen glare depending on window luck",
-    "a tiny mid-afternoon snack hunt disguised as a walk break",
-    "posture slowly morphing into a shrimp in the desk chair",
-    "keeping forty browser tabs open for just one quick lookup",
-    "steady pacing beating frantic multitasking cleanly after lunch",
-    "polishing a tiny aesthetic detail that didn't strictly need touching today",
-    "catching a quiet second wind right when the slump looked permanent",
-    "mechanical keyboard clicking while mostly staring off to think",
-    "letting your shoulders drop cleanly away from your ears",
-    "mild amusement at how dramatic work emails sound at 2pm",
-    "deciding whether hot tea or cold water rescues the afternoon faster",
-    "setting up a smooth, unhurried wind-down later on",
+    "the post-lunch dip slowing down focus",
+    "opening a new tab and forgetting why",
+    "remembering iced coffee isn't hydration",
+    "mid-afternoon glare hitting your screen",
+    "forty browser tabs staying open all afternoon",
+    "reorganising colours instead of deep work",
+    "taking a quick break for water and air",
+    "catching your posture slumping toward the desk",
+    "headphones still on after the music stopped",
+    "steady work beating frantic multitasking",
+    "deciding between tea or cold water",
+    "finding a calm second wind around 4pm",
 ]
 
 EVENING_TOPIC_ANGLES = [
-    "sky shifting colour outside while indoor pixels stay blindingly bright",
-    "closing half those browser tabs at the end of the day feels oddly therapeutic",
-    "deciding what counts as an actual dinner instead of cereal or snacks",
-    "headphones finally coming off after a full afternoon",
-    "resisting the urge to start a brand-new rabbit hole around 8pm",
-    "evening cool-down breeze after a noisy day",
-    "wrapping up one sensible detail so tonight stays genuinely peaceful",
-    "couch gravity steadily winning the negotiation past sunset",
-    "a friendly nudge to drink water before evening slips away",
-    "switching to warmer dimmer screen vibes as daylight fades",
-    "ambient quiet settling nicely across the workspace by dusk",
-    "leaving notifications alone for twenty clean minutes",
-    "accepting that tomorrow is allowed to carry its share too",
-    "evening tea or decaf comfort while slowing the tempo",
-    "noticing how quickly the week keeps flying past again",
-    "giving your eyes a proper break from crisp white windows",
-    "letting yourself unwind cleanly without fake productivity guilt",
-    "a relaxed evening playlist carrying the shift into night",
+    "the sky winding down into evening outside",
+    "closing half the browser tabs before night",
+    "figuring out dinner instead of random snacks",
+    "taking headphones off after a busy day",
+    "skipping new rabbit holes after 8pm",
+    "switching to warmer dimmer screen light",
+    "leaving messages untouched for twenty minutes",
+    "drinking water before evening gets away",
+    "letting yourself unwind without guilt",
+    "soft evening quiet settling across the desk",
+    "stopping work cleanly so tonight feels rested",
+    "putting on something calm after sunset",
 ]
 
 NIGHT_TOPIC_ANGLES = [
-    "midnight optimism trying to pass as a reasonable bedtime",
-    "bright laptop glow feeling like a flashbang in a dark room",
-    "late-night stillness once daytime pings finally stop arriving",
-    "making a mental deal to sleep 'in ten minutes' three times in a row",
-    "a midnight kitchen wander just to inspect the fridge for fun",
-    "2am ideas that sound brilliant tonight and questionable tomorrow morning",
-    "distant rain or hush in the air well after midnight",
-    "taking one last glass of water and calling it an early enough night",
-    "future-you quietly judging present-you for staying up past 1am",
-    "closing thirty dormant tabs before shutting the laptop lid cleanly",
-    "dim ambient screen glow while the rest of the street sleeps",
-    "spotting diminishing returns after midnight and parking things cleanly",
-    "cool late-night air outside while everything winds down",
-    "double-checking a file was saved before zoning out completely",
-    "letting proper rest do more work than another hour of squinting",
-    "giving your brain real quiet time instead of doomscrolling on autopilot",
-    "calm night focus tapering softly toward pillow time",
-    "putting head to pillow before morning arrives uninvited",
+    "staying up past a sensible bedtime",
+    "screen brightness feeling too harsh at night",
+    "late-night quiet after daytime pings stop",
+    "saying ten more minutes three times over",
+    "wandering into the kitchen past midnight",
+    "2am ideas that can wait until morning",
+    "closing old tabs before shutting down",
+    "having a glass of water before sleep",
+    "cool late-night air outside your window",
+    "saving your work cleanly before zoning out",
+    "letting real sleep beat another late hour",
+    "heading to bed before sunrise sneaks up",
 ]
 
 _LEGACY_SAMPLE_CLONES = [
@@ -770,6 +747,44 @@ _LEGACY_SAMPLE_CLONES = [
     "shambles rn",
     "peak fake productivity",
 ]
+
+
+_SALAD_COLLISIONS = (
+    ("glare", "icy"),
+    ("ac's icy grip",),
+    ("soup", "pixel"),
+    ("flashbang", "espresso"),
+)
+
+_GRAMMAR_CONNECTORS_RE = re.compile(
+    r"\b(the|a|an|to|of|in|on|at|for|by|and|or|but|with|from|into|until|before|after|"
+    r"your|my|our|their|you|we|they|i|it|this|that|these|those|"
+    r"am|is|are|was|were|be|been|being|do|does|did|don't|doesn't|didn't|can|can't|could|will|won't|would|"
+    r"have|has|had|haven't|get|gets|got|make|makes|take|takes|keep|keeps|need|needs|want|wants|"
+    r"feel|feels|look|looks|try|tries|start|starts|stop|stops|open|close|drink|hydrate|sleep|head|go|goes|"
+    r"like|just|still|already|barely|not|no|only|than|too|so|very|really|actually|maybe|honestly|"
+    r"you're|i'm|it's|that's|there's|what's|let's|we're|they're)\b",
+    re.I,
+)
+
+
+def _is_nonsense_word_salad(candidate: str) -> bool:
+    """Rejects fragmented noun-mashups or incoherent word combinations lacking clear meaning."""
+    s = (candidate or "").strip()
+    low = s.lower()
+    if any(all(term in low for term in grp) for grp in _SALAD_COLLISIONS):
+        return True
+    words = re.findall(r"[a-zA-Z0-9']+", s)
+    if len(words) < 3:
+        return True
+    # Longer lines without at least 2 connectors/verbs/pronouns are usually stacked-noun mashups
+    connector_hits = len(_GRAMMAR_CONNECTORS_RE.findall(s))
+    if len(words) >= 6 and connector_hits < 2:
+        return True
+    # Reject heavy punchline/hashtag noise or awkward colon-stacked slogans
+    if s.count("#") > 0 or s.count(":") > 1 or s.count("|") > 0:
+        return True
+    return False
 
 
 def _is_repetitive_or_template_clone(candidate: str, existing: List[str]) -> bool:
@@ -863,19 +878,18 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
     system_prompt = (
         f"You are writing 5 short dashboard greeting lines for {user_name} from the perspective of PETTR itself.\n"
         "Perspective & Identity (CRITICAL):\n"
-        "- PETTR is a calm, thoughtful, non-corporeal software workspace — NOT an embodied character, companion, or AI fox (that is Cazz's role, never PETTR's).\n"
+        "- PETTR is a calm, non-corporeal software workspace — NOT an embodied character or AI fox (that is Cazz, never PETTR).\n"
         "- NEVER speak in first person: strictly FORBIDDEN to use 'I', 'me', 'my', 'mine', 'I'm', 'I've', 'we', 'us', or 'our'.\n"
-        "- NEVER claim to have hands, eyes, cooling fans, a body, or live in a server rack, and NEVER mention Claude, GPT, or Cazz.\n"
-        "- Write strictly user-facing statements, warm dry observations, or light everyday remarks addressed to {user_name} (using 'you'/'your' or direct observation).\n"
-        "Voice rules:\n"
-        "- Calm, intelligent, understated wit paired with genuine friendliness — never loud, frantic, poetic word-salad, or preachy.\n"
-        "- Every line MUST be a single coherent, meaningful thought (6-18 words). NEVER mash unrelated nouns together just to sound quirky.\n"
-        "- Use natural contractions, subtle modern phrasing, gentle ellipses (...) where fitting, and skip trailing periods when cleaner.\n"
-        "- NEVER use British or Australian slang (NEVER say 'mate', 'bloke', 'bruv', 'innit', 'cheers', 'chap', 'lad', or 'bloody') — sound like global internet English, NOT a British pub.\n"
-        "- Zero toxic positivity or AI assistant fluff ('delve', 'leverage', 'streamline', 'robust', 'You got this!') unless very lightly deadpan.\n"
-        "- Spelling convention ONLY: use British English spelling (colour, organise, centre, favour, realise) without British slang.\n"
-        f"- Address {user_name} ONLY in direct speech in at most 1 line (NEVER talk about them in third person).\n"
-        "- Never mention tasks, to-do lists, deadlines, schedules, or historical trivia.\n"
+        "- Address the user naturally in plain, complete English sentences using 'you'/'your' or direct everyday observations.\n"
+        "Clarity & Tone Rules (VERY IMPORTANT):\n"
+        "- Write clean, grounded, relatable one-liners (6-14 words). Every line MUST make literal, clear everyday sense.\n"
+        "- NEVER stack unrelated metaphors, random nouns, or cryptic word combinations just to sound clever.\n"
+        "- Keep a dry, warm, understated tone with natural contractions ('you're', 'it's', 'don't'); skip trailing periods when casual.\n"
+        "- NEVER use British slang ('mate', 'bloke', 'bruv', 'innit', 'cheers', 'chap', 'lad', 'bloody').\n"
+        "- Zero corporate fluff or forced cheerfulness ('delve', 'leverage', 'streamline', 'robust', 'You got this!').\n"
+        "- Spelling convention ONLY: British English spelling (colour, organise, centre, favour, realise).\n"
+        f"- Use '{user_name}' directly in at most 1 line (never refer to them in third person).\n"
+        "- Never mention tasks, deadlines, schedules, or historical facts.\n"
         'Return ONLY valid JSON: {"phrases": ["line 1", "line 2", "line 3", "line 4", "line 5"]}.'
     )
 
@@ -885,15 +899,14 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
         f"User name: {user_name}\n"
         f"{holiday_block}"
         f"{avoid_recent_block}\n"
-        f"Write 5 distinct, calm, intelligent, user-facing {period_name} lines from PETTR (NO first-person I/me/my) — aim one clear observation at each topic below:\n"
+        f"Write 5 plain, relatable, clearly worded {period_name} lines from PETTR (zero I/me/my pronouns) inspired loosely by each topic:\n"
         f"{angles_block}\n\n"
         "Rules:\n"
         f"- Fit {period_name} only (never mention another time of day).\n"
-        "- Non-corporeal workspace perspective ONLY: address the user or observe the day directly — zero I/me/my pronouns.\n"
-        "- Keep each line coherent and understated (no forced metaphors, no all-caps).\n"
-        "- Global internet English only — NEVER say 'mate', 'bloke', 'bruv', 'innit', 'cheers', or 'chap'.\n"
-        f"- Use 'you'; reserve '{user_name}' for direct speech in at most 1 line.\n"
-        "- Zero mentions of tasks, deadlines, schedules, or historical facts.\n\n"
+        "- Plain, clear English you would actually say aloud — no forced metaphors or weird noun stacking.\n"
+        "- Global English only (zero British slang) with British spelling.\n"
+        f"- Use 'you'; reserve '{user_name}' for at most 1 line.\n"
+        "- Zero mentions of tasks, deadlines, or trivia.\n\n"
         'Return ONLY JSON: {"phrases": ["...", "...", "...", "...", "..."]}'
     )
 
@@ -916,9 +929,9 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
                 "format": "json",
                 "stream": False,
                 "options": {
-                    "temperature": 0.70,
-                    "top_p": 0.88,
-                    "repeat_penalty": 1.12,
+                    "temperature": 0.52,
+                    "top_p": 0.82,
+                    "repeat_penalty": 1.08,
                     "seed": random.randint(1, 2_000_000_000),
                     "num_predict": 320,
                 }
@@ -973,6 +986,8 @@ async def generate_llm_typewriter_lines(target_date: datetime.date,
                         if _has_first_person_persona(s):
                             continue
                         if not holiday_info and _mentions_tasks_or_trivia(s):
+                            continue
+                        if _is_nonsense_word_salad(s):
                             continue
                         if _is_repetitive_or_template_clone(s, cleaned + prior_phrases):
                             continue

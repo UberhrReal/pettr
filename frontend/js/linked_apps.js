@@ -397,7 +397,8 @@ const LinkedApps = {
       };
       bayPointerControllers.push(updatePointerOnBay);
 
-      const activateHighlight = () => {
+      const activateHighlight = (e) => {
+        if (deckHoverDisabled(e)) return;
         if (this._isLaunchingApp || hub.classList.contains("is-launching")) return;
         clearPendingLeave();
         this.focusedHubIndex = idx;
@@ -409,6 +410,7 @@ const LinkedApps = {
 
       card.addEventListener("focus", activateHighlight);
       card.addEventListener("blur", () => {
+        if (deckHoverDisabled()) return;
         resetCard();
         scheduleDeckReset();
       });
@@ -417,11 +419,16 @@ const LinkedApps = {
     const hitInRect = (rect, cx, cy, pad = 0) =>
       rect && rect.width > 10 && cx >= rect.left - pad && cx <= rect.right + pad && cy >= rect.top - pad && cy <= rect.bottom + pad;
 
-    const deckHoverDisabled = () => typeof window !== "undefined" && window.innerWidth <= 768;
+    const deckHoverDisabled = (e = null) => {
+      if (e && e.pointerType && e.pointerType !== "mouse") return true;
+      if (typeof window === "undefined") return false;
+      if (window.innerWidth <= 900) return true;
+      return Boolean(window.matchMedia && window.matchMedia("(hover: none)").matches);
+    };
 
     // Unified front-to-back pointer hit-test matching physical bookstack order (slot 0 < 1 < 2 < 3)
     deck.addEventListener("pointermove", (e) => {
-      if (deckHoverDisabled()) return;
+      if (deckHoverDisabled(e)) return;
       if (this._isLaunchingApp || hub.classList.contains("is-launching")) return;
       clearPendingLeave();
       const cx = e.clientX;
@@ -468,8 +475,14 @@ const LinkedApps = {
       }
     });
 
-    deck.addEventListener("pointerenter", clearPendingLeave);
-    deck.addEventListener("pointerleave", scheduleDeckReset);
+    deck.addEventListener("pointerenter", (e) => {
+      if (deckHoverDisabled(e)) return;
+      clearPendingLeave();
+    });
+    deck.addEventListener("pointerleave", (e) => {
+      if (deckHoverDisabled(e)) return;
+      scheduleDeckReset();
+    });
 
     hub.addEventListener("keydown", (e) => {
       if (this.selectedApp !== null) return;
@@ -641,7 +654,7 @@ const LinkedApps = {
     const appObj = this.APPS.find(a => a.id === appId);
     const cardEl = sourceEl || document.querySelector(`.linked-monolith-card[data-app-id="${appId}"]`);
     const reduceMotion = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const isFlatGrid = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 820px), (hover: none)").matches;
+    const isFlatGrid = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 900px), (hover: none)").matches;
 
     if (fromHub && cardEl && !reduceMotion && !isFlatGrid && cardEl.offsetWidth > 40 && cardEl.offsetHeight > 40) {
       this._clearExpandTimers();

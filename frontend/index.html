@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=27.4">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=28.0">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -148,21 +148,21 @@
                 <button type="button" class="action-icon-btn close-mini-btn" onclick="App.toggleThemeSlider()" aria-label="Close theme drawer"><i data-lucide="x" style="width:11px;height:11px;"></i></button>
               </div>
               <div class="world-selector-grid" id="worldSelectorGrid" role="group" aria-label="Select theme">
-                <button type="button" class="world-selector-card active" data-world-option="nature" onclick="App.setWorld('nature')" aria-pressed="true">
+                <button type="button" class="world-selector-card active" data-world-option="nature" onclick="App.setWorld('nature')" aria-pressed="true" title="Click again to toggle default blur &amp; dim">
                   <span class="world-card-swatch is-nature" aria-hidden="true"><i data-lucide="mountain"></i></span>
                   <span class="world-card-copy">
                     <span class="world-card-name">Nature</span>
                     <span class="world-card-sub">Diurnal Skies</span>
                   </span>
                 </button>
-                <button type="button" class="world-selector-card" data-world-option="gateway" onclick="App.setWorld('gateway')" aria-pressed="false">
+                <button type="button" class="world-selector-card" data-world-option="gateway" onclick="App.setWorld('gateway')" aria-pressed="false" title="Click again to toggle default blur &amp; dim">
                   <span class="world-card-swatch is-gateway" aria-hidden="true"><i data-lucide="rocket"></i></span>
                   <span class="world-card-copy">
                     <span class="world-card-name">Gateway</span>
                     <span class="world-card-sub">Launch Complex</span>
                   </span>
                 </button>
-                <button type="button" class="world-selector-card" data-world-option="deep-blue" onclick="App.setWorld('deep-blue')" aria-pressed="false">
+                <button type="button" class="world-selector-card" data-world-option="deep-blue" onclick="App.setWorld('deep-blue')" aria-pressed="false" title="Click again to toggle default blur &amp; dim">
                   <span class="world-card-swatch is-deep-blue" aria-hidden="true"><i data-lucide="waves"></i></span>
                   <span class="world-card-copy">
                     <span class="world-card-name">Deep Blue</span>
@@ -208,7 +208,38 @@
         <button class="action-icon-btn header-utility-tab-btn" id="headerSettingsBtn" data-utility-tab="settings" onclick="App.switchTab('settings')" title="Settings" aria-label="Settings"><i data-lucide="settings" style="width:13px;height:13px;display:inline-block;vertical-align:-1px;"></i></button>
         <button class="action-icon-btn header-utility-tab-btn" id="headerGuideBtn" data-utility-tab="guide" onclick="App.switchTab('guide')" title="Guide" aria-label="Guide"><i data-lucide="help-circle" style="width:13px;height:13px;display:inline-block;vertical-align:-1px;"></i></button>
         <button class="action-icon-btn scenic-hide-btn" id="scenicModeToggleBtn" onclick="App.enterScenicMode()" title="Hide Dashboard [Alt+Z]" aria-label="Hide Dashboard"><i data-lucide="eye-off" style="width:13px;height:13px;display:inline-block;vertical-align:-1px;"></i></button>
-        <button class="action-icon-btn lock-btn" onclick="App.logout()" title="Lock" aria-label="Lock Session"><i data-lucide="lock" style="width:13px;height:13px;display:inline-block;vertical-align:-1px;"></i></button>
+        <button class="action-icon-btn lock-btn" id="headerLockBtn" onclick="App.logout()" title="Lock" aria-label="Lock Session"><i data-lucide="lock" style="width:13px;height:13px;display:inline-block;vertical-align:-1px;"></i></button>
+      </div>
+      <!-- Mobile Radial Tool Wheel (collapsed header utilities <= 900px) -->
+      <div id="mobileToolWheelBackdrop" class="mobile-tool-wheel-backdrop" style="display:none;" onclick="App.toggleMobileToolWheel(false)" aria-hidden="true"></div>
+      <div id="mobileToolWheelWrap" class="mobile-tool-wheel-wrap">
+        <button type="button" class="mobile-tool-wheel-btn" id="mobileToolWheelBtn" onclick="event.stopPropagation(); App.toggleMobileToolWheel()" aria-expanded="false" aria-label="Quick tools" title="Tools &amp; status">
+          <i data-lucide="sliders-horizontal" style="width:16px;height:16px;"></i>
+          <span class="mobile-wheel-dot" id="mobileWheelStatusDot" aria-hidden="true"></span>
+        </button>
+        <div class="mobile-tool-wheel-menu" id="mobileToolWheelMenu" role="menu" aria-label="Quick tools menu">
+          <button type="button" class="mobile-tool-wheel-node" role="menuitem" style="--wheel-idx:0;" onclick="App.toggleMobileToolWheel(false); HoraceChat.toggle()" title="Cassandra (Cazz)" aria-label="Cassandra">
+            <i data-lucide="sparkles" style="width:15px;height:15px;"></i><span>Cazz</span>
+          </button>
+          <button type="button" class="mobile-tool-wheel-node" role="menuitem" style="--wheel-idx:1;" onclick="App.toggleMobileToolWheel(false); CommandPalette.open()" title="Search" aria-label="Search">
+            <i data-lucide="search" style="width:15px;height:15px;"></i><span>Search</span>
+          </button>
+          <button type="button" class="mobile-tool-wheel-node" role="menuitem" style="--wheel-idx:2;" onclick="event.stopPropagation(); App.toggleMobileToolWheel(false); App.toggleThemeSlider()" title="Theme &amp; World" aria-label="Theme">
+            <i data-lucide="sun-moon" style="width:15px;height:15px;"></i><span>Theme</span>
+          </button>
+          <button type="button" class="mobile-tool-wheel-node" role="menuitem" style="--wheel-idx:3;" onclick="event.stopPropagation(); App.toggleMobileToolWheel(false); App.toggleNetworkStatusPopover(event)" title="Server Status" aria-label="Status">
+            <i data-lucide="activity" style="width:15px;height:15px;"></i><span>Status</span>
+          </button>
+          <button type="button" class="mobile-tool-wheel-node" role="menuitem" style="--wheel-idx:4;" onclick="App.toggleMobileToolWheel(false); App.switchTab('settings')" title="Settings" aria-label="Settings">
+            <i data-lucide="settings" style="width:15px;height:15px;"></i><span>Settings</span>
+          </button>
+          <button type="button" class="mobile-tool-wheel-node" role="menuitem" style="--wheel-idx:5;" onclick="App.toggleMobileToolWheel(false); App.switchTab('guide')" title="Guide" aria-label="Guide">
+            <i data-lucide="help-circle" style="width:15px;height:15px;"></i><span>Guide</span>
+          </button>
+          <button type="button" class="mobile-tool-wheel-node" role="menuitem" style="--wheel-idx:6;" onclick="App.toggleMobileToolWheel(false); App.logout()" title="Lock Session" aria-label="Lock">
+            <i data-lucide="lock" style="width:15px;height:15px;"></i><span>Lock</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -2308,7 +2339,7 @@ Alt+H     Toggle Cassandra (Cazz) 3D companion overlay
 S         Switch Constellation Cloud form (on Exploded View)
               </div>
               <p style="font-size: 12.5px; color: var(--text-muted); line-height: 1.6;">
-                • Open <strong>Cazz</strong> anytime via the top bar pill or <kbd>Alt+H</kbd>: use quick icons for Server pulse, Network, RAM footprint, or Task Picker. On desktop, drag her, click empty backdrop to hop, or toss a ball/firefly; on mobile she sits front and centre so you can tap to pet or flip.<br>
+                • Open <strong>Cazz</strong> anytime via the top bar pill or <kbd>Alt+H</kbd>: use quick icons for Server pulse, Network, RAM footprint, or Task Picker, and expand <strong>Play</strong> to access Activities (<em>Ball</em>, <em>Firefly</em>), Tricks (<em>Spin</em>, <em>Shake</em>, <em>Flip</em>, <em>Stretch</em>), and toggleable Objects (<em>Pet Bed</em>, <em>Splash Pad</em>). On mobile she sits front and centre so you can tap to pet or trigger tricks.<br>
                 • Note: Cazz is a grounded advisory companion—she never alters tasks or deadlines behind your back.
               </p>
             </div>
@@ -2318,10 +2349,10 @@ S         Switch Constellation Cloud form (on Exploded View)
                 <span class="guide-step-num">2</span> High-Signal Workflow, Battery &amp; Tailscale
               </h4>
               <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-                • <strong>Cap Priority Tasking at 3–5 items</strong>: Queue only today's true deliverables before Lock In; leave overflow unqueued.<br>
+                • <strong>Cap Priority Tasking at 3–5 items</strong>: Queue only today's true deliverables before Lock In; leave overflow unqueued (you can still pull items in anytime via <strong>+ Sequence</strong>).<br>
                 • <strong>Notes Pinboard &amp; Inline References</strong>: Click the pin icon on any Gmail email, Google Drive file, GitHub repo/issue, eDimension item, or Webview session to save it directly to <em>Notes &rarr; Pinboard</em> (no target note needed, zero local Drive caching). While editing a note, click <strong>Pin</strong> in the toolbar to drop interactive reference cards inline inside your text.<br>
-                • <strong>Performance &amp; Battery (Settings)</strong>: Switch between <em>Auto</em>, <em>High Fidelity</em>, and <em>Eco Mode</em> (caps FPS &amp; lowers DPR to save laptop/phone battery), and toggle mobile <em>Haptic Vibrations</em>.<br>
-                • <strong>Worlds &amp; Atmosphere</strong>: Click the theme pill to adjust <em>Solar Time</em> (or <em>Auto</em>), dial in <em>Blur / Dim</em>, and switch between <em>Waves, Nature, Gateway, and Deep Blue</em> (or hide UI chrome for Scenic mode).<br>
+                • <strong>Performance &amp; Battery (Settings)</strong>: Switch between <em>Auto</em>, <em>High Fidelity</em>, and <em>Eco Mode</em> (caps FPS &amp; lowers DPR), and toggle mobile <em>Haptic Vibrations</em>.<br>
+                • <strong>Worlds &amp; Mobile Gesture Navigation</strong>: Click an already-active World card (<em>Nature, Gateway, Deep Blue</em>) inside the theme menu to quickly toggle default Blur &amp; Dim on/off. On mobile &amp; foldables, use the top-right radial <strong>Tool Wheel</strong> for utilities and tap—or <strong>hold &amp; slide vertically</strong>—the bottom-right floating tab button to scrub between screens with haptic ticks.<br>
                 • <strong>Remote &amp; OAuth Access</strong>: Bookmark <code>http://&lt;tailscale-host&gt;:8000</code> on mobile for capture; use HTTPS via <code>https://&lt;host&gt;.&lt;tailnet&gt;.ts.net</code> (<code>tailscale serve</code>) or <code>http://localhost:8000</code> when authorizing Google Calendar/Drive OAuth.
               </p>
             </div>
@@ -3347,13 +3378,50 @@ WS     /ws                                    Real-time multi-device dashboard s
         <button type="button" class="horace-icon-btn" id="horaceQuickWeek" onclick="HoraceChat.triggerQuickAction('week')" title="Week in Review" aria-label="Week in Review">
           <i data-lucide="calendar-range" style="width:15px;height:15px;"></i><span class="horace-icon-label">Week</span>
         </button>
-        <div class="horace-play-actions">
-          <button type="button" class="horace-icon-btn horace-play-btn" id="horaceToyBallBtn" onclick="Horace3D.tossBall()" title="Toss a ball for Cazz" aria-label="Toss a ball for Cazz">
-            <i data-lucide="circle-dot" style="width:15px;height:15px;"></i><span class="horace-icon-label">Ball</span>
-          </button>
-          <button type="button" class="horace-icon-btn horace-play-btn" id="horaceToyPounceBtn" onclick="Horace3D.triggerPounce()" title="Release a firefly for Cazz to chase" aria-label="Release a firefly for Cazz to chase">
-            <i data-lucide="sparkles" style="width:15px;height:15px;"></i><span class="horace-icon-label">Firefly</span>
-          </button>
+        <button type="button" class="horace-icon-btn horace-play-btn horace-play-drawer-toggle" id="horacePlayDrawerToggle" onclick="HoraceChat.togglePlayDrawer()" title="Play, tricks &amp; objects" aria-label="Toggle Cazz Play Drawer" aria-expanded="false" aria-controls="horacePlayDrawer">
+          <i data-lucide="gamepad-2" style="width:15px;height:15px;"></i><span class="horace-icon-label">Play</span>
+        </button>
+      </div>
+
+      <div class="horace-play-drawer" id="horacePlayDrawer" aria-hidden="true">
+        <div class="horace-drawer-row horace-drawer-roam-only">
+          <span class="horace-drawer-label">Activities</span>
+          <div class="horace-drawer-chips">
+            <button type="button" class="horace-icon-btn horace-play-btn" id="horaceToyBallBtn" onclick="Horace3D.tossBall()" title="Toss a ball for Cazz" aria-label="Toss a ball for Cazz">
+              <i data-lucide="circle-dot" style="width:14px;height:14px;"></i><span class="horace-icon-label">Ball</span>
+            </button>
+            <button type="button" class="horace-icon-btn horace-play-btn" id="horaceToyPounceBtn" onclick="Horace3D.triggerPounce()" title="Release a firefly for Cazz to chase" aria-label="Release a firefly for Cazz to chase">
+              <i data-lucide="sparkles" style="width:14px;height:14px;"></i><span class="horace-icon-label">Firefly</span>
+            </button>
+          </div>
+        </div>
+        <div class="horace-drawer-row">
+          <span class="horace-drawer-label">Tricks</span>
+          <div class="horace-drawer-chips">
+            <button type="button" class="horace-icon-btn horace-play-btn" id="horaceTrickSpinBtn" onclick="Horace3D.triggerTrick('spin')" title="360 spin" aria-label="Spin trick">
+              <i data-lucide="rotate-cw" style="width:14px;height:14px;"></i><span class="horace-icon-label">Spin</span>
+            </button>
+            <button type="button" class="horace-icon-btn horace-play-btn" id="horaceTrickShakeBtn" onclick="Horace3D.triggerTrick('shake')" title="Offer paw" aria-label="Shake paw trick">
+              <i data-lucide="hand" style="width:14px;height:14px;"></i><span class="horace-icon-label">Shake</span>
+            </button>
+            <button type="button" class="horace-icon-btn horace-play-btn" id="horaceTrickFlipBtn" onclick="Horace3D.reactFlip()" title="Playful backflip" aria-label="Flip trick">
+              <i data-lucide="refresh-ccw" style="width:14px;height:14px;"></i><span class="horace-icon-label">Flip</span>
+            </button>
+            <button type="button" class="horace-icon-btn horace-play-btn" id="horaceTrickStretchBtn" onclick="Horace3D.triggerStretch()" title="Big stretch" aria-label="Stretch trick">
+              <i data-lucide="move-diagonal" style="width:14px;height:14px;"></i><span class="horace-icon-label">Stretch</span>
+            </button>
+          </div>
+        </div>
+        <div class="horace-drawer-row horace-drawer-roam-only">
+          <span class="horace-drawer-label">Objects</span>
+          <div class="horace-drawer-chips">
+            <button type="button" class="horace-icon-btn horace-play-btn" id="horaceObjBedBtn" onclick="Horace3D.toggleSceneObject('bed')" title="Spawn or remove Pet Bed" aria-label="Toggle Pet Bed">
+              <i data-lucide="bed-double" style="width:14px;height:14px;"></i><span class="horace-icon-label">Pet Bed</span>
+            </button>
+            <button type="button" class="horace-icon-btn horace-play-btn" id="horaceObjSplashBtn" onclick="Horace3D.toggleSceneObject('splash')" title="Spawn or remove Splash Pad" aria-label="Toggle Splash Pad">
+              <i data-lucide="waves" style="width:14px;height:14px;"></i><span class="horace-icon-label">Splash Pad</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -3601,31 +3669,65 @@ WS     /ws                                    Real-time multi-device dashboard s
     </div>
   </div>
 
+  <!-- Mobile Floating Bottom-Right Tab Selector (tap to expand OR hold & slide vertically) -->
+  <div id="mobileTabFabBackdrop" class="mobile-tab-fab-backdrop" style="display:none;" onclick="App.toggleMobileTabFab(false)" aria-hidden="true"></div>
+  <div id="mobileTabFabWrap" class="mobile-tab-fab-wrap">
+    <div id="mobileTabFabMenu" class="mobile-tab-fab-menu" role="menu" aria-label="Navigation tabs">
+      <button type="button" class="mobile-tab-fab-item" data-tab="linked" onclick="App.switchTab('linked'); App.toggleMobileTabFab(false);" role="menuitem">
+        <span class="mobile-tab-fab-label">Linked Apps</span>
+        <span class="mobile-tab-fab-chip"><i data-lucide="blocks" style="width:16px;height:16px;"></i></span>
+      </button>
+      <button type="button" class="mobile-tab-fab-item" data-tab="history" onclick="App.switchTab('history'); App.toggleMobileTabFab(false);" role="menuitem">
+        <span class="mobile-tab-fab-label">History</span>
+        <span class="mobile-tab-fab-chip"><i data-lucide="archive" style="width:16px;height:16px;"></i></span>
+      </button>
+      <button type="button" class="mobile-tab-fab-item" data-tab="notes" onclick="App.switchTab('notes'); App.toggleMobileTabFab(false);" role="menuitem">
+        <span class="mobile-tab-fab-label">Notes</span>
+        <span class="mobile-tab-fab-chip"><i data-lucide="file-text" style="width:16px;height:16px;"></i></span>
+      </button>
+      <button type="button" class="mobile-tab-fab-item" data-tab="exploded" onclick="App.switchTab('exploded'); App.toggleMobileTabFab(false);" role="menuitem">
+        <span class="mobile-tab-fab-label">Exploded</span>
+        <span class="mobile-tab-fab-chip"><i data-lucide="orbit" style="width:16px;height:16px;"></i></span>
+      </button>
+      <button type="button" class="mobile-tab-fab-item" data-tab="timeline" onclick="App.switchTab('timeline'); App.toggleMobileTabFab(false);" role="menuitem">
+        <span class="mobile-tab-fab-label">Timeline</span>
+        <span class="mobile-tab-fab-chip"><i data-lucide="clock" style="width:16px;height:16px;"></i></span>
+      </button>
+      <button type="button" class="mobile-tab-fab-item active" data-tab="dashboard" onclick="App.switchTab('dashboard'); App.toggleMobileTabFab(false);" role="menuitem">
+        <span class="mobile-tab-fab-label">Dashboard</span>
+        <span class="mobile-tab-fab-chip"><i data-lucide="layout-grid" style="width:16px;height:16px;"></i></span>
+      </button>
+    </div>
+    <button type="button" id="mobileTabFabBtn" class="mobile-tab-fab-btn" aria-expanded="false" aria-label="Switch view (tap or hold and slide)" title="Switch View">
+      <span id="mobileTabFabActiveIcon"><i data-lucide="layout-grid" style="width:20px;height:20px;"></i></span>
+    </button>
+  </div>
+
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=27.4"></script>
-  <script src="/static/js/app.js?v=27.4"></script>
-  <script src="/static/js/drag_drop.js?v=27.4"></script>
-  <script src="/static/js/holidays.js?v=27.4"></script>
-  <script src="/static/js/world_gateway.js?v=27.4"></script>
-  <script src="/static/js/world_deepblue.js?v=27.4"></script>
-  <script src="/static/js/wave_canvas.js?v=27.4"></script>
-  <script src="/static/js/tactile.js?v=27.4"></script>
-  <script src="/static/js/entity_modal.js?v=27.4"></script>
-  <script src="/static/js/timeline.js?v=27.4"></script>
-  <script src="/static/js/mindmap.js?v=27.4"></script>
-  <script src="/static/js/dashboard.js?v=27.4"></script>
-  <script src="/static/js/exploded.js?v=27.4"></script>
-  <script src="/static/js/notes.js?v=27.4"></script>
-  <script src="/static/js/history.js?v=27.4"></script>
-  <script src="/static/js/edimension_webview.js?v=27.4"></script>
-  <script src="/static/js/linked_apps.js?v=27.4"></script>
-  <script src="/static/js/command_palette.js?v=27.4"></script>
-  <script src="/static/js/focus_cockpit.js?v=27.4"></script>
-  <script src="/static/js/evening_debrief.js?v=27.4"></script>
-  <script src="/static/js/horace_3d.js?v=27.4"></script>
-  <script src="/static/js/horace_chat.js?v=27.4"></script>
+  <script src="/static/js/pin_lock.js?v=28.0"></script>
+  <script src="/static/js/app.js?v=28.0"></script>
+  <script src="/static/js/drag_drop.js?v=28.0"></script>
+  <script src="/static/js/holidays.js?v=28.0"></script>
+  <script src="/static/js/world_gateway.js?v=28.0"></script>
+  <script src="/static/js/world_deepblue.js?v=28.0"></script>
+  <script src="/static/js/wave_canvas.js?v=28.0"></script>
+  <script src="/static/js/tactile.js?v=28.0"></script>
+  <script src="/static/js/entity_modal.js?v=28.0"></script>
+  <script src="/static/js/timeline.js?v=28.0"></script>
+  <script src="/static/js/mindmap.js?v=28.0"></script>
+  <script src="/static/js/dashboard.js?v=28.0"></script>
+  <script src="/static/js/exploded.js?v=28.0"></script>
+  <script src="/static/js/notes.js?v=28.0"></script>
+  <script src="/static/js/history.js?v=28.0"></script>
+  <script src="/static/js/edimension_webview.js?v=28.0"></script>
+  <script src="/static/js/linked_apps.js?v=28.0"></script>
+  <script src="/static/js/command_palette.js?v=28.0"></script>
+  <script src="/static/js/focus_cockpit.js?v=28.0"></script>
+  <script src="/static/js/evening_debrief.js?v=28.0"></script>
+  <script src="/static/js/horace_3d.js?v=28.0"></script>
+  <script src="/static/js/horace_chat.js?v=28.0"></script>
 </body>
 </html>

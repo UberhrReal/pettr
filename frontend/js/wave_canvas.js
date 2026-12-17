@@ -102,7 +102,9 @@ const WaveCanvas = {
   },
 
   isMobileViewport() {
-    return typeof window !== "undefined" && window.innerWidth <= 768;
+    if (typeof window === "undefined") return false;
+    if (window.innerWidth <= 900) return true;
+    return Boolean(window.matchMedia && window.matchMedia("(hover: none)").matches && window.innerWidth <= 1024);
   },
 
   getWorldMode() {
@@ -131,6 +133,8 @@ const WaveCanvas = {
   _resizeSettleTimer: null,
   _natureStaticCanvas: null,
   _natureStaticKey: "",
+  _mobileNatureCanvas: null,
+  _mobileNatureKey: "",
   _activityBurstUntil: 0,
   _paused: false,
 
@@ -164,7 +168,92 @@ const WaveCanvas = {
 
   applyPerfProfile() {
     this._natureStaticKey = "";
+    this._mobileNatureKey = "";
     this.resize();
+  },
+
+  _ensureMobilePrerenderedNature(w, h, dpr, mode) {
+    const key = `${Math.round(w)}x${Math.round(h)}@${dpr.toFixed(2)}:${mode}`;
+    if (this._mobileNatureCanvas && this._mobileNatureKey === key) {
+      return this._mobileNatureCanvas;
+    }
+    if (!this._mobileNatureCanvas) {
+      this._mobileNatureCanvas = document.createElement("canvas");
+    }
+    const c = this._mobileNatureCanvas;
+    c.width = Math.max(1, Math.round(w * dpr));
+    c.height = Math.max(1, Math.round(h * dpr));
+    const mctx = c.getContext("2d");
+    mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Bake base solar wash once
+    const baseBg = this._ensureNatureStaticCache(w, h, dpr, mode);
+    mctx.drawImage(baseBg, 0, 0, w, h);
+
+    // Pre-bake subtle fixed topographic contour silhouette + diurnal sky gleam
+    const isDark = (mode === "dark" || mode === "evening");
+    if (mode === "morning") {
+      const sun = mctx.createRadialGradient(w * 0.72, h * 0.16, 12, w * 0.72, h * 0.16, Math.max(w, h) * 0.55);
+      sun.addColorStop(0, "rgba(251, 146, 60, 0.22)");
+      sun.addColorStop(0.5, "rgba(244, 63, 94, 0.08)");
+      sun.addColorStop(1, "rgba(252, 248, 245, 0)");
+      mctx.fillStyle = sun;
+      mctx.fillRect(0, 0, w, h);
+    } else if (mode === "evening") {
+      const sun = mctx.createRadialGradient(w * 0.30, 140, 14, w * 0.30, 140, Math.max(w, 280));
+      sun.addColorStop(0, "rgba(254, 240, 138, 0.34)");
+      sun.addColorStop(0.42, "rgba(245, 158, 11, 0.20)");
+      sun.addColorStop(1, "rgba(26, 19, 14, 0)");
+      mctx.fillStyle = sun;
+      mctx.fillRect(0, 0, w, h);
+    } else if (mode === "dark") {
+      const aurora = mctx.createLinearGradient(0, 0, w, h * 0.45);
+      aurora.addColorStop(0, "rgba(79, 70, 229, 0.14)");
+      aurora.addColorStop(0.5, "rgba(14, 165, 233, 0.10)");
+      aurora.addColorStop(1, "rgba(8, 8, 10, 0)");
+      mctx.fillStyle = aurora;
+      mctx.fillRect(0, 0, w, h * 0.55);
+      // Pre-rendered static starfield for night battery savings
+      for (let i = 0; i < 42; i++) {
+        const sx = ((Math.sin(i * 127.1) * 43758.5453) % 1 + 1) % 1 * w;
+        const sy = ((Math.sin(i * 311.7) * 43758.5453) % 1 + 1) % 1 * (h * 0.68);
+        const sr = 0.7 + (i % 3) * 0.45;
+        mctx.fillStyle = `rgba(226, 232, 240, ${(0.22 + (i % 5) * 0.09).toFixed(2)})`;
+        mctx.beginPath();
+        mctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        mctx.fill();
+      }
+    } else {
+      const sky = mctx.createLinearGradient(0, 0, 0, 320);
+      sky.addColorStop(0, "rgba(212, 228, 248, 0.45)");
+      sky.addColorStop(1, "rgba(251, 251, 253, 0)");
+      mctx.fillStyle = sky;
+      mctx.fillRect(0, 0, w, 320);
+    }
+
+    // Fixed baked topographic contours (zero per-frame trig loops)
+    const rows = 14;
+    const rowSpacing = (h * 1.12) / rows;
+    mctx.lineWidth = 1;
+    for (let r = 0; r < rows; r++) {
+      const baseY = -h * 0.04 + r * rowSpacing;
+      const depth = r / rows;
+      const alpha = isDark ? (0.06 + depth * 0.08) : (0.035 + depth * 0.055);
+      mctx.beginPath();
+      for (let x = -20; x <= w + 20; x += 28) {
+        const y = baseY + Math.sin(x * 0.0055 + r * 0.7) * 16 + Math.cos(x * 0.003 - r * 0.5) * 10;
+        if (x === -20) mctx.moveTo(x, y);
+        else mctx.lineTo(x, y);
+      }
+      if (mode === "evening") mctx.strokeStyle = `rgba(251, 191, 36, ${alpha.toFixed(3)})`;
+      else if (mode === "dark") mctx.strokeStyle = `rgba(148, 163, 184, ${alpha.toFixed(3)})`;
+      else if (mode === "morning") mctx.strokeStyle = `rgba(245, 158, 11, ${alpha.toFixed(3)})`;
+      else mctx.strokeStyle = `rgba(71, 85, 105, ${alpha.toFixed(3)})`;
+      mctx.stroke();
+    }
+
+    this._mobileNatureKey = key;
+    return c;
   },
 
   _getCloudPuffSprite(bodyRgb, shadowRgb, alpha) {
@@ -362,12 +451,16 @@ const WaveCanvas = {
       return;
     }
     const now = typeof ts === "number" ? ts : performance.now();
+    const isMob = this.isMobileViewport();
     const baseFps = (typeof App !== "undefined" && App.getTargetFps)
       ? App.getTargetFps("canvas")
-      : (this.width < 768 ? 30 : 45);
+      : (isMob ? 30 : 45);
     const hasActivity = this._activityBurstUntil > now || this.ripples.length > 0;
-    const effectiveFps = hasActivity ? Math.max(baseFps, this.isMobileViewport() ? 45 : 55) : baseFps;
-    const minInterval = Math.max(15, Math.round(1000 / Math.max(12, effectiveFps)));
+    // On mobile: fixed pre-rendered backdrop uses minimal ~2.4fps idle draw & jumps to 60fps for crisp tactile ripples
+    const effectiveFps = isMob
+      ? (hasActivity ? 60 : 2.4)
+      : (hasActivity ? Math.max(baseFps, 55) : baseFps);
+    const minInterval = Math.max(15, Math.round(1000 / Math.max(1, effectiveFps)));
     const elapsedMs = now - (this._lastFrameTs || now);
 
     if (elapsedMs >= minInterval || !this._lastFrameTs) {
@@ -401,6 +494,18 @@ const WaveCanvas = {
       this.ripples = [];
     }
     this._lastWorldMode = world;
+
+    // On mobile/foldable screens: use pre-rendered static diurnal Nature backdrop (1 blit + light ripples)
+    if (this.isMobileViewport()) {
+      const mobileBg = this._ensureMobilePrerenderedNature(w, h, this._dpr || 1, mode);
+      ctx.drawImage(mobileBg, 0, 0, w, h);
+      if (this.birds.length) this.birds = [];
+      if (this.leaves.length) this.leaves = [];
+      if (this.dandelions.length) this.dandelions = [];
+      if (this.naturePhenomena.length) this.naturePhenomena = [];
+      this._renderSharedPostDraw(ctx, w, h, mode, dt);
+      return;
+    }
 
     // Delegate cleanly to alternate World renderers when selected
     if (world === "gateway" && typeof WorldGateway !== "undefined") {
@@ -1186,28 +1291,9 @@ const WaveCanvas = {
   },
 
   _updateAndDrawNatureGliders(ctx, w, h, mode, dt) {
-    if (!ctx || w < 720 || mode === "dark") return;
+    if (!ctx || w < 720 || mode === "dark" || this.isMobileViewport()) return;
     const reducedMotion = Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     if (reducedMotion) return;
-    this.notifyActivity(2000);
-
-    // Streamlined constant tick-off / lock-in reaction on mobile: single clean concentric light wave
-    if (this.isMobileViewport()) {
-      if (isMajor || kind === "complete") {
-        this.ripples.push({
-          x: rx,
-          y: ry,
-          radius: 10,
-          maxRadius: Math.max(w, h) * 0.42,
-          life: 6,
-          maxLife: 48,
-          color: rgb,
-          strength: 0.72
-        });
-        if (this.ripples.length > 6) this.ripples.shift();
-      }
-      return;
-    }
 
     if (!Array.isArray(this.natureGliders) || this.natureGliders.length === 0 || Math.abs((this._natureGlidersW || 0) - w) > 260) {
       this._natureGlidersW = w;

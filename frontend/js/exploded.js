@@ -317,10 +317,11 @@ const Exploded = {
       }
     }
 
-    // Standalone Tasks Backlog Card (always show if available and on 'all' filter)
-    if (this.cardFilter === "all" && data.standalone_tasks && data.standalone_tasks.length > 0) {
+    // Standalone Tasks Backlog Card (desktop only — archived/redundant on mobile views)
+    const isMobileView = typeof window !== "undefined" && window.innerWidth <= 900;
+    if (!isMobileView && this.cardFilter === "all" && data.standalone_tasks && data.standalone_tasks.length > 0) {
       const card = document.createElement("div");
-      card.className = "project-card";
+      card.className = "project-card standalone-backlog-card";
       card.innerHTML = `
         <div class="project-card-header">
           <span class="project-card-title" style="color: #cbd5e1;">📋 Standalone Backlog</span>

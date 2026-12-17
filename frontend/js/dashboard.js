@@ -1972,6 +1972,10 @@ const Dashboard = {
       if (this.briefingData) {
         this.renderVisualBriefing(this.briefingData, this.briefingMarkdown || "");
       }
+      if (this.isSnapshotLocked) {
+        this.snapshotBriefing = this.buildLocalSnapshotFallback();
+        this.renderLockedSnapshotView();
+      }
     }
   },
 
@@ -3170,7 +3174,7 @@ const Dashboard = {
     await this.toggleQueueFromSnapshot(entityType, entityId);
     // Rebuild local fallback or refresh locked briefing immediately so modal + queue reflect change
     if (this.isSnapshotLocked) {
-      await this.fetchSnapshotBriefing(this.selectedDate);
+      await this.loadSnapshotBriefing();
       this.openSnapshotUnqueuedModal();
     }
   },

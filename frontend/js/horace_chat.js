@@ -1167,6 +1167,32 @@ const HoraceChat = {
     }
   },
 
+  togglePlayDrawer(forceState = null) {
+    const drawer = document.getElementById("horacePlayDrawer");
+    const toggleBtn = document.getElementById("horacePlayDrawerToggle");
+    if (!drawer) return;
+    const isOpen = drawer.classList.contains("is-open");
+    const next = typeof forceState === "boolean" ? forceState : !isOpen;
+    drawer.classList.toggle("is-open", next);
+    drawer.setAttribute("aria-hidden", next ? "false" : "true");
+    if (toggleBtn) {
+      toggleBtn.classList.toggle("is-active", next);
+      toggleBtn.setAttribute("aria-expanded", next ? "true" : "false");
+    }
+    this.syncPlayDrawerState();
+    if (typeof App !== "undefined" && App.haptic) App.haptic("tick");
+  },
+
+  syncPlayDrawerState() {
+    if (typeof Horace3D === "undefined") return;
+    const bedBtn = document.getElementById("horaceObjBedBtn");
+    const splashBtn = document.getElementById("horaceObjSplashBtn");
+    const bedActive = Boolean(Horace3D._sceneObjects && Horace3D._sceneObjects.bed && Horace3D._sceneObjects.bed.active);
+    const splashActive = Boolean(Horace3D._sceneObjects && Horace3D._sceneObjects.splash && Horace3D._sceneObjects.splash.active);
+    if (bedBtn) bedBtn.classList.toggle("is-active", bedActive);
+    if (splashBtn) splashBtn.classList.toggle("is-active", splashActive);
+  },
+
   async clearChat() {
     if (!this.messages || this.messages.length === 0) return;
     const clearBtn = document.getElementById("horaceClearBtn");

@@ -26,7 +26,7 @@ const App = {
   lastSyncTime: Date.now(),
 
   isMobileMode() {
-    return typeof window !== "undefined" && window.innerWidth <= 768;
+    return typeof window !== "undefined" && window.innerWidth <= 900;
   },
 
   isFoldableMode() {
@@ -130,7 +130,7 @@ const App = {
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     );
     if (reducedMotion || this._batteryLow) return "eco";
-    if (this.isMobileMode() || this.isLowSpecDevice()) return "eco";
+    if (this.isLowSpecDevice()) return "eco";
     return "balanced";
   },
 
@@ -141,7 +141,7 @@ const App = {
       return Math.min(raw, kind === "canvas" ? 1.0 : 1.25);
     }
     if (profile === "balanced") {
-      return Math.min(raw, this.isMobileMode() ? 1.0 : 1.5);
+      return Math.min(raw, this.isMobileMode() ? 1.25 : 1.5);
     }
     return Math.min(raw, 2.0);
   },
@@ -153,6 +153,7 @@ const App = {
     }
     if (profile === "balanced") {
       if (context === "horace") return 60;
+      if (this.isMobileMode()) return 60;
       if (context === "webgl" || context === "mindmap") return 45;
       return 32;
     }
@@ -256,6 +257,7 @@ const App = {
     this.initTheme();
     this.bindNavigation();
     this.initTabIndicator();
+    this.initMobileTabFab();
     this.bindKeyboardShortcuts();
     this.bindHeaderScroll();
     this.initMissionClock();
@@ -747,6 +749,12 @@ const App = {
     "deep-blue": { blur: 30, dim: 10 }
   },
 
+  WORLD_TOGGLE_FROST_PRESETS: {
+    nature: { blur: 18, dim: 12 },
+    gateway: { blur: 30, dim: 30 },
+    "deep-blue": { blur: 30, dim: 10 }
+  },
+
   getWorldBackdropDefaults(world = null) {
     const target = world || this.getWorld();
     const valid = (target === "gateway" || target === "deep-blue") ? target : "nature";
@@ -755,6 +763,32 @@ const App = {
 
   setWorld(world, notify = true) {
     const valid = (world === "gateway" || world === "deep-blue") ? world : "nature";
+    const prevWorld = this.getWorld();
+    const labels = {
+      nature: "Nature",
+      gateway: "Gateway (Spaceport)",
+      "deep-blue": "Deep Blue (Underwater)"
+    };
+
+    // Re-clicking the active World modal quickly toggles default blur/dim on and off
+    if (notify && valid === prevWorld) {
+      const hasFrost = (this.backdropFrost || 0) > 0 || (this.backdropDim || 0) > 0;
+      if (hasFrost) {
+        this.setBackdropBlur(0, true);
+        this.setBackdropDim(0, true);
+        this.haptic("light");
+        this.showToast(`${labels[valid] || valid}: Blur & dim off`, 1600);
+      } else {
+        const preset = this.WORLD_TOGGLE_FROST_PRESETS[valid] || { blur: 24, dim: 16 };
+        this.setBackdropBlur(preset.blur, true);
+        this.setBackdropDim(preset.dim, true);
+        this.haptic("light");
+        this.showToast(`${labels[valid] || valid}: Blur & dim on`, 1600);
+      }
+      this.renderIcons();
+      return;
+    }
+
     try {
       localStorage.setItem("pettr_theme_world", valid);
       localStorage.removeItem(`pettr_world_blur_v13_${valid}`);
@@ -766,11 +800,6 @@ const App = {
     this.setBackdropDim(defs.dim, false);
 
     if (notify) {
-      const labels = {
-        nature: "Nature",
-        gateway: "Gateway (Spaceport)",
-        "deep-blue": "Deep Blue (Underwater)"
-      };
       this.haptic("light");
       this.showToast(`Theme: ${labels[valid] || valid}`, 1800);
     }
@@ -1859,7 +1888,8 @@ const App = {
       document.addEventListener("click", (ev) => {
         if (!this.networkPopoverOpen) return;
         const wrap = document.getElementById("statusPillWrapper");
-        if (wrap && !wrap.contains(ev.target)) {
+        const fromWheel = ev.target && ev.target.closest && ev.target.closest("#mobileToolWheelMenu");
+        if (wrap && !wrap.contains(ev.target) && !fromWheel) {
           this.toggleNetworkStatusPopover(null, false);
         }
       });
@@ -2139,7 +2169,186 @@ const App = {
       if (statsHelp) statsHelp.classList.remove("is-open");
       if (statsBtn) statsBtn.setAttribute("aria-expanded", "false");
     }
+    this._syncMobileTabFabIcon(tabName);
+    this.toggleMobileToolWheel(false);
     this.renderIcons();
+  },
+
+  mobileToolWheelOpen: false,
+  mobileTabFabOpen: false,
+
+  toggleMobileToolWheel(forceState = null) {
+    const wrap = document.getElementById("mobileToolWheelWrap");
+    const btn = document.getElementById("mobileToolWheelBtn");
+    const backdrop = document.getElementById("mobileToolWheelBackdrop");
+    if (!wrap) return;
+    const next = typeof forceState === "boolean" ? forceState : !this.mobileToolWheelOpen;
+    if (this.mobileToolWheelOpen === next && typeof forceState === "boolean") return;
+    this.mobileToolWheelOpen = next;
+    wrap.classList.toggle("is-open", next);
+    if (backdrop) backdrop.style.display = next ? "block" : "none";
+    if (btn) btn.setAttribute("aria-expanded", next ? "true" : "false");
+    if (next) {
+      this.toggleMobileTabFab(false);
+      this.haptic("light");
+    }
+  },
+
+  _syncMobileTabFabIcon(tabName = "dashboard") {
+    const iconMap = {
+      dashboard: "layout-grid",
+      timeline: "clock",
+      exploded: "orbit",
+      notes: "file-text",
+      history: "archive",
+      linked: "blocks"
+    };
+    const labelMap = {
+      dashboard: "Dashboard",
+      timeline: "Timeline",
+      exploded: "Exploded View",
+      notes: "Notes",
+      history: "History",
+      linked: "Linked Apps"
+    };
+    const holder = document.getElementById("mobileTabFabActiveIcon");
+    if (holder) {
+      const ico = iconMap[tabName] || "layout-grid";
+      holder.innerHTML = `<i data-lucide="${ico}" style="width:20px;height:20px;"></i>`;
+      if (window.lucide) {
+        try { lucide.createIcons(); } catch (_) {}
+      }
+    }
+    const fabBtn = document.getElementById("mobileTabFabBtn");
+    if (fabBtn) {
+      fabBtn.title = `${labelMap[tabName] || "Tabs"} (Tap or Hold & Slide)`;
+    }
+    document.querySelectorAll(".mobile-tab-fab-item[data-tab]").forEach(item => {
+      item.classList.toggle("active", item.dataset.tab === tabName);
+    });
+  },
+
+  toggleMobileTabFab(forceState = null) {
+    const wrap = document.getElementById("mobileTabFabWrap");
+    const btn = document.getElementById("mobileTabFabBtn");
+    const backdrop = document.getElementById("mobileTabFabBackdrop");
+    if (!wrap) return;
+    const next = typeof forceState === "boolean" ? forceState : !this.mobileTabFabOpen;
+    this.mobileTabFabOpen = next;
+    wrap.classList.toggle("is-open", next);
+    if (backdrop) backdrop.style.display = next ? "block" : "none";
+    if (btn) btn.setAttribute("aria-expanded", next ? "true" : "false");
+    if (!next) {
+      document.querySelectorAll(".mobile-tab-fab-item.is-scrub-hover").forEach(el => el.classList.remove("is-scrub-hover"));
+      wrap.classList.remove("is-scrubbing");
+    }
+  },
+
+  initMobileTabFab() {
+    const wrap = document.getElementById("mobileTabFabWrap");
+    const btn = document.getElementById("mobileTabFabBtn");
+    const menu = document.getElementById("mobileTabFabMenu");
+    if (!wrap || !btn || !menu || btn.dataset.fabBound === "1") return;
+    btn.dataset.fabBound = "1";
+
+    let pointerActive = false;
+    let holdTimer = null;
+    let scrubMode = false;
+    let startX = 0;
+    let startY = 0;
+    let hoveredTab = null;
+
+    const getItems = () => Array.from(menu.querySelectorAll(".mobile-tab-fab-item[data-tab]"));
+
+    const highlightScrubAtY = (clientY) => {
+      const items = getItems();
+      let best = null;
+      let bestDist = Infinity;
+      items.forEach(item => {
+        const r = item.getBoundingClientRect();
+        const cy = (r.top + r.bottom) * 0.5;
+        const d = Math.abs(clientY - cy);
+        if (d < bestDist) {
+          bestDist = d;
+          best = item;
+        }
+      });
+      // Allow aborting back near the bottom trigger button if finger didn't lift into list yet
+      const br = btn.getBoundingClientRect();
+      if (clientY >= br.top - 4 && hoveredTab === null) {
+        items.forEach(el => el.classList.remove("is-scrub-hover"));
+        return null;
+      }
+      items.forEach(el => el.classList.toggle("is-scrub-hover", el === best));
+      const nextTab = best ? best.dataset.tab : null;
+      if (nextTab && nextTab !== hoveredTab) {
+        hoveredTab = nextTab;
+        this.haptic("light");
+      }
+      return hoveredTab;
+    };
+
+    btn.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      pointerActive = true;
+      scrubMode = false;
+      hoveredTab = null;
+      startX = e.clientX;
+      startY = e.clientY;
+      try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        if (!pointerActive) return;
+        scrubMode = true;
+        wrap.classList.add("is-scrubbing");
+        this.toggleMobileTabFab(true);
+        this.haptic("medium");
+        highlightScrubAtY(startY);
+      }, 210);
+    });
+
+    btn.addEventListener("pointermove", (e) => {
+      if (!pointerActive) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (!scrubMode && (Math.hypot(dx, dy) >= 12)) {
+        clearTimeout(holdTimer);
+        scrubMode = true;
+        wrap.classList.add("is-scrubbing");
+        this.toggleMobileTabFab(true);
+        this.haptic("medium");
+      }
+      if (scrubMode) {
+        e.preventDefault();
+        highlightScrubAtY(e.clientY);
+      }
+    });
+
+    const endGesture = (e, cancelled = false) => {
+      if (!pointerActive) return;
+      pointerActive = false;
+      clearTimeout(holdTimer);
+      try { btn.releasePointerCapture(e.pointerId); } catch (_) {}
+
+      if (scrubMode) {
+        const picked = !cancelled ? (highlightScrubAtY(e.clientY) || hoveredTab) : null;
+        this.toggleMobileTabFab(false);
+        if (picked) {
+          this.switchTab(picked);
+        }
+      } else if (!cancelled) {
+        this.toggleMobileTabFab(!this.mobileTabFabOpen);
+        this.haptic("light");
+      }
+      scrubMode = false;
+      hoveredTab = null;
+    };
+
+    btn.addEventListener("pointerup", (e) => endGesture(e, false));
+    btn.addEventListener("pointercancel", (e) => endGesture(e, true));
+
+    this._syncMobileTabFabIcon(this.currentTab || "dashboard");
   },
 
   navigateToGlobalProjects() {
@@ -2168,6 +2377,16 @@ const App = {
     const lightbox = document.getElementById("notesMediaLightboxModal");
     if (lightbox && lightbox.style.display !== "none" && typeof Notes !== "undefined") {
       Notes.closeMediaLightbox();
+      return dismiss();
+    }
+
+    if (this.mobileToolWheelOpen) {
+      this.toggleMobileToolWheel(false);
+      return dismiss();
+    }
+
+    if (this.mobileTabFabOpen) {
+      this.toggleMobileTabFab(false);
       return dismiss();
     }
 
