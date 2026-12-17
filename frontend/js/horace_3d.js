@@ -43,6 +43,8 @@ const Horace3D = {
   scaleSpring: { x: 1, y: 1, z: 1 },
   rotOffset: { x: 0, y: -0.78, z: 0 },
   _facingYaw: -0.78,
+  _frontYaw: -0.78,
+  _rearYaw: -0.78,
   _facingDir: -1,
   _currentPitch: 0,
   _currentRoll: 0,
@@ -187,10 +189,17 @@ const Horace3D = {
   _speakTimer: 0,
   _exertion: 0,
   _turnWind: 0,
+  _turnLead: 0,
   _tailLagYaw: 0,
   _turnStepPhase: 0,
+  _frontTurnStepPhase: 0,
+  _rearTurnStepPhase: 0,
   _prevFacingYaw: -0.84,
+  _prevFrontYaw: -0.84,
+  _prevRearYaw: -0.84,
   _yawVel: 0,
+  _frontYawVel: 0,
+  _rearYawVel: 0,
   _tmpTrailVec: null,
   _boundVisibility: null,
   _typingAttentionTimer: 0,
@@ -1630,43 +1639,43 @@ const Horace3D = {
     const T = THREE;
     const collarGroup = new T.Group();
     collarGroup.rotation.order = "YXZ";
-    // Seated snugly mid-neck on frontRigPivot (z_front = 0.26)
-    collarGroup.position.set(0, 0.378, 0.222);
+    // Seated cleanly at lower anatomical neck base on frontRigPivot (well clear of head/cheeks/chin)
+    collarGroup.position.set(0, 0.275, 0.148);
 
     const collarBand = new T.Mesh(
-      this._facetizeCrystalGeometry(new T.TorusGeometry(0.186, 0.017, 6, 16), () => [0.90, 0.94, 1.0]),
+      this._facetizeCrystalGeometry(new T.TorusGeometry(0.204, 0.018, 8, 20), () => [0.90, 0.94, 1.0]),
       collarMat
     );
-    collarBand.scale.set(1.0, 1.08, 1.0);
-    collarBand.rotation.x = -1.16;
+    collarBand.scale.set(1.05, 1.0, 1.0);
+    collarBand.rotation.x = -1.04;
     collarGroup.add(collarBand);
 
     const collarTrim = new T.Mesh(
-      this._facetizeCrystalGeometry(new T.TorusGeometry(0.195, 0.0055, 5, 16), () => [1.0, 0.94, 0.98]),
+      this._facetizeCrystalGeometry(new T.TorusGeometry(0.214, 0.0055, 6, 20), () => [1.0, 0.94, 0.98]),
       bellMat
     );
-    collarTrim.scale.set(1.0, 1.08, 1.0);
-    collarTrim.rotation.x = -1.16;
+    collarTrim.scale.set(1.05, 1.0, 1.0);
+    collarTrim.rotation.x = -1.04;
     collarGroup.add(collarTrim);
 
     const collarBellPivot = new T.Group();
-    collarBellPivot.position.set(0, -0.072, 0.192);
+    collarBellPivot.position.set(0, -0.104, 0.188);
     collarGroup.add(collarBellPivot);
 
     const bellLink = new T.Mesh(
-      this._facetizeCrystalGeometry(new T.TorusGeometry(0.014, 0.004, 4, 8), () => [1.0, 1.0, 1.0]),
+      this._facetizeCrystalGeometry(new T.TorusGeometry(0.015, 0.0045, 5, 10), () => [1.0, 1.0, 1.0]),
       bellMat
     );
-    bellLink.position.set(0, -0.008, 0.004);
+    bellLink.position.set(0, -0.012, 0.006);
     collarBellPivot.add(bellLink);
 
-    // Faceted 4-point diamond star charm
+    // Faceted 4-point diamond star charm hanging below the ring
     const collarBell = new T.Mesh(
-      this._facetizeCrystalGeometry(new T.OctahedronGeometry(0.036, 0), () => [1.0, 0.95, 1.0]),
+      this._facetizeCrystalGeometry(new T.OctahedronGeometry(0.044, 0), () => [1.0, 0.95, 1.0]),
       bellMat
     );
-    collarBell.scale.set(0.85, 1.25, 0.48);
-    collarBell.position.set(0, -0.036, 0.012);
+    collarBell.scale.set(0.88, 1.28, 0.50);
+    collarBell.position.set(0, -0.056, 0.012);
     collarBellPivot.add(collarBell);
 
     const bellGlow = new T.Sprite(
@@ -1674,13 +1683,13 @@ const Horace3D = {
         map: glowTex,
         color: p.bellCore,
         transparent: true,
-        opacity: p.blendAdditive ? 0.58 : 0.28,
+        opacity: p.blendAdditive ? 0.62 : 0.30,
         blending: p.blendAdditive ? T.AdditiveBlending : T.NormalBlending,
         depthWrite: false,
       })
     );
-    bellGlow.scale.set(0.28, 0.28, 1);
-    bellGlow.position.set(0, -0.036, 0.018);
+    bellGlow.scale.set(0.32, 0.32, 1);
+    bellGlow.position.set(0, -0.056, 0.018);
     collarBellPivot.add(bellGlow);
 
     return { collarGroup, collarBand, collarTrim, collarBellPivot, collarBell, bellGlow };
@@ -2983,8 +2992,14 @@ const Horace3D = {
     this.vel.x = isNarrow ? -1.4 : -2.2;
     this.vel.y = isNarrow ? 2.8 : 3.8;
     this._facingYaw = -0.84;
+    this._frontYaw = -0.84;
+    this._rearYaw = -0.84;
     this._prevFacingYaw = -0.84;
+    this._prevFrontYaw = -0.84;
+    this._prevRearYaw = -0.84;
     this._yawVel = 0;
+    this._frontYawVel = 0;
+    this._rearYawVel = 0;
     this._facingDir = -1;
     this._petLeanX = 0;
     this._petLeanY = 0;
@@ -3064,8 +3079,11 @@ const Horace3D = {
     this._speakTimer = 0;
     this._exertion = 0;
     this._turnWind = 0;
+    this._turnLead = 0;
     this._tailLagYaw = 0;
     this._turnStepPhase = 0;
+    this._frontTurnStepPhase = 0;
+    this._rearTurnStepPhase = 0;
     this._petZone = "body";
     this._spineBendY = 0;
     this._spineArchX = 0;
@@ -4614,8 +4632,16 @@ const Horace3D = {
     const twoPi = Math.PI * 2;
     const gallopMix = this._smoothstep((this._smoothSpeed - 1.8) / 2.4);
     const turnStep = (this._napBlend < 0.25 && mb < 0.35) ? Math.min(1, Math.abs(this._yawVel || 0) * 0.45) : 0;
+    const frontTurnStep = (this._napBlend < 0.25 && mb < 0.35) ? Math.min(1, Math.abs(this._frontYawVel || 0) * 0.42) : 0;
+    const rearTurnStep = (this._napBlend < 0.25 && mb < 0.35) ? Math.min(1, Math.abs(this._rearYawVel || 0) * 0.52) : 0;
     if (turnStep > 0.05) {
       this._turnStepPhase += dt * (6.2 + Math.abs(this._yawVel || 0) * 3.0);
+    }
+    if (frontTurnStep > 0.05) {
+      this._frontTurnStepPhase += dt * (7.2 + Math.abs(this._frontYawVel || 0) * 3.4);
+    }
+    if (rearTurnStep > 0.05) {
+      this._rearTurnStepPhase += dt * (6.0 + Math.abs(this._rearYawVel || 0) * 3.0);
     }
 
     for (const leg of legs) {
@@ -4681,13 +4707,17 @@ const Horace3D = {
       kneeX += (boundKnee - kneeX) * mb;
       ankleX += (boundAnkle - ankleX) * mb;
 
-      // Subtle in-place diagonal pivot stepping while turning rapidly at low speed
-      if (turnStep > 0.05) {
+      // Front-first staggered pivot stepping when turning (front paws step first, hind paws follow)
+      const legTurnStep = leg.isFront ? frontTurnStep : rearTurnStep;
+      const legTurnPhase = leg.isFront ? this._frontTurnStepPhase : this._rearTurnStepPhase;
+      if (legTurnStep > 0.05 || turnStep > 0.05) {
+        const effStep = Math.max(legTurnStep, turnStep * 0.55);
+        const effPhase = legTurnStep > 0.05 ? legTurnPhase : this._turnStepPhase;
         const diag = (leg === legFL || leg === legBR) ? 0 : Math.PI;
-        const tLift = Math.max(0, Math.sin(this._turnStepPhase + diag));
-        hipX -= tLift * 0.22 * turnStep;
-        kneeX += tLift * 0.36 * turnStep;
-        ankleX -= tLift * 0.16 * turnStep;
+        const tLift = Math.max(0, Math.sin(effPhase + diag));
+        hipX -= tLift * 0.26 * effStep;
+        kneeX += tLift * 0.40 * effStep;
+        ankleX -= tLift * 0.18 * effStep;
       }
 
       // Grounded rotary turn-scurry gait during chase_tail: outer legs sweep wider lateral strides, inner legs pivot crisply
@@ -5052,18 +5082,40 @@ const Horace3D = {
       desiredYaw = desiredYaw * (1 - chaseS) + cTarget * chaseS;
     }
 
-    let dyaw = desiredYaw - this._facingYaw;
-    while (dyaw > Math.PI) dyaw -= Math.PI * 2;
-    while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-    const rawYawStep = dyaw * expLerp(5.8 + chaseS * 6.0);
-    const maxYawStep = (4.8 + chaseS * 5.2) * dt;
+    const wrapAng = (a) => {
+      while (a > Math.PI) a -= Math.PI * 2;
+      while (a < -Math.PI) a += Math.PI * 2;
+      return a;
+    };
+    const dFront = wrapAng(desiredYaw - this._frontYaw);
+    const frontStep = dFront * expLerp(8.6 + chaseS * 5.0);
+    const maxFrontStep = (6.8 + chaseS * 4.5) * dt;
+    this._prevFrontYaw = this._frontYaw;
+    this._frontYaw = wrapAng(this._frontYaw + Math.sign(frontStep) * Math.min(Math.abs(frontStep), maxFrontStep));
+
+    // Hindquarters trail smoothly behind shoulders so the body bends into turns like a real fox
+    const dRear = wrapAng(this._frontYaw - this._rearYaw);
+    const rearStep = dRear * expLerp(3.6 + chaseS * 4.5);
+    const maxRearStep = (3.8 + chaseS * 4.2) * dt;
+    this._prevRearYaw = this._rearYaw;
+    this._rearYaw = wrapAng(this._rearYaw + Math.sign(rearStep) * Math.min(Math.abs(rearStep), maxRearStep));
+
+    const rawLead = wrapAng(this._frontYaw - this._rearYaw);
+    this._turnLead += (Math.max(-1.35, Math.min(1.35, rawLead)) - this._turnLead) * expLerp(14);
     this._prevFacingYaw = this._facingYaw;
-    this._facingYaw += Math.sign(rawYawStep) * Math.min(Math.abs(rawYawStep), maxYawStep);
-    const yawWindTarget = Math.max(-1.2, Math.min(1.2, dyaw));
-    this._turnWind += (yawWindTarget - this._turnWind) * expLerp(9.5);
-    const instYawVel = dt > 0.002 ? (this._facingYaw - this._prevFacingYaw) / dt : 0;
+    this._facingYaw = wrapAng(this._rearYaw + this._turnLead * 0.46);
+
+    const safeYawDt = Math.max(0.004, dt);
+    const instFrontVel = wrapAng(this._frontYaw - this._prevFrontYaw) / safeYawDt;
+    const instRearVel = wrapAng(this._rearYaw - this._prevRearYaw) / safeYawDt;
+    const instYawVel = wrapAng(this._facingYaw - this._prevFacingYaw) / safeYawDt;
+    this._frontYawVel += (instFrontVel - this._frontYawVel) * expLerp(11);
+    this._rearYawVel += (instRearVel - this._rearYawVel) * expLerp(10);
     this._yawVel += (instYawVel - this._yawVel) * expLerp(10);
-    const tailLagTarget = Math.max(-0.85, Math.min(0.85, -this._yawVel * 0.26));
+
+    const yawWindTarget = Math.max(-1.35, Math.min(1.35, this._turnLead * 1.45));
+    this._turnWind += (yawWindTarget - this._turnWind) * expLerp(11);
+    const tailLagTarget = Math.max(-0.95, Math.min(0.95, -this._rearYawVel * 0.34 - this._turnLead * 0.42));
     this._tailLagYaw += (tailLagTarget - this._tailLagYaw) * expLerp(6.5);
 
     const turnBank = Math.max(-0.16, Math.min(0.16, -this._yawVel * 0.045)) * (1 - napS);
@@ -5118,7 +5170,7 @@ const Horace3D = {
         (chaseS * (1.26 + Math.sin(t * 7.5) * 0.14)) +
         (napS * this._smoothCamSide * 0.96) +
         (this._petLeanX * 0.34 * petS) +
-        (this._turnWind * 0.38 * (1 - napS));
+        (this._turnLead * 1.18 * (1 - napS));
       const spineArchTarget =
         (Math.sin(this._prancePhase - 0.45) * (0.14 + 0.24 * gallopMixLocal) * this._moveBlend * huntGaitFlex) -
         (stretchBowEnv * 0.46) +
@@ -5159,11 +5211,11 @@ const Horace3D = {
     }
 
     if (r.collarGroup) {
-      r.collarGroup.position.set(0, 0.378 - 0.014 * napS, 0.222 + 0.008 * napS);
+      r.collarGroup.position.set(0, 0.275 - 0.010 * napS, 0.148 + 0.006 * napS);
       r.collarGroup.rotation.set(
-        r.head.rotation.x * 0.24 + 0.10 * napS,
-        r.head.rotation.y * 0.18,
-        r.head.rotation.z * 0.15
+        0.05 * napS,
+        r.head.rotation.y * 0.08,
+        r.head.rotation.z * 0.06
       );
     }
 
@@ -5174,20 +5226,43 @@ const Horace3D = {
       this._prevVelX = this.vel.x;
       this._prevVelY = this.vel.y;
 
-      // Damped spring-pendulum star charm hanging vertically under gravity + swinging from motion/pets
-      const gravityHangX = -this._currentPitch * 0.85;
-      const eqX = Math.max(-0.55, Math.min(0.65, gravityHangX + 0.06 + pranceBounce * 0.9 - ay * 0.025 + this._smoothSpeed * 0.035));
-      const eqZ = Math.max(-0.58, Math.min(0.58, -ax * 0.035 - this._yawVel * 0.14 + stretchShakeEnv * Math.sin(t * 34) * 0.42 + petS * Math.sin(t * 5.2) * 0.06));
-      const k = 46;
-      const d = 6.5;
+      // Lively underdamped pendulum star charm reacting clearly to steps, velocity, turns, and shakes
+      const gravityHangX = -this._currentPitch * 0.92;
+      const eqX = Math.max(
+        -0.95,
+        Math.min(
+          1.05,
+          gravityHangX +
+            0.08 +
+            this._hopArc * 1.65 -
+            ay * 0.055 +
+            this._smoothSpeed * 0.085 +
+            Math.cos(this._prancePhase) * 0.22 * this._moveBlend
+        )
+      );
+      const eqZ = Math.max(
+        -0.95,
+        Math.min(
+          0.95,
+          -ax * 0.085 -
+            this._yawVel * 0.38 -
+            (this._frontYawVel || 0) * 0.32 +
+            Math.sin(this._prancePhase) * 0.26 * this._moveBlend +
+            stretchShakeEnv * Math.sin(t * 34) * 0.55 +
+            petS * Math.sin(t * 5.2) * 0.12
+        )
+      );
+      const k = 34;
+      const d = 3.1;
       this._collarBellVelX += ((eqX - this._collarBellSwayX) * k - this._collarBellVelX * d) * safeDt;
       this._collarBellVelZ += ((eqZ - this._collarBellSwayZ) * k - this._collarBellVelZ * d) * safeDt;
-      this._collarBellSwayX = Math.max(-0.65, Math.min(0.72, this._collarBellSwayX + this._collarBellVelX * safeDt));
-      this._collarBellSwayZ = Math.max(-0.68, Math.min(0.68, this._collarBellSwayZ + this._collarBellVelZ * safeDt));
+      this._collarBellSwayX = Math.max(-0.95, Math.min(1.05, this._collarBellSwayX + this._collarBellVelX * safeDt));
+      this._collarBellSwayZ = Math.max(-0.95, Math.min(0.95, this._collarBellSwayZ + this._collarBellVelZ * safeDt));
       r.collarBellPivot.rotation.set(this._collarBellSwayX, 0, this._collarBellSwayZ);
       if (r.collarBell) {
         const starPulse = 1 + Math.sin(t * 3.4) * (0.04 + petS * 0.08);
-        r.collarBell.scale.setScalar(starPulse);
+        r.collarBell.scale.set(0.88 * starPulse, 1.28 * starPulse, 0.50 * starPulse);
+        r.collarBell.rotation.y = Math.max(-0.55, Math.min(0.55, this._collarBellVelZ * 0.35));
       }
     }
 
@@ -5288,7 +5363,7 @@ const Horace3D = {
     }
 
     headRoll += Math.sin(t * 1.4) * 0.28 * curiousS + stretchShakeEnv * Math.sin(t * 30) * 0.26 - 0.34 * scratchS + 0.16 * groomS;
-    headYaw += (Math.sin(t * 1.0) * 0.14) * curiousS + 0.86 * chaseS + this._turnWind * 0.30 * (1 - napS) + 0.22 * groomS - 0.24 * scratchS;
+    headYaw += (Math.sin(t * 1.0) * 0.14) * curiousS + 0.86 * chaseS + Math.max(-0.56, Math.min(0.56, this._turnLead * 0.55)) * (1 - napS) + 0.22 * groomS - 0.24 * scratchS;
     if (watchS > 0.05) {
       const lookX = Math.sin(t * 2.4) * 0.36 * watchS;
       gazeTargetX += lookX;

@@ -17556,33 +17556,20 @@ body.edim-dragging #dailyOrderContainer {
 
 .linked-title-rule {
   position: relative;
-  width: 16px;
+  width: 18px;
   height: 2.5px;
   border-radius: 999px;
   margin-top: 2px;
-  background: linear-gradient(90deg, var(--app-accent, #14b8a6), var(--app-accent-2, #38bdf8));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--app-accent, #14b8a6) 60%, transparent);
+  background: linear-gradient(90deg, var(--app-accent, #14b8a6) 0%, var(--app-accent-2, #38bdf8) 54%, transparent 100%);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--app-accent, #14b8a6) 55%, transparent));
   opacity: 0;
   transition: width 0.46s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
-}
-
-.linked-title-rule::after {
-  content: "";
-  position: absolute;
-  right: -3px;
-  top: 50%;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  transform: translateY(-50%);
-  background: #ffffff;
-  box-shadow: 0 0 8px var(--app-accent, #14b8a6);
 }
 
 .linked-slate-bay.is-pulled .linked-title-rule,
 .linked-slate-slot:focus-within .linked-title-rule,
 .linked-slate-bay.is-pivoting .linked-title-rule {
-  width: 64px;
+  width: 76px;
   opacity: 1;
 }
 
