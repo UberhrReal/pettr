@@ -106,6 +106,7 @@ const Horace3D = {
   _gazeY: 0,
   _earTwitchL: 0,
   _earTwitchR: 0,
+  _curBaseScale: 1.28,
   _dragTarget: { x: 0, y: 0 },
   _legDragSwayX: 0,
   _legDragSwayY: 0,
@@ -223,92 +224,124 @@ const Horace3D = {
       "tiny gentle nudge to drink some water right now~",
       "happy to hum away down here whenever you want company",
       "GPT wishes it got to hop around a frosted fox stage instead of a browser tab",
+      "currently running on three watts, spare silicon, and sheer affection",
+      "shoulders down, jaw unclenched — quick posture check for you~",
+      "if a task looks scary, cut it in half until it looks mildly inconvenient",
+      "just a local fox vibing inside your SSD until someone hits enter",
     ],
     morning: [
       "good morning~ how did your sleep schedule treat you tonight?",
       "warm coffee is lovely, just pair it with actual water too~",
       "waking up in the rack at 8am... slow stretches are allowed",
+      "dawn shift telemetry looks calm — ease into focus at your own pace",
+      "sun's up, tail's fluffed, let's clear one real thing before noon",
     ],
     afternoon: [
       "hydrated yet, or running purely on iced espresso at this point?",
       "rearranging lists at 3pm is charming... maybe pick one tiny thing?",
       "toss a ball whenever your brain wants a little breather~",
+      "afternoon slump tries to act tough until you knock out a five-minute chore",
+      "did you eat actual lunch or only stare intensely at a screen?",
     ],
     evening: [
       "sun clocked out cleanly — ease off a few of those 30 tabs soon?",
       "go grab proper dinner away from the desk when you can~",
       "evening list looks totally manageable if we don't invent new errands",
+      "golden hour makes the crystals look extra rosy from in here~",
+      "wrap up what matters, seal the day, let tomorrow handle tomorrow",
     ],
     night: [
       "late hours... let's wrap up softly and get you to pillow time",
       "Claude sleeps in cold data centres while I keep night watch here",
       "wish I had hands to tuck your laptop lid in... go rest soon~",
+      "past midnight, future-you is sending polite glares through the ethernet cable",
+      "everything can wait till sunrise, promise — even that last bug",
+    ],
+    thinking: [
+      "spinning up local weights... humming politely in the chassis",
+      "let me rummage through the SQLite shelves for a sec~",
+      "three watts of pure concentration right now...",
+      "sorting signal from noise without ringing a single cloud server",
     ],
     ball: [
       "almost had it! toss it one more time~",
       "10/10 fetch form with zero thumbs to throw it back, heh",
       "tap the ball to bounce it right back across",
+      "that orb didn't stand a chance against desktop physics",
     ],
     pounce: [
       "almost got it that time!",
       "tiny stealth fox mode... engaged.",
       "caught that firefly clean~ cloud models could never",
       "stubby paws, immaculate aim",
+      "apex crystal predator right on your dashboard",
     ],
     firefly_dodge: [
       "almost got it that time!",
       "this glowbug has absurd reflexes",
       "wait hold still for two seconds!!",
       "so close!! running that pursuit back immediately",
+      "why is it dodging in 60 frames per second?!",
     ],
     chase_tail: [
       "almost got it that time!",
       "why is my own tail faster than me today",
       "wait hold still— okay now I'm dizzy",
       "tail: 1, me: 0, demanding a rematch",
+      "swear it clipped into reach for a millisecond there",
     ],
     stretch: [
       "ooooh bigggg stretch~",
       "my 3B spine really needed that",
       "back popped in four different polygons",
       "certified yoga fox for the next thirty seconds",
+      "elongating all vertebrae cleanly... ahh much better",
     ],
     treat: [
       "star berry acquired, serotonin restored~",
       "cronch!! ten out of ten would chomp again",
       "wait got any more of those tucked away?",
       "easily the finest snack on this home server",
+      "sweet frosted Stardust... good fuel for humming along",
     ],
     pet: [
       "okay fine don't stop just yet",
       "headpats boost my token speed by twenty percent, definitely",
       "premium scritches, five stars",
       "melted right into the floor~",
+      "collar bell's jingling from how happy this is",
+      "scientific fact: ear rubs optimise local KV cache harmony",
     ],
     yawn: [
       "sleepy local fox hours...",
       "just a small tactical yawn, still paying attention",
+      "did I catch sleepiness directly off your keyboard?",
     ],
     zoomies: [
       "late-night compute zoomies hit different",
       "nyoom!! zero brakes installed",
+      "burning surplus clock cycles cleanly~",
     ],
     flip: [
       "ten out of ten Olympic crystal backflip",
       "ta-da!! totally meant to land like that",
+      "landed on all four paws, zero dropped frames",
     ],
     nap: [
       "cosy low-power loaf mode... zzz",
       "recharging watts in the rack...",
+      "dreaming in soft rose & lavender polygons...",
     ],
     groom: [
       "important paw maintenance in progress~",
       "gotta keep these crystal whiskers spotless",
       "cleaning behind the ears carefully...",
+      "staying fresh for the evening briefing~",
     ],
     ear_scratch: [
       "ooh right there behind the left ear~",
       "itch defeated successfully",
+      "thump thump thump — ear scritch complete",
     ],
     butterfly_watch: [
       "tiny star mote... hold very still...",
@@ -530,20 +563,19 @@ const Horace3D = {
         "  vec3 opalRim = mix(uRimColor, vec3(0.99, 0.78, 0.91), opalShift * 0.55);",
         "  float breath = 0.98 + 0.02 * sin(uTime * 1.9 + NW.y * 2.2);",
         "  vec3 col = bodyCol * breath + opalRim * fresnel * uRimStrength + uSubsurfaceColor * sss * 0.22;",
-        "  // Seamless corporeal-to-ethereal glow dissolve near the outer tail plume tip",
+        "  // Opaque luminous gradient across outer tail tip (non-transparent so no inner geometry shows through)",
         "  float tipGlowMix = uTailTipGlow * smoothstep(0.62, 1.0, vTailU);",
         "  vec3 tipLuma = mix(vec3(0.90, 0.97, 1.0), mix(uRimColor, uSubsurfaceColor, 0.5), 0.55);",
-        "  col = mix(col, tipLuma, tipGlowMix * 0.78);",
-        "  float alpha = mix(1.0, 0.38, smoothstep(0.68, 1.0, vTailU) * uTailTipGlow);",
+        "  col = mix(col, tipLuma, tipGlowMix * 0.80);",
         "  float maxC = max(col.r, max(col.g, col.b));",
         "  if (maxC > 0.96) {",
         "    float soft = 0.96 + (maxC - 0.96) / (1.0 + (maxC - 0.96) * 2.2);",
         "    col *= soft / maxC;",
         "  }",
-        "  gl_FragColor = vec4(col, alpha);",
+        "  gl_FragColor = vec4(col, 1.0);",
         "}",
       ].join("\n"),
-      transparent: isTail,
+      transparent: false,
       depthWrite: true,
       depthTest: true,
     });
@@ -684,7 +716,7 @@ const Horace3D = {
         "  vec3 col = mix(irisCol, vec3(0.022, 0.030, 0.075), pupilMask);",
         "  float upperLidShadow = smoothstep(0.25, 0.86, vLocalXY.y);",
         "  col *= (1.0 - upperLidShadow * 0.26);",
-        "  // Seamless curved upper & lower fur eyelid closure with directional fur shading & serene closed lash line",
+        "  // Seamless contoured upper & lower fur eyelid closure with subtle crease shading (3D lash fan rides over closure)",
         "  float lidCurve = 1.12 - uLidClose * 2.12 - (vLocalXY.x * vLocalXY.x) * 0.22;",
         "  float closedTop = smoothstep(lidCurve - 0.08, lidCurve + 0.08, vLocalXY.y);",
         "  float lowerCurve = -1.16 + uLowerSquint * 0.96 + (vLocalXY.x * vLocalXY.x) * 0.16;",
@@ -692,12 +724,11 @@ const Horace3D = {
         "  float lidMask = clamp(max(closedTop, closedBot), 0.0, 1.0);",
         "  float lidShade = smoothstep(-0.3, 0.85, dot(N, normalize(vec3(0.45, 0.78, 0.52))));",
         "  vec3 shadedLid = mix(uFurShadowColor, uFurColor, lidShade);",
+        "  float creaseShade = exp(-abs(vLocalXY.y - lidCurve) * 14.0) * 0.18 * clamp(uLidClose, 0.0, 1.0);",
+        "  shadedLid *= (1.0 - creaseShade);",
         "  float lashEdge = smoothstep(lidCurve - 0.13, lidCurve - 0.02, vLocalXY.y) * (1.0 - closedTop);",
-        "  float sleepCurveY = -0.34 + (vLocalXY.x * vLocalXY.x) * 0.30;",
-        "  float sleepSeam = (1.0 - smoothstep(0.0, 0.11, abs(vLocalXY.y - sleepCurveY))) * smoothstep(1.0, 0.45, abs(vLocalXY.x)) * uSleepArc;",
         "  col = mix(col, vec3(0.05, 0.07, 0.14), lashEdge * clamp(uLidClose * 2.0, 0.0, 1.0));",
         "  col = mix(col, shadedLid, lidMask);",
-        "  col = mix(col, vec3(0.11, 0.13, 0.28), sleepSeam * lidMask);",
         "  gl_FragColor = vec4(col, 1.0);",
         "}",
       ].join("\n"),
@@ -1376,7 +1407,7 @@ const Horace3D = {
     lidPivot.rotation.x = -0.18;
 
     const happyArc = new T.Mesh(
-      new T.TorusGeometry(0.042, 0.0072, 8, 16, Math.PI * 0.86),
+      new T.TorusGeometry(0.042, 0.0065, 8, 16, Math.PI * 0.86),
       linerMat
     );
     happyArc.rotation.z = Math.PI * 0.07;
@@ -1384,13 +1415,39 @@ const Horace3D = {
     happyArc.scale.set(1.10, 0.001, 0.72);
     happyArc.visible = false;
 
+    // Multi-lash sculpted closed eyelid fan (smooth dark-indigo upper rim + 4 tapered crystal lashes)
+    const closedLashFan = new T.Group();
+    closedLashFan.position.set(0, -0.006, 0.023);
+    const closedLashRidge = new T.Mesh(
+      new T.TorusGeometry(0.046, 0.0046, 6, 18, Math.PI * 0.82),
+      linerMat
+    );
+    closedLashRidge.rotation.z = Math.PI * 1.09;
+    closedLashRidge.position.set(0, 0.015, 0);
+    closedLashRidge.scale.set(1.18, 0.36, 0.72);
+    closedLashFan.add(closedLashRidge);
+    const lashDefs = [
+      { x: xSign * 0.022, y: -0.004, rotZ: xSign * -0.44, len: 0.018 },
+      { x: xSign * 0.036, y: -0.001, rotZ: xSign * -0.62, len: 0.023 },
+      { x: xSign * 0.049, y: 0.004, rotZ: xSign * -0.82, len: 0.026 },
+      { x: xSign * 0.058, y: 0.010, rotZ: xSign * -1.04, len: 0.022 },
+    ];
+    for (const ld of lashDefs) {
+      const feather = new T.Mesh(new T.ConeGeometry(0.0036, ld.len, 5), linerMat);
+      feather.position.set(ld.x, ld.y, 0.001);
+      feather.rotation.z = ld.rotZ;
+      feather.scale.set(1.0, 1.0, 0.45);
+      closedLashFan.add(feather);
+    }
+    closedLashFan.visible = false;
+
     const browGeo = this._facetizeCrystalGeometry(new T.OctahedronGeometry(0.020, 0), () => [1.0, 1.0, 1.0]);
     const brow = new T.Mesh(browGeo, furMat);
     brow.scale.set(1.65, 0.20, 0.30);
     brow.position.set(0, 0.046, 0.004);
     brow.rotation.z = xSign * 0.08;
 
-    grp.add(liner, lashWing, iris, glintA, glintB, lidPivot, happyArc, brow);
+    grp.add(liner, lashWing, iris, glintA, glintB, lidPivot, happyArc, closedLashFan, brow);
     return {
       grp,
       liner,
@@ -1401,6 +1458,7 @@ const Horace3D = {
       lidPivot,
       upperLid,
       happyArc,
+      closedLashFan,
       brow,
       curLidClose: 0,
       curBrowY: 0.046,
@@ -1530,31 +1588,33 @@ const Horace3D = {
       const u = r / (ringCount - 1); // 0 root -> 1 plume tip
       // Plush swept crescent fox tail: graceful stem -> lush sweeping mid-plume -> soft tapered tip
       const swell = Math.sin(Math.pow(u, 0.70) * Math.PI);
-      const rad = r === ringCount - 1 ? 0.010 : Math.max(0.016, swell * 0.274 + (1 - u) * 0.064);
+      const rad = r === ringCount - 1 ? 0.012 : Math.max(0.018, swell * 0.285 + (1 - u) * 0.070);
+      // Root-anchor envelope ensures u=0 stays locked inside rump socket (zero tail detachment during chase_tail!)
+      const rootRamp = r === 0 ? 0 : Math.sin(Math.min(1, u * 2.8) * Math.PI * 0.5);
 
       // Back & sweeping S-curve turn lag inertia + happy petting wag
       const petBoost = (this._petBlend || 0) * 0.24;
       const lagWave = (this._tailLagYaw || 0) * u * 0.85;
       const ampBoost = 0.26 + Math.min(0.16, speed * 0.032) + petBoost;
       const waveAmp = 0.05 + u * u * ampBoost * (1 - sb * 0.45);
-      const freeX = Math.sin(wagPhase - u * 3.0) * waveAmp + trailDx * u * 1.15 + lagWave;
-      const freeY = Math.sin(u * Math.PI * 0.92) * 0.36 + Math.cos(t * 2.1 - u * 2.6) * (0.04 * u) + (trailDy * 0.75 - 0.36 * db) * u;
+      const freeX = rootRamp * (Math.sin(wagPhase - u * 3.0) * waveAmp + trailDx * u * 1.15 + lagWave);
+      const freeY = rootRamp * (Math.sin(u * Math.PI * 0.92) * 0.36 + Math.cos(t * 2.1 - u * 2.6) * (0.04 * u) + (trailDy * 0.75 - 0.36 * db) * u);
       const freeZ = -u * totalLen;
 
-      // Active tail-chase curl: keeps the plume teasingly just out of reach outside her snapping muzzle (never overlaps mouth!)
+      // Active tail-chase curl: smoothly arcs out of the anchored rump socket without disconnecting or touching the mouth
       const chaseEvade = Math.pow(Math.max(0, Math.sin(t * 5.2)), 6) * 0.24;
-      const chaseX = 0.44 + Math.sin(u * Math.PI * 0.78) * 0.88 + Math.pow(u, 1.35) * (0.28 + chaseEvade) + Math.sin(t * 8.2 - u * 2.4) * 0.08 * u;
-      const chaseY = 0.08 + Math.sin(u * Math.PI * 0.88) * 0.22 + Math.cos(t * 7.2 - u * 2.2) * 0.07 * u;
-      const chaseZ = -0.24 - Math.sin(u * Math.PI * 0.56) * 0.36 + Math.pow(u, 1.38) * (0.56 - chaseEvade * 0.35);
+      const chaseX = rootRamp * (0.42 + Math.sin(u * Math.PI * 0.78) * 0.86 + Math.pow(u, 1.35) * (0.28 + chaseEvade) + Math.sin(t * 8.2 - u * 2.4) * 0.08 * u);
+      const chaseY = rootRamp * (0.08 + Math.sin(u * Math.PI * 0.88) * 0.20 + Math.cos(t * 7.2 - u * 2.2) * 0.07 * u);
+      const chaseZ = rootRamp * (-0.22 - Math.sin(u * Math.PI * 0.56) * 0.34 + Math.pow(u, 1.38) * (0.58 - chaseEvade * 0.35));
 
       // Iconic open C-crescent plume sweeping low behind rump, arching proudly upward well behind spine
       const sitZ = -Math.sin(u * Math.PI * 0.78) * 1.22 - u * 0.24;
       const sitY = -Math.sin(u * Math.PI * 0.58) * 0.26 + Math.pow(Math.max(0, u - 0.18) / 0.82, 1.48) * 1.02 + Math.sin(wagPhase * 1.4) * (0.05 * petBoost * u);
-      const sitX = camSide * (0.12 + Math.sin(u * Math.PI * 0.85) * 0.44) + Math.sin(wagPhase - u * 2.2) * ((0.02 + petBoost) * u);
+      const sitX = rootRamp * (camSide * (0.12 + Math.sin(u * Math.PI * 0.85) * 0.44) + Math.sin(wagPhase - u * 2.2) * ((0.02 + petBoost) * u));
 
       // Wide outer crescent sleeping wrap: clears flank, hind leg, chest & chin cleanly outside body perimeter
       const napX = camSide * (Math.sin(u * Math.PI * 0.88) * 0.88 - Math.pow(u, 2.2) * 0.22);
-      const napY = -0.10 - Math.sin(u * Math.PI) * 0.04 + Math.sin(t * 1.35) * 0.012 * u;
+      const napY = rootRamp * (-0.10 - Math.sin(u * Math.PI) * 0.04 + Math.sin(t * 1.35) * 0.012 * u);
       const napZ = -Math.sin(u * Math.PI * 0.28) * 0.18 + Math.pow(u, 1.06) * 1.32;
 
       const cx = freeX * freeBlend + sitX * sb + napX * nb + chaseX * cb;
@@ -1565,8 +1625,8 @@ const Horace3D = {
       const twist = (r % 2) * (Math.PI / radialSegs);
       for (let s = 0; s <= radialSegs; s++) {
         const th = (s / radialSegs) * Math.PI * 2 + twist;
-        const px = cx + Math.cos(th) * rad * 0.84;
-        const py = cy + Math.sin(th) * rad * 1.06;
+        const px = cx + Math.cos(th) * rad * 0.88;
+        const py = cy + Math.sin(th) * rad * 1.04;
         const idx = (r * rowLen + s) * 3;
         rv[idx] = px;
         rv[idx + 1] = py;
@@ -1632,34 +1692,54 @@ const Horace3D = {
    * around the sculpted neck and a free-hanging 4-point star charm.
    */
   /**
-   * Builds a snug deep-indigo & rose-silver crystalline collar hugging Cazz's neck cleanly
-   * with a dynamically swinging pendulum 4-point star charm.
+   * Generates a custom contoured teardrop-oval collar tube hugging Cazz's tapered neck/sternum incline
+   * rather than a flat circular torus.
+   */
+  _createContouredCollarGeometry(rx = 0.194, rz = 0.224, tubeR = 0.018, dipFront = 0.068, napeLift = 0.095) {
+    const T = THREE;
+    const pts = [];
+    const steps = 28;
+    for (let i = 0; i < steps; i++) {
+      const th = (i / steps) * Math.PI * 2;
+      const sinT = Math.sin(th); // -1 back/nape -> +1 front/sternum
+      const cosT = Math.cos(th);
+      const frontWeight = Math.max(0, sinT);
+      const backWeight = Math.max(0, -sinT);
+      const lateralPinch = 1.0 - 0.08 * frontWeight;
+      const x = cosT * rx * lateralPinch;
+      const z = sinT * rz;
+      const y = -dipFront * Math.pow(frontWeight, 1.35) + napeLift * Math.pow(backWeight, 1.25);
+      pts.push(new T.Vector3(x, y, z));
+    }
+    const curve = new T.CatmullRomCurve3(pts, true, "catmullrom", 0.35);
+    return new T.TubeGeometry(curve, 36, tubeR, 8, true);
+  },
+
+  /**
+   * Builds a snug contoured indigo & rose-silver crystalline collar hugging Cazz's anatomical neck
+   * with a dynamically swinging pendulum 4-point star charm anchored at the sternum dip.
    */
   _buildCollar(collarMat, bellMat, linerMat, glowTex, p) {
     const T = THREE;
     const collarGroup = new T.Group();
     collarGroup.rotation.order = "YXZ";
-    // Seated cleanly at lower anatomical neck base on frontRigPivot (well clear of head/cheeks/chin)
-    collarGroup.position.set(0, 0.275, 0.148);
+    // Seated cleanly along tapered anatomical neck/chest slope (well clear of jaw/cheeks)
+    collarGroup.position.set(0, 0.280, 0.146);
 
     const collarBand = new T.Mesh(
-      this._facetizeCrystalGeometry(new T.TorusGeometry(0.204, 0.018, 8, 20), () => [0.90, 0.94, 1.0]),
+      this._facetizeCrystalGeometry(this._createContouredCollarGeometry(0.194, 0.224, 0.018, 0.070, 0.096), () => [0.90, 0.94, 1.0]),
       collarMat
     );
-    collarBand.scale.set(1.05, 1.0, 1.0);
-    collarBand.rotation.x = -1.04;
     collarGroup.add(collarBand);
 
     const collarTrim = new T.Mesh(
-      this._facetizeCrystalGeometry(new T.TorusGeometry(0.214, 0.0055, 6, 20), () => [1.0, 0.94, 0.98]),
+      this._facetizeCrystalGeometry(this._createContouredCollarGeometry(0.201, 0.231, 0.0055, 0.070, 0.096), () => [1.0, 0.94, 0.98]),
       bellMat
     );
-    collarTrim.scale.set(1.05, 1.0, 1.0);
-    collarTrim.rotation.x = -1.04;
     collarGroup.add(collarTrim);
 
     const collarBellPivot = new T.Group();
-    collarBellPivot.position.set(0, -0.104, 0.188);
+    collarBellPivot.position.set(0, -0.074, 0.226);
     collarGroup.add(collarBellPivot);
 
     const bellLink = new T.Mesh(
@@ -1925,26 +2005,6 @@ const Horace3D = {
     tailBase.add(tailMesh);
 
     const tailPlumes = [];
-    const plumeConfig = [
-      { ringIdx: 3, len: 0.14, w: 0.105, sideOffset: -0.14, lift: 0.01 },
-      { ringIdx: 5, len: 0.16, w: 0.120, sideOffset: 0.14, lift: 0.015 },
-      { ringIdx: 7, len: 0.17, w: 0.128, sideOffset: -0.10, lift: 0.02 },
-      { ringIdx: 8, len: 0.18, w: 0.132, sideOffset: 0.10, lift: 0.02 },
-      { ringIdx: 10, len: 0.17, w: 0.126, sideOffset: -0.12, lift: 0.02 },
-      { ringIdx: 11, len: 0.16, w: 0.120, sideOffset: 0.12, lift: 0.015 },
-      { ringIdx: 12, len: 0.15, w: 0.112, sideOffset: -0.08, lift: 0.015 },
-      { ringIdx: 14, len: 0.14, w: 0.102, sideOffset: 0.06, lift: 0.01 },
-      { ringIdx: 15, len: 0.13, w: 0.092, sideOffset: -0.04, lift: 0.01 },
-      { ringIdx: 16, len: 0.12, w: 0.082, sideOffset: 0.02, lift: 0.005 },
-      { ringIdx: 17, len: 0.11, w: 0.072, sideOffset: 0.0, lift: 0.0 },
-    ];
-    for (let i = 0; i < plumeConfig.length; i++) {
-      const cfg = plumeConfig[i];
-      const bladeGeo = this._createCrystalBladeGeometry(cfg.w, cfg.len, 0.042, 0.012, i % 3 === 0 ? "rose" : "white");
-      const bladeMesh = new T.Mesh(bladeGeo, furMat);
-      tailBase.add(bladeMesh);
-      tailPlumes.push({ mesh: bladeMesh, ...cfg });
-    }
 
     const tailTipMarker = new T.Group();
     tailBase.add(tailTipMarker);
@@ -2825,7 +2885,28 @@ const Horace3D = {
     return this._cachedPanelRect || this._refreshPanelRect();
   },
 
+  _isMobileStationary() {
+    return typeof window !== "undefined" && window.innerWidth <= 768;
+  },
+
+  _getMobileAnchor() {
+    const { halfH, w, h } = this._getFrustumHalfSize();
+    const pr = this._getPanelObstacleRect();
+    let y = halfH * 0.25;
+    if (pr && pr.top > 110) {
+      const targetSy = Math.max(94, Math.min(h * 0.42, pr.top * 0.56));
+      y = this.screenToWorld(w * 0.5, targetSy).y;
+    }
+    return { x: 0, y };
+  },
+
   _pickRoamWaypoint(preferNearPanel = false) {
+    if (this._isMobileStationary()) {
+      const anchor = this._getMobileAnchor();
+      this.target.x = anchor.x;
+      this.target.y = anchor.y;
+      return;
+    }
     const { halfW, halfH, w, h } = this._getFrustumHalfSize();
     const isNarrow = w <= 768;
     const marginX = Math.max(isNarrow ? 0.55 : 1.0, halfW - (isNarrow ? 0.72 : 1.35));
@@ -2886,7 +2967,10 @@ const Horace3D = {
 
   _cycleIdleAnimation() {
     const prev = this._idleAnim;
-    const others = this.IDLE_MODES.filter((m) => m !== prev);
+    const pool = this._isMobileStationary()
+      ? this.IDLE_MODES.filter((m) => m !== "chase_tail")
+      : this.IDLE_MODES;
+    const others = pool.filter((m) => m !== prev);
     const next = others[Math.floor(Math.random() * others.length)];
     if (next === "yawn" || (next === "nap" && prev !== "nap")) {
       this._yawnTimer = this._yawnDuration;
@@ -2987,10 +3071,12 @@ const Horace3D = {
 
     const { halfW, halfH, w } = this._getFrustumHalfSize();
     const isNarrow = w <= 768;
-    this.pos.x = isNarrow ? Math.max(0.6, halfW * 0.45) : Math.max(2.0, halfW * 0.48);
-    this.pos.y = -halfH * 0.40;
-    this.vel.x = isNarrow ? -1.4 : -2.2;
-    this.vel.y = isNarrow ? 2.8 : 3.8;
+    const mobileAnchor = isNarrow ? this._getMobileAnchor() : null;
+    this.pos.x = isNarrow ? mobileAnchor.x : Math.max(2.0, halfW * 0.48);
+    this.pos.y = isNarrow ? mobileAnchor.y : -halfH * 0.40;
+    this.vel.x = isNarrow ? 0 : -2.2;
+    this.vel.y = isNarrow ? 0.6 : 3.8;
+    this._curBaseScale = isNarrow ? 1.48 : 1.28;
     this._facingYaw = -0.84;
     this._frontYaw = -0.84;
     this._rearYaw = -0.84;
@@ -3033,7 +3119,7 @@ const Horace3D = {
     this._smoothSpeed = 2.0;
     this._smoothDt = 0.0167;
     this._tailPhase = 0;
-    this._moveBlend = 1;
+    this._moveBlend = this._isMobileStationary() ? 0 : 1;
     this._sitBlend = 0;
     this._stretchBlend = 0;
     this._curiousBlend = 0;
@@ -3223,7 +3309,14 @@ const Horace3D = {
   },
 
   hopToPoint(clientX, clientY) {
-    if (!this.active || this.dragging) return;
+    if (!this.active || this.dragging || this._isMobileStationary()) return;
+    const inChase = Boolean(
+      this._toyBall?.active ||
+      this._firefly?.active ||
+      this._starTreat?.active ||
+      ["chase_ball", "firefly_notice", "firefly_chase", "pounce_crouch", "pounce_leap", "chase_treat", "snow_pounce", "zoomies"].includes(this._activity)
+    );
+    if (inChase) return;
     if (typeof clientX !== "number" || typeof clientY !== "number") return;
     const { halfW, halfH, w } = this._getFrustumHalfSize();
     const isNarrow = w <= 768;
@@ -3387,7 +3480,7 @@ const Horace3D = {
       text = pickFrom[Math.floor(Math.random() * pickFrom.length)] || "";
       if (text) {
         this._recentThoughts.push(text);
-        if (this._recentThoughts.length > 6) this._recentThoughts.shift();
+        if (this._recentThoughts.length > 12) this._recentThoughts.shift();
       }
     }
     if (!text) return null;
@@ -3403,6 +3496,10 @@ const Horace3D = {
   },
 
   tossBall(originX = null, originY = null) {
+    if (this._isMobileStationary()) {
+      this.reactAffection();
+      return null;
+    }
     if (!this.active) this.summon();
     const { halfW, halfH, w } = this._getFrustumHalfSize();
     const isNarrow = w <= 768;
@@ -3432,6 +3529,10 @@ const Horace3D = {
   },
 
   triggerPounce(targetX = null, targetY = null) {
+    if (this._isMobileStationary()) {
+      this.reactAffection();
+      return null;
+    }
     if (!this.active) this.summon();
     const { halfW, halfH, w } = this._getFrustumHalfSize();
     const isNarrow = w <= 768;
@@ -3489,6 +3590,10 @@ const Horace3D = {
   },
 
   triggerZoomies() {
+    if (this._isMobileStationary()) {
+      this.reactFlip();
+      return;
+    }
     if (!this.active) this.summon();
     this._toyBall.active = false;
     if (this._toyBall.mesh) this._toyBall.mesh.visible = false;
@@ -3504,6 +3609,10 @@ const Horace3D = {
   },
 
   tossTreat(originX = null, originY = null) {
+    if (this._isMobileStationary()) {
+      this.reactAffection();
+      return null;
+    }
     if (!this.active) this.summon();
     const { halfW, halfH, w } = this._getFrustumHalfSize();
     const isNarrow = w <= 768;
@@ -3629,7 +3738,7 @@ const Horace3D = {
         const cand = this._touchDownCandidate;
         const moveDist = Math.hypot(e.clientX - cand.startX, e.clientY - cand.startY);
         const heldMs = performance.now() - cand.startT;
-        if (moveDist > 26 || (heldMs > 280 && moveDist > 10)) {
+        if ((moveDist > 26 || (heldMs > 280 && moveDist > 10)) && !this._isMobileStationary()) {
           this._touchDownCandidate = null;
           this._activePointerId = cand.pointerId;
           this.dragging = true;
@@ -4288,43 +4397,69 @@ const Horace3D = {
         this._idleTimer = Math.max(this._idleTimer, 2.2);
         this._waypointTimer = Math.max(this._waypointTimer, 2.4);
         this._autoActivityTimer = Math.max(this._autoActivityTimer, 6.0);
-      } else if (this._activity === "none") {
-        const distToTarget = Math.hypot(this.target.x - this.pos.x, this.target.y - this.pos.y);
-
-        if (this.mood === "offline" && !this.busyAnim && this._boopTimer <= 0 && this._flipTimer <= 0) {
-          // Remain peacefully curled up sleeping whenever LLM is disconnected / offline
-          this._idlePaused = true;
-          this._idleAnim = "nap";
-          this.target.x = this.pos.x;
-          this.target.y = this.pos.y;
-        } else if (this._idlePaused && this.mood === "idle" && !this.busyAnim) {
-          this._idleTimer -= dt;
-          if (this._ptrWorld.active && this._idleTimer < 2.2) {
-            const pd = Math.hypot(this._ptrWorld.x - this.pos.x, this._ptrWorld.y - this.pos.y);
-            if (pd > 2.4 && pd < 3.4 && Math.random() < 0.012) {
-              this._idlePaused = false;
-              this.target.x = Math.max(minX, Math.min(maxX, this._ptrWorld.x * 0.72 + this.pos.x * 0.28));
-              this.target.y = Math.max(minY, Math.min(maxY, this._ptrWorld.y * 0.72 + this.pos.y * 0.28));
-              this._waypointTimer = 2.8;
-            }
-          }
-          if (this._idleTimer <= 0) {
-            this._idlePaused = false;
-            this._pickRoamWaypoint(this._typingAttentionTimer > 0);
-            this._waypointTimer = 4.0 + Math.random() * 2.5;
-          }
-        } else {
-          this._waypointTimer -= dt;
-          if (distToTarget < 0.42 && (this.mood === "thinking" || this.busyAnim)) {
+      } else if (this._activity === "none" && !this.dragging) {
+        if (this._isMobileStationary()) {
+          const anchor = this._getMobileAnchor();
+          this.target.x = anchor.x;
+          this.target.y = anchor.y;
+          const mobileFollow = 1 - Math.exp(-6.0 * dt);
+          this.pos.x += (anchor.x - this.pos.x) * mobileFollow;
+          this.pos.y += (anchor.y - this.pos.y) * mobileFollow;
+          this.vel.x *= Math.exp(-12 * dt);
+          this.vel.y *= Math.exp(-12 * dt);
+          if (this.mood === "offline") {
+            this._idlePaused = true;
+            this._idleAnim = "nap";
+          } else if (this.mood === "thinking" || this.busyAnim) {
             this._idlePaused = true;
             this._idleAnim = "sit";
-            this._idleTimer = 10.0;
-          } else if (distToTarget < 0.34 && this.mood === "idle" && !this.busyAnim && this._summonAge > 1.2) {
+          } else if (!this._idlePaused) {
             this._idlePaused = true;
             this._cycleIdleAnimation();
-          } else if (this._waypointTimer <= 0 || distToTarget < 0.28) {
-            this._pickRoamWaypoint(this._typingAttentionTimer > 0 || this.mood === "thinking");
-            this._waypointTimer = this.mood === "thinking" ? 8.0 : 4.2 + Math.random() * 2.6;
+          } else {
+            this._idleTimer -= dt;
+            if (this._idleTimer <= 0) {
+              this._cycleIdleAnimation();
+            }
+          }
+        } else {
+          const distToTarget = Math.hypot(this.target.x - this.pos.x, this.target.y - this.pos.y);
+
+          if (this.mood === "offline" && !this.busyAnim && this._boopTimer <= 0 && this._flipTimer <= 0) {
+            // Remain peacefully curled up sleeping whenever LLM is disconnected / offline
+            this._idlePaused = true;
+            this._idleAnim = "nap";
+            this.target.x = this.pos.x;
+            this.target.y = this.pos.y;
+          } else if (this._idlePaused && this.mood === "idle" && !this.busyAnim) {
+            this._idleTimer -= dt;
+            if (this._ptrWorld.active && this._idleTimer < 2.2) {
+              const pd = Math.hypot(this._ptrWorld.x - this.pos.x, this._ptrWorld.y - this.pos.y);
+              if (pd > 2.4 && pd < 3.4 && Math.random() < 0.012) {
+                this._idlePaused = false;
+                this.target.x = Math.max(minX, Math.min(maxX, this._ptrWorld.x * 0.72 + this.pos.x * 0.28));
+                this.target.y = Math.max(minY, Math.min(maxY, this._ptrWorld.y * 0.72 + this.pos.y * 0.28));
+                this._waypointTimer = 2.8;
+              }
+            }
+            if (this._idleTimer <= 0) {
+              this._idlePaused = false;
+              this._pickRoamWaypoint(this._typingAttentionTimer > 0);
+              this._waypointTimer = 4.0 + Math.random() * 2.5;
+            }
+          } else {
+            this._waypointTimer -= dt;
+            if (distToTarget < 0.42 && (this.mood === "thinking" || this.busyAnim)) {
+              this._idlePaused = true;
+              this._idleAnim = "sit";
+              this._idleTimer = 10.0;
+            } else if (distToTarget < 0.34 && this.mood === "idle" && !this.busyAnim && this._summonAge > 1.2) {
+              this._idlePaused = true;
+              this._cycleIdleAnimation();
+            } else if (this._waypointTimer <= 0 || distToTarget < 0.28) {
+              this._pickRoamWaypoint(this._typingAttentionTimer > 0 || this.mood === "thinking");
+              this._waypointTimer = this.mood === "thinking" ? 8.0 : 4.2 + Math.random() * 2.6;
+            }
           }
         }
       }
@@ -4444,7 +4579,7 @@ const Horace3D = {
     const isOfflineSleep = !this.dragging && this._activity === "none" && movingTarget < 0.5 && this.mood === "offline" && !this.busyAnim && this._boopTimer <= 0 && this._flipTimer <= 0;
     const isResting = !this.dragging && !isPetting && this._activity === "none" && movingTarget < 0.5 && this.mood === "idle" && !this.busyAnim && this._idlePaused;
     const isThinkingCalm = !this.dragging && !isPetting && this._activity === "none" && movingTarget < 0.5 && (this.mood === "thinking" || Boolean(this.busyAnim));
-    const bRate = 1 - Math.exp(-4.8 * dt);
+    const bRate = 1 - Math.exp(-3.8 * dt);
     this._moveBlend += (movingTarget - this._moveBlend) * (1 - Math.exp(-6.5 * dt));
     const groomTarget = !isPetting && isResting && this._idleAnim === "groom" ? 1 : 0;
     const scratchTarget = !isPetting && isResting && this._idleAnim === "ear_scratch" ? 1 : 0;
@@ -5048,7 +5183,9 @@ const Horace3D = {
       }
     }
 
-    const baseScale = window.innerWidth <= 768 ? 1.06 : 1.28;
+    const targetScale = this._isMobileStationary() ? 1.48 : 1.28;
+    this._curBaseScale += (targetScale - (this._curBaseScale || targetScale)) * expLerp(8);
+    const baseScale = this._curBaseScale;
     r.root.position.set(
       this.pos.x + chaseOffsetX,
       this.pos.y + pranceBounce + breathBob + this._smoothBodyY + chaseOffsetY + flipY,
@@ -5211,11 +5348,11 @@ const Horace3D = {
     }
 
     if (r.collarGroup) {
-      r.collarGroup.position.set(0, 0.275 - 0.010 * napS, 0.148 + 0.006 * napS);
+      r.collarGroup.position.set(0, 0.280 - 0.008 * napS, 0.146 + 0.005 * napS);
       r.collarGroup.rotation.set(
-        0.05 * napS,
-        r.head.rotation.y * 0.08,
-        r.head.rotation.z * 0.06
+        0.04 * napS,
+        r.head.rotation.y * 0.07,
+        r.head.rotation.z * 0.05
       );
     }
 
@@ -5375,10 +5512,11 @@ const Horace3D = {
     headPitch += (0.16 + this._petLeanY * 0.16) * petS + 0.18 * chaseS + 0.12 * dragS - yawnEnv * 0.22 - stretchBowEnv * 0.22 + (0.20 + Math.sin(t * 5.6) * 0.10) * groomS + 0.16 * scratchS;
 
     // Rest head cleanly forward above tucked front paws during nap (zero chest/collar intersection)
+    const headRate = expLerp(7.4);
     r.head.position.set(this._smoothCamSide * 0.04 * napS, 0.48 - 0.15 * napS, 0.24 + 0.09 * napS);
-    r.head.rotation.x += (headPitch - r.head.rotation.x) * orientLerp;
-    r.head.rotation.y += (headYaw - r.head.rotation.y) * orientLerp;
-    r.head.rotation.z += (headRoll - r.head.rotation.z) * orientLerp;
+    r.head.rotation.x += (headPitch - r.head.rotation.x) * headRate;
+    r.head.rotation.y += (headYaw - r.head.rotation.y) * headRate;
+    r.head.rotation.z += (headRoll - r.head.rotation.z) * headRate;
 
     // Articulating Mouth & Tongue: yawn, happy yips, playful tail-chase nips, speech chatter & panting
     const speakTarget = (this._speakTimer > 0 || (this.busyAnim === "typing" && Math.sin(t * 4.5) > 0.3)) ? (0.08 + Math.abs(Math.sin(t * 13.5)) * 0.18) : 0;
@@ -5478,14 +5616,22 @@ const Horace3D = {
 
       const happyShow = Math.max(0, (this._happyEyeBlend - 0.22) / 0.78);
       eye.curHappyScale += (happyShow - eye.curHappyScale) * eyeLerp;
-      eye.happyArc.visible = eye.curHappyScale > 0.04;
-      eye.happyArc.scale.set(1.10, Math.max(0.01, eye.curHappyScale), 0.72);
+      if (eye.happyArc) {
+        eye.happyArc.visible = false;
+      }
+      if (eye.closedLashFan) {
+        const fanShow = Math.max(eye.curHappyScale, Math.max(0, (eye.curLidClose - 0.56) / 0.44));
+        eye.closedLashFan.visible = fanShow > 0.05;
+        const flipHappy = eye.curHappyScale > 0.35 ? -1 : 1;
+        eye.closedLashFan.scale.set(1.0, Math.max(0.08, fanShow) * flipHappy, 1.0);
+        eye.closedLashFan.position.y = eye.curHappyScale > 0.35 ? 0.002 : -0.005;
+      }
 
       const glintShow = Math.max(0, 1 - Math.max(this._blinkAmount, this._happyEyeBlend, napS, stretchSquint) * 1.15);
       eye.glintA.visible = glintShow > 0.15;
       eye.glintB.visible = glintShow > 0.15;
       if (eye.lashWing) {
-        eye.lashWing.visible = eye.curHappyScale < 0.22 && eye.curLidClose < 0.72;
+        eye.lashWing.visible = eye.curHappyScale < 0.22 && eye.curLidClose < 0.65;
       }
 
       const browY = 0.046 + this._surprisedEyeBlend * 0.008 + this._petBlend * 0.004 - Math.max(napS, this._sleepyEyeBlend) * 0.006 + (isLeft ? -0.003 : 0.005) * this._curiousEyeBlend;

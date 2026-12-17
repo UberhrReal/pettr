@@ -21,11 +21,9 @@ const Notes = {
   mediaSearchQuery: "",
   activeLightboxItem: null,
   allPins: [],
-  currentNotePins: [],
   pinboardFilter: "all",
   pinboardSearchQuery: "",
-  pinboardRailCollapsed: false,
-  pinPickerProvider: "all",
+  pinPickerProvider: "pinboard",
   pinPickerQuery: "",
   pinPickerLinkedData: null,
   pinPickerEdimData: null,
@@ -926,7 +924,6 @@ const Notes = {
 
     this.renderSidebar(this.allNotes);
     this.renderFolderContextBar();
-    this.loadPinsForCurrentNote(note.id);
   },
 
   createNewNoteInContext({ projectName = null, folderName = null, eventId = null, eventTitle = null, defaultTitle = "Untitled Note" } = {}) {
@@ -957,8 +954,6 @@ const Notes = {
     const statusEl = document.getElementById("noteSaveStatus");
     if (statusEl) statusEl.textContent = "Unsaved draft";
 
-    this.currentNotePins = [];
-    this.renderNoteEditorPinboard();
     this.renderSidebar(this.allNotes);
     this.renderFolderContextBar();
     if (editor) editor.focus();
@@ -1112,14 +1107,12 @@ const Notes = {
     try {
       await fetch(`/api/notes/${this.currentNoteId}`, { method: "DELETE" });
       this.currentNoteId = null;
-      this.currentNotePins = [];
       this.currentProjectName = null;
       this.currentFolderName = null;
       this.currentEventId = null;
       this.currentEventTitle = null;
       await Promise.all([this.loadNotes(), this.loadAllPins()]);
       this.renderFolderContextBar();
-      this.renderNoteEditorPinboard();
       App.showToast("Note deleted");
     } catch (err) {
       console.error(err);
@@ -1473,7 +1466,6 @@ const Notes = {
     const editorCard = document.getElementById("notesEditorCard");
     const pinboardCard = document.getElementById("notesPinboardCard");
     const mediaFolderCard = document.getElementById("notesMediaFolderCard");
-    const activeNoteTitle = document.getElementById("notesMediaActiveNoteTitle");
 
     if (notesBtn) notesBtn.classList.toggle("active", mode === "notes");
     if (pinBtn) pinBtn.classList.toggle("active", mode === "pinboard");
@@ -1488,8 +1480,6 @@ const Notes = {
     if (mediaFolderCard) mediaFolderCard.style.display = mode === "media" ? "flex" : "none";
 
     if (mode === "media") {
-      const titleInput = document.getElementById("noteTitleInput");
-      if (activeNoteTitle) activeNoteTitle.textContent = (titleInput && titleInput.value.trim()) || "Untitled Note";
       this.loadMediaList();
     } else if (mode === "pinboard") {
       this.loadAllPins();
@@ -1847,10 +1837,6 @@ const Notes = {
       const data = await res.json();
       this.allPins = Array.isArray(data.pins) ? data.pins : [];
       this.updatePinboardCounts();
-      if (this.currentNoteId) {
-        this.currentNotePins = this.allPins.filter(p => String(p.note_id) === String(this.currentNoteId));
-        this.renderNoteEditorPinboard();
-      }
       this.renderGlobalPinboard();
       if (showFeedback && typeof App !== "undefined") App.showToast("Refreshed Pinboard");
       return this.allPins;
@@ -1860,32 +1846,12 @@ const Notes = {
     }
   },
 
-  async loadPinsForCurrentNote(noteId) {
-    const targetId = noteId || this.currentNoteId;
-    if (!targetId) {
-      this.currentNotePins = [];
-      this.renderNoteEditorPinboard();
-      return [];
-    }
-    try {
-      const res = await fetch(`/api/notes/${targetId}/pins`);
-      if (!res.ok) return [];
-      const data = await res.json();
-      this.currentNotePins = Array.isArray(data.pins) ? data.pins : [];
-      this.renderNoteEditorPinboard();
-      return this.currentNotePins;
-    } catch (err) {
-      console.error("Failed to load pins for note:", err);
-      return [];
-    }
-  },
-
   updatePinboardCounts() {
     const pins = Array.isArray(this.allPins) ? this.allPins : [];
     const navBadge = document.getElementById("notesPinboardCountBadge");
     const totalBadge = document.getElementById("notesPinboardTotalBadge");
     if (navBadge) navBadge.textContent = pins.length;
-    if (totalBadge) totalBadge.textContent = `${pins.length} pin${pins.length === 1 ? "" : "s"}`;
+    if (totalBadge) totalBadge.textContent = `${pins.length}`;
 
     const setTxt = (id, val) => {
       const el = document.getElementById(id);
@@ -1897,58 +1863,6 @@ const Notes = {
     setTxt("pinFilterGithubCount", pins.filter(p => p.provider === "github").length);
     setTxt("pinFilterEdimCount", pins.filter(p => p.provider === "edimension").length);
     setTxt("pinFilterOtherCount", pins.filter(p => p.provider === "outlook" || p.provider === "clip").length);
-  },
-
-  toggleNotePinboardRail() {
-    this.pinboardRailCollapsed = !this.pinboardRailCollapsed;
-    this.renderNoteEditorPinboard();
-  },
-
-  renderNoteEditorPinboard() {
-    const rail = document.getElementById("noteEditorPinboard");
-    const list = document.getElementById("noteEditorPinboardList");
-    const countEl = document.getElementById("noteEditorPinCount");
-    const chev = document.getElementById("noteEditorPinChevron");
-    if (!rail || !list) return;
-
-    const pins = Array.isArray(this.currentNotePins) ? this.currentNotePins : [];
-    if (pins.length === 0) {
-      rail.style.display = "none";
-      list.innerHTML = "";
-      return;
-    }
-
-    rail.style.display = "block";
-    rail.classList.toggle("is-collapsed", Boolean(this.pinboardRailCollapsed));
-    if (countEl) countEl.textContent = pins.length;
-    if (chev) chev.style.transform = this.pinboardRailCollapsed ? "rotate(-90deg)" : "rotate(0deg)";
-
-    if (this.pinboardRailCollapsed) {
-      list.style.display = "none";
-      return;
-    }
-    list.style.display = "flex";
-
-    list.innerHTML = pins.map(pin => {
-      const pm = this.getPinProviderMeta(pin.provider);
-      const thumbHtml = pin.thumbnail_url
-        ? `<img class="note-pin-chip-thumb" src="${this.escapeAttr(pin.thumbnail_url)}" alt="" loading="lazy" onerror="this.style.display='none';">`
-        : `<span class="note-pin-chip-icon ${pm.cls}"><i data-lucide="${pm.icon}" style="width:13px;height:13px;"></i></span>`;
-      return `
-        <div class="note-pin-chip-card ${pm.cls}" onclick="Notes.openPinPreviewById(${pin.id})" title="${this.escapeAttr(pin.title)}">
-          ${thumbHtml}
-          <div class="note-pin-chip-meta">
-            <div class="note-pin-chip-title">${this.escapeHtml(pin.title || "Pinned Item")}</div>
-            <div class="note-pin-chip-sub font-mono">${this.escapeHtml(pm.label)}${pin.subtitle ? ` · ${this.escapeHtml(pin.subtitle)}` : ""}</div>
-          </div>
-          <div class="note-pin-chip-actions" onclick="event.stopPropagation()">
-            <button type="button" class="action-icon-btn linked-tiny-btn" onclick="Notes.insertInlinePinById(${pin.id})" title="Insert inline card in note"><i data-lucide="corner-down-left" style="width:11px;height:11px;"></i></button>
-            <button type="button" class="action-icon-btn linked-tiny-btn" onclick="Notes.unpinItem(${pin.id})" title="Unpin from note"><i data-lucide="x" style="width:11px;height:11px;"></i></button>
-          </div>
-        </div>
-      `;
-    }).join("");
-    if (window.lucide) window.lucide.createIcons();
   },
 
   setPinboardFilter(provider) {
@@ -1980,7 +1894,7 @@ const Notes = {
         }
       }
       if (q) {
-        const hay = `${pin.title || ""} ${pin.subtitle || ""} ${pin.snippet || ""} ${pin.note_title || ""}`.toLowerCase();
+        const hay = `${pin.title || ""} ${pin.subtitle || ""} ${pin.snippet || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -2011,12 +1925,8 @@ const Notes = {
             ${pin.subtitle ? `<div class="notes-pinboard-item-sub font-mono">${this.escapeHtml(pin.subtitle)}</div>` : ""}
             ${pin.snippet ? `<div class="notes-pinboard-item-snippet">${this.escapeHtml(pin.snippet)}</div>` : ""}
             <div class="notes-pinboard-item-foot" onclick="event.stopPropagation()">
-              <button type="button" class="notes-pin-note-link-btn" onclick="Notes.jumpToPinnedNote(${pin.note_id})" title="Open note">
-                <i data-lucide="file-text" style="width:11px;height:11px;"></i>
-                <span>${this.escapeHtml(pin.note_title || "Note")}</span>
-              </button>
-              <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
-                <button type="button" class="action-icon-btn linked-tiny-btn" onclick="Notes.insertInlinePinInTargetNote(${pin.id})" title="Insert inline into note"><i data-lucide="corner-down-left" style="width:11px;height:11px;"></i></button>
+              <span class="font-mono" style="font-size:10.5px; color:var(--text-muted);">${pin.created_at ? this.escapeHtml(String(pin.created_at).slice(0, 10)) : "Live"}</span>
+              <div style="display:flex; align-items:center; gap:4px; flex-shrink:0; margin-left:auto;">
                 ${pin.external_url ? `<a class="action-icon-btn linked-tiny-btn" href="${this.escapeAttr(pin.external_url)}" target="_blank" rel="noopener noreferrer" title="Open externally"><i data-lucide="external-link" style="width:11px;height:11px;"></i></a>` : ""}
                 <button type="button" class="action-icon-btn linked-tiny-btn" onclick="Notes.unpinItem(${pin.id})" title="Unpin" style="color:var(--urgent-orange);"><i data-lucide="trash-2" style="width:11px;height:11px;"></i></button>
               </div>
@@ -2026,16 +1936,6 @@ const Notes = {
       `;
     }).join("");
     if (window.lucide) window.lucide.createIcons();
-  },
-
-  async jumpToPinnedNote(noteId) {
-    const match = (this.allNotes || []).find(n => String(n.id) === String(noteId));
-    this.switchView("notes");
-    if (match) {
-      this.selectNote(match);
-    } else {
-      await this.loadNotes(noteId);
-    }
   },
 
   buildInlinePinCardHtml(pin) {
@@ -2078,25 +1978,10 @@ const Notes = {
     if (typeof App !== "undefined") App.showToast(`Inserted inline: ${pin.title || "Reference"}`);
   },
 
-  insertInlinePinById(pinId) {
-    const pin = (this.currentNotePins || []).find(p => Number(p.id) === Number(pinId))
-      || (this.allPins || []).find(p => Number(p.id) === Number(pinId));
-    if (!pin) return;
-    this.insertInlinePinReference(pin);
-  },
-
-  async insertInlinePinInTargetNote(pinId) {
-    const pin = (this.allPins || []).find(p => Number(p.id) === Number(pinId));
-    if (!pin) return;
-    await this.jumpToPinnedNote(pin.note_id);
-    setTimeout(() => this.insertInlinePinReference(pin), 120);
-  },
-
   openInlinePinCard(cardEl) {
     if (!cardEl) return;
     const pid = Number(cardEl.dataset.pinId || 0);
-    const known = (this.allPins || []).find(p => Number(p.id) === pid)
-      || (this.currentNotePins || []).find(p => Number(p.id) === pid);
+    const known = (this.allPins || []).find(p => Number(p.id) === pid);
     if (known) {
       this.openPinPreview(known);
       return;
@@ -2120,7 +2005,7 @@ const Notes = {
     try {
       const res = await fetch(`/api/notes/pins/${pinId}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Delete pin failed");
-      await Promise.all([this.loadAllPins(), this.loadNotes(this.currentNoteId)]);
+      await this.loadAllPins();
       if (typeof App !== "undefined") App.showToast("Removed from Pinboard");
     } catch (err) {
       console.error(err);
@@ -2129,8 +2014,7 @@ const Notes = {
   },
 
   openPinPreviewById(pinId) {
-    const pin = (this.currentNotePins || []).find(p => Number(p.id) === Number(pinId))
-      || (this.allPins || []).find(p => Number(p.id) === Number(pinId));
+    const pin = (this.allPins || []).find(p => Number(p.id) === Number(pinId));
     if (pin) this.openPinPreview(pin);
   },
 
@@ -2148,7 +2032,6 @@ const Notes = {
       badgesEl.innerHTML = `
         <span class="note-pin-prov-pill ${pm.cls}"><i data-lucide="${pm.icon}" style="width:11px;height:11px;"></i> ${this.escapeHtml(pm.label)}</span>
         <span class="linked-due-chip font-mono">${this.escapeHtml(pin.item_kind || "reference")}</span>
-        ${pin.note_title ? `<span class="linked-due-chip">${this.escapeHtml(pin.note_title)}</span>` : ""}
       `;
     }
     if (titleEl) titleEl.textContent = pin.title || "Pinned Reference";
@@ -2236,25 +2119,21 @@ const Notes = {
     this.pinPickerQuery = "";
     const modal = document.getElementById("notePinPickerModal");
     const searchInput = document.getElementById("notePinPickerSearchInput");
-    const targetRow = document.getElementById("notePinPickerTargetRow");
-    const targetSelect = document.getElementById("notePinPickerTargetSelect");
+    const titleEl = document.getElementById("notePinPickerModalTitle");
+    const pinTabBtn = document.getElementById("notePinPickerPinboardTab");
     if (!modal) return;
     if (searchInput) searchInput.value = "";
-
-    if (targetRow && targetSelect) {
-      if (this.pinPickerGlobalMode || !this.currentNoteId) {
-        targetRow.style.display = "flex";
-        const notes = Array.isArray(this.allNotes) ? this.allNotes : [];
-        let opts = notes.map(n => `<option value="${n.id}" ${String(n.id) === String(this.currentNoteId) ? "selected" : ""}>${this.escapeHtml(n.title || "Untitled Note")}</option>`).join("");
-        opts += `<option value="__new__">+ New Note (Untitled)</option>`;
-        targetSelect.innerHTML = opts;
-      } else {
-        targetRow.style.display = "none";
-      }
+    if (titleEl) {
+      titleEl.innerHTML = this.pinPickerGlobalMode
+        ? `<i data-lucide="pin" style="width:16px;height:16px;color:var(--accent-cyan);"></i> Pin to Pinboard`
+        : `<i data-lucide="pin" style="width:16px;height:16px;color:var(--accent-cyan);"></i> Insert Reference`;
+    }
+    if (pinTabBtn) {
+      pinTabBtn.style.display = this.pinPickerGlobalMode ? "none" : "inline-flex";
     }
 
     modal.style.display = "flex";
-    this.setPinPickerProvider("all");
+    this.setPinPickerProvider(this.pinPickerGlobalMode ? "all" : "pinboard");
     await this.loadPinPickerSources();
     if (window.lucide) window.lucide.createIcons();
   },
@@ -2266,12 +2145,18 @@ const Notes = {
 
   async loadPinPickerSources() {
     const body = document.getElementById("notePinPickerBody");
-    if (body) body.innerHTML = `<div class="gmail-body-loading font-mono">Loading Linked Apps items...</div>`;
+    if (body) body.innerHTML = `<div class="gmail-body-loading font-mono">Loading items...</div>`;
     try {
-      const [linkedRes, edimRes] = await Promise.all([
+      const [pinsRes, linkedRes, edimRes] = await Promise.all([
+        fetch("/api/notes/pins").catch(() => null),
         fetch("/api/linked/overview").catch(() => null),
         fetch("/api/integrations/edimension?window_days=30").catch(() => null)
       ]);
+      if (pinsRes && pinsRes.ok) {
+        const pd = await pinsRes.json();
+        this.allPins = Array.isArray(pd.pins) ? pd.pins : this.allPins;
+        this.updatePinboardCounts();
+      }
       this.pinPickerLinkedData = (linkedRes && linkedRes.ok) ? await linkedRes.json() : null;
       this.pinPickerEdimData = (edimRes && edimRes.ok) ? await edimRes.json() : null;
     } catch (err) {
@@ -2338,13 +2223,14 @@ const Notes = {
               <option value="outlook">Outlook</option>
               <option value="clip" selected>Web Clip</option>
             </select>
-            <input type="text" id="noteQuickClipTitle" class="modal-input" placeholder="Reference title (e.g. Week 7 Lab Brief)" style="flex:1 1 220px;" required>
+            <input type="text" id="noteQuickClipTitle" class="modal-input" placeholder="Reference title" style="flex:1 1 220px;" required>
           </div>
-          <input type="url" id="noteQuickClipUrl" class="modal-input" placeholder="https://... (optional link)">
-          <textarea id="noteQuickClipSnippet" class="modal-input" style="height:86px; resize:vertical;" placeholder="Paste announcement, message excerpt, or note summary..."></textarea>
+          <input type="url" id="noteQuickClipUrl" class="modal-input" placeholder="https://... (optional)">
+          <textarea id="noteQuickClipSnippet" class="modal-input" style="height:86px; resize:vertical;" placeholder="Optional excerpt..."></textarea>
           <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
-            <button type="submit" class="action-icon-btn linked-mini-btn" onclick="Notes._quickClipInlineNext=false;">Pin to Pinboard</button>
-            <button type="submit" class="quick-submit-btn" style="position:static; transform:none; padding:7px 14px;" onclick="Notes._quickClipInlineNext=true;">Pin &amp; Insert Inline</button>
+            <button type="submit" class="quick-submit-btn" style="position:static; transform:none; padding:7px 14px;">
+              ${this.pinPickerGlobalMode ? "Pin" : "Pin &amp; Insert"}
+            </button>
           </div>
         </form>
       `;
@@ -2353,6 +2239,19 @@ const Notes = {
     }
 
     const candidates = [];
+    if (prov === "pinboard" && !this.pinPickerGlobalMode) {
+      (this.allPins || []).forEach(pin => {
+        candidates.push({
+          source: "existing_pin",
+          id: pin.id,
+          pinObj: pin,
+          provider: pin.provider || "clip",
+          title: pin.title || "Pinned Item",
+          subtitle: pin.subtitle || "",
+          snippet: pin.snippet || ""
+        });
+      });
+    }
     const linked = this.pinPickerLinkedData?.providers || {};
     if (prov === "all" || prov === "gmail") {
       (linked.gmail?.items || []).forEach(it => {
@@ -2417,10 +2316,12 @@ const Notes = {
       : candidates;
 
     if (filtered.length === 0) {
-      const msg = prov === "gdrive"
-        ? "No Google Drive files loaded. Connect Google Drive in Linked Apps or switch to Quick Clip."
-        : "No matching items found. Sync your Linked Apps or switch to Quick Clip to pin any link/excerpt.";
-      body.innerHTML = `<div class="linked-empty-state"><i data-lucide="pin" style="width:24px;height:24px;color:var(--text-muted);"></i><div class="linked-empty-title">No items to pick</div><p class="linked-empty-sub">${this.escapeHtml(msg)}</p></div>`;
+      const msg = prov === "pinboard"
+        ? "Nothing on your Pinboard yet. Pin items from Linked Apps or switch tabs."
+        : prov === "gdrive"
+          ? "Connect Google Drive in Linked Apps or switch tabs."
+          : "No items available.";
+      body.innerHTML = `<div class="linked-empty-state"><i data-lucide="pin" style="width:22px;height:22px;color:var(--text-muted);"></i><div class="linked-empty-title">No items found</div><p class="linked-empty-sub">${this.escapeHtml(msg)}</p></div>`;
       if (window.lucide) window.lucide.createIcons();
       return;
     }
@@ -2428,6 +2329,8 @@ const Notes = {
     this._pickerCandidates = filtered.slice(0, 40);
     body.innerHTML = this._pickerCandidates.map((c, idx) => {
       const pm = this.getPinProviderMeta(c.provider);
+      const isExisting = c.source === "existing_pin";
+      const btnLabel = this.pinPickerGlobalMode ? "Pin" : (isExisting ? "Insert" : "+ Insert");
       return `
         <div class="note-pin-picker-row">
           <div class="note-pin-picker-row-info">
@@ -2438,8 +2341,7 @@ const Notes = {
             <div class="note-pin-picker-row-title">${this.escapeHtml(c.title)}</div>
           </div>
           <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
-            <button type="button" class="action-icon-btn linked-mini-btn" onclick="Notes.pinFromPicker(${idx}, false)" title="Pin to Pinboard">Pin</button>
-            ${!this.pinPickerGlobalMode ? `<button type="button" class="action-icon-btn linked-mini-btn is-accent" onclick="Notes.pinFromPicker(${idx}, true)" title="Pin & insert inline in note">+ Inline</button>` : ""}
+            <button type="button" class="action-icon-btn linked-mini-btn ${this.pinPickerGlobalMode ? "" : "is-accent"}" onclick="Notes.pinFromPicker(${idx})" title="${this.pinPickerGlobalMode ? "Pin to Pinboard" : "Insert inline in note"}">${btnLabel}</button>
           </div>
         </div>
       `;
@@ -2447,22 +2349,18 @@ const Notes = {
     if (window.lucide) window.lucide.createIcons();
   },
 
-  async resolvePickerTargetNoteId() {
-    const sel = document.getElementById("notePinPickerTargetSelect");
-    if (sel && sel.offsetParent !== null) {
-      if (sel.value === "__new__") return null;
-      return sel.value ? Number(sel.value) : null;
-    }
-    return await this.ensureCurrentNoteSaved();
-  },
-
-  async pinFromPicker(idx, alsoInsertInline = false) {
+  async pinFromPicker(idx) {
     const cand = (this._pickerCandidates || [])[idx];
     if (!cand) return;
     try {
-      const targetNoteId = await this.resolvePickerTargetNoteId();
+      if (cand.source === "existing_pin" && cand.pinObj) {
+        this.closePinPickerModal();
+        this.insertInlinePinReference(cand.pinObj);
+        return;
+      }
+
       let endpoint = "";
-      let payload = { note_id: targetNoteId, item_source: cand.source };
+      let payload = { item_source: cand.source };
       if (cand.source === "gdrive_file") {
         endpoint = `/api/linked/gdrive/files/${encodeURIComponent(cand.id)}/pin-to-note`;
         payload.file_meta = cand.fileMeta || {};
@@ -2476,9 +2374,9 @@ const Notes = {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || "Pin failed");
-      await Promise.all([this.loadNotes(data.note_id || this.currentNoteId), this.loadAllPins()]);
+      await this.loadAllPins();
       this.closePinPickerModal();
-      if (alsoInsertInline && data.pin && String(data.note_id) === String(this.currentNoteId)) {
+      if (!this.pinPickerGlobalMode && data.pin) {
         this.insertInlinePinReference(data.pin);
       } else if (typeof App !== "undefined") {
         App.showToast(`Pinned "${cand.title}"`);
@@ -2497,19 +2395,9 @@ const Notes = {
     const snippet = (document.getElementById("noteQuickClipSnippet")?.value || "").trim();
     if (!title) return;
 
-    const alsoInline = Boolean(this._quickClipInlineNext) && !this.pinPickerGlobalMode;
+    const alsoInline = !this.pinPickerGlobalMode;
     try {
-      let noteId = await this.resolvePickerTargetNoteId();
-      if (!noteId) {
-        const cr = await fetch("/api/notes", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title: title, content: "" })
-        });
-        const cd = await cr.json();
-        noteId = cd.note?.id;
-      }
-      const res = await fetch(`/api/notes/${noteId}/pins`, {
+      const res = await fetch("/api/notes/pins", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -2517,16 +2405,16 @@ const Notes = {
           item_kind: "clip",
           external_id: `${prov}:${Date.now()}`,
           title,
-          subtitle: url ? url.replace(/^https?:\/\//, "").slice(0, 60) : "Manual clip",
+          subtitle: url ? url.replace(/^https?:\/\//, "").slice(0, 60) : "Clip",
           snippet,
           external_url: url
         })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || "Clip pin failed");
-      await Promise.all([this.loadNotes(noteId), this.loadAllPins()]);
+      await this.loadAllPins();
       this.closePinPickerModal();
-      if (alsoInline && data.pin && String(noteId) === String(this.currentNoteId)) {
+      if (alsoInline && data.pin) {
         this.insertInlinePinReference(data.pin);
       } else if (typeof App !== "undefined") {
         App.showToast(`Pinned "${title}"`);

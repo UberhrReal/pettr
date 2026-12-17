@@ -33,7 +33,7 @@ def _ensure_notes_folder_columns(conn: sqlite3.Connection) -> None:
         )""",
         """CREATE TABLE IF NOT EXISTS note_linked_pins (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            note_id INTEGER NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+            note_id INTEGER DEFAULT NULL REFERENCES notes(id) ON DELETE SET NULL,
             provider TEXT NOT NULL,
             item_kind TEXT NOT NULL DEFAULT 'item',
             linked_item_id INTEGER,
@@ -54,6 +54,42 @@ def _ensure_notes_folder_columns(conn: sqlite3.Connection) -> None:
             conn.execute(ddl)
         except Exception:
             pass
+    try:
+        cols = conn.execute("PRAGMA table_info(note_linked_pins)").fetchall()
+        nid_col = next((c for c in cols if c["name"] == "note_id"), None)
+        if nid_col and int(nid_col["notnull"] or 0) == 1:
+            conn.executescript("""
+                CREATE TABLE note_linked_pins_v274 (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    note_id INTEGER DEFAULT NULL REFERENCES notes(id) ON DELETE SET NULL,
+                    provider TEXT NOT NULL,
+                    item_kind TEXT NOT NULL DEFAULT 'item',
+                    linked_item_id INTEGER,
+                    external_id TEXT DEFAULT '',
+                    title TEXT NOT NULL,
+                    subtitle TEXT DEFAULT '',
+                    snippet TEXT DEFAULT '',
+                    external_url TEXT DEFAULT '',
+                    mime_type TEXT DEFAULT '',
+                    meta_json TEXT DEFAULT '{}',
+                    position INTEGER DEFAULT 0,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+                INSERT INTO note_linked_pins_v274 (
+                    id, note_id, provider, item_kind, linked_item_id, external_id,
+                    title, subtitle, snippet, external_url, mime_type, meta_json, position, created_at
+                )
+                SELECT
+                    id, note_id, provider, item_kind, linked_item_id, external_id,
+                    title, subtitle, snippet, external_url, mime_type, meta_json, position, created_at
+                FROM note_linked_pins;
+                DROP TABLE note_linked_pins;
+                ALTER TABLE note_linked_pins_v274 RENAME TO note_linked_pins;
+                CREATE INDEX IF NOT EXISTS idx_note_pins_note ON note_linked_pins(note_id, position, created_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_note_pins_provider ON note_linked_pins(provider, created_at DESC);
+            """)
+    except Exception:
+        pass
 
 def run_migrations(conn: sqlite3.Connection) -> None:
     """Safely applies non-breaking schema migrations to existing databases."""
@@ -286,6 +322,8 @@ def _ensure_edimension_tables(conn: sqlite3.Connection) -> None:
         "ALTER TABLE edimension_items ADD COLUMN course_id INTEGER REFERENCES edimension_courses(id) ON DELETE SET NULL",
         "ALTER TABLE edimension_items ADD COLUMN is_dismissed INTEGER DEFAULT 0",
         "ALTER TABLE edimension_items ADD COLUMN dismissed_at TIMESTAMP",
+        "ALTER TABLE edimension_items ADD COLUMN is_completed INTEGER DEFAULT 0",
+        "ALTER TABLE edimension_items ADD COLUMN completed_at TIMESTAMP",
         "ALTER TABLE linked_app_items ADD COLUMN body_text TEXT DEFAULT ''",
         "ALTER TABLE linked_app_items ADD COLUMN extra_json TEXT DEFAULT '{}'",
     ):
@@ -1612,7 +1650,7 @@ def get_all_note_pins(
     q: Optional[str] = None,
     db_path: Optional[Path] = None,
 ) -> List[Dict[str, Any]]:
-    """Lists all Linked App pins across all notes for the global Notes Pinboard."""
+    """Lists all Linked App pins (standalone or note-linked) for the Pinboard."""
     conn = get_connection(db_path)
     clauses: List[str] = []
     params: List[Any] = []
@@ -1624,13 +1662,13 @@ def get_all_note_pins(
         params.append(int(note_id))
     if q and q.strip():
         like = f"%{q.strip()}%"
-        clauses.append("(p.title LIKE ? OR p.subtitle LIKE ? OR p.snippet LIKE ? OR n.title LIKE ?)")
+        clauses.append("(p.title LIKE ? OR p.subtitle LIKE ? OR p.snippet LIKE ? OR COALESCE(n.title, '') LIKE ?)")
         params.extend([like, like, like, like])
     where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
     rows = conn.execute(f"""
-        SELECT p.*, n.title AS note_title, n.project_name, n.folder_name
+        SELECT p.*, COALESCE(n.title, '') AS note_title, n.project_name, n.folder_name
         FROM note_linked_pins p
-        JOIN notes n ON p.note_id = n.id
+        LEFT JOIN notes n ON p.note_id = n.id
         {where_sql}
         ORDER BY p.created_at DESC, p.id DESC
     """, params).fetchall()
@@ -1640,15 +1678,15 @@ def get_note_pin(pin_id: int, db_path: Optional[Path] = None, conn: Optional[sql
     """Fetches a single pin record by ID."""
     c = conn if conn is not None else get_connection(db_path)
     row = c.execute("""
-        SELECT p.*, n.title AS note_title, n.project_name, n.folder_name
+        SELECT p.*, COALESCE(n.title, '') AS note_title, n.project_name, n.folder_name
         FROM note_linked_pins p
-        JOIN notes n ON p.note_id = n.id
+        LEFT JOIN notes n ON p.note_id = n.id
         WHERE p.id = ?
     """, (int(pin_id),)).fetchone()
     return _deserialize_note_pin(row) if row else None
 
 def create_note_pin(
-    note_id: int,
+    note_id: Optional[int],
     provider: str,
     title: str,
     item_kind: str = "item",
@@ -1661,24 +1699,33 @@ def create_note_pin(
     meta: Optional[Dict[str, Any]] = None,
     db_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Attaches a Linked App reference pin to a note (deduping identical note+provider+external_id)."""
+    """Creates a Linked App pin on the standalone Pinboard (note_id=None) or attached to a note."""
     clean_prov = (provider or "clip").strip().lower() or "clip"
     clean_title = (title or "Untitled Reference").strip()[:300]
     clean_ext_id = str(external_id or "").strip()
     clean_kind = (item_kind or "item").strip().lower() or "item"
+    clean_nid = int(note_id) if note_id is not None else None
     meta_str = json.dumps(meta or {})
     conn = get_connection(db_path)
     with conn:
-        note_row = conn.execute("SELECT id, title FROM notes WHERE id = ?", (int(note_id),)).fetchone()
-        if not note_row:
-            raise ValueError("Target note not found")
+        if clean_nid is not None:
+            note_row = conn.execute("SELECT id, title FROM notes WHERE id = ?", (clean_nid,)).fetchone()
+            if not note_row:
+                raise ValueError("Target note not found")
 
         if clean_ext_id:
-            existing = conn.execute("""
-                SELECT id FROM note_linked_pins
-                WHERE note_id = ? AND LOWER(provider) = LOWER(?) AND external_id = ?
-                LIMIT 1
-            """, (int(note_id), clean_prov, clean_ext_id)).fetchone()
+            if clean_nid is not None:
+                existing = conn.execute("""
+                    SELECT id FROM note_linked_pins
+                    WHERE note_id = ? AND LOWER(provider) = LOWER(?) AND external_id = ?
+                    LIMIT 1
+                """, (clean_nid, clean_prov, clean_ext_id)).fetchone()
+            else:
+                existing = conn.execute("""
+                    SELECT id FROM note_linked_pins
+                    WHERE note_id IS NULL AND LOWER(provider) = LOWER(?) AND external_id = ?
+                    LIMIT 1
+                """, (clean_prov, clean_ext_id)).fetchone()
             if existing:
                 conn.execute("""
                     UPDATE note_linked_pins
@@ -1696,10 +1743,15 @@ def create_note_pin(
                     pin["already_pinned"] = True
                 return pin or {}
 
-        pos_row = conn.execute(
-            "SELECT COALESCE(MAX(position), -1) + 1 AS next_pos FROM note_linked_pins WHERE note_id = ?",
-            (int(note_id),),
-        ).fetchone()
+        if clean_nid is not None:
+            pos_row = conn.execute(
+                "SELECT COALESCE(MAX(position), -1) + 1 AS next_pos FROM note_linked_pins WHERE note_id = ?",
+                (clean_nid,),
+            ).fetchone()
+        else:
+            pos_row = conn.execute(
+                "SELECT COALESCE(MAX(position), -1) + 1 AS next_pos FROM note_linked_pins WHERE note_id IS NULL",
+            ).fetchone()
         next_pos = int(pos_row["next_pos"] if pos_row else 0)
         cur = conn.execute("""
             INSERT INTO note_linked_pins (
@@ -1707,7 +1759,7 @@ def create_note_pin(
                 title, subtitle, snippet, external_url, mime_type, meta_json, position
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
-            int(note_id), clean_prov, clean_kind, linked_item_id, clean_ext_id,
+            clean_nid, clean_prov, clean_kind, linked_item_id, clean_ext_id,
             clean_title, str(subtitle or "")[:300], str(snippet or "")[:1200],
             str(external_url or "")[:1000], str(mime_type or "")[:200], meta_str, next_pos,
         ))
@@ -5937,6 +5989,43 @@ def tag_edimension_item_course(
     return updated
 
 
+def toggle_edimension_item_complete(
+    item_id: int,
+    completed: Optional[bool] = None,
+    db_path: Optional[Path] = None,
+) -> Optional[Dict[str, Any]]:
+    """Marks an eDimension assignment/class complete or pending directly in Upcoming & syncs linked task if any."""
+    conn = get_connection(db_path)
+    row = conn.execute("SELECT * FROM edimension_items WHERE id = ?", (int(item_id),)).fetchone()
+    if not row:
+        return None
+    cur_done = bool(row["is_completed"]) if "is_completed" in row.keys() else False
+    next_done = (not cur_done) if completed is None else bool(completed)
+    with conn:
+        if next_done:
+            conn.execute(
+                "UPDATE edimension_items SET is_completed = 1, completed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (int(item_id),),
+            )
+        else:
+            conn.execute(
+                "UPDATE edimension_items SET is_completed = 0, completed_at = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (int(item_id),),
+            )
+        if row["imported_entity_type"] == "task" and row["imported_entity_id"]:
+            conn.execute(
+                """
+                UPDATE tasks
+                SET status = ?, completed_at = CASE WHEN ? = 'completed' THEN CURRENT_TIMESTAMP ELSE NULL END
+                WHERE id = ?
+                """,
+                ("completed" if next_done else "pending", "completed" if next_done else "pending", int(row["imported_entity_id"])),
+            )
+    updated = dict(conn.execute("SELECT * FROM edimension_items WHERE id = ?", (int(item_id),)).fetchone())
+    updated["is_completed"] = bool(updated.get("is_completed"))
+    return updated
+
+
 def dismiss_edimension_item(
     item_id: int,
     dismissed: bool = True,
@@ -6092,6 +6181,9 @@ def get_edimension_overview(db_path: Optional[Path] = None, window_days: int = 1
         d["days_until"] = days_until
         d["within_14d"] = bool(0 <= days_until <= safe_window)
         d["is_synced"] = True
+        task_done = d.get("imported_entity_type") == "task" and d.get("live_task_status") == "completed"
+        d["is_completed"] = bool(d.get("is_completed")) or task_done
+        d["completed_at"] = d.get("completed_at")
 
         if d["item_type"] == "event":
             d["start_time"] = d["due_or_start"]

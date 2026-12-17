@@ -126,6 +126,7 @@ class BulkDeleteNotesRequest(BaseModel):
     note_ids: List[int]
 
 class NotePinCreateRequest(BaseModel):
+    note_id: Optional[int] = None
     provider: str
     item_kind: str = "item"
     linked_item_id: Optional[int] = None
@@ -781,6 +782,26 @@ async def list_all_note_pins(
 ):
     pins = database.get_all_note_pins(provider=provider, note_id=note_id, q=q)
     return {"pins": pins, "total": len(pins)}
+
+@app.post("/api/notes/pins", dependencies=[Depends(auth.require_auth)])
+async def create_standalone_note_pin(req: NotePinCreateRequest):
+    try:
+        pin = database.create_note_pin(
+            note_id=req.note_id,
+            provider=req.provider,
+            title=req.title,
+            item_kind=req.item_kind,
+            linked_item_id=req.linked_item_id,
+            external_id=req.external_id,
+            subtitle=req.subtitle,
+            snippet=req.snippet,
+            external_url=req.external_url,
+            mime_type=req.mime_type,
+            meta=req.meta,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
+    return {"status": "success", "pin": pin}
 
 @app.delete("/api/notes/pins/{pin_id}", dependencies=[Depends(auth.require_auth)])
 async def delete_note_pin_global(pin_id: int):
@@ -1786,6 +1807,16 @@ async def tag_edimension_item_course_endpoint(item_id: int, req: EdimensionItemC
     return {"status": "success", "item": updated, **database.get_edimension_overview()}
 
 
+class EdimensionCompleteRequest(BaseModel):
+    completed: Optional[bool] = None
+
+@app.patch("/api/integrations/edimension/items/{item_id}/complete", dependencies=[Depends(auth.require_auth)])
+async def toggle_edimension_item_complete_endpoint(item_id: int, req: Optional[EdimensionCompleteRequest] = None):
+    updated = database.toggle_edimension_item_complete(item_id, completed=req.completed if req else None)
+    if not updated:
+        raise HTTPException(status_code=404, detail="eDimension item not found")
+    return {"status": "success", "item": updated, **database.get_edimension_overview()}
+
 @app.post("/api/integrations/edimension/items/{item_id}/dismiss", dependencies=[Depends(auth.require_auth)])
 async def dismiss_edimension_item_endpoint(item_id: int):
     updated = database.dismiss_edimension_item(item_id, dismissed=True)
@@ -2366,7 +2397,7 @@ async def pin_linked_item_to_note(item_id: int, req: Optional[PinToNoteQuickRequ
         }
         linked_id = item_id
 
-    if target_note_id is None:
+    if target_note_id is None and new_title:
         created_note = database.save_note(
             title=(new_title or title or "Pinned Note")[:180],
             content="",
@@ -2377,7 +2408,7 @@ async def pin_linked_item_to_note(item_id: int, req: Optional[PinToNoteQuickRequ
 
     try:
         pin = database.create_note_pin(
-            note_id=int(target_note_id),
+            note_id=int(target_note_id) if target_note_id is not None else None,
             provider=prov,
             title=title,
             item_kind=kind,
@@ -2391,12 +2422,12 @@ async def pin_linked_item_to_note(item_id: int, req: Optional[PinToNoteQuickRequ
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
 
-    return {"status": "success", "note_id": int(target_note_id), "pin": pin}
+    return {"status": "success", "note_id": int(target_note_id) if target_note_id is not None else None, "pin": pin}
 
 
 @app.post("/api/linked/gdrive/files/{file_id}/pin-to-note", dependencies=[Depends(auth.require_auth)])
 async def pin_gdrive_file_to_note(file_id: str, req: Optional[PinToNoteQuickRequest] = None):
-    """Pins a live Google Drive file reference into a Note (zero local media caching)."""
+    """Pins a live Google Drive file reference onto Pinboard or a Note (zero local media caching)."""
     try:
         clean_id = gdrive_sync.validate_drive_id(file_id, allow_root=False)
     except ValueError as ve:
@@ -2428,9 +2459,10 @@ async def pin_gdrive_file_to_note(file_id: str, req: Optional[PinToNoteQuickRequ
     subtitle = " · ".join(subtitle_parts)
 
     target_note_id = req.note_id if req else None
-    if target_note_id is None:
+    new_note_title = (req.new_note_title if req else None) or None
+    if target_note_id is None and new_note_title:
         created_note = database.save_note(
-            title=((req.new_note_title if req else None) or title or "Drive Reference")[:180],
+            title=(new_note_title or title or "Drive Reference")[:180],
             content="",
             project_name=(req.project_name if req else None),
             folder_name=(req.folder_name if req else None),
@@ -2439,7 +2471,7 @@ async def pin_gdrive_file_to_note(file_id: str, req: Optional[PinToNoteQuickRequ
 
     try:
         pin = database.create_note_pin(
-            note_id=int(target_note_id),
+            note_id=int(target_note_id) if target_note_id is not None else None,
             provider="gdrive",
             title=title,
             item_kind=kind,
@@ -2460,7 +2492,7 @@ async def pin_gdrive_file_to_note(file_id: str, req: Optional[PinToNoteQuickRequ
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
 
-    return {"status": "success", "note_id": int(target_note_id), "pin": pin}
+    return {"status": "success", "note_id": int(target_note_id) if target_note_id is not None else None, "pin": pin}
 
 # --- Static Frontend Serving ---
 
