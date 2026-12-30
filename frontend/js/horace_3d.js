@@ -4458,75 +4458,90 @@ const Horace3D = {
     if (typeof App !== "undefined" && App.haptic) App.haptic("double");
   },
 
-  _positionThoughtBubble(snap = false) {
+  _positionThoughtBubble(snap = false, dt = 0.016) {
     if (!this._thoughtEl) return;
     const { w, h } = this._getFrustumHalfSize();
     const pr = this._getPanelObstacleRect();
     const shell = this._thoughtEl.firstElementChild;
-    const bw = Math.min(244, Math.max(96, (shell && shell.offsetWidth) || 210));
-    const bh = Math.min(120, Math.max(36, (shell && shell.offsetHeight) || 54));
+    const bw = Math.min(244, Math.max(84, (shell && shell.offsetWidth) || 190));
+    const bh = Math.min(110, Math.max(24, (shell && shell.offsetHeight) || 38));
+    const isNarrow = w <= 768;
 
-    let headSx;
-    let headSy;
-    let bodySx;
-    let bodySy;
-    if (!this._useFallback2D && this._rig?.head && this._camera && typeof THREE !== "undefined") {
-      if (!this._tmpHeadVec) this._tmpHeadVec = new THREE.Vector3();
+    // Anchor stably to the root body position (NOT the whipping head bone) so spins & tail-chasing never jitter text
+    let anchorX;
+    let anchorY;
+    let sidePad = isNarrow ? 64 : 88;
+    if (!this._useFallback2D && this._rig?.root && this._camera && typeof THREE !== "undefined") {
       if (!this._tmpVecA) this._tmpVecA = new THREE.Vector3();
-      this._rig.head.getWorldPosition(this._tmpHeadVec);
-      this._tmpHeadVec.y += 0.60 * (w <= 768 ? 1.06 : 1.28);
-      this._tmpHeadVec.project(this._camera);
-      headSx = (this._tmpHeadVec.x * 0.5 + 0.5) * w;
-      headSy = (-this._tmpHeadVec.y * 0.5 + 0.5) * h;
-
       this._rig.root.getWorldPosition(this._tmpVecA);
+      // Float beside her upper head/ears clear of snout & cheek without inheriting head yaw/roll whip
+      const baseX = this._tmpVecA.x;
+      this._tmpVecA.y += isNarrow ? 0.74 : 0.90;
       this._tmpVecA.project(this._camera);
-      bodySx = (this._tmpVecA.x * 0.5 + 0.5) * w;
-      bodySy = (-this._tmpVecA.y * 0.5 + 0.5) * h;
+      anchorX = (this._tmpVecA.x * 0.5 + 0.5) * w;
+      anchorY = (-this._tmpVecA.y * 0.5 + 0.5) * h;
+
+      // Measure camera-scale horizontal clearance in pixels so thoughts stay clear at any zoom/viewport
+      this._rig.root.getWorldPosition(this._tmpVecA);
+      this._tmpVecA.x = baseX + (isNarrow ? 0.92 : 1.15);
+      this._tmpVecA.y += isNarrow ? 0.74 : 0.90;
+      this._tmpVecA.project(this._camera);
+      const edgeX = (this._tmpVecA.x * 0.5 + 0.5) * w;
+      sidePad = Math.max(isNarrow ? 60 : 88, Math.abs(edgeX - anchorX));
     } else {
       const sp = this.worldToScreen(this.pos.x, this.pos.y);
-      bodySx = sp.x;
-      bodySy = sp.y;
-      headSx = sp.x + this._facingDir * 24;
-      headSy = sp.y - 84;
+      anchorX = sp.x;
+      anchorY = sp.y - (isNarrow ? 76 : 92);
     }
 
-    let tailRight = headSx > w * 0.56;
-    let targetX = tailRight ? (headSx - bw + 14) : (headSx - 14);
-    let targetY = headSy - 26;
-
-    // Never cover Cazz when near the top bar: sidestep horizontally clear of head & body
-    const topSafeBottom = Math.max(58 + bh, 114);
-    if (targetY < topSafeBottom) {
-      targetY = Math.max(topSafeBottom, Math.min(h - 32, Math.max(headSy + 20, bodySy - 34)));
-      if (bodySx > w * 0.5) {
-        tailRight = true;
-        targetX = Math.max(14, Math.min(headSx - bw - 48, bodySx - bw - 72));
+    // Lock horizontal side on spawn (zero side-flipping strobe when chasing tail near screen center!)
+    if (snap || typeof this._thoughtSideRight !== "boolean") {
+      if (anchorX > w * 0.56) {
+        this._thoughtSideRight = true;
+      } else if (anchorX < w * 0.44) {
+        this._thoughtSideRight = false;
       } else {
-        tailRight = false;
-        targetX = Math.min(w - bw - 14, Math.max(headSx + 48, bodySx + 72));
+        this._thoughtSideRight = this._facingDir < 0;
+      }
+    } else {
+      // Hysteresis: flip ONLY if the current side would push text off-screen
+      if (this._thoughtSideRight && anchorX - sidePad - bw < 16) {
+        this._thoughtSideRight = false;
+      } else if (!this._thoughtSideRight && anchorX + sidePad + bw > w - 16) {
+        this._thoughtSideRight = true;
       }
     }
 
-    if (pr && targetY > pr.top - 12 && targetX + bw > pr.left - 14 && targetX < pr.right + 14) {
-      targetY = Math.max(topSafeBottom, pr.top - 16);
+    const tailRight = this._thoughtSideRight;
+    let targetX = tailRight ? (anchorX - sidePad - bw) : (anchorX + sidePad);
+    let targetY = anchorY - (isNarrow ? 10 : 8);
+
+    // Keep comfortably inside safe viewport & clear of chat dock
+    const topSafe = Math.max(58 + bh * 0.5, 86);
+    if (pr && targetY + bh * 0.5 > pr.top - 10 && targetX + bw > pr.left - 12 && targetX < pr.right + 12) {
+      targetY = Math.max(topSafe, pr.top - bh * 0.5 - 14);
     }
 
-    targetX = Math.max(14, Math.min(w - bw - 14, targetX));
-    targetY = Math.max(52 + bh, Math.min(h - 24, targetY));
+    targetX = Math.max(16, Math.min(w - bw - 16, targetX));
+    targetY = Math.max(topSafe, Math.min(h - bh * 0.5 - 24, targetY));
 
     this._thoughtEl.classList.toggle("is-tail-right", tailRight);
     this._thoughtEl.classList.toggle("is-tail-left", !tailRight);
 
+    const rapidMotion = ["chase_tail", "zoomies", "flip", "firefly_chase", "snow_pounce", "chase_ball"].includes(this._activity) || this._flipTimer > 0;
     if (snap || !this._bubbleInited) {
       this._bubbleX = targetX;
       this._bubbleY = targetY;
       this._bubbleInited = true;
     } else {
-      this._bubbleX += (targetX - this._bubbleX) * 0.34;
-      this._bubbleY += (targetY - this._bubbleY) * 0.34;
+      // Smooth framerate-independent damped follow (extra calm during rapid spins / tail-chasing!)
+      const safeDt = Math.min(0.05, Math.max(0.004, dt || 0.016));
+      const rate = rapidMotion ? 2.1 : 3.8;
+      const alpha = 1 - Math.exp(-rate * safeDt);
+      this._bubbleX += (targetX - this._bubbleX) * alpha;
+      this._bubbleY += (targetY - this._bubbleY) * alpha;
     }
-    this._thoughtEl.style.transform = `translate3d(${Math.round(this._bubbleX)}px, ${Math.round(this._bubbleY)}px, 0)`;
+    this._thoughtEl.style.transform = `translate3d(${this._bubbleX.toFixed(2)}px, ${this._bubbleY.toFixed(2)}px, 0)`;
   },
 
   showThought(categoryOrText = null, isRawText = false) {
@@ -5358,9 +5373,9 @@ const Horace3D = {
 
     if (this._thoughtTimer > 0) {
       this._thoughtTimer = Math.max(0, this._thoughtTimer - dt);
-      this._positionThoughtBubble();
+      this._positionThoughtBubble(false, dt);
       if (this._thoughtTimer <= 0 && this._thoughtEl) {
-        this._thoughtEl.classList.remove("is-visible", "is-emote");
+        this._thoughtEl.classList.remove("is-visible", "is-emote", "is-pop");
       }
     } else if (this._thoughtCooldown > 0) {
       this._thoughtCooldown = Math.max(0, this._thoughtCooldown - dt);
