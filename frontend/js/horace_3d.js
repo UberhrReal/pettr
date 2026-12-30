@@ -3009,394 +3009,546 @@ const Horace3D = {
     this._sceneObjects.box.flapB = flapB;
   },
 
-  _drawWhimsicalBusySticker(kind, ctx, W, H, t, isLight) {
-    ctx.clearRect(0, 0, W, H);
-    const ink = isLight ? "#2e2444" : "#1e1633";
-    const cardBg = isLight ? "rgba(255, 252, 245, 0.96)" : "rgba(255, 249, 242, 0.95)";
-    const shadowCol = isLight ? "rgba(46, 36, 68, 0.14)" : "rgba(8, 6, 20, 0.34)";
-
-    const drawStickerCard = (cx, cy, rw, rh) => {
-      ctx.save();
-      ctx.fillStyle = shadowCol;
-      ctx.beginPath();
-      ctx.roundRect(cx - rw * 0.5 + 4, cy - rh * 0.5 + 7, rw, rh, 44);
-      ctx.fill();
-      ctx.fillStyle = cardBg;
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 4.5;
-      ctx.beginPath();
-      ctx.roundRect(cx - rw * 0.5, cy - rh * 0.5, rw, rh, 44);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = cardBg;
-      ctx.beginPath();
-      ctx.arc(cx, cy + rh * 0.5 + 15, 9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    };
-
-    const drawFlatStar = (x, y, r, fill, rot = 0) => {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(rot);
-      ctx.fillStyle = fill;
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 3.2;
-      ctx.lineJoin = "round";
-      ctx.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const a = (i * Math.PI) / 5 - Math.PI / 2;
-        const rr = i % 2 === 0 ? r : r * 0.46;
-        if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
-        else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    };
-
-    const drawGear = (cx, cy, outerR, innerR, teeth, fill, rot) => {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(rot);
-      ctx.fillStyle = fill;
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 3.6;
-      ctx.lineJoin = "round";
-      ctx.beginPath();
-      const step = (Math.PI * 2) / teeth;
-      for (let i = 0; i < teeth; i++) {
-        const a0 = i * step;
-        const a1 = a0 + step * 0.18;
-        const a2 = a0 + step * 0.32;
-        const a3 = a0 + step * 0.58;
-        const a4 = a0 + step * 0.72;
-        const rBase = outerR - 11;
-        if (i === 0) ctx.moveTo(Math.cos(a0) * rBase, Math.sin(a0) * rBase);
-        else ctx.lineTo(Math.cos(a0) * rBase, Math.sin(a0) * rBase);
-        ctx.lineTo(Math.cos(a1) * rBase, Math.sin(a1) * rBase);
-        ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
-        ctx.lineTo(Math.cos(a3) * outerR, Math.sin(a3) * outerR);
-        ctx.lineTo(Math.cos(a4) * rBase, Math.sin(a4) * rBase);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = cardBg;
-      ctx.beginPath();
-      ctx.arc(0, 0, innerR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#fde68a";
-      ctx.beginPath();
-      ctx.arc(0, 0, innerR * 0.42, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    };
-
-    const cx = W * 0.5;
-    const cy = H * 0.45;
-    drawStickerCard(cx, cy, 248, 174);
-
-    if (kind === "juggle") {
-      ctx.save();
-      ctx.setLineDash([8, 9]);
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = "#cbd5e1";
-      ctx.beginPath();
-      ctx.ellipse(cx, cy + 16, 78, 44, 0, Math.PI, 0, false);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
-
-      ["star", "moon", "heart"].forEach((shape, idx) => {
-        const ph = t * 2.5 + (idx * Math.PI * 2) / 3;
-        const x = cx + Math.sin(ph) * 76;
-        const y = cy + 10 - Math.abs(Math.cos(ph)) * 52 + Math.sin(ph * 2) * 4;
-        if (shape === "star") {
-          drawFlatStar(x, y, 22, "#7dd3fc", Math.sin(ph) * 0.45);
-        } else if (shape === "moon") {
-          ctx.save();
-          ctx.translate(x, y);
-          ctx.rotate(Math.cos(ph) * 0.35);
-          ctx.fillStyle = "#fde047";
-          ctx.strokeStyle = ink;
-          ctx.lineWidth = 3.5;
-          ctx.beginPath();
-          ctx.arc(0, 0, 20, 0.35, Math.PI * 1.75);
-          ctx.quadraticCurveTo(-4, 0, 18, 7);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
-        } else {
-          ctx.save();
-          ctx.translate(x, y);
-          ctx.rotate(Math.sin(ph * 1.2) * 0.25);
-          ctx.fillStyle = "#fda4af";
-          ctx.strokeStyle = ink;
-          ctx.lineWidth = 3.5;
-          ctx.beginPath();
-          ctx.moveTo(0, 14);
-          ctx.bezierCurveTo(-22, 0, -22, -20, 0, -7);
-          ctx.bezierCurveTo(22, -20, 22, 0, 0, 14);
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
-        }
-      });
-    } else if (kind === "coffee") {
-      ctx.fillStyle = "#fed7aa";
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.ellipse(cx - 4, cy + 54, 72, 14, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 14;
-      ctx.beginPath();
-      ctx.arc(cx + 48, cy + 16, 22, -Math.PI * 0.45, Math.PI * 0.45);
-      ctx.stroke();
-      ctx.strokeStyle = "#fff7ed";
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.arc(cx + 48, cy + 16, 22, -Math.PI * 0.42, Math.PI * 0.42);
-      ctx.stroke();
-      ctx.fillStyle = "#fb923c";
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 4.2;
-      ctx.beginPath();
-      ctx.roundRect(cx - 52, cy - 16, 100, 70, [10, 10, 32, 32]);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#fff7ed";
-      ctx.fillRect(cx - 50, cy + 12, 96, 24);
-      ctx.strokeRect(cx - 50, cy + 12, 96, 24);
-      ctx.fillStyle = "#fb7185";
-      ctx.beginPath();
-      ctx.arc(cx - 2, cy + 24, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#78350f";
-      ctx.beginPath();
-      ctx.ellipse(cx - 2, cy - 16, 48, 12, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#fef3c7";
-      ctx.beginPath();
-      ctx.ellipse(cx - 2, cy - 18, 30, 6.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      for (let i = 0; i < 3; i++) {
-        const cyc = (t * 0.65 + i * 0.33) % 1;
-        const sx = cx - 26 + i * 24;
-        const syBase = cy - 28 - cyc * 14;
-        ctx.save();
-        ctx.globalAlpha = Math.sin(cyc * Math.PI);
-        ctx.strokeStyle = "#94a3b8";
-        ctx.lineWidth = 4;
-        ctx.lineCap = "round";
-        ctx.beginPath();
-        ctx.moveTo(sx, syBase);
-        ctx.bezierCurveTo(
-          sx - 9 * Math.sin(t * 3 + i), syBase - 14,
-          sx + 9 * Math.sin(t * 3 + i), syBase - 24,
-          sx, syBase - 36
-        );
-        ctx.stroke();
-        ctx.restore();
-      }
-    } else if (kind === "radar") {
-      const r = 64;
-      ctx.fillStyle = "#ccfbf1";
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 4.5;
-      ctx.beginPath();
-      ctx.arc(cx, cy + 2, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = "#5eead4";
-      ctx.lineWidth = 2.6;
-      [22, 44].forEach((rr) => {
-        ctx.beginPath();
-        ctx.arc(cx, cy + 2, rr, 0, Math.PI * 2);
-        ctx.stroke();
-      });
-      ctx.beginPath();
-      ctx.moveTo(cx - r + 8, cy + 2);
-      ctx.lineTo(cx + r - 8, cy + 2);
-      ctx.moveTo(cx, cy + 2 - r + 8);
-      ctx.lineTo(cx, cy + 2 + r - 8);
-      ctx.stroke();
-      const swAng = t * 2.2;
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(cx, cy + 2);
-      ctx.arc(cx, cy + 2, r - 3, swAng - 0.85, swAng);
-      ctx.closePath();
-      ctx.fillStyle = "rgba(13, 148, 136, 0.28)";
-      ctx.fill();
-      ctx.strokeStyle = "#0f766e";
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy + 2);
-      ctx.lineTo(cx + Math.cos(swAng) * (r - 4), cy + 2 + Math.sin(swAng) * (r - 4));
-      ctx.stroke();
-      ctx.restore();
-      [[0.6, 36], [2.4, 28], [4.3, 46]].forEach(([ba, br], idx) => {
-        const pulse = 0.72 + 0.35 * Math.sin(t * 5 + idx * 2.1);
-        drawFlatStar(cx + Math.cos(ba) * br, cy + 2 + Math.sin(ba) * br, 9 * pulse, idx === 0 ? "#fb7185" : "#fde047", t * 0.6);
-      });
-      ctx.fillStyle = "#fde68a";
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(cx, cy + 2, 7.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    } else if (kind === "typing") {
-      const tw = 166, th = 68;
-      ctx.fillStyle = "#e0e7ff";
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.roundRect(cx - tw * 0.5, cy - 66, tw, th, 16);
-      ctx.fill();
-      ctx.stroke();
-      ["#fda4af", "#fde047", "#6ee7b7"].forEach((col, i) => {
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.arc(cx - 64 + i * 16, cy - 50, 5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = ink;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      });
-      const bars = [[0, 74, "#6366f1"], [16, 108, "#0ea5e9"], [32, 62, "#f43f5e"]];
-      bars.forEach(([dy, baseW, col], idx) => {
-        const wNow = baseW * (0.55 + 0.45 * Math.abs(Math.sin(t * 3.0 + idx * 1.4)));
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.roundRect(cx - 68, cy - 36 + dy, wNow, 9, 5);
-        ctx.fill();
-      });
-      if (Math.sin(t * 8) > 0) {
-        ctx.fillStyle = ink;
-        ctx.fillRect(cx + 12, cy - 36 + 32, 6, 10);
-      }
-      ctx.fillStyle = "#f1f5f9";
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.roundRect(cx - 88, cy + 16, 176, 48, 14);
-      ctx.fill();
-      ctx.stroke();
-      for (let r = 0; r < 2; r++) {
-        for (let c = 0; c < 6; c++) {
-          const active = Math.sin(t * 11 + r * 5 + c * 2.1) > 0.65;
-          ctx.fillStyle = active ? "#7dd3fc" : (r === 1 && c === 2 ? "#fbcfe8" : "#ffffff");
-          ctx.strokeStyle = ink;
-          ctx.lineWidth = 2.6;
-          ctx.beginPath();
-          ctx.roundRect(cx - 75 + c * 25, cy + 25 + r * 17 + (active ? 2 : 0), 20, 12, 4);
-          ctx.fill();
-          ctx.stroke();
-        }
-      }
-    } else if (kind === "gears") {
-      drawGear(cx - 38, cy - 10, 44, 18, 10, "#93c5fd", t * 1.2);
-      drawGear(cx + 30, cy - 22, 34, 13, 8, "#fda4af", -t * 1.5 + 0.35);
-      drawGear(cx + 26, cy + 36, 26, 10, 6, "#86efac", t * 2.0 + 0.2);
-      drawFlatStar(cx - 72, cy + 34, 12, "#fde047", t * 1.4);
-      drawFlatStar(cx + 76, cy + 8, 9, "#fde047", -t * 1.8);
-    } else if (kind === "book") {
-      const bx = cx, by = cy + 10;
-      ctx.fillStyle = "#6366f1";
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 4.2;
-      ctx.beginPath();
-      ctx.roundRect(bx - 88, by - 46, 176, 98, 14);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#fffbeb";
-      ctx.beginPath();
-      ctx.roundRect(bx - 78, by - 54, 78, 94, [10, 4, 4, 10]);
-      ctx.roundRect(bx, by - 54, 78, 94, [4, 10, 10, 4]);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#fb7185";
-      ctx.beginPath();
-      ctx.moveTo(bx - 5, by + 36);
-      ctx.lineTo(bx + 5, by + 36);
-      ctx.lineTo(bx + 5, by + 62);
-      ctx.lineTo(bx, by + 54);
-      ctx.lineTo(bx - 5, by + 62);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.strokeStyle = "#cbd5e1";
-      ctx.lineWidth = 3.5;
-      ctx.lineCap = "round";
-      [-34, -18, -2, 14].forEach((dy) => {
-        ctx.beginPath();
-        ctx.moveTo(bx - 64, by + dy);
-        ctx.lineTo(bx - 14, by + dy);
-        ctx.stroke();
-      });
-      drawFlatStar(bx + 39, by - 12, 14, "#fde047", 0.15);
-      const flipU = (t * 0.9) % 1;
-      const fx = Math.cos(flipU * Math.PI) * 76;
-      const lift = Math.sin(flipU * Math.PI) * 18;
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 3.4;
-      ctx.beginPath();
-      ctx.moveTo(bx, by - 54);
-      ctx.quadraticCurveTo(bx + fx * 0.5, by - 58 - lift, bx + fx, by - 52);
-      ctx.lineTo(bx + fx, by + 40);
-      ctx.quadraticCurveTo(bx + fx * 0.5, by + 34 - lift * 0.4, bx, by + 40);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      const su = (t * 0.85) % 1;
-      ctx.save();
-      ctx.globalAlpha = Math.sin(su * Math.PI);
-      drawFlatStar(bx + Math.sin(t * 2.4) * 32, by - 54 - su * 30, 10, "#fde047", t * 1.4);
-      ctx.restore();
+  _makeGearGeometry(outerR, innerR, teeth, thickness = 0.036, holeR = 0.0) {
+    const T = THREE;
+    const shape = new T.Shape();
+    const rootR = outerR * 0.78;
+    const step = (Math.PI * 2) / teeth;
+    for (let i = 0; i < teeth; i++) {
+      const a0 = i * step;
+      const a1 = a0 + step * 0.16;
+      const a2 = a0 + step * 0.28;
+      const a3 = a0 + step * 0.56;
+      const a4 = a0 + step * 0.68;
+      const pts = [
+        [Math.cos(a0) * rootR, Math.sin(a0) * rootR],
+        [Math.cos(a1) * rootR, Math.sin(a1) * rootR],
+        [Math.cos(a2) * outerR, Math.sin(a2) * outerR],
+        [Math.cos(a3) * outerR, Math.sin(a3) * outerR],
+        [Math.cos(a4) * rootR, Math.sin(a4) * rootR],
+      ];
+      if (i === 0) shape.moveTo(pts[0][0], pts[0][1]);
+      else shape.lineTo(pts[0][0], pts[0][1]);
+      for (let j = 1; j < pts.length; j++) shape.lineTo(pts[j][0], pts[j][1]);
     }
+    shape.closePath();
+    if (holeR > 0.005) {
+      const hole = new T.Path();
+      hole.absarc(0, 0, holeR, 0, Math.PI * 2, true);
+      shape.holes.push(hole);
+    } else if (innerR > 0.04) {
+      const spokeCount = teeth >= 10 ? 5 : 4;
+      for (let s = 0; s < spokeCount; s++) {
+        const sa = (s * Math.PI * 2) / spokeCount;
+        const win = new T.Path();
+        win.absarc(
+          Math.cos(sa) * (innerR * 0.68),
+          Math.sin(sa) * (innerR * 0.68),
+          innerR * 0.24,
+          0,
+          Math.PI * 2,
+          true
+        );
+        shape.holes.push(win);
+      }
+    }
+    const geo = new T.ExtrudeGeometry(shape, {
+      depth: thickness,
+      bevelEnabled: true,
+      bevelThickness: 0.007,
+      bevelSize: 0.006,
+      bevelSegments: 2,
+    });
+    geo.translate(0, 0, -thickness * 0.5);
+    return this._facetizeCrystalGeometry(geo, () => [1.0, 0.98, 0.94]);
+  },
+
+  _drawTypingScreen(ctx, W, H, t) {
+    ctx.clearRect(0, 0, W, H);
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#101730");
+    bg.addColorStop(1, "#1e1b4b");
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.roundRect(0, 0, W, H, 18);
+    ctx.fill();
+    ctx.fillStyle = "rgba(129, 140, 248, 0.22)";
+    ctx.fillRect(0, 0, W, 34);
+    ["#fb7185", "#fde047", "#34d399"].forEach((col, i) => {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(22 + i * 20, 17, 6, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.fillStyle = "rgba(226, 232, 240, 0.72)";
+    ctx.font = "600 13px sans-serif";
+    ctx.fillText("cazz://thinking", 92, 22);
+    const rows = [
+      [0.44, "#818cf8", 0.26, "#38bdf8"],
+      [0.62, "#34d399", 0.20, "#c084fc"],
+      [0.34, "#fb7185", 0.38, "#fde047"],
+      [0.54, "#38bdf8", 0.16, "#a5b4fc"],
+    ];
+    const lineProg = (t * 0.85) % 4;
+    rows.forEach(([w1, c1, w2, c2], idx) => {
+      const y = 54 + idx * 28;
+      const rev = Math.max(0, Math.min(1, lineProg - idx * 0.75 + 0.55));
+      ctx.fillStyle = c1;
+      ctx.beginPath();
+      ctx.roundRect(18, y, W * w1 * rev, 11, 5);
+      ctx.fill();
+      if (rev > 0.72) {
+        const rev2 = (rev - 0.72) / 0.28;
+        ctx.fillStyle = c2;
+        ctx.beginPath();
+        ctx.roundRect(28 + W * w1, y, W * w2 * rev2, 11, 5);
+        ctx.fill();
+      }
+      if (idx === Math.floor(lineProg) % 4 && Math.sin(t * 10) > 0) {
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(24 + W * w1 * rev, y - 2, 7, 15);
+      }
+    });
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0.2, "rgba(255,255,255,0.08)");
+    grad.addColorStop(0.42, "rgba(255,255,255,0.0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    const pw = (W - 36) * (0.35 + 0.55 * (0.5 + 0.5 * Math.sin(t * 2.2)));
+    ctx.fillStyle = "rgba(148, 163, 184, 0.25)";
+    ctx.beginPath();
+    ctx.roundRect(18, H - 20, W - 36, 7, 4);
+    ctx.fill();
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.roundRect(18, H - 20, pw, 7, 4);
+    ctx.fill();
+  },
+
+  _drawRadarScreen(ctx, W, H, t) {
+    ctx.clearRect(0, 0, W, H);
+    const cx = W * 0.5, cy = H * 0.5, R = W * 0.45;
+    const bg = ctx.createRadialGradient(cx, cy, 8, cx, cy, R);
+    bg.addColorStop(0, "rgba(13, 148, 136, 0.65)");
+    bg.addColorStop(0.75, "rgba(15, 23, 42, 0.90)");
+    bg.addColorStop(1, "rgba(15, 23, 42, 0.98)");
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(94, 234, 212, 0.42)";
+    ctx.lineWidth = 2.2;
+    [0.33, 0.66, 0.96].forEach((f) => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, R * f, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.beginPath();
+    ctx.moveTo(cx - R * 0.96, cy);
+    ctx.lineTo(cx + R * 0.96, cy);
+    ctx.moveTo(cx, cy - R * 0.96);
+    ctx.lineTo(cx, cy + R * 0.96);
+    ctx.stroke();
+    for (let i = 0; i < 24; i++) {
+      const a = (i * Math.PI * 2) / 24;
+      const r0 = i % 3 === 0 ? R * 0.84 : R * 0.90;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+      ctx.lineTo(cx + Math.cos(a) * R * 0.96, cy + Math.sin(a) * R * 0.96);
+      ctx.stroke();
+    }
+    const sw = t * 2.15;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, R * 0.95, sw - 0.92, sw);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(45, 212, 191, 0.36)";
+    ctx.fill();
+    ctx.strokeStyle = "#99f6e4";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(sw) * R * 0.95, cy + Math.sin(sw) * R * 0.95);
+    ctx.stroke();
+    ctx.restore();
+    [[0.7, 0.56], [2.45, 0.42], [4.35, 0.72]].forEach(([ba, bf], idx) => {
+      let diff = ((sw - ba) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      const ping = Math.max(0.25, Math.exp(-diff * 1.4));
+      const bx = cx + Math.cos(ba) * R * bf;
+      const by = cy + Math.sin(ba) * R * bf;
+      ctx.fillStyle = `rgba(253, 224, 71, ${ping.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(bx, by, 6 + ping * 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = idx === 0 ? "#fb7185" : "#fef08a";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(bx, by, 10 + (1 - ping) * 10, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.fillStyle = "#f0fdfa";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+    ctx.fill();
+  },
+
+  _drawBookPage(ctx, W, H, isRight) {
+    ctx.fillStyle = "#fef9ec";
+    ctx.fillRect(0, 0, W, H);
+    const edgeGrad = ctx.createLinearGradient(isRight ? 0 : W, 0, isRight ? 42 : W - 42, 0);
+    edgeGrad.addColorStop(0, "rgba(120, 82, 42, 0.24)");
+    edgeGrad.addColorStop(1, "rgba(120, 82, 42, 0.0)");
+    ctx.fillStyle = edgeGrad;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "rgba(161, 98, 7, 0.35)";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(16, 16, W - 32, H - 32);
+    if (!isRight) {
+      ctx.fillStyle = "#6366f1";
+      ctx.beginPath();
+      ctx.roundRect(34, 38, 52, 52, 8);
+      ctx.fill();
+      ctx.fillStyle = "#fef08a";
+      ctx.font = "700 32px Georgia, serif";
+      ctx.fillText("C", 48, 76);
+      ctx.fillStyle = "#64748b";
+      for (let i = 0; i < 8; i++) {
+        const y = 46 + i * 26;
+        const x0 = i < 2 ? 98 : 36;
+        const lw = (i === 7 ? 0.45 : (0.76 + Math.sin(i * 2.1) * 0.14)) * (W - x0 - 34);
+        ctx.fillRect(x0, y, lw, 6);
+      }
+    } else {
+      ctx.strokeStyle = "#818cf8";
+      ctx.lineWidth = 2.6;
+      const pts = [[62, 74], [116, 52], [164, 96], [122, 138], [76, 126]];
+      ctx.beginPath();
+      pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+      ctx.closePath();
+      ctx.stroke();
+      pts.forEach(([px, py], i) => {
+        ctx.fillStyle = i % 2 === 0 ? "#f59e0b" : "#6366f1";
+        ctx.beginPath();
+        ctx.arc(px, py, 7, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.fillStyle = "#64748b";
+      for (let i = 0; i < 4; i++) {
+        ctx.fillRect(36, 174 + i * 24, (W - 72) * (i === 3 ? 0.52 : 0.85), 6);
+      }
+    }
+  },
+
+  _drawLatteArt(ctx, W, H) {
+    const cx = W * 0.5, cy = H * 0.5, R = W * 0.48;
+    const crema = ctx.createRadialGradient(cx, cy, 8, cx, cy, R);
+    crema.addColorStop(0, "#7c3f1d");
+    crema.addColorStop(0.78, "#52270f");
+    crema.addColorStop(1, "#2f1507");
+    ctx.fillStyle = crema;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fef3c7";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + R * 0.44);
+    ctx.bezierCurveTo(cx - R * 0.55, cy + R * 0.05, cx - R * 0.45, cy - R * 0.48, cx, cy - R * 0.14);
+    ctx.bezierCurveTo(cx + R * 0.45, cy - R * 0.48, cx + R * 0.55, cy + R * 0.05, cx, cy + R * 0.44);
+    ctx.fill();
+    ctx.fillStyle = "#fde68a";
+    ctx.beginPath();
+    ctx.arc(cx, cy - R * 0.06, R * 0.14, 0, Math.PI * 2);
+    ctx.fill();
   },
 
   _buildBusyProps() {
     const T = THREE;
-    const root = this._rig.root;
-    const kinds = ["juggle", "coffee", "radar", "typing", "gears", "book"];
+    const body = this._rig.body;
+    const p = this._getThemePalette();
+    const glowTex = this._createGlowTexture();
+    const starTex = this._createStarTexture();
+    const facet = (geo, tint = [1, 1, 1]) => this._facetizeCrystalGeometry(geo, () => tint);
     const props = {};
-    kinds.forEach((kind) => {
-      const cv = document.createElement("canvas");
-      cv.width = 320;
-      cv.height = 240;
-      const ctx = cv.getContext("2d");
-      const tex = new T.CanvasTexture(cv);
-      if (typeof T.SRGBColorSpace !== "undefined") tex.colorSpace = T.SRGBColorSpace;
-      const mat = new T.SpriteMaterial({
-        map: tex,
-        transparent: true,
-        depthWrite: false,
-      });
-      const sprite = new T.Sprite(mat);
-      // Float cleanly ABOVE Cazz's ear tips with generous breathing room so zero clipping/overlap ever occurs
-      sprite.position.set(0, 1.62, 0.58);
-      sprite.scale.set(1.60, 1.20, 1);
+
+    // 1. TYPING — Sleek crystal laptop with live CanvasTexture terminal + glowing keys right in front of paws
+    {
       const grp = new T.Group();
       grp.visible = false;
-      grp.add(sprite);
-      root.add(grp);
-      this._drawWhimsicalBusySticker(kind, ctx, cv.width, cv.height, 0, this._isLightTheme());
-      tex.needsUpdate = true;
-      props[kind] = { group: grp, sprite, canvas: cv, ctx, tex, lastDrawT: -1 };
-    });
+      grp.position.set(0, -0.54, 1.02);
+      grp.scale.setScalar(0.86);
+      const deckMat = this._makeSpiritFoxMaterial(0xe0e7ff, 0xa5b4fc, 0x4338ca, 0xffffff, 0.74);
+      const trimMat = this._makeSpiritFoxMaterial(0x94a3b8, 0x475569, 0x1e293b, 0xe2e8f0, 0.65);
+      const deck = new T.Mesh(facet(new T.BoxGeometry(0.68, 0.038, 0.46), [0.98, 0.99, 1.0]), deckMat);
+      const trackpad = new T.Mesh(new T.BoxGeometry(0.18, 0.012, 0.11), trimMat);
+      // Trackpad near Cazz (-Z edge) so paws sit naturally over keys facing the screen at +Z
+      trackpad.position.set(0, 0.020, -0.145);
+      grp.add(deck, trackpad);
+      const keys = [];
+      const keyGeo = facet(new T.BoxGeometry(0.066, 0.016, 0.056), [1, 1, 1]);
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 7; c++) {
+          const km = new T.MeshBasicMaterial({ color: r === 1 && c === 3 ? 0x7dd3fc : 0x312e81 });
+          const kMesh = new T.Mesh(keyGeo, km);
+          kMesh.position.set(-0.234 + c * 0.078, 0.024, -0.02 + r * 0.072);
+          grp.add(kMesh);
+          keys.push({ mesh: kMesh, mat: km, row: r, col: c });
+        }
+      }
+      // Hinge at FAR edge (+Z) so the glowing screen faces BACK toward Cazz's reading eyes!
+      const lidPivot = new T.Group();
+      lidPivot.position.set(0, 0.022, 0.22);
+      lidPivot.rotation.x = 0.24;
+      const lidShell = new T.Mesh(facet(new T.BoxGeometry(0.68, 0.42, 0.028), [0.96, 0.98, 1.0]), deckMat);
+      lidShell.position.set(0, 0.21, 0);
+      const cv = document.createElement("canvas");
+      cv.width = 320; cv.height = 200;
+      const ctx = cv.getContext("2d");
+      this._drawTypingScreen(ctx, cv.width, cv.height, 0);
+      const tex = new T.CanvasTexture(cv);
+      if (typeof T.SRGBColorSpace !== "undefined") tex.colorSpace = T.SRGBColorSpace;
+      const screen = new T.Mesh(new T.PlaneGeometry(0.61, 0.35), new T.MeshBasicMaterial({ map: tex, side: T.DoubleSide }));
+      screen.position.set(0, 0.21, -0.017);
+      screen.rotation.y = Math.PI;
+      const screenFront = new T.Mesh(new T.PlaneGeometry(0.61, 0.35), new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.90 }));
+      screenFront.position.set(0, 0.21, 0.017);
+      lidPivot.add(lidShell, screen, screenFront);
+      grp.add(lidPivot);
+      const sparks = [];
+      for (let i = 0; i < 4; i++) {
+        const sp = new T.Sprite(new T.SpriteMaterial({ map: starTex, color: i % 2 === 0 ? 0x7dd3fc : 0xc4b5fd, transparent: true, opacity: 0, blending: p.blendAdditive ? T.AdditiveBlending : T.NormalBlending, depthWrite: false }));
+        sp.scale.setScalar(0.11);
+        grp.add(sp);
+        sparks.push({ sprite: sp, phase: i * 0.25 });
+      }
+      body.add(grp);
+      props.typing = { group: grp, keys, canvas: cv, ctx, tex, sparks, lastDrawT: -1, appear: 0, baseRx: 0.0, baseY: -0.54, baseScale: 0.86 };
+    }
+
+    // 2. COFFEE — Artisan lathe-sculpted porcelain mug on saucer + latte heart + rising steam wisps
+    {
+      const grp = new T.Group();
+      grp.visible = false;
+      grp.position.set(0.58, -0.50, 0.96);
+      grp.scale.setScalar(0.86);
+      const mugGrp = new T.Group();
+      const ceramicMat = this._makeSpiritFoxMaterial(0xfef3c7, 0xfb923c, 0x9a3412, 0xffffff, 0.78);
+      const porcelainMat = this._makeSpiritFoxMaterial(0xffffff, 0xffedd5, 0xfed7aa, 0xffffff, 0.68);
+      const saucer = new T.Mesh(facet(new T.CylinderGeometry(0.26, 0.17, 0.036, 16), [1, 0.98, 0.95]), porcelainMat);
+      saucer.position.y = -0.02;
+      const goldTrim = new T.Mesh(new T.TorusGeometry(0.245, 0.009, 6, 20), new T.MeshBasicMaterial({ color: 0xfde047 }));
+      goldTrim.rotation.x = Math.PI * 0.5;
+      goldTrim.position.y = -0.004;
+      const mugPts = [
+        new T.Vector2(0.0, 0.0),
+        new T.Vector2(0.125, 0.0),
+        new T.Vector2(0.155, 0.12),
+        new T.Vector2(0.165, 0.28),
+        new T.Vector2(0.145, 0.29),
+        new T.Vector2(0.130, 0.25),
+      ];
+      const mugBody = new T.Mesh(facet(new T.LatheGeometry(mugPts, 16), [1, 0.97, 0.93]), ceramicMat);
+      const band = new T.Mesh(facet(new T.CylinderGeometry(0.163, 0.156, 0.085, 16, 1, true), [1, 1, 1]), porcelainMat);
+      band.position.y = 0.16;
+      const handle = new T.Mesh(facet(new T.TorusGeometry(0.088, 0.020, 7, 14, Math.PI * 1.15), [1, 0.98, 0.95]), porcelainMat);
+      handle.position.set(0.152, 0.155, 0);
+      handle.rotation.z = -Math.PI * 0.56;
+      const cv = document.createElement("canvas");
+      cv.width = 128; cv.height = 128;
+      this._drawLatteArt(cv.getContext("2d"), 128, 128);
+      const lTex = new T.CanvasTexture(cv);
+      if (typeof T.SRGBColorSpace !== "undefined") lTex.colorSpace = T.SRGBColorSpace;
+      const liquid = new T.Mesh(new T.CircleGeometry(0.142, 16), new T.MeshBasicMaterial({ map: lTex }));
+      liquid.rotation.x = -Math.PI * 0.5;
+      liquid.position.y = 0.268;
+      mugGrp.add(mugBody, band, handle, liquid);
+      const steams = [];
+      for (let i = 0; i < 4; i++) {
+        const sp = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: 0xfff7ed, transparent: true, opacity: 0.45, depthWrite: false }));
+        sp.scale.set(0.18, 0.26, 1);
+        mugGrp.add(sp);
+        steams.push({ sprite: sp, phase: i * 0.25 });
+      }
+      grp.add(saucer, goldTrim, mugGrp);
+      body.add(grp);
+      props.coffee = { group: grp, mugGrp, steams, appear: 0, baseRx: 0.0, baseY: -0.50, baseScale: 0.86 };
+    }
+
+    // 3. JUGGLE — 3 sculpted faceted gems orbiting in figure-8 cascade above alternating batting paws with arc trails
+    {
+      const grp = new T.Group();
+      grp.visible = false;
+      grp.position.set(0, 0.14, 1.12);
+      grp.scale.setScalar(0.88);
+      const gemSpecs = [
+        { geo: new T.OctahedronGeometry(0.105, 0), mat: this._makeSpiritFoxMaterial(0xfef08a, 0xf59e0b, 0xb45309, 0xffffff, 0.85), glow: 0xfde047 },
+        { geo: new T.OctahedronGeometry(0.095, 1), mat: this._makeSpiritFoxMaterial(0xbae6fd, 0x0ea5e9, 0x0369a1, 0xffffff, 0.85), glow: 0x38bdf8 },
+        { geo: new T.DodecahedronGeometry(0.092, 0), mat: this._makeSpiritFoxMaterial(0xfecdd3, 0xf43f5e, 0x9f1239, 0xffffff, 0.85), glow: 0xfb7185 },
+      ];
+      const gems = gemSpecs.map((spec, idx) => {
+        const gGrp = new T.Group();
+        const mesh = new T.Mesh(facet(spec.geo, [1, 0.99, 1]), spec.mat);
+        if (idx === 0) mesh.scale.set(1.0, 1.25, 0.85);
+        const aura = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: spec.glow, transparent: true, opacity: 0.55, blending: p.blendAdditive ? T.AdditiveBlending : T.NormalBlending, depthWrite: false }));
+        aura.scale.setScalar(0.42);
+        gGrp.add(aura, mesh);
+        grp.add(gGrp);
+        const trail = [];
+        for (let k = 0; k < 5; k++) {
+          const ts = new T.Sprite(new T.SpriteMaterial({ map: starTex, color: spec.glow, transparent: true, opacity: 0.45 * (1 - k / 5), blending: p.blendAdditive ? T.AdditiveBlending : T.NormalBlending, depthWrite: false }));
+          ts.scale.setScalar(0.14 * (1 - k * 0.14));
+          grp.add(ts);
+          trail.push(ts);
+        }
+        return { group: gGrp, mesh, trail, offset: (idx * Math.PI * 2) / 3 };
+      });
+      body.add(grp);
+      props.juggle = { group: grp, gems, appear: 0, baseRx: 0.0, baseY: 0.14, baseScale: 0.88 };
+    }
+
+    // 4. BOOK — Illuminated open grimoire with leather boards, bookmark tassel, high-DPI pages & vertex-curved flipping page
+    {
+      const grp = new T.Group();
+      grp.visible = false;
+      grp.position.set(0, -0.44, 1.08);
+      grp.scale.setScalar(0.88);
+      grp.rotation.x = 0.48;
+      const coverMat = this._makeSpiritFoxMaterial(0x818cf8, 0x4338ca, 0x1e1b4b, 0xe0e7ff, 0.78);
+      const goldMat = this._makeSpiritFoxMaterial(0xfef08a, 0xeab308, 0xa16207, 0xffffff, 0.82);
+      const coverL = new T.Mesh(facet(new T.BoxGeometry(0.44, 0.032, 0.54), [1, 0.98, 1]), coverMat);
+      coverL.position.set(-0.22, -0.016, 0);
+      coverL.rotation.z = -0.18;
+      const coverR = new T.Mesh(facet(new T.BoxGeometry(0.44, 0.032, 0.54), [1, 0.98, 1]), coverMat);
+      coverR.position.set(0.22, -0.016, 0);
+      coverR.rotation.z = 0.18;
+      const spine = new T.Mesh(facet(new T.CylinderGeometry(0.034, 0.034, 0.55, 8), [1, 0.98, 0.92]), goldMat);
+      spine.rotation.x = Math.PI * 0.5;
+      spine.position.set(0, -0.045, 0);
+      const makePageTex = (isRight) => {
+        const cv = document.createElement("canvas");
+        cv.width = 220; cv.height = 280;
+        this._drawBookPage(cv.getContext("2d"), cv.width, cv.height, isRight);
+        const tx = new T.CanvasTexture(cv);
+        if (typeof T.SRGBColorSpace !== "undefined") tx.colorSpace = T.SRGBColorSpace;
+        return tx;
+      };
+      const pageBlockMat = new T.MeshBasicMaterial({ color: 0xfef3c7 });
+      const blockL = new T.Mesh(new T.BoxGeometry(0.39, 0.040, 0.49), pageBlockMat);
+      blockL.position.set(-0.20, 0.016, 0);
+      blockL.rotation.z = -0.18;
+      const blockR = new T.Mesh(new T.BoxGeometry(0.39, 0.040, 0.49), pageBlockMat);
+      blockR.position.set(0.20, 0.016, 0);
+      blockR.rotation.z = 0.18;
+      const pageL = new T.Mesh(new T.PlaneGeometry(0.38, 0.47), new T.MeshBasicMaterial({ map: makePageTex(false) }));
+      pageL.rotation.set(-Math.PI * 0.5, 0, 0);
+      pageL.position.set(-0.20, 0.040, 0);
+      const pageLWrap = new T.Group();
+      pageLWrap.rotation.z = -0.18;
+      pageLWrap.add(pageL);
+      const pageR = new T.Mesh(new T.PlaneGeometry(0.38, 0.47), new T.MeshBasicMaterial({ map: makePageTex(true) }));
+      pageR.rotation.set(-Math.PI * 0.5, 0, 0);
+      pageR.position.set(0.20, 0.040, 0);
+      const pageRWrap = new T.Group();
+      pageRWrap.rotation.z = 0.18;
+      pageRWrap.add(pageR);
+      const turnGeo = new T.PlaneGeometry(0.36, 0.46, 8, 1);
+      turnGeo.translate(0.18, 0, 0);
+      turnGeo.rotateX(-Math.PI * 0.5);
+      const turningPage = new T.Mesh(
+        turnGeo,
+        new T.MeshBasicMaterial({ color: 0xfffbeb, side: T.DoubleSide })
+      );
+      turningPage.position.set(0, 0.046, 0);
+      const ribbon = new T.Mesh(new T.BoxGeometry(0.036, 0.008, 0.24), new T.MeshBasicMaterial({ color: 0xf43f5e }));
+      ribbon.position.set(0, 0.010, 0.30);
+      ribbon.rotation.x = 0.35;
+      const motes = [];
+      for (let i = 0; i < 4; i++) {
+        const sp = new T.Sprite(new T.SpriteMaterial({ map: starTex, color: 0xfde047, transparent: true, opacity: 0, blending: p.blendAdditive ? T.AdditiveBlending : T.NormalBlending, depthWrite: false }));
+        sp.scale.setScalar(0.11);
+        grp.add(sp);
+        motes.push({ sprite: sp, phase: i * 0.25 });
+      }
+      grp.add(coverL, coverR, spine, blockL, blockR, pageLWrap, pageRWrap, turningPage, ribbon);
+      body.add(grp);
+      props.book = { group: grp, turningPage, turnGeo, motes, appear: 0, baseRx: 0.36, baseY: -0.44, baseScale: 0.88 };
+    }
+
+    // 5. GEARS — Interlocking extruded toothed clockwork escapement right above Cazz's nudging paw
+    {
+      const grp = new T.Group();
+      grp.visible = false;
+      grp.position.set(0.68, 0.06, 0.96);
+      grp.scale.setScalar(0.88);
+      grp.rotation.y = -0.35;
+      const goldMat = this._makeSpiritFoxMaterial(0xfef08a, 0xeab308, 0x92400e, 0xffffff, 0.80);
+      const copperMat = this._makeSpiritFoxMaterial(0xfed7aa, 0xf97316, 0x9a3412, 0xffffff, 0.78);
+      const silverMat = this._makeSpiritFoxMaterial(0xe0f2fe, 0x7dd3fc, 0x0369a1, 0xffffff, 0.82);
+      const gMain = new T.Mesh(this._makeGearGeometry(0.24, 0.16, 12, 0.042), goldMat);
+      gMain.position.set(-0.08, 0.02, 0);
+      const gMed = new T.Mesh(this._makeGearGeometry(0.16, 0.10, 8, 0.038), copperMat);
+      gMed.position.set(0.25, 0.14, 0.008);
+      const gPin = new T.Mesh(this._makeGearGeometry(0.12, 0.0, 6, 0.044, 0.028), silverMat);
+      gPin.position.set(0.19, -0.14, -0.006);
+      [[-0.08, 0.02], [0.25, 0.14], [0.19, -0.14]].forEach(([gx, gy]) => {
+        const pin = new T.Mesh(new T.CylinderGeometry(0.028, 0.028, 0.085, 8), silverMat);
+        pin.rotation.x = Math.PI * 0.5;
+        pin.position.set(gx, gy, 0);
+        grp.add(pin);
+      });
+      const brace = new T.Mesh(new T.BoxGeometry(0.36, 0.022, 0.014), silverMat);
+      brace.position.set(0.085, 0.08, -0.034);
+      brace.rotation.z = 0.34;
+      const brace2 = new T.Mesh(new T.BoxGeometry(0.31, 0.020, 0.014), silverMat);
+      brace2.position.set(0.055, -0.06, -0.034);
+      brace2.rotation.z = -0.52;
+      const sparks = [];
+      for (let i = 0; i < 3; i++) {
+        const sp = new T.Sprite(new T.SpriteMaterial({ map: starTex, color: 0xfef08a, transparent: true, opacity: 0, blending: p.blendAdditive ? T.AdditiveBlending : T.NormalBlending, depthWrite: false }));
+        sp.scale.setScalar(0.13);
+        grp.add(sp);
+        sparks.push({ sprite: sp, phase: i * 0.33 });
+      }
+      grp.add(brace, brace2, gMain, gMed, gPin);
+      body.add(grp);
+      props.gears = { group: grp, gMain, gMed, gPin, sparks, appear: 0, baseRx: 0.0, baseY: 0.06, baseScale: 0.88 };
+    }
+
+    // 6. RADAR — Holographic orbital astrolabe & live phosphor sweep console right in front of swiveling ears
+    {
+      const grp = new T.Group();
+      grp.visible = false;
+      grp.position.set(0, -0.10, 1.28);
+      grp.scale.setScalar(0.86);
+      const frameMat = this._makeSpiritFoxMaterial(0x99f6e4, 0x0d9488, 0x115e59, 0xf0fdfa, 0.80);
+      const rim = new T.Mesh(facet(new T.TorusGeometry(0.34, 0.024, 8, 28), [1, 1, 1]), frameMat);
+      const cv = document.createElement("canvas");
+      cv.width = 256; cv.height = 256;
+      const ctx = cv.getContext("2d");
+      this._drawRadarScreen(ctx, cv.width, cv.height, 0);
+      const rTex = new T.CanvasTexture(cv);
+      if (typeof T.SRGBColorSpace !== "undefined") rTex.colorSpace = T.SRGBColorSpace;
+      const disc = new T.Mesh(
+        new T.CircleGeometry(0.325, 28),
+        new T.MeshBasicMaterial({ map: rTex, transparent: true, opacity: 0.90, side: T.DoubleSide })
+      );
+      const orb1 = new T.Group();
+      const ring1 = new T.Mesh(new T.TorusGeometry(0.41, 0.011, 6, 32), new T.MeshBasicMaterial({ color: 0x5eead4, transparent: true, opacity: 0.65 }));
+      const bead1 = new T.Mesh(new T.OctahedronGeometry(0.032, 0), new T.MeshBasicMaterial({ color: 0xfde047 }));
+      bead1.position.set(0.41, 0, 0);
+      orb1.add(ring1, bead1);
+      orb1.rotation.set(0.65, 0.35, 0);
+      const orb2 = new T.Group();
+      const ring2 = new T.Mesh(new T.TorusGeometry(0.46, 0.008, 6, 32), new T.MeshBasicMaterial({ color: 0xa5b4fc, transparent: true, opacity: 0.48 }));
+      const bead2 = new T.Mesh(new T.SphereGeometry(0.022, 8, 6), new T.MeshBasicMaterial({ color: 0xfb7185 }));
+      bead2.position.set(-0.46, 0, 0);
+      orb2.add(ring2, bead2);
+      orb2.rotation.set(-0.52, -0.45, 0.3);
+      grp.add(rim, disc, orb1, orb2);
+      body.add(grp);
+      props.radar = { group: grp, orb1, orb2, canvas: cv, ctx, tex: rTex, lastDrawT: -1, appear: 0, baseRx: 0.0, baseY: -0.10, baseScale: 0.86 };
+    }
+
     this._props = props;
   },
 
@@ -4183,7 +4335,9 @@ const Horace3D = {
     if (!this._useFallback2D && this._props) {
       Object.keys(this._props).forEach((k) => {
         if (this._props[k]?.group) {
-          this._props[k].group.visible = k === this.busyAnim;
+          const active = k === this.busyAnim;
+          this._props[k].group.visible = active;
+          if (active) this._props[k].appear = 0;
         }
       });
     }
@@ -7267,18 +7421,99 @@ const Horace3D = {
     r.tailTipGlow.scale.setScalar(0.42 + Math.sin(t * 3.8) * 0.06);
     this._updateTrailRibbon(dt, this._smoothSpeed);
 
-    // Animate whimsical flat-illustrated storybook thinking card floating cleanly above Cazz's ears
+    // Animate sophisticated interactive 3D thinking props mounted directly on Cazz's body (world-levelled!)
     if (this.busyAnim && this._props && this._props[this.busyAnim]) {
       if (this._thoughtTimer > 0 && this._thoughtEl) {
         this._thoughtTimer = 0;
         this._thoughtEl.classList.remove("is-visible", "is-emote");
       }
-      const prop = this._props[this.busyAnim];
-      if (prop.sprite && prop.ctx && prop.tex) {
-        prop.sprite.position.set(0, 1.62 + Math.sin(t * 2.1) * 0.04, 0.58);
-        if (prop.lastDrawT < 0 || Math.abs(t - prop.lastDrawT) >= 0.04) {
+      const kind = this.busyAnim;
+      const prop = this._props[kind];
+      if (prop.group) {
+        prop.appear = Math.min(1, (prop.appear || 0) + dt * 5.2);
+        const sPop = 1 - Math.pow(1 - prop.appear, 3);
+        const targetSc = prop.baseScale || 1.0;
+        prop.group.scale.setScalar(targetSc * (0.76 + sPop * 0.24));
+        // Keep props horizontally level in world space while seated torso pitches backward
+        prop.group.rotation.x = (prop.baseRx || 0) - r.body.rotation.x * 0.94;
+      }
+      if (kind === "typing") {
+        (prop.keys || []).forEach((k) => {
+          const hit = Math.sin(t * 11.5 + k.col * 1.45 + k.row * 2.1) > 0.72;
+          k.mesh.position.y = hit ? 0.017 : 0.024;
+          k.mat.color.setHex(hit ? 0x38bdf8 : (k.row === 1 && k.col === 3 ? 0x6366f1 : 0x312e81));
+        });
+        (prop.sparks || []).forEach((s, i) => {
+          const u = (t * 1.6 + s.phase) % 1;
+          s.sprite.position.set(Math.sin(t * 3 + i * 2.1) * 0.22, 0.06 + u * 0.28, -0.05 + Math.cos(t * 2.5 + i) * 0.12);
+          s.sprite.material.opacity = Math.sin(u * Math.PI) * 0.85;
+        });
+        if (prop.lastDrawT < 0 || Math.abs(t - prop.lastDrawT) >= 0.05) {
           prop.lastDrawT = t;
-          this._drawWhimsicalBusySticker(this.busyAnim, prop.ctx, prop.canvas.width, prop.canvas.height, t, this._isLightTheme());
+          this._drawTypingScreen(prop.ctx, prop.canvas.width, prop.canvas.height, t);
+          prop.tex.needsUpdate = true;
+        }
+      } else if (kind === "coffee") {
+        if (prop.mugGrp) {
+          const lift = 0.03 + Math.sin(t * 1.7) * 0.035;
+          prop.mugGrp.position.y = Math.max(0, lift);
+          prop.mugGrp.rotation.z = Math.sin(t * 1.7) * 0.06;
+        }
+        (prop.steams || []).forEach((s, i) => {
+          const u = (t * 0.55 + s.phase) % 1;
+          s.sprite.position.set(Math.sin(t * 2.6 + i * 1.9) * 0.055 * (0.5 + u), 0.30 + u * 0.48, Math.cos(t * 2.1 + i) * 0.03);
+          s.sprite.scale.set(0.14 + u * 0.16, 0.20 + u * 0.22, 1);
+          s.sprite.material.opacity = Math.sin(u * Math.PI) * 0.52;
+        });
+      } else if (kind === "juggle") {
+        (prop.gems || []).forEach((g) => {
+          const ph = t * 3.1 + g.offset;
+          const x = Math.sin(ph) * 0.52;
+          const y = Math.abs(Math.cos(ph)) * 0.44 - 0.14;
+          const z = Math.cos(ph * 2) * 0.06;
+          g.group.position.set(x, y, z);
+          g.mesh.rotation.set(t * 2.6 + g.offset, t * 3.4, 0);
+          (g.trail || []).forEach((ts, k) => {
+            const pBack = ph - (k + 1) * 0.16;
+            ts.position.set(Math.sin(pBack) * 0.52, Math.abs(Math.cos(pBack)) * 0.44 - 0.14, Math.cos(pBack * 2) * 0.06);
+          });
+        });
+      } else if (kind === "book") {
+        if (prop.turningPage && prop.turnGeo) {
+          const u = (t * 0.57) % 1;
+          const sweep = Math.pow(u, 0.92);
+          prop.turningPage.rotation.z = 0.18 + sweep * (Math.PI - 0.36);
+          const arch = Math.sin(sweep * Math.PI) * 0.09;
+          const attr = prop.turnGeo.attributes.position;
+          for (let i = 0; i < attr.count; i++) {
+            const vx = attr.getX(i);
+            const tSpan = Math.max(0, Math.min(1, vx / 0.36));
+            attr.setY(i, Math.sin(tSpan * Math.PI) * arch);
+          }
+          attr.needsUpdate = true;
+        }
+        (prop.motes || []).forEach((m, i) => {
+          const u = (t * 0.68 + m.phase) % 1;
+          m.sprite.position.set(Math.sin(t * 1.9 + i * 2.2) * 0.24, 0.08 + u * 0.38, Math.cos(t * 1.6 + i) * 0.16);
+          m.sprite.material.opacity = Math.sin(u * Math.PI) * 0.78;
+        });
+      } else if (kind === "gears") {
+        const baseRot = t * 1.25;
+        if (prop.gMain) prop.gMain.rotation.z = baseRot;
+        if (prop.gMed) prop.gMed.rotation.z = -baseRot * (12 / 8) + 0.32;
+        if (prop.gPin) prop.gPin.rotation.z = baseRot * (12 / 6) + 0.18;
+        (prop.sparks || []).forEach((s, i) => {
+          const u = (t * 1.45 + s.phase) % 1;
+          s.sprite.position.set(0.08 + Math.sin(t * 3 + i * 2) * 0.16, 0.08 + u * 0.22, 0.08);
+          s.sprite.material.opacity = Math.sin(u * Math.PI) * 0.80;
+        });
+      } else if (kind === "radar") {
+        if (prop.orb1) prop.orb1.rotation.z = t * 1.35;
+        if (prop.orb2) prop.orb2.rotation.z = -t * 1.05;
+        prop.group.position.y = (prop.baseY ?? -0.10) + Math.sin(t * 1.9) * 0.025;
+        if (prop.lastDrawT < 0 || Math.abs(t - prop.lastDrawT) >= 0.05) {
+          prop.lastDrawT = t;
+          this._drawRadarScreen(prop.ctx, prop.canvas.width, prop.canvas.height, t);
           prop.tex.needsUpdate = true;
         }
       }
