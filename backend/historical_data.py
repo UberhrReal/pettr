@@ -3995,8 +3995,6 @@ HISTORICAL_MILESTONES: Dict[Tuple[int, int], List[str]] = {(1, 1): ['1801: Giuse
             'of Aragon.',
             '1950: The 14th Dalai Lama assumed full temporal power as ruler of Tibet at the age of 15.',
             '1903: The Russian Social Democratic Labour Party splits into two groups: The Bolsheviks and Mensheviks.',
-            "2009: Administrators at the University of East Anglia's Climatic Research Unit discovered that their servers had been hacked, "
-            'and thousands of emails and files on climate change had been stolen.',
             '1592: Sigismund III Vasa, who was already King of Poland, succeeded his father John III as King of Sweden.'],
  (11, 18): ["1928: Walt Disney's animated short 'Steamboat Willie' debuted in New York, introducing Mickey Mouse with synchronized sound.",
             '1923: American astronaut Alan Shepard, the first American in space, was born in East Derry, New Hampshire.',

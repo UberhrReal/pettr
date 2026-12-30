@@ -145,8 +145,9 @@ const Horace3D = {
     bed: { active: false, group: null, glow: null, x: -2.1, y: -1.1, phase: 0 },
     splash: { active: false, group: null, rings: [], drops: [], glow: null, x: 2.1, y: -1.1, phase: 0 },
     lantern: { active: false, group: null, core: null, swing: null, glow: null, x: -1.25, y: -1.05, phase: 0, energy: 0 },
-    yarn: { active: false, group: null, mesh: null, band: null, glow: null, x: 1.25, y: -1.08, rollX: 0, rollZ: 0, phase: 0 },
+    yarn: { active: false, group: null, mesh: null, band: null, strand: null, knot: null, glow: null, x: 1.25, y: -1.08, rollX: 0, rollZ: 0, phase: 0 },
     musicbox: { active: false, group: null, note: null, key: null, glow: null, motes: [], x: 0.0, y: -1.12, phase: 0, energy: 0 },
+    box: { active: false, group: null, glow: null, flapF: null, flapB: null, x: -0.65, y: -1.12, phase: 0, peekT: 0 },
   },
   _draggingObj: null,
   _celebrateTimer: 0,
@@ -367,6 +368,23 @@ const Horace3D = {
       "yatta!! nail'd that cleanly~",
       "10/10 form, victory twirl unlocked!!",
       "tiny fox cheer squad reporting for duty!!",
+    ],
+    box: [
+      "if I fits, I sits... basic fox physics",
+      "cardboard fortress secured, no cloud AIs allowed",
+      "five-star architectural box right here~",
+    ],
+    trick_roll: [
+      "barrel roll complete!! ears stayed crisp!",
+      "wheee— dizzy little fox loaf right now",
+    ],
+    trick_playdead: [
+      "...blep. okay wait did I win the Oscar?",
+      "dramatic pause... okay fine I'm up!",
+    ],
+    trick_beg: [
+      "sit pretty unlocked — star berry when?",
+      "look at these polite little front paws~",
     ],
     flip: [
       "ten out of ten Olympic crystal backflip",
@@ -2415,6 +2433,12 @@ const Horace3D = {
     );
     bedGlow.scale.set(2.4, 1.25, 1);
     bedGlow.position.y = -0.02;
+    const tasselMat = this._makeSpiritFoxMaterial(0xfef9c3, 0xfbbf24, 0x92400e, 0xffffff, 0.80);
+    [[-0.78, 0.04, 0.36], [0.78, 0.04, 0.36], [-0.76, 0.04, -0.36], [0.76, 0.04, -0.36]].forEach(([tx, ty, tz]) => {
+      const tassel = new T.Mesh(new T.OctahedronGeometry(0.055, 0), tasselMat);
+      tassel.position.set(tx, ty, tz);
+      bedGrp.add(tassel);
+    });
     bedGrp.add(bedGlow, bedCushion, bedRim, bedPillow);
     this._scene.add(bedGrp);
     this._sceneObjects.bed.group = bedGrp;
@@ -2452,7 +2476,21 @@ const Horace3D = {
       })
     );
     padGlow.scale.set(2.3, 1.15, 1);
-    splashGrp.add(padGlow, padPool, padRim);
+    // Scalloped bumper ribs + centre aquatic starfish emblem
+    for (let i = 0; i < 8; i++) {
+      const ba = (i / 8) * Math.PI * 2;
+      const rib = new T.Mesh(new T.SphereGeometry(0.085, 8, 6), padRimMat);
+      rib.position.set(Math.cos(ba) * 0.68 * 1.22, 0.045, Math.sin(ba) * 0.68 * 0.86);
+      rib.scale.set(1.0, 0.65, 1.0);
+      splashGrp.add(rib);
+    }
+    const starDecal = new T.Mesh(
+      new T.OctahedronGeometry(0.11, 0),
+      new T.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.72 })
+    );
+    starDecal.scale.set(1.2, 0.14, 1.2);
+    starDecal.position.set(-0.12, 0.032, 0.08);
+    splashGrp.add(padGlow, padPool, padRim, starDecal);
 
     const splashRings = [];
     for (let i = 0; i < 3; i++) {
@@ -2526,7 +2564,19 @@ const Horace3D = {
     );
     lGlow.scale.set(1.25, 1.25, 1);
     lGlow.position.y = -0.24;
-    lSwing.add(lCord, lGlow, lCore);
+    const brassCapMat = this._makeSpiritFoxMaterial(0xfef9c3, 0xfbbf24, 0x78350f, 0xffffff, 0.88);
+    const lCap = new T.Mesh(
+      this._facetizeCrystalGeometry(new T.ConeGeometry(0.13, 0.10, 6), () => [1.0, 0.96, 0.85]),
+      brassCapMat
+    );
+    lCap.position.y = -0.09;
+    const lTassel = new T.Mesh(
+      this._facetizeCrystalGeometry(new T.ConeGeometry(0.042, 0.13, 6), () => [1.0, 0.82, 0.85]),
+      new T.MeshBasicMaterial({ color: 0xfb7185 })
+    );
+    lTassel.rotation.x = Math.PI;
+    lTassel.position.y = -0.45;
+    lSwing.add(lCord, lCap, lGlow, lCore, lTassel);
     lanternGrp.add(lBase, lPost, lArm, lSwing);
     this._scene.add(lanternGrp);
     this._sceneObjects.lantern.group = lanternGrp;
@@ -2565,11 +2615,22 @@ const Horace3D = {
     );
     yarnGlow.scale.set(1.25, 0.72, 1);
     yarnGlow.position.y = 0.06;
-    yarnGrp.add(yarnGlow, yarnSphere);
+    const strandMat = new T.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.92 });
+    const strandGeo = new T.BufferGeometry().setFromPoints([
+      new T.Vector3(0, 0.06, 0),
+      new T.Vector3(0.22, 0.04, 0.12),
+      new T.Vector3(0.45, 0.03, 0.08),
+    ]);
+    const yarnStrand = new T.Line(strandGeo, strandMat);
+    const yarnKnot = new T.Mesh(new T.SphereGeometry(0.04, 8, 6), strandMat);
+    yarnKnot.position.set(0.45, 0.035, 0.08);
+    yarnGrp.add(yarnGlow, yarnStrand, yarnKnot, yarnSphere);
     this._scene.add(yarnGrp);
     this._sceneObjects.yarn.group = yarnGrp;
     this._sceneObjects.yarn.mesh = yarnSphere;
     this._sceneObjects.yarn.band = yarnBand;
+    this._sceneObjects.yarn.strand = yarnStrand;
+    this._sceneObjects.yarn.knot = yarnKnot;
     this._sceneObjects.yarn.glow = yarnGlow;
 
     // 8. Spawnable Music Box (faceted jewel case + brass wind-up key + floating spinning crystal note)
@@ -2635,267 +2696,454 @@ const Horace3D = {
     this._sceneObjects.musicbox.key = mbKey;
     this._sceneObjects.musicbox.glow = mbGlow;
     this._sceneObjects.musicbox.motes = mbMotes;
+
+    // 9. Spawnable Cardboard Box (kraft folded box with 4 angled flaps, packing tape, paw stamp & cozy dark cavity)
+    const boxGrp = new T.Group();
+    boxGrp.visible = false;
+    const kraftMat = new T.MeshStandardMaterial({ color: 0xd9a773, roughness: 0.88, metalness: 0.02 });
+    const kraftDarkMat = new T.MeshStandardMaterial({ color: 0xb6814c, roughness: 0.92, metalness: 0.02 });
+    const boxInteriorMat = new T.MeshBasicMaterial({ color: 0x3b2618 });
+    const tapeMat = new T.MeshBasicMaterial({ color: 0xf4e3be, transparent: true, opacity: 0.85 });
+
+    const bW = 0.96, bH = 0.50, bD = 0.68;
+    const boxBody = new T.Mesh(new T.BoxGeometry(bW, bH, bD), kraftMat);
+    boxBody.position.y = bH * 0.5;
+    const boxCavity = new T.Mesh(new T.PlaneGeometry(bW - 0.08, bD - 0.08), boxInteriorMat);
+    boxCavity.rotation.x = -Math.PI * 0.5;
+    boxCavity.position.y = bH + 0.004;
+    const boxTape = new T.Mesh(new T.PlaneGeometry(bW + 0.01, 0.09), tapeMat);
+    boxTape.position.set(0, bH * 0.52, bD * 0.5 + 0.004);
+    const boxStamp = new T.Mesh(
+      new T.CircleGeometry(0.11, 14),
+      new T.MeshBasicMaterial({ color: 0x784421, transparent: true, opacity: 0.58 })
+    );
+    boxStamp.position.set(0.24, bH * 0.36, bD * 0.5 + 0.005);
+
+    const makeFlap = (wF, dF, pivotPos, rotAxis, angle, mat) => {
+      const piv = new T.Group();
+      piv.position.set(pivotPos[0], pivotPos[1], pivotPos[2]);
+      const mesh = new T.Mesh(new T.BoxGeometry(wF, 0.025, dF), mat);
+      if (rotAxis === "x") mesh.position.z = dF * 0.5 * (angle > 0 ? 1 : -1);
+      else mesh.position.x = wF * 0.5 * (angle > 0 ? -1 : 1);
+      piv.add(mesh);
+      if (rotAxis === "x") piv.rotation.x = angle;
+      else piv.rotation.z = angle;
+      return piv;
+    };
+    const flapF = makeFlap(bW - 0.02, 0.24, [0, bH, bD * 0.5], "x", 0.92, kraftMat);
+    const flapB = makeFlap(bW - 0.02, 0.24, [0, bH, -bD * 0.5], "x", -0.78, kraftDarkMat);
+    const flapL = makeFlap(0.24, bD - 0.04, [-bW * 0.5, bH, 0], "z", 2.25, kraftDarkMat);
+    const flapR = makeFlap(0.24, bD - 0.04, [bW * 0.5, bH, 0], "z", -2.25, kraftDarkMat);
+
+    const boxGlow = new T.Sprite(
+      new T.SpriteMaterial({
+        map: glowTex,
+        color: 0xfde68a,
+        transparent: true,
+        opacity: 0.26,
+        blending: p.blendAdditive ? T.AdditiveBlending : T.NormalBlending,
+        depthWrite: false,
+      })
+    );
+    boxGlow.scale.set(2.0, 0.95, 1);
+    boxGlow.position.y = 0.02;
+    boxGrp.add(boxGlow, boxBody, boxCavity, boxTape, boxStamp, flapF, flapB, flapL, flapR);
+    this._scene.add(boxGrp);
+    this._sceneObjects.box.group = boxGrp;
+    this._sceneObjects.box.glow = boxGlow;
+    this._sceneObjects.box.flapF = flapF;
+    this._sceneObjects.box.flapB = flapB;
+  },
+
+  _drawWhimsicalBusySticker(kind, ctx, W, H, t, isLight) {
+    ctx.clearRect(0, 0, W, H);
+    const ink = isLight ? "#2e2444" : "#1e1633";
+    const cardBg = isLight ? "rgba(255, 252, 245, 0.96)" : "rgba(255, 249, 242, 0.95)";
+    const shadowCol = isLight ? "rgba(46, 36, 68, 0.14)" : "rgba(8, 6, 20, 0.34)";
+
+    const drawStickerCard = (cx, cy, rw, rh) => {
+      ctx.save();
+      ctx.fillStyle = shadowCol;
+      ctx.beginPath();
+      ctx.roundRect(cx - rw * 0.5 + 4, cy - rh * 0.5 + 7, rw, rh, 44);
+      ctx.fill();
+      ctx.fillStyle = cardBg;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.roundRect(cx - rw * 0.5, cy - rh * 0.5, rw, rh, 44);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = cardBg;
+      ctx.beginPath();
+      ctx.arc(cx, cy + rh * 0.5 + 15, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    const drawFlatStar = (x, y, r, fill, rot = 0) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 3.2;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5 - Math.PI / 2;
+        const rr = i % 2 === 0 ? r : r * 0.46;
+        if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    const drawGear = (cx, cy, outerR, innerR, teeth, fill, rot) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rot);
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 3.6;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      const step = (Math.PI * 2) / teeth;
+      for (let i = 0; i < teeth; i++) {
+        const a0 = i * step;
+        const a1 = a0 + step * 0.18;
+        const a2 = a0 + step * 0.32;
+        const a3 = a0 + step * 0.58;
+        const a4 = a0 + step * 0.72;
+        const rBase = outerR - 11;
+        if (i === 0) ctx.moveTo(Math.cos(a0) * rBase, Math.sin(a0) * rBase);
+        else ctx.lineTo(Math.cos(a0) * rBase, Math.sin(a0) * rBase);
+        ctx.lineTo(Math.cos(a1) * rBase, Math.sin(a1) * rBase);
+        ctx.lineTo(Math.cos(a2) * outerR, Math.sin(a2) * outerR);
+        ctx.lineTo(Math.cos(a3) * outerR, Math.sin(a3) * outerR);
+        ctx.lineTo(Math.cos(a4) * rBase, Math.sin(a4) * rBase);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = cardBg;
+      ctx.beginPath();
+      ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fde68a";
+      ctx.beginPath();
+      ctx.arc(0, 0, innerR * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    const cx = W * 0.5;
+    const cy = H * 0.45;
+    drawStickerCard(cx, cy, 248, 174);
+
+    if (kind === "juggle") {
+      ctx.save();
+      ctx.setLineDash([8, 9]);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 16, 78, 44, 0, Math.PI, 0, false);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      ["star", "moon", "heart"].forEach((shape, idx) => {
+        const ph = t * 2.5 + (idx * Math.PI * 2) / 3;
+        const x = cx + Math.sin(ph) * 76;
+        const y = cy + 10 - Math.abs(Math.cos(ph)) * 52 + Math.sin(ph * 2) * 4;
+        if (shape === "star") {
+          drawFlatStar(x, y, 22, "#7dd3fc", Math.sin(ph) * 0.45);
+        } else if (shape === "moon") {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(Math.cos(ph) * 0.35);
+          ctx.fillStyle = "#fde047";
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 20, 0.35, Math.PI * 1.75);
+          ctx.quadraticCurveTo(-4, 0, 18, 7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        } else {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(Math.sin(ph * 1.2) * 0.25);
+          ctx.fillStyle = "#fda4af";
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(0, 14);
+          ctx.bezierCurveTo(-22, 0, -22, -20, 0, -7);
+          ctx.bezierCurveTo(22, -20, 22, 0, 0, 14);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      });
+    } else if (kind === "coffee") {
+      ctx.fillStyle = "#fed7aa";
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(cx - 4, cy + 54, 72, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 14;
+      ctx.beginPath();
+      ctx.arc(cx + 48, cy + 16, 22, -Math.PI * 0.45, Math.PI * 0.45);
+      ctx.stroke();
+      ctx.strokeStyle = "#fff7ed";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(cx + 48, cy + 16, 22, -Math.PI * 0.42, Math.PI * 0.42);
+      ctx.stroke();
+      ctx.fillStyle = "#fb923c";
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.roundRect(cx - 52, cy - 16, 100, 70, [10, 10, 32, 32]);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fff7ed";
+      ctx.fillRect(cx - 50, cy + 12, 96, 24);
+      ctx.strokeRect(cx - 50, cy + 12, 96, 24);
+      ctx.fillStyle = "#fb7185";
+      ctx.beginPath();
+      ctx.arc(cx - 2, cy + 24, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#78350f";
+      ctx.beginPath();
+      ctx.ellipse(cx - 2, cy - 16, 48, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fef3c7";
+      ctx.beginPath();
+      ctx.ellipse(cx - 2, cy - 18, 30, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < 3; i++) {
+        const cyc = (t * 0.65 + i * 0.33) % 1;
+        const sx = cx - 26 + i * 24;
+        const syBase = cy - 28 - cyc * 14;
+        ctx.save();
+        ctx.globalAlpha = Math.sin(cyc * Math.PI);
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(sx, syBase);
+        ctx.bezierCurveTo(
+          sx - 9 * Math.sin(t * 3 + i), syBase - 14,
+          sx + 9 * Math.sin(t * 3 + i), syBase - 24,
+          sx, syBase - 36
+        );
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (kind === "radar") {
+      const r = 64;
+      ctx.fillStyle = "#ccfbf1";
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy + 2, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "#5eead4";
+      ctx.lineWidth = 2.6;
+      [22, 44].forEach((rr) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy + 2, rr, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+      ctx.beginPath();
+      ctx.moveTo(cx - r + 8, cy + 2);
+      ctx.lineTo(cx + r - 8, cy + 2);
+      ctx.moveTo(cx, cy + 2 - r + 8);
+      ctx.lineTo(cx, cy + 2 + r - 8);
+      ctx.stroke();
+      const swAng = t * 2.2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 2);
+      ctx.arc(cx, cy + 2, r - 3, swAng - 0.85, swAng);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(13, 148, 136, 0.28)";
+      ctx.fill();
+      ctx.strokeStyle = "#0f766e";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 2);
+      ctx.lineTo(cx + Math.cos(swAng) * (r - 4), cy + 2 + Math.sin(swAng) * (r - 4));
+      ctx.stroke();
+      ctx.restore();
+      [[0.6, 36], [2.4, 28], [4.3, 46]].forEach(([ba, br], idx) => {
+        const pulse = 0.72 + 0.35 * Math.sin(t * 5 + idx * 2.1);
+        drawFlatStar(cx + Math.cos(ba) * br, cy + 2 + Math.sin(ba) * br, 9 * pulse, idx === 0 ? "#fb7185" : "#fde047", t * 0.6);
+      });
+      ctx.fillStyle = "#fde68a";
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy + 2, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (kind === "typing") {
+      const tw = 166, th = 68;
+      ctx.fillStyle = "#e0e7ff";
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(cx - tw * 0.5, cy - 66, tw, th, 16);
+      ctx.fill();
+      ctx.stroke();
+      ["#fda4af", "#fde047", "#6ee7b7"].forEach((col, i) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(cx - 64 + i * 16, cy - 50, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      });
+      const bars = [[0, 74, "#6366f1"], [16, 108, "#0ea5e9"], [32, 62, "#f43f5e"]];
+      bars.forEach(([dy, baseW, col], idx) => {
+        const wNow = baseW * (0.55 + 0.45 * Math.abs(Math.sin(t * 3.0 + idx * 1.4)));
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.roundRect(cx - 68, cy - 36 + dy, wNow, 9, 5);
+        ctx.fill();
+      });
+      if (Math.sin(t * 8) > 0) {
+        ctx.fillStyle = ink;
+        ctx.fillRect(cx + 12, cy - 36 + 32, 6, 10);
+      }
+      ctx.fillStyle = "#f1f5f9";
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(cx - 88, cy + 16, 176, 48, 14);
+      ctx.fill();
+      ctx.stroke();
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 6; c++) {
+          const active = Math.sin(t * 11 + r * 5 + c * 2.1) > 0.65;
+          ctx.fillStyle = active ? "#7dd3fc" : (r === 1 && c === 2 ? "#fbcfe8" : "#ffffff");
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.roundRect(cx - 75 + c * 25, cy + 25 + r * 17 + (active ? 2 : 0), 20, 12, 4);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    } else if (kind === "gears") {
+      drawGear(cx - 38, cy - 10, 44, 18, 10, "#93c5fd", t * 1.2);
+      drawGear(cx + 30, cy - 22, 34, 13, 8, "#fda4af", -t * 1.5 + 0.35);
+      drawGear(cx + 26, cy + 36, 26, 10, 6, "#86efac", t * 2.0 + 0.2);
+      drawFlatStar(cx - 72, cy + 34, 12, "#fde047", t * 1.4);
+      drawFlatStar(cx + 76, cy + 8, 9, "#fde047", -t * 1.8);
+    } else if (kind === "book") {
+      const bx = cx, by = cy + 10;
+      ctx.fillStyle = "#6366f1";
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.roundRect(bx - 88, by - 46, 176, 98, 14);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fffbeb";
+      ctx.beginPath();
+      ctx.roundRect(bx - 78, by - 54, 78, 94, [10, 4, 4, 10]);
+      ctx.roundRect(bx, by - 54, 78, 94, [4, 10, 10, 4]);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fb7185";
+      ctx.beginPath();
+      ctx.moveTo(bx - 5, by + 36);
+      ctx.lineTo(bx + 5, by + 36);
+      ctx.lineTo(bx + 5, by + 62);
+      ctx.lineTo(bx, by + 54);
+      ctx.lineTo(bx - 5, by + 62);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = "round";
+      [-34, -18, -2, 14].forEach((dy) => {
+        ctx.beginPath();
+        ctx.moveTo(bx - 64, by + dy);
+        ctx.lineTo(bx - 14, by + dy);
+        ctx.stroke();
+      });
+      drawFlatStar(bx + 39, by - 12, 14, "#fde047", 0.15);
+      const flipU = (t * 0.9) % 1;
+      const fx = Math.cos(flipU * Math.PI) * 76;
+      const lift = Math.sin(flipU * Math.PI) * 18;
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.moveTo(bx, by - 54);
+      ctx.quadraticCurveTo(bx + fx * 0.5, by - 58 - lift, bx + fx, by - 52);
+      ctx.lineTo(bx + fx, by + 40);
+      ctx.quadraticCurveTo(bx + fx * 0.5, by + 34 - lift * 0.4, bx, by + 40);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      const su = (t * 0.85) % 1;
+      ctx.save();
+      ctx.globalAlpha = Math.sin(su * Math.PI);
+      drawFlatStar(bx + Math.sin(t * 2.4) * 32, by - 54 - su * 30, 10, "#fde047", t * 1.4);
+      ctx.restore();
+    }
   },
 
   _buildBusyProps() {
     const T = THREE;
-    const body = this._rig.body;
-
-    // 1. Juggle: 3 faceted crystal prism orbs + glowing orbital halo rings + micro-sparkles
-    const juggleGrp = new T.Group();
-    juggleGrp.visible = false;
-    const orbSpecs = [
-      [0xe0f2fe, 0x38bdf8, 0.35],
-      [0xd1fae5, 0x34d399, 0.95],
-      [0xfce7f3, 0xf472b6, -0.45],
-    ];
-    const orbs = orbSpecs.map(([cCore, cRim, tilt]) => {
-      const orbNode = new T.Group();
-      const coreMesh = new T.Mesh(
-        new T.OctahedronGeometry(0.105, 0),
-        this._makePropGlowMaterial(cCore, cRim, 0.95)
-      );
-      const haloRing = new T.Mesh(
-        new T.TorusGeometry(0.145, 0.014, 8, 28),
-        new T.MeshBasicMaterial({ color: cRim, transparent: true, opacity: 0.72 })
-      );
-      haloRing.rotation.x = tilt;
-      haloRing.rotation.y = tilt * 0.7;
-      orbNode.add(coreMesh, haloRing);
-      juggleGrp.add(orbNode);
-      return orbNode;
-    });
-    const juggleTrailMotes = [0, 1, 2, 3, 4, 5].map((i) => {
-      const sp = new T.Mesh(
-        new T.OctahedronGeometry(0.032, 0),
-        new T.MeshBasicMaterial({ color: i % 2 === 0 ? 0xffffff : 0x7dd3fc, transparent: true, opacity: 0.75 })
-      );
-      juggleGrp.add(sp);
-      return sp;
-    });
-    body.add(juggleGrp);
-
-    // 2. Coffee: crystalline porcelain saucer + tapered cup + crema swirl + curling steam wisps
-    const coffeeGrp = new T.Group();
-    coffeeGrp.visible = false;
-    coffeeGrp.position.set(0.42, -0.24, 0.64);
-    const mugMat = this._makePropGlowMaterial(0xfef3c7, 0xf59e0b, 0.94);
-    const saucer = new T.Mesh(
-      new T.CylinderGeometry(0.22, 0.16, 0.022, 22),
-      this._makePropGlowMaterial(0xffffff, 0xfde68a, 0.88)
-    );
-    saucer.position.set(0, -0.12, 0);
-    const mugBody = new T.Mesh(new T.CylinderGeometry(0.145, 0.105, 0.21, 22), mugMat);
-    const mugHandle = new T.Mesh(new T.TorusGeometry(0.075, 0.022, 10, 20), mugMat);
-    mugHandle.position.set(0.135, 0.01, 0);
-    const crema = new T.Mesh(new T.CylinderGeometry(0.126, 0.126, 0.012, 18), new T.MeshBasicMaterial({ color: 0xfef9c3 }));
-    crema.position.set(0, 0.102, 0);
-    const latteSwirl = new T.Mesh(
-      new T.TorusGeometry(0.056, 0.011, 8, 20, Math.PI * 1.45),
-      new T.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.85 })
-    );
-    latteSwirl.rotation.x = Math.PI * 0.5;
-    latteSwirl.position.set(0, 0.112, 0);
-    coffeeGrp.add(saucer, mugBody, mugHandle, crema, latteSwirl);
-
-    const steamPuffs = [0, 1, 2, 3].map(() => {
-      const p = new T.Mesh(
-        new T.OctahedronGeometry(0.048, 0),
-        new T.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.72 })
-      );
-      coffeeGrp.add(p);
-      return p;
-    });
-    body.add(coffeeGrp);
-
-    // 3. Radar: 3D holographic star-compass array + sweeping beam arm + orbiting blips
-    const radarGrp = new T.Group();
-    radarGrp.visible = false;
-    const radarOrigin = new T.Group();
-    radarOrigin.position.set(0, 0.88, 0.54);
-    radarGrp.add(radarOrigin);
-    const ringMat1 = new T.MeshBasicMaterial({
-      color: 0xe0f2fe, transparent: true, opacity: 0.82, side: T.DoubleSide, blending: T.AdditiveBlending,
-    });
-    const ringMat2 = new T.MeshBasicMaterial({
-      color: 0x38bdf8, transparent: true, opacity: 0.76, side: T.DoubleSide, blending: T.AdditiveBlending,
-    });
-    const ringMat3 = new T.MeshBasicMaterial({
-      color: 0xa5b4fc, transparent: true, opacity: 0.68, side: T.DoubleSide, blending: T.AdditiveBlending,
-    });
-    const radarRing1 = new T.Mesh(new T.TorusGeometry(0.24, 0.018, 10, 36), ringMat1);
-    radarRing1.rotation.x = Math.PI * 0.42;
-    const radarRing2 = new T.Mesh(new T.TorusGeometry(0.24, 0.018, 10, 36), ringMat2);
-    radarRing2.rotation.x = Math.PI * 0.42;
-    const radarRing3 = new T.Mesh(new T.TorusGeometry(0.24, 0.016, 10, 36), ringMat3);
-    radarRing3.rotation.x = Math.PI * 0.42;
-    const radarGimbal = new T.Mesh(
-      new T.TorusGeometry(0.32, 0.014, 10, 40),
-      this._makePropGlowMaterial(0xe0f2fe, 0x38bdf8, 0.78)
-    );
-    radarGimbal.rotation.set(0.35, 0.25, 0);
-    const scanCrystal = new T.Mesh(
-      new T.OctahedronGeometry(0.095, 0),
-      this._makePropGlowMaterial(0xffffff, 0x38bdf8, 0.95)
-    );
-    const sweepArmPivot = new T.Group();
-    sweepArmPivot.rotation.x = Math.PI * 0.42;
-    const sweepArm = new T.Mesh(
-      new T.BoxGeometry(0.38, 0.016, 0.018),
-      new T.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.88 })
-    );
-    sweepArm.position.x = 0.19;
-    sweepArmPivot.add(sweepArm);
-    const radarBlips = [0, 1, 2, 3].map(() => {
-      const b = new T.Mesh(
-        new T.OctahedronGeometry(0.036, 0),
-        new T.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.9 })
-      );
-      radarOrigin.add(b);
-      return b;
-    });
-    radarOrigin.add(radarRing1, radarRing2, radarRing3, radarGimbal, scanCrystal, sweepArmPivot);
-    body.add(radarGrp);
-
-    // 4. Typing: arched translucent holographic crystal console + 3x5 key matrix + floating telemetry strips
-    const typingGrp = new T.Group();
-    typingGrp.visible = false;
-    typingGrp.position.set(0, -0.22, 0.74);
-    typingGrp.rotation.x = 0.44;
-    const kbSlab = new T.Mesh(
-      new T.CylinderGeometry(0.45, 0.48, 0.024, 24),
-      this._makePropGlowMaterial(0xe0f2fe, 0x38bdf8, 0.68)
-    );
-    kbSlab.scale.set(1.24, 1, 0.68);
-    const kbRim = new T.Mesh(
-      new T.TorusGeometry(0.44, 0.012, 8, 32),
-      new T.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.78 })
-    );
-    kbRim.rotation.x = Math.PI * 0.5;
-    kbRim.scale.set(1.24, 0.68, 1);
-    typingGrp.add(kbSlab, kbRim);
-    const keyPips = [];
-    for (let row = 0; row < 3; row++) {
-      for (let col = 0; col < 5; col++) {
-        const kx = (col - 2) * 0.165;
-        const kz = (row - 1) * 0.135;
-        const kColor = (row + col) % 2 === 0 ? 0xffffff : 0x7dd3fc;
-        const k = new T.Mesh(
-          new T.BoxGeometry(0.095, 0.022, 0.072),
-          new T.MeshBasicMaterial({ color: kColor, transparent: true, opacity: 0.9 })
-        );
-        k.position.set(kx, 0.024, kz - 0.015);
-        typingGrp.add(k);
-        keyPips.push({ mesh: k, baseY: 0.024, idx: row * 5 + col });
-      }
-    }
-    const holoStrips = [-0.22, 0.0, 0.22].map((hx, idx) => {
-      const strip = new T.Mesh(
-        new T.BoxGeometry(0.16, 0.018, 0.012),
-        new T.MeshBasicMaterial({ color: idx === 1 ? 0xf9a8d4 : 0xbae6fd, transparent: true, opacity: 0.8 })
-      );
-      strip.position.set(hx, 0.18 + idx * 0.03, -0.24);
-      strip.rotation.x = -0.35;
-      typingGrp.add(strip);
-      return strip;
-    });
-    body.add(typingGrp);
-
-    // 5. Gears: 3-axis interlocking celestial astrolabe orrery & crystal gear teeth
-    const gearsGrp = new T.Group();
-    gearsGrp.visible = false;
-    gearsGrp.position.set(0.04, 1.00, 0.42);
-    const buildAstroRing = (radius, teethCount, coreHex, rimHex) => {
+    const root = this._rig.root;
+    const kinds = ["juggle", "coffee", "radar", "typing", "gears", "book"];
+    const props = {};
+    kinds.forEach((kind) => {
+      const cv = document.createElement("canvas");
+      cv.width = 320;
+      cv.height = 240;
+      const ctx = cv.getContext("2d");
+      const tex = new T.CanvasTexture(cv);
+      if (typeof T.SRGBColorSpace !== "undefined") tex.colorSpace = T.SRGBColorSpace;
+      const mat = new T.SpriteMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+      });
+      const sprite = new T.Sprite(mat);
+      // Float cleanly ABOVE Cazz's ear tips with generous breathing room so zero clipping/overlap ever occurs
+      sprite.position.set(0, 1.62, 0.58);
+      sprite.scale.set(1.60, 1.20, 1);
       const grp = new T.Group();
-      const mat = this._makePropGlowMaterial(coreHex, rimHex, 0.94);
-      const ring = new T.Mesh(new T.TorusGeometry(radius, 0.020, 10, 36), mat);
-      grp.add(ring);
-      for (let i = 0; i < teethCount; i++) {
-        const ang = (i / teethCount) * Math.PI * 2;
-        const tooth = new T.Mesh(new T.OctahedronGeometry(0.032, 0), mat);
-        tooth.position.set(Math.cos(ang) * radius, Math.sin(ang) * radius, 0);
-        tooth.rotation.z = ang;
-        grp.add(tooth);
-      }
-      return grp;
-    };
-    const gear1 = buildAstroRing(0.25, 8, 0xffffff, 0x7dd3fc);
-    gear1.position.set(-0.18, 0.04, 0);
-    const gear2 = buildAstroRing(0.18, 6, 0xe0f2fe, 0xc084fc);
-    gear2.position.set(0.17, -0.04, 0.05);
-    const astroGimbal = new T.Mesh(
-      new T.TorusGeometry(0.32, 0.012, 8, 40),
-      new T.MeshBasicMaterial({ color: 0xf9a8d4, transparent: true, opacity: 0.65 })
-    );
-    const astroCore = new T.Mesh(
-      new T.OctahedronGeometry(0.075, 0),
-      this._makePropGlowMaterial(0xfef3c7, 0xf59e0b, 0.95)
-    );
-    gearsGrp.add(gear1, gear2, astroGimbal, astroCore);
-    body.add(gearsGrp);
-
-    // 6. Book: layered crystal grimoire + spine + etched rune lines + dual fluttering pages + floating sparks
-    const bookGrp = new T.Group();
-    bookGrp.visible = false;
-    bookGrp.position.set(0, -0.18, 0.80);
-    bookGrp.rotation.x = 0.42;
-    const coverMat = this._makePropGlowMaterial(0x818cf8, 0x38bdf8, 0.88);
-    const spineCover = new T.Mesh(new T.BoxGeometry(0.055, 0.042, 0.48), coverMat);
-    const coverL = new T.Mesh(new T.BoxGeometry(0.38, 0.022, 0.47), coverMat);
-    coverL.position.set(-0.20, -0.018, 0);
-    coverL.rotation.z = -0.18;
-    const coverR = new T.Mesh(new T.BoxGeometry(0.38, 0.022, 0.47), coverMat);
-    coverR.position.set(0.20, -0.018, 0);
-    coverR.rotation.z = 0.18;
-    const pageMatL = this._makePropGlowMaterial(0xf8fafc, 0x7dd3fc, 0.94);
-    const pageMatR = this._makePropGlowMaterial(0xe0f2fe, 0xa5b4fc, 0.94);
-    const pageL = new T.Mesh(new T.BoxGeometry(0.35, 0.026, 0.43), pageMatL);
-    pageL.position.set(-0.18, 0.008, 0);
-    pageL.rotation.z = -0.16;
-    const pageR = new T.Mesh(new T.BoxGeometry(0.35, 0.026, 0.43), pageMatR);
-    pageR.position.set(0.18, 0.008, 0);
-    pageR.rotation.z = 0.16;
-    const runeMat = new T.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 });
-    [-0.12, -0.02, 0.08].forEach((rz) => {
-      const rLine = new T.Mesh(new T.BoxGeometry(0.22, 0.006, 0.018), runeMat);
-      rLine.position.set(-0.18, 0.026, rz);
-      rLine.rotation.z = -0.16;
-      const lLine = new T.Mesh(new T.BoxGeometry(0.22, 0.006, 0.018), runeMat);
-      lLine.position.set(0.18, 0.026, rz);
-      lLine.rotation.z = 0.16;
-      bookGrp.add(rLine, lLine);
+      grp.visible = false;
+      grp.add(sprite);
+      root.add(grp);
+      this._drawWhimsicalBusySticker(kind, ctx, cv.width, cv.height, 0, this._isLightTheme());
+      tex.needsUpdate = true;
+      props[kind] = { group: grp, sprite, canvas: cv, ctx, tex, lastDrawT: -1 };
     });
-    const flipPage = new T.Mesh(
-      new T.BoxGeometry(0.33, 0.014, 0.40),
-      new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88 })
-    );
-    flipPage.geometry.translate(0.165, 0, 0);
-    flipPage.position.set(0, 0.022, 0);
-    const flipPage2 = new T.Mesh(
-      new T.BoxGeometry(0.32, 0.012, 0.39),
-      new T.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.74 })
-    );
-    flipPage2.geometry.translate(0.16, 0, 0);
-    flipPage2.position.set(0, 0.024, 0);
-    const bookSparks = [0, 1, 2].map(() => {
-      const sp = new T.Mesh(
-        new T.OctahedronGeometry(0.030, 0),
-        new T.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.85 })
-      );
-      bookGrp.add(sp);
-      return sp;
-    });
-    bookGrp.add(spineCover, coverL, coverR, pageL, pageR, flipPage, flipPage2);
-    body.add(bookGrp);
-
-    this._props = {
-      juggle: { group: juggleGrp, orbs, trailMotes: juggleTrailMotes },
-      coffee: { group: coffeeGrp, steamPuffs, latteSwirl },
-      radar: { group: radarGrp, radarRing1, radarRing2, radarRing3, radarGimbal, scanCrystal, sweepArmPivot, radarBlips },
-      typing: { group: typingGrp, keyPips, holoStrips },
-      gears: { group: gearsGrp, gear1, gear2, astroGimbal, astroCore },
-      book: { group: bookGrp, flipPage, flipPage2, bookSparks },
-    };
+    this._props = props;
   },
 
   _buildTrailRibbon() {
@@ -4051,8 +4299,10 @@ const Horace3D = {
     this._petTimer = 0;
     this._stretchTimer = 0;
     this._yawnTimer = 0;
-    this._trick = trickName === "shake" ? "shake" : "spin";
-    this._trickDuration = this._trick === "shake" ? 1.65 : 1.05;
+    const validTricks = ["spin", "shake", "roll", "playdead", "beg"];
+    this._trick = validTricks.includes(trickName) ? trickName : "spin";
+    const durMap = { spin: 1.05, shake: 1.65, roll: 1.45, playdead: 2.8, beg: 2.2 };
+    this._trickDuration = durMap[this._trick] || 1.25;
     this._trickTimer = this._trickDuration;
     this._lastInteractAt = Date.now();
     if (this._trick === "spin") {
@@ -4061,6 +4311,24 @@ const Horace3D = {
       this._emitSparks(12, true);
       this._showEmote("wheee~");
       if (this._thoughtCooldown < 4) this.showThought("trick_spin");
+    } else if (this._trick === "roll") {
+      this._idlePaused = false;
+      this._emitSparks(10, true);
+      this._showEmote("barrel roll!");
+      if (this._thoughtCooldown < 4) this.showThought("trick_roll");
+    } else if (this._trick === "playdead") {
+      this._idlePaused = true;
+      this._idleAnim = "sit";
+      this._idleTimer = 3.6;
+      this._showEmote("*flop!*");
+      if (this._thoughtCooldown < 4) this.showThought("trick_playdead");
+    } else if (this._trick === "beg") {
+      this._idlePaused = true;
+      this._idleAnim = "sit";
+      this._idleTimer = 3.5;
+      this._emitSparks(6, true);
+      this._showEmote("pretty please~");
+      if (this._thoughtCooldown < 4) this.showThought("trick_beg");
     } else {
       this._idlePaused = true;
       this._idleAnim = "sit";
@@ -4075,7 +4343,7 @@ const Horace3D = {
 
   _hitTestSceneObject(clientX, clientY) {
     if (!this.active || !this._sceneObjects) return null;
-    const keys = ["musicbox", "yarn", "lantern", "splash", "bed"];
+    const keys = ["box", "musicbox", "yarn", "lantern", "splash", "bed"];
     let bestKind = null;
     let bestDist = 48;
     for (const k of keys) {
@@ -4114,6 +4382,7 @@ const Horace3D = {
         lantern: -Math.min(halfW - 1.05, 1.85),
         yarn: Math.min(halfW - 1.05, 1.85),
         musicbox: 0.0,
+        box: -Math.min(halfW - 1.05, 0.72),
       };
       const rawX = xPresets[kind] !== undefined ? xPresets[kind] : 0;
       obj.x = Math.max(-(halfW - 0.95), Math.min(halfW - 0.95, rawX));
@@ -4132,6 +4401,7 @@ const Horace3D = {
         lantern: "goto_lantern",
         yarn: "goto_yarn",
         musicbox: "goto_musicbox",
+        box: "goto_box",
       };
       const emoteMap = {
         bed: "oooh comfy!",
@@ -4139,6 +4409,7 @@ const Horace3D = {
         lantern: "warm starlight~",
         yarn: "yarn ball!!",
         musicbox: "ooh music box~",
+        box: "a box!! mine!!",
       };
       this._activity = gotoMap[kind] || "none";
       this._activityTimer = 8.0;
@@ -4151,11 +4422,12 @@ const Horace3D = {
       if (obj.group) obj.group.visible = false;
       if (
         this._activity === `goto_${kind}` ||
-        (kind === "bed" && this._activity === "bed_circle") ||
+        (kind === "bed" && (this._activity === "bed_circle" || this._activity === "bed_knead")) ||
         (kind === "splash" && (this._activity === "splash_play" || this._activity === "splash_shake")) ||
         (kind === "lantern" && this._activity === "lantern_bat") ||
         (kind === "yarn" && this._activity === "yarn_play") ||
-        (kind === "musicbox" && this._activity === "music_sway")
+        (kind === "musicbox" && this._activity === "music_sway") ||
+        (kind === "box" && (this._activity === "box_sniff" || this._activity === "box_peek"))
       ) {
         this._activity = "none";
       }
@@ -5070,28 +5342,37 @@ const Horace3D = {
         // Hold crouch steady while eyeing the firefly
         this.vel.x *= Math.exp(-10 * dt);
         this.vel.y *= Math.exp(-10 * dt);
-      } else if ((this._activity === "goto_bed" || this._activity === "bed_circle") && this._sceneObjects?.bed?.active) {
+      } else if ((this._activity === "goto_bed" || this._activity === "bed_circle" || this._activity === "bed_knead") && this._sceneObjects?.bed?.active) {
         const bed = this._sceneObjects.bed;
         if (this._activity === "goto_bed") {
           this.target.x = bed.x;
           this.target.y = bed.y + 0.16;
           if (Math.hypot(bed.x - this.pos.x, (bed.y + 0.16) - this.pos.y) < 0.38) {
             this._activity = "bed_circle";
-            this._activityTimer = 2.6;
+            this._activityTimer = 2.4;
             bed.phase = 0;
             this._showEmote("sniff sniff~");
           }
-        } else {
-          bed.phase = (bed.phase || 0) + dt * 3.25;
+        } else if (this._activity === "bed_circle") {
+          bed.phase = (bed.phase || 0) + dt * 3.45;
           const circR = 0.36 * Math.max(0.2, Math.min(1, this._activityTimer / 1.0));
           this.target.x = bed.x + Math.cos(bed.phase) * circR;
           this.target.y = bed.y + 0.16 + Math.sin(bed.phase) * circR * 0.42;
           this._activityTimer -= dt;
           if (this._activityTimer <= 0) {
-            this.pos.x = bed.x;
-            this.pos.y = bed.y + 0.16;
+            this._activity = "bed_knead";
+            this._activityTimer = 1.2;
             this.target.x = bed.x;
             this.target.y = bed.y + 0.16;
+            this._showEmote("*knead knead~*");
+          }
+        } else {
+          this.pos.x += (bed.x - this.pos.x) * Math.min(1, dt * 6);
+          this.pos.y += (bed.y + 0.16 - this.pos.y) * Math.min(1, dt * 6);
+          this._activityTimer -= dt;
+          if (this._activityTimer <= 0) {
+            this.pos.x = bed.x;
+            this.pos.y = bed.y + 0.16;
             this.vel.x *= 0.2;
             this.vel.y *= 0.2;
             this._activity = "none";
@@ -5201,6 +5482,41 @@ const Horace3D = {
           if (this._activityTimer <= 0) {
             this._activity = "none";
             this._idlePaused = false;
+          }
+        }
+      } else if ((this._activity === "goto_box" || this._activity === "box_sniff" || this._activity === "box_peek") && this._sceneObjects?.box?.active) {
+        const bx = this._sceneObjects.box;
+        if (this._activity === "goto_box") {
+          const edgeX = bx.x + (this.pos.x >= bx.x ? 0.68 : -0.68);
+          this.target.x = edgeX;
+          this.target.y = bx.y + 0.16;
+          if (Math.hypot(edgeX - this.pos.x, (bx.y + 0.16) - this.pos.y) < 0.42) {
+            this._activity = "box_sniff";
+            this._activityTimer = 1.05;
+            this._showEmote("*sniff flap*");
+          }
+        } else if (this._activity === "box_sniff") {
+          this._activityTimer -= dt;
+          if (this._activityTimer <= 0) {
+            this._activity = "box_peek";
+            this._activityTimer = 4.8;
+            bx.peekT = 0;
+            this._emitSparks(8, true);
+            this._showEmote("if I fits...");
+          }
+        } else {
+          bx.peekT = (bx.peekT || 0) + dt;
+          const duck = Math.sin(bx.peekT * 2.2) < -0.55 ? -0.18 : 0.04;
+          this.pos.x += (bx.x - this.pos.x) * Math.min(1, dt * 8);
+          this.pos.y += (bx.y + 0.18 + duck - this.pos.y) * Math.min(1, dt * 7);
+          this.vel.x *= Math.exp(-10 * dt);
+          this.vel.y *= Math.exp(-10 * dt);
+          this._activityTimer -= dt;
+          if (this._activityTimer <= 0) {
+            this._activity = "none";
+            this._idlePaused = false;
+            this.vel.y += 1.6;
+            this._showEmote("boop!");
           }
         }
       } else if (!this.dragging && this._petTimer > 0 && this._activity === "none" && this.mood !== "offline") {
@@ -5443,7 +5759,25 @@ const Horace3D = {
       if (yn.mesh) {
         yn.mesh.rotation.z = -(yn.rollZ || 0) + (this._activity === "yarn_play" ? Math.sin(this._t * 7.0) * 0.4 : 0);
         yn.mesh.rotation.x = (this._activity === "yarn_play" ? this._t * 2.4 : 0);
+        yn.mesh.position.y = 0.24 + (this._activity === "yarn_play" ? Math.abs(Math.sin(this._t * 8.0)) * 0.06 : 0);
       }
+      if (yn.strand && yn.knot) {
+        const kx = 0.45 - playRoll * 0.85;
+        yn.knot.position.x = kx;
+        const posAttr = yn.strand.geometry.attributes.position;
+        if (posAttr) {
+          posAttr.setXYZ(0, 0, 0.08, 0);
+          posAttr.setXYZ(1, kx * 0.5, 0.05 + Math.sin(this._t * 4) * 0.015, 0.14);
+          posAttr.setXYZ(2, kx, 0.035, 0.08);
+          posAttr.needsUpdate = true;
+        }
+      }
+    }
+    if (this._sceneObjects?.box?.active && this._sceneObjects.box.group) {
+      const bx = this._sceneObjects.box;
+      const rustle = (this._activity === "box_peek" || this._activity === "box_sniff") ? Math.sin(this._t * 8.0) * 0.06 : 0;
+      if (bx.flapF) bx.flapF.rotation.x = 0.92 + rustle;
+      if (bx.flapB) bx.flapB.rotation.x = -0.78 - rustle;
     }
     if (this._sceneObjects?.musicbox?.active && this._sceneObjects.musicbox.group) {
       const mb = this._sceneObjects.musicbox;
@@ -5474,7 +5808,7 @@ const Horace3D = {
     this._smoothSpeed += (rawSpeed - this._smoothSpeed) * (1 - Math.exp(-10 * dt));
 
     const isPetting = !this.dragging && this._petTimer > 0 && this._activity === "none" && this.mood !== "offline";
-    const movingTarget = !this.dragging && !isPetting && (this._smoothSpeed > 0.38 || this._activity === "chase_ball" || this._activity === "zoomies" || this._activity === "firefly_chase" || this._activity === "chase_treat" || this._activity === "goto_bed" || this._activity === "bed_circle" || this._activity === "goto_splash" || this._activity === "splash_play" || this._activity === "goto_lantern" || this._activity === "goto_yarn" || this._activity === "goto_musicbox") && this._activity !== "pounce_crouch" && this._activity !== "firefly_notice" && this._activity !== "snow_pounce" ? 1 : 0;
+    const movingTarget = !this.dragging && !isPetting && (this._smoothSpeed > 0.38 || this._activity === "chase_ball" || this._activity === "zoomies" || this._activity === "firefly_chase" || this._activity === "chase_treat" || this._activity === "goto_bed" || this._activity === "bed_circle" || this._activity === "goto_splash" || this._activity === "splash_play" || this._activity === "goto_lantern" || this._activity === "goto_yarn" || this._activity === "goto_musicbox" || this._activity === "goto_box") && this._activity !== "pounce_crouch" && this._activity !== "firefly_notice" && this._activity !== "snow_pounce" && this._activity !== "box_peek" && this._activity !== "bed_knead" ? 1 : 0;
     const isOfflineSleep = !this.dragging && this._activity === "none" && movingTarget < 0.5 && this.mood === "offline" && !this.busyAnim && this._boopTimer <= 0 && this._flipTimer <= 0;
     const isResting = !this.dragging && !isPetting && this._activity === "none" && movingTarget < 0.5 && this.mood === "idle" && !this.busyAnim && this._idlePaused;
     const isThinkingCalm = !this.dragging && !isPetting && this._activity === "none" && movingTarget < 0.5 && (this.mood === "thinking" || Boolean(this.busyAnim));
@@ -5483,7 +5817,7 @@ const Horace3D = {
     const groomTarget = !isPetting && isResting && this._idleAnim === "groom" ? 1 : 0;
     const scratchTarget = !isPetting && isResting && this._idleAnim === "ear_scratch" ? 1 : 0;
     const watchTarget = !isPetting && isResting && this._idleAnim === "butterfly_watch" ? 1 : 0;
-    const sitTarget = !isOfflineSleep && (isPetting ? (this._petPose === "sit" ? 1 : 0) : ((isResting && (this._idleAnim === "sit" || this._idleAnim === "groom" || this._idleAnim === "ear_scratch" || this._idleAnim === "butterfly_watch")) || isThinkingCalm || this._activity === "music_sway" || this._activity === "lantern_bat" ? 1 : 0));
+    const sitTarget = !isOfflineSleep && (isPetting ? (this._petPose === "sit" ? 1 : 0) : ((isResting && (this._idleAnim === "sit" || this._idleAnim === "groom" || this._idleAnim === "ear_scratch" || this._idleAnim === "butterfly_watch")) || isThinkingCalm || this._activity === "music_sway" || this._activity === "lantern_bat" || this._activity === "box_peek" || this._trick === "beg" ? 1 : 0));
     const stretchTarget = !isPetting && ((isResting && this._idleAnim === "stretch") || this._stretchTimer > 0) ? 1 : 0;
     const curiousTarget = !isPetting && isResting && this._idleAnim === "curious" ? 1 : 0;
     const chaseTarget = !isPetting && isResting && this._idleAnim === "chase_tail" ? 1 : 0;
@@ -5874,12 +6208,25 @@ const Horace3D = {
         }
       }
 
-      // Playful paw bat for Star Lantern & Yarn Ball interactions
+      // Playful paw bat for Star Lantern & Yarn Ball, kneading for Bed, beg wave for Sit Pretty
       if ((this._activity === "lantern_bat" || this._activity === "yarn_play") && leg === legFR) {
         const batWave = Math.sin(this._t * 9.5);
         const batAmt = Math.max(0, batWave) * 0.65;
         hipX = hipX * (1 - batAmt) + (-1.18) * batAmt;
         kneeX = kneeX * (1 - batAmt) + (-0.24) * batAmt;
+      } else if (this._activity === "bed_knead" && leg.isFront) {
+        const knead = Math.max(0, Math.sin(this._t * 7.5 + (leg === legFL ? 0 : Math.PI)));
+        hipX = hipX * (1 - knead * 0.55) + (-0.75) * (knead * 0.55);
+        kneeX = kneeX * (1 - knead * 0.55) + (0.65) * (knead * 0.55);
+      } else if (this._trick === "beg" && this._trickTimer > 0 && leg.isFront) {
+        const be = Math.sin(Math.min(1, 1 - this._trickTimer / (this._trickDuration || 2.2)) * Math.PI);
+        const wave = Math.sin(this._t * 10.0) * 0.14;
+        hipX = hipX * (1 - be) + (-1.12 + wave) * be;
+        kneeX = kneeX * (1 - be) + (0.95) * be;
+      } else if (this._trick === "roll" && this._trickTimer > 0) {
+        const kick = Math.sin(this._t * 18.0 + (leg.isFront ? 0 : Math.PI)) * 0.35;
+        hipX += kick;
+        kneeX += 0.25;
       }
 
       // Seated paw-groom wash: paw lifted snug beneath lowered snout so extended tongue meets the paw directly
@@ -6232,6 +6579,22 @@ const Horace3D = {
     const sleepRoll = this._smoothCamSide * -0.16 * napS;
     const splashShakeWave = this._activity === "splash_shake" ? Math.sin(t * 36.0) : 0;
     const musicSwayWave = this._activity === "music_sway" ? Math.sin(t * 3.8) : 0;
+    let trickRollExtra = 0;
+    let trickPitchExtra = 0;
+    if (this._trick === "roll" && this._trickTimer > 0) {
+      const ru = 1 - this._trickTimer / (this._trickDuration || 1.45);
+      const easedR = ru < 0.5 ? 2 * ru * ru : 1 - Math.pow(-2 * ru + 2, 2) / 2;
+      trickRollExtra = easedR * Math.PI * 2;
+    } else if (this._trick === "playdead" && this._trickTimer > 0) {
+      const pu = 1 - this._trickTimer / (this._trickDuration || 2.8);
+      const env = pu < 0.16 ? pu / 0.16 : (pu > 0.86 ? (1 - pu) / 0.14 : 1.0);
+      trickRollExtra = env * 1.48;
+      trickPitchExtra = env * 0.08;
+    } else if (this._trick === "beg" && this._trickTimer > 0) {
+      const bu = 1 - this._trickTimer / (this._trickDuration || 2.2);
+      const env = Math.sin(bu * Math.PI);
+      trickPitchExtra = -env * 0.24;
+    }
     // Root body stays stationary during petting (all reaction lives in spine, head, ears, eyes & tail)
     const rollTarget = this.dragging
       ? Math.max(-0.42, Math.min(0.42, -this._dragVel.x * 0.036 + Math.sin(t * 7.5) * 0.08))
@@ -6247,7 +6610,7 @@ const Horace3D = {
       extraYaw = Math.sin(p * Math.PI * 3) * 0.30;
     }
 
-    r.body.rotation.set(this._currentPitch + flipExtraPitch, this._facingYaw + extraYaw + spinYaw + celYaw, this._currentRoll + flipExtraRoll);
+    r.body.rotation.set(this._currentPitch + flipExtraPitch + trickPitchExtra, this._facingYaw + extraYaw + spinYaw + celYaw, this._currentRoll + flipExtraRoll + trickRollExtra);
 
     // Yawn progression envelope (gentle open -> wide peak yawn -> cosy close)
     let yawnEnv = 0;
@@ -6438,6 +6801,17 @@ const Horace3D = {
       gazeTargetX = Math.max(-0.45, Math.min(0.45, pdx * 0.14)) * this._facingDir;
       gazeTargetY = Math.max(-0.40, Math.min(0.40, pdy * 0.14));
     }
+    if (this._activity === "lantern_bat" && this._sceneObjects?.lantern?.active) {
+      const lt = this._sceneObjects.lantern;
+      const swingX = Math.sin(t * 3.1) * 0.16 * (lt.energy || 0.3);
+      gazeTargetX = Math.max(-0.45, Math.min(0.45, swingX * 2.2));
+      gazeTargetY = 0.24;
+      headYaw += swingX * 1.4;
+      headPitch -= 0.18;
+    } else if (this._activity === "bed_circle" || this._activity === "box_sniff") {
+      headPitch += 0.36;
+      gazeTargetY = -0.28;
+    }
     if (this.busyAnim === "book") {
       gazeTargetX = Math.sin(t * 3.8) * 0.38;
       gazeTargetY = -0.25;
@@ -6627,94 +7001,21 @@ const Horace3D = {
     r.tailTipGlow.scale.setScalar(0.42 + Math.sin(t * 3.8) * 0.06);
     this._updateTrailRibbon(dt, this._smoothSpeed);
 
-    if (this.busyAnim === "juggle" && this._props.juggle) {
-      this._props.juggle.orbs.forEach((orb, idx) => {
-        const ph = t * 3.2 + (idx * Math.PI * 2) / 3;
-        orb.position.set(Math.sin(ph) * 0.54, 0.72 + Math.sin(ph * 2) * 0.24, 0.54 + Math.cos(ph) * 0.18);
-        orb.rotation.set(t * 2.2 + idx, t * 2.8, ph);
-      });
-      (this._props.juggle.trailMotes || []).forEach((sp, idx) => {
-        const ph = t * 3.2 - idx * 0.22;
-        sp.position.set(Math.sin(ph) * 0.54, 0.72 + Math.sin(ph * 2) * 0.24, 0.54 + Math.cos(ph) * 0.18);
-        sp.rotation.y = t * 4.5 + idx;
-        sp.scale.setScalar(0.65 + Math.sin(t * 6 + idx) * 0.25);
-      });
-    } else if (this.busyAnim === "coffee" && this._props.coffee) {
-      const cp = this._props.coffee;
-      cp.group.rotation.y = Math.sin(t * 0.9) * 0.08;
-      if (cp.latteSwirl) cp.latteSwirl.rotation.z = t * 0.9;
-      cp.steamPuffs.forEach((puff, idx) => {
-        const cycle = (t * 0.72 + idx * 0.25) % 1;
-        puff.position.set(Math.sin(cycle * 6.4 + idx * 1.3) * 0.055, 0.16 + cycle * 0.44, Math.cos(cycle * 4.5 + idx) * 0.03);
-        puff.rotation.y = t * 1.8 + idx;
-        puff.material.opacity = Math.sin(cycle * Math.PI) * 0.78;
-        puff.scale.setScalar(0.62 + cycle * 0.72);
-      });
-    } else if (this.busyAnim === "radar" && this._props.radar) {
-      const rp = this._props.radar;
-      const c1 = (t * 0.75) % 1;
-      const c2 = (t * 0.75 + 0.33) % 1;
-      const c3 = (t * 0.75 + 0.66) % 1;
-      rp.radarRing1.scale.setScalar(0.50 + c1 * 2.2);
-      rp.radarRing1.material.opacity = (1 - c1) * 0.80;
-      rp.radarRing2.scale.setScalar(0.50 + c2 * 2.2);
-      rp.radarRing2.material.opacity = (1 - c2) * 0.76;
-      if (rp.radarRing3) {
-        rp.radarRing3.scale.setScalar(0.50 + c3 * 2.2);
-        rp.radarRing3.material.opacity = (1 - c3) * 0.72;
+    // Animate whimsical flat-illustrated storybook thinking card floating cleanly above Cazz's ears
+    if (this.busyAnim && this._props && this._props[this.busyAnim]) {
+      if (this._thoughtTimer > 0 && this._thoughtEl) {
+        this._thoughtTimer = 0;
+        this._thoughtEl.classList.remove("is-visible", "is-emote");
       }
-      if (rp.radarGimbal) {
-        rp.radarGimbal.rotation.y = t * 1.4;
-        rp.radarGimbal.rotation.z = Math.sin(t * 1.1) * 0.35;
+      const prop = this._props[this.busyAnim];
+      if (prop.sprite && prop.ctx && prop.tex) {
+        prop.sprite.position.set(0, 1.62 + Math.sin(t * 2.1) * 0.04, 0.58);
+        if (prop.lastDrawT < 0 || Math.abs(t - prop.lastDrawT) >= 0.04) {
+          prop.lastDrawT = t;
+          this._drawWhimsicalBusySticker(this.busyAnim, prop.ctx, prop.canvas.width, prop.canvas.height, t, this._isLightTheme());
+          prop.tex.needsUpdate = true;
+        }
       }
-      if (rp.sweepArmPivot) {
-        rp.sweepArmPivot.rotation.z = -t * 3.6;
-      }
-      (rp.radarBlips || []).forEach((b, idx) => {
-        const ba = idx * (Math.PI * 0.5) + t * 0.35;
-        const br = 0.22 + (idx % 2) * 0.14;
-        b.position.set(Math.cos(ba) * br, 0.06 + Math.sin(t * 2.5 + idx) * 0.03, Math.sin(ba) * br * 0.65);
-        const ping = 0.6 + 0.4 * Math.sin(t * 6.0 + idx * 1.7);
-        b.scale.setScalar(0.7 + ping * 0.55);
-      });
-      rp.scanCrystal.rotation.y = t * 2.6;
-      rp.scanCrystal.rotation.x = Math.sin(t * 1.8) * 0.25;
-    } else if (this.busyAnim === "typing" && this._props.typing) {
-      this._props.typing.keyPips.forEach((kp) => {
-        const press = Math.max(0, Math.sin(t * 11.5 + kp.idx * 1.7));
-        const m = kp.mesh || kp;
-        m.position.y = (kp.baseY || 0.024) - press * 0.011;
-        m.scale.y = 1.0 - press * 0.35;
-      });
-      (this._props.typing.holoStrips || []).forEach((st, idx) => {
-        st.scale.x = 0.65 + Math.abs(Math.sin(t * 5.2 + idx * 1.8)) * 0.70;
-        st.position.y = 0.18 + idx * 0.03 + Math.sin(t * 3.4 + idx) * 0.014;
-      });
-    } else if (this.busyAnim === "gears" && this._props.gears) {
-      this._props.gears.gear1.rotation.z = t * 2.1;
-      this._props.gears.gear2.rotation.z = -t * 2.7;
-      if (this._props.gears.astroGimbal) {
-        this._props.gears.astroGimbal.rotation.x = Math.sin(t * 1.2) * 0.65;
-        this._props.gears.astroGimbal.rotation.y = t * 1.5;
-      }
-      if (this._props.gears.astroCore) {
-        this._props.gears.astroCore.rotation.y = -t * 3.0;
-        this._props.gears.astroCore.scale.setScalar(0.92 + Math.sin(t * 4.2) * 0.14);
-      }
-    } else if (this.busyAnim === "book" && this._props.book) {
-      const flip1 = (t * 1.15) % 1;
-      const flip2 = (t * 1.15 + 0.52) % 1;
-      const easeFlip = (u) => Math.PI * (0.10 + (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2) * 0.78);
-      this._props.book.flipPage.rotation.z = easeFlip(flip1);
-      if (this._props.book.flipPage2) {
-        this._props.book.flipPage2.rotation.z = easeFlip(flip2);
-      }
-      (this._props.book.bookSparks || []).forEach((sp, idx) => {
-        const cyc = (t * 0.85 + idx * 0.33) % 1;
-        sp.position.set(Math.sin(t * 2.2 + idx * 2.1) * 0.24, 0.05 + cyc * 0.26, Math.cos(t * 1.7 + idx) * 0.14);
-        sp.rotation.y = t * 3.2 + idx;
-        sp.scale.setScalar(Math.sin(cyc * Math.PI) * 1.1);
-      });
     }
   },
 

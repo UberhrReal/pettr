@@ -1198,6 +1198,7 @@ const HoraceChat = {
       lantern: "horaceObjLanternBtn",
       yarn: "horaceObjYarnBtn",
       musicbox: "horaceObjMusicBtn",
+      box: "horaceObjBoxBtn",
     };
     const objs = Horace3D._sceneObjects || {};
     Object.entries(objMap).forEach(([key, btnId]) => {
