@@ -2936,11 +2936,12 @@ const Dashboard = {
     const eventsPending = events.filter(x => !x.completed);
     const remindersActive = reminders.filter(x => !x.dismissed);
 
+    const activeProjectsCount = projects.filter(p => (p.pending_count || 0) > 0).length;
     const parts = [];
     if (focusPending.length) parts.push(`${focusPending.length} focus task${focusPending.length === 1 ? '' : 's'}`);
     if (trivialPending.length) parts.push(`${trivialPending.length} trivial task${trivialPending.length === 1 ? '' : 's'}`);
     if (eventsPending.length) parts.push(`${eventsPending.length} scheduled event${eventsPending.length === 1 ? '' : 's'}`);
-    if (projects.length) parts.push(`${projects.length} active project${projects.length === 1 ? '' : 's'}`);
+    if (activeProjectsCount) parts.push(`${activeProjectsCount} active project${activeProjectsCount === 1 ? '' : 's'}`);
     if (remindersActive.length) parts.push(`${remindersActive.length} reminder${remindersActive.length === 1 ? '' : 's'}`);
 
     const summary_narrative = parts.length

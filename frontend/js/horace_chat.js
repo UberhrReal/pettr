@@ -1205,6 +1205,12 @@ const HoraceChat = {
       const btn = document.getElementById(btnId);
       if (btn) btn.classList.toggle("is-active", Boolean(objs[key] && objs[key].active));
     });
+    const worn = Horace3D._wardrobe || {};
+    document.querySelectorAll("[data-outfit-slot][data-outfit-id]").forEach((btn) => {
+      const slot = btn.getAttribute("data-outfit-slot");
+      const oid = btn.getAttribute("data-outfit-id");
+      btn.classList.toggle("is-active", Boolean(slot && oid && worn[slot] === oid));
+    });
   },
 
   async clearChat() {

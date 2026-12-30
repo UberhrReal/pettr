@@ -142,13 +142,15 @@ const Horace3D = {
   _trickTimer: 0,
   _trickDuration: 1.0,
   _sceneObjects: {
-    bed: { active: false, group: null, glow: null, x: -2.1, y: -1.1, phase: 0 },
-    splash: { active: false, group: null, rings: [], drops: [], glow: null, x: 2.1, y: -1.1, phase: 0 },
+    bed: { active: false, group: null, glow: null, cushion: null, x: -2.1, y: -1.1, phase: 0 },
+    splash: { active: false, group: null, rings: [], drops: [], duck: null, glow: null, x: 2.1, y: -1.1, phase: 0 },
     lantern: { active: false, group: null, core: null, swing: null, glow: null, x: -1.25, y: -1.05, phase: 0, energy: 0 },
     yarn: { active: false, group: null, mesh: null, band: null, strand: null, knot: null, glow: null, x: 1.25, y: -1.08, rollX: 0, rollZ: 0, phase: 0 },
     musicbox: { active: false, group: null, note: null, key: null, glow: null, motes: [], x: 0.0, y: -1.12, phase: 0, energy: 0 },
     box: { active: false, group: null, glow: null, flapF: null, flapB: null, x: -0.65, y: -1.12, phase: 0, peekT: 0 },
   },
+  _wardrobe: { hat: null, top: null, shoes: null },
+  _wardrobeMeshes: null,
   _draggingObj: null,
   _celebrateTimer: 0,
   _celebrateDuration: 1.65,
@@ -1889,6 +1891,8 @@ const Horace3D = {
     const collarGroup = new T.Group();
     collarGroup.rotation.order = "YXZ";
     collarGroup.position.set(0, 0, 0);
+    // Collar hidden by default — replaced by the modular Wardrobe outfits system
+    collarGroup.visible = false;
 
     const collarBand = new T.Mesh(
       this._facetizeCrystalGeometry(this._createFlatCollarBandGeometry(0.436, 0.472, 0.004, 0.013), () => [0.90, 0.94, 1.0]),
@@ -2108,14 +2112,14 @@ const Horace3D = {
     jawPivot.add(lowerJawMesh);
 
     const tonguePivot = new T.Group();
-    tonguePivot.position.set(0, 0.008, 0.08);
+    tonguePivot.position.set(0, 0.022, 0.082);
     jawPivot.add(tonguePivot);
     const tongueMesh = new T.Mesh(
-      new T.SphereGeometry(0.044, 8, 6),
+      new T.SphereGeometry(0.042, 8, 6),
       new T.MeshBasicMaterial({ color: 0xfb7185 })
     );
-    tongueMesh.scale.set(0.76, 0.26, 1.55);
-    tongueMesh.position.set(0, 0, 0.11);
+    tongueMesh.scale.set(0.66, 0.22, 1.38);
+    tongueMesh.position.set(0, 0.002, 0.085);
     tongueMesh.visible = false;
     tonguePivot.add(tongueMesh);
 
@@ -2274,6 +2278,231 @@ const Horace3D = {
       mats: { furMat, bellyMat, tailMat, pawMat, earInnerMat, collarMat, bellMat, noseMat, linerMat, irisMat, glintMat },
     };
     this._updateTailGeometry(0, 0, 0, 1, 0);
+    this._buildWardrobe();
+  },
+
+  _loadWardrobePrefs() {
+    try {
+      const raw = localStorage.getItem("pettr_cazz_wardrobe");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          this._wardrobe = {
+            hat: parsed.hat || null,
+            top: parsed.top || null,
+            shoes: parsed.shoes || null,
+          };
+        }
+      }
+    } catch (_) {}
+  },
+
+  _saveWardrobePrefs() {
+    try {
+      localStorage.setItem("pettr_cazz_wardrobe", JSON.stringify(this._wardrobe));
+    } catch (_) {}
+  },
+
+  _buildWardrobe() {
+    const T = THREE;
+    const r = this._rig;
+    if (!r || !r.head || !r.torsoGroup) return;
+    this._loadWardrobePrefs();
+
+    const hats = {};
+    const tops = {};
+    const shoesList = [];
+
+    // --- HATS (mounted snugly between ears on r.head using Cazz's faceted crystal shader) ---
+    const facet = (geo, tint = [1, 1, 1]) => this._facetizeCrystalGeometry(geo, () => tint);
+
+    const wizardGrp = new T.Group();
+    wizardGrp.position.set(0, 0.215, -0.055);
+    const wizMat = this._makeSpiritFoxMaterial(0x6366f1, 0x3730a3, 0x1e1b4b, 0xc7d2fe, 0.72);
+    const wizGoldMat = this._makeSpiritFoxMaterial(0xfef08a, 0xf59e0b, 0xb45309, 0xffffff, 0.85);
+    const wizBrim = new T.Mesh(facet(new T.CylinderGeometry(0.185, 0.205, 0.024, 16), [0.96, 0.96, 1.0]), wizMat);
+    const wizCone = new T.Mesh(facet(new T.ConeGeometry(0.122, 0.34, 14), [1.0, 0.98, 1.0]), wizMat);
+    wizCone.position.set(0, 0.165, -0.015);
+    wizCone.rotation.set(-0.22, 0, 0.08);
+    const wizBand = new T.Mesh(facet(new T.TorusGeometry(0.118, 0.018, 6, 16), [1.0, 0.98, 0.92]), wizGoldMat);
+    wizBand.rotation.x = Math.PI * 0.5;
+    wizBand.position.set(0, 0.032, -0.004);
+    const wizStar = new T.Mesh(new T.OctahedronGeometry(0.034, 0), wizGoldMat);
+    wizStar.position.set(0, 0.12, 0.102);
+    wizardGrp.add(wizBrim, wizCone, wizBand, wizStar);
+    wizardGrp.visible = false;
+    r.head.add(wizardGrp);
+    hats.wizard = wizardGrp;
+
+    const beanieGrp = new T.Group();
+    beanieGrp.position.set(0, 0.208, -0.055);
+    const beanieMat = this._makeSpiritFoxMaterial(0xfda4af, 0xf43f5e, 0x9f1239, 0xffe4e6, 0.72);
+    const cuffMat = this._makeSpiritFoxMaterial(0xffffff, 0xffe4e6, 0xfecdd3, 0xffffff, 0.65);
+    const bDome = new T.Mesh(facet(new T.SphereGeometry(0.118, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.60), [1.0, 0.96, 0.98]), beanieMat);
+    bDome.scale.set(1.04, 1.02, 1.12);
+    const bCuff = new T.Mesh(facet(new T.TorusGeometry(0.116, 0.025, 7, 16), [1.0, 0.98, 0.99]), cuffMat);
+    bCuff.rotation.x = Math.PI * 0.5;
+    bCuff.position.y = 0.004;
+    bCuff.scale.set(1.04, 1.10, 0.88);
+    const bPom = new T.Mesh(facet(new T.SphereGeometry(0.046, 10, 8), [1.0, 0.98, 0.99]), cuffMat);
+    bPom.position.set(0, 0.132, -0.015);
+    beanieGrp.add(bDome, bCuff, bPom);
+    beanieGrp.visible = false;
+    r.head.add(beanieGrp);
+    hats.beanie = beanieGrp;
+
+    const capGrp = new T.Group();
+    capGrp.position.set(0, 0.224, -0.030);
+    const capMat = this._makeSpiritFoxMaterial(0x7dd3fc, 0x0284c7, 0x0c4a6e, 0xe0f2fe, 0.74);
+    const capCreamMat = this._makeSpiritFoxMaterial(0xf0f9ff, 0xbae6fd, 0x38bdf8, 0xffffff, 0.68);
+    const cDome = new T.Mesh(facet(new T.SphereGeometry(0.118, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), [0.98, 0.99, 1.0]), capMat);
+    cDome.scale.set(1.04, 0.88, 1.12);
+    const cVisor = new T.Mesh(facet(new T.CylinderGeometry(0.120, 0.130, 0.018, 14, 1, false, -Math.PI * 0.5, Math.PI), [0.99, 1.0, 1.0]), capCreamMat);
+    cVisor.position.set(0, 0.018, 0.148);
+    cVisor.rotation.x = 0.03;
+    const cBtn = new T.Mesh(new T.SphereGeometry(0.018, 8, 6), capCreamMat);
+    cBtn.position.set(0, 0.110, 0);
+    capGrp.add(cDome, cVisor, cBtn);
+    capGrp.visible = false;
+    r.head.add(capGrp);
+    hats.cap = capGrp;
+
+    // --- TOPS / VESTS / JACKETS / SCARF (mounted cleanly on r.torsoGroup) ---
+    const vestGrp = new T.Group();
+    vestGrp.position.set(0, 0.055, 0.015);
+    const vestMat = this._makeSpiritFoxMaterial(0x5eead4, 0x0d9488, 0x115e59, 0xccfbf1, 0.74);
+    const vestTrimMat = new T.MeshBasicMaterial({ color: 0xf0fdfa });
+    [-0.10, 0.0, 0.10].forEach((oz, idx) => {
+      const band = new T.Mesh(facet(new T.TorusGeometry(0.242 - idx * 0.006, 0.044, 8, 16), [0.96, 1.0, 0.99]), vestMat);
+      band.position.z = oz;
+      band.scale.set(0.96, 1.06, 1.12);
+      vestGrp.add(band);
+    });
+    const vestZip = new T.Mesh(new T.BoxGeometry(0.022, 0.016, 0.30), vestTrimMat);
+    vestZip.position.set(0, -0.255, 0.0);
+    vestGrp.add(vestZip);
+    vestGrp.visible = false;
+    r.torsoGroup.add(vestGrp);
+    tops.vest = vestGrp;
+
+    const jacketGrp = new T.Group();
+    jacketGrp.position.set(0, 0.055, 0.005);
+    const jktMat = this._makeSpiritFoxMaterial(0x818cf8, 0x4338ca, 0x1e1b4b, 0xe0e7ff, 0.72);
+    const jktLapelMat = this._makeSpiritFoxMaterial(0xe0e7ff, 0xa5b4fc, 0x6366f1, 0xffffff, 0.65);
+    const jktShell = new T.Mesh(facet(new T.CylinderGeometry(0.254, 0.244, 0.38, 14, 1, true), [0.97, 0.97, 1.0]), jktMat);
+    jktShell.rotation.x = Math.PI * 0.5;
+    jktShell.scale.set(0.98, 1.0, 1.08);
+    jktMat.side = T.DoubleSide;
+    [-1, 1].forEach((side) => {
+      const lapel = new T.Mesh(facet(new T.BoxGeometry(0.078, 0.022, 0.145), [1, 1, 1]), jktLapelMat);
+      lapel.position.set(side * 0.088, 0.225, 0.14);
+      lapel.rotation.set(0.22, 0, side * -0.45);
+      jacketGrp.add(lapel);
+    });
+    [-0.08, 0.02, 0.12].forEach((bz) => {
+      const btn = new T.Mesh(new T.SphereGeometry(0.018, 6, 6), new T.MeshBasicMaterial({ color: 0xfde047 }));
+      btn.position.set(0, -0.264, bz);
+      jacketGrp.add(btn);
+    });
+    jacketGrp.add(jktShell);
+    jacketGrp.visible = false;
+    r.torsoGroup.add(jacketGrp);
+    tops.jacket = jacketGrp;
+
+    const scarfGrp = new T.Group();
+    scarfGrp.position.set(0, 0.20, 0.28);
+    const scarfMat = this._makeSpiritFoxMaterial(0xfb7185, 0xe11d48, 0x881337, 0xffe4e6, 0.72);
+    const scarfStripeMat = this._makeSpiritFoxMaterial(0xffffff, 0xffe4e6, 0xfecdd3, 0xffffff, 0.65);
+    const sLoop = new T.Mesh(facet(new T.TorusGeometry(0.215, 0.045, 8, 18), [1.0, 0.96, 0.98]), scarfMat);
+    sLoop.rotation.x = 0.85;
+    sLoop.scale.set(1.06, 1.04, 1.0);
+    const sStripe = new T.Mesh(facet(new T.TorusGeometry(0.216, 0.047, 6, 18, 0.55), [1.0, 0.99, 0.99]), scarfStripeMat);
+    sStripe.rotation.set(0.85, 0, 0.9);
+    const sTail = new T.Mesh(facet(new T.BoxGeometry(0.095, 0.26, 0.030), [1.0, 0.96, 0.98]), scarfMat);
+    sTail.position.set(0.095, -0.14, 0.175);
+    sTail.rotation.set(-0.28, 0.12, -0.16);
+    const sTailEnd = new T.Mesh(facet(new T.BoxGeometry(0.098, 0.044, 0.032), [1.0, 0.99, 0.99]), scarfStripeMat);
+    sTailEnd.position.set(0.115, -0.25, 0.205);
+    sTailEnd.rotation.set(-0.28, 0.12, -0.16);
+    scarfGrp.add(sLoop, sStripe, sTail, sTailEnd);
+    scarfGrp.visible = false;
+    r.torsoGroup.add(scarfGrp);
+    tops.scarf = scarfGrp;
+
+    // --- SHOES (attached to all 4 anklePivots so they step, run, kick & knead naturally!) ---
+    const bootMat = this._makeSpiritFoxMaterial(0xfef08a, 0xeab308, 0xa16207, 0xffffff, 0.78);
+    const snkMat = this._makeSpiritFoxMaterial(0xfda4af, 0xf43f5e, 0x9f1239, 0xffe4e6, 0.72);
+    const soleMat = new T.MeshBasicMaterial({ color: 0xffffff });
+    [r.legFL, r.legFR, r.legBL, r.legBR].forEach((leg) => {
+      if (!leg || !leg.anklePivot) return;
+      const bootGrp = new T.Group();
+      const bFoot = new T.Mesh(facet(new T.BoxGeometry(0.092, 0.058, 0.136), [1.0, 0.98, 0.92]), bootMat);
+      bFoot.position.set(0, -0.012, 0.036);
+      const bCuff = new T.Mesh(facet(new T.CylinderGeometry(0.048, 0.050, 0.078, 10), [1.0, 0.98, 0.92]), bootMat);
+      bCuff.position.set(0, 0.030, 0.004);
+      const bSole = new T.Mesh(new T.BoxGeometry(0.096, 0.014, 0.142), soleMat);
+      bSole.position.set(0, -0.038, 0.036);
+      bootGrp.add(bFoot, bCuff, bSole);
+      bootGrp.visible = false;
+      leg.anklePivot.add(bootGrp);
+
+      const snkGrp = new T.Group();
+      const sUpper = new T.Mesh(facet(new T.BoxGeometry(0.090, 0.054, 0.138), [1.0, 0.96, 0.98]), snkMat);
+      sUpper.position.set(0, -0.006, 0.036);
+      const sSole = new T.Mesh(new T.BoxGeometry(0.096, 0.020, 0.146), soleMat);
+      sSole.position.set(0, -0.030, 0.038);
+      const sToe = new T.Mesh(new T.SphereGeometry(0.045, 8, 6), soleMat);
+      sToe.scale.set(0.95, 0.58, 0.74);
+      sToe.position.set(0, -0.012, 0.092);
+      snkGrp.add(sUpper, sSole, sToe);
+      snkGrp.visible = false;
+      leg.anklePivot.add(snkGrp);
+
+      shoesList.push({ boots: bootGrp, sneakers: snkGrp });
+    });
+
+    this._wardrobeMeshes = { hats, tops, shoesList };
+    this._applyWardrobeVisibility();
+  },
+
+  _applyWardrobeVisibility() {
+    const wm = this._wardrobeMeshes;
+    if (!wm) return;
+    const w = this._wardrobe || {};
+    Object.entries(wm.hats || {}).forEach(([id, mesh]) => {
+      if (mesh) mesh.visible = w.hat === id;
+    });
+    Object.entries(wm.tops || {}).forEach(([id, mesh]) => {
+      if (mesh) mesh.visible = w.top === id;
+    });
+    (wm.shoesList || []).forEach((pair) => {
+      if (pair.boots) pair.boots.visible = w.shoes === "boots";
+      if (pair.sneakers) pair.sneakers.visible = w.shoes === "sneakers";
+    });
+    if (typeof HoraceChat !== "undefined" && HoraceChat.syncPlayDrawerState) {
+      HoraceChat.syncPlayDrawerState();
+    }
+  },
+
+  toggleOutfitItem(slot, itemId) {
+    if (!this.active) this.summon();
+    if (!["hat", "top", "shoes"].includes(slot)) return null;
+    this._wardrobe[slot] = this._wardrobe[slot] === itemId ? null : itemId;
+    this._saveWardrobePrefs();
+    this._applyWardrobeVisibility();
+    this._emitSparks(8, true);
+    if (this._wardrobe[slot]) this._showEmote("ooh cozy!");
+    else this._showEmote("poof~");
+    if (typeof App !== "undefined" && App.haptic) App.haptic("light", true);
+    return this._wardrobe[slot];
+  },
+
+  clearWardrobe() {
+    this._wardrobe = { hat: null, top: null, shoes: null };
+    this._saveWardrobePrefs();
+    this._applyWardrobeVisibility();
+    this._showEmote("all clear~");
+    if (typeof App !== "undefined" && App.haptic) App.haptic("tick", true);
   },
 
   _buildActivityObjects() {
@@ -2395,9 +2624,10 @@ const Horace3D = {
     this._starTreat.mesh = treatMesh;
     this._starTreat.glow = treatGlow;
 
-    // 4. Spawnable Pet Bed (plush tiered velvet-crystal bolster + tufted blanket throw)
+    // 4. Spawnable Pet Bed (larger plush tiered bolster + compressible cushion + quilted pom-tassels)
     const bedGrp = new T.Group();
     bedGrp.visible = false;
+    bedGrp.scale.setScalar(1.14);
     const bedMat = this._makeSpiritFoxMaterial(0xede9fe, 0x8b5cf6, 0x4c1d95, 0xfbcfe8, 0.65);
     const bedCushionMat = this._makeSpiritFoxMaterial(0xfff1f2, 0xf9a8d4, 0x9d174d, 0xffffff, 0.55);
     const bedBlanketMat = this._makeSpiritFoxMaterial(0xf5d0fe, 0xc084fc, 0x6b21a8, 0xfef08a, 0.52);
@@ -2443,6 +2673,7 @@ const Horace3D = {
     this._scene.add(bedGrp);
     this._sceneObjects.bed.group = bedGrp;
     this._sceneObjects.bed.glow = bedGlow;
+    this._sceneObjects.bed.cushion = bedCushion;
 
     // 5. Spawnable Splash Pad (crystal aquatic pad + shimmering rim + ripples + fountain mist)
     const splashGrp = new T.Group();
@@ -2490,7 +2721,20 @@ const Horace3D = {
     );
     starDecal.scale.set(1.2, 0.14, 1.2);
     starDecal.position.set(-0.12, 0.032, 0.08);
-    splashGrp.add(padGlow, padPool, padRim, starDecal);
+    // Cute floating rubber ducky toy bobbing along the ripple ring
+    const duckGrp = new T.Group();
+    const duckMat = new T.MeshBasicMaterial({ color: 0xfde047 });
+    const duckBody = new T.Mesh(new T.SphereGeometry(0.09, 10, 8), duckMat);
+    duckBody.scale.set(1.0, 0.72, 1.24);
+    const duckHead = new T.Mesh(new T.SphereGeometry(0.058, 10, 8), duckMat);
+    duckHead.position.set(0, 0.072, 0.068);
+    const duckBeak = new T.Mesh(new T.ConeGeometry(0.024, 0.048, 6), new T.MeshBasicMaterial({ color: 0xf97316 }));
+    duckBeak.rotation.x = Math.PI * 0.5;
+    duckBeak.position.set(0, 0.068, 0.125);
+    duckGrp.add(duckBody, duckHead, duckBeak);
+    duckGrp.position.set(0.32, 0.075, -0.14);
+    splashGrp.add(padGlow, padPool, padRim, starDecal, duckGrp);
+    this._sceneObjects.splash.duck = duckGrp;
 
     const splashRings = [];
     for (let i = 0; i < 3; i++) {
@@ -2697,32 +2941,42 @@ const Horace3D = {
     this._sceneObjects.musicbox.glow = mbGlow;
     this._sceneObjects.musicbox.motes = mbMotes;
 
-    // 9. Spawnable Cardboard Box (kraft folded box with 4 angled flaps, packing tape, paw stamp & cozy dark cavity)
+    // 9. Spawnable Hollow Cardboard Box (4 real thin outer walls + solid floor + flaps using warm kraft crystal shader!)
     const boxGrp = new T.Group();
     boxGrp.visible = false;
-    const kraftMat = new T.MeshStandardMaterial({ color: 0xd9a773, roughness: 0.88, metalness: 0.02 });
-    const kraftDarkMat = new T.MeshStandardMaterial({ color: 0xb6814c, roughness: 0.92, metalness: 0.02 });
-    const boxInteriorMat = new T.MeshBasicMaterial({ color: 0x3b2618 });
-    const tapeMat = new T.MeshBasicMaterial({ color: 0xf4e3be, transparent: true, opacity: 0.85 });
+    const kraftMat = this._makeSpiritFoxMaterial(0xe3b888, 0xc78f56, 0x8f5d2d, 0xfef3c7, 0.52);
+    const kraftDarkMat = this._makeSpiritFoxMaterial(0xc99662, 0xa8713c, 0x714720, 0xfde68a, 0.44);
+    const boxInnerMat = new T.MeshBasicMaterial({ color: 0x5c381c });
+    const tapeMat = new T.MeshBasicMaterial({ color: 0xf7e7c5, transparent: true, opacity: 0.90 });
 
-    const bW = 0.96, bH = 0.50, bD = 0.68;
-    const boxBody = new T.Mesh(new T.BoxGeometry(bW, bH, bD), kraftMat);
-    boxBody.position.y = bH * 0.5;
-    const boxCavity = new T.Mesh(new T.PlaneGeometry(bW - 0.08, bD - 0.08), boxInteriorMat);
-    boxCavity.rotation.x = -Math.PI * 0.5;
-    boxCavity.position.y = bH + 0.004;
-    const boxTape = new T.Mesh(new T.PlaneGeometry(bW + 0.01, 0.09), tapeMat);
-    boxTape.position.set(0, bH * 0.52, bD * 0.5 + 0.004);
+    const bW = 1.24, bH = 0.62, bD = 0.88, wT = 0.036;
+    const boxFloor = new T.Mesh(new T.BoxGeometry(bW, wT, bD), boxInnerMat);
+    boxFloor.position.y = wT * 0.5;
+    const wallB = new T.Mesh(this._facetizeCrystalGeometry(new T.BoxGeometry(bW, bH, wT), () => [0.95, 0.90, 0.84]), kraftDarkMat);
+    wallB.position.set(0, bH * 0.5, -bD * 0.5 + wT * 0.5);
+    const wallL = new T.Mesh(this._facetizeCrystalGeometry(new T.BoxGeometry(wT, bH, bD), () => [0.96, 0.92, 0.86]), kraftDarkMat);
+    wallL.position.set(-bW * 0.5 + wT * 0.5, bH * 0.5, 0);
+    const wallR = new T.Mesh(this._facetizeCrystalGeometry(new T.BoxGeometry(wT, bH, bD), () => [0.98, 0.94, 0.88]), kraftDarkMat);
+    wallR.position.set(bW * 0.5 - wT * 0.5, bH * 0.5, 0);
+    // Slightly lower front wall with clear lip so Cazz's chest, chin, eyes & ears peek crisply over the rim
+    const frontH = bH * 0.80;
+    const wallF = new T.Mesh(this._facetizeCrystalGeometry(new T.BoxGeometry(bW, frontH, wT), () => [1.0, 0.96, 0.90]), kraftMat);
+    wallF.position.set(0, frontH * 0.5, bD * 0.5 - wT * 0.5);
+    wallF.renderOrder = 3;
+    const boxTape = new T.Mesh(new T.PlaneGeometry(bW + 0.01, 0.08), tapeMat);
+    boxTape.position.set(0, frontH * 0.62, bD * 0.5 + 0.004);
+    boxTape.renderOrder = 4;
     const boxStamp = new T.Mesh(
-      new T.CircleGeometry(0.11, 14),
-      new T.MeshBasicMaterial({ color: 0x784421, transparent: true, opacity: 0.58 })
+      new T.CircleGeometry(0.105, 14),
+      new T.MeshBasicMaterial({ color: 0x8a4f25, transparent: true, opacity: 0.72 })
     );
-    boxStamp.position.set(0.24, bH * 0.36, bD * 0.5 + 0.005);
+    boxStamp.position.set(0.32, frontH * 0.34, bD * 0.5 + 0.005);
+    boxStamp.renderOrder = 4;
 
     const makeFlap = (wF, dF, pivotPos, rotAxis, angle, mat) => {
       const piv = new T.Group();
       piv.position.set(pivotPos[0], pivotPos[1], pivotPos[2]);
-      const mesh = new T.Mesh(new T.BoxGeometry(wF, 0.025, dF), mat);
+      const mesh = new T.Mesh(this._facetizeCrystalGeometry(new T.BoxGeometry(wF, 0.025, dF), () => [1.0, 0.95, 0.88]), mat);
       if (rotAxis === "x") mesh.position.z = dF * 0.5 * (angle > 0 ? 1 : -1);
       else mesh.position.x = wF * 0.5 * (angle > 0 ? -1 : 1);
       piv.add(mesh);
@@ -2730,8 +2984,8 @@ const Horace3D = {
       else piv.rotation.z = angle;
       return piv;
     };
-    const flapF = makeFlap(bW - 0.02, 0.24, [0, bH, bD * 0.5], "x", 0.92, kraftMat);
-    const flapB = makeFlap(bW - 0.02, 0.24, [0, bH, -bD * 0.5], "x", -0.78, kraftDarkMat);
+    const flapF = makeFlap(bW - 0.02, 0.24, [0, frontH, bD * 0.5], "x", 1.15, kraftMat);
+    const flapB = makeFlap(bW - 0.02, 0.25, [0, bH, -bD * 0.5], "x", -0.78, kraftDarkMat);
     const flapL = makeFlap(0.24, bD - 0.04, [-bW * 0.5, bH, 0], "z", 2.25, kraftDarkMat);
     const flapR = makeFlap(0.24, bD - 0.04, [bW * 0.5, bH, 0], "z", -2.25, kraftDarkMat);
 
@@ -2740,14 +2994,14 @@ const Horace3D = {
         map: glowTex,
         color: 0xfde68a,
         transparent: true,
-        opacity: 0.26,
+        opacity: 0.30,
         blending: p.blendAdditive ? T.AdditiveBlending : T.NormalBlending,
         depthWrite: false,
       })
     );
-    boxGlow.scale.set(2.0, 0.95, 1);
+    boxGlow.scale.set(2.3, 1.05, 1);
     boxGlow.position.y = 0.02;
-    boxGrp.add(boxGlow, boxBody, boxCavity, boxTape, boxStamp, flapF, flapB, flapL, flapR);
+    boxGrp.add(boxGlow, boxFloor, wallB, wallL, wallR, wallF, boxTape, boxStamp, flapF, flapB, flapL, flapR);
     this._scene.add(boxGrp);
     this._sceneObjects.box.group = boxGrp;
     this._sceneObjects.box.glow = boxGlow;
@@ -5419,7 +5673,7 @@ const Horace3D = {
         }
       } else if ((this._activity === "goto_lantern" || this._activity === "lantern_bat") && this._sceneObjects?.lantern?.active) {
         const lt = this._sceneObjects.lantern;
-        const standX = lt.x + (this.pos.x >= lt.x ? 0.56 : -0.56);
+        const standX = lt.x + (this.pos.x >= lt.x ? 0.72 : -0.72);
         this.target.x = standX;
         this.target.y = lt.y + 0.16;
         if (this._activity === "goto_lantern") {
@@ -5440,7 +5694,7 @@ const Horace3D = {
         }
       } else if ((this._activity === "goto_yarn" || this._activity === "yarn_play") && this._sceneObjects?.yarn?.active) {
         const yn = this._sceneObjects.yarn;
-        const nearX = yn.x + (this.pos.x >= yn.x ? 0.44 : -0.44);
+        const nearX = yn.x + (this.pos.x >= yn.x ? 0.52 : -0.52);
         if (this._activity === "goto_yarn") {
           this.target.x = nearX;
           this.target.y = yn.y + 0.14;
@@ -5506,9 +5760,10 @@ const Horace3D = {
           }
         } else {
           bx.peekT = (bx.peekT || 0) + dt;
-          const duck = Math.sin(bx.peekT * 2.2) < -0.55 ? -0.18 : 0.04;
+          const duck = Math.sin(bx.peekT * 2.2) < -0.55 ? -0.06 : 0.04;
           this.pos.x += (bx.x - this.pos.x) * Math.min(1, dt * 8);
-          this.pos.y += (bx.y + 0.18 + duck - this.pos.y) * Math.min(1, dt * 7);
+          // Rest all 4 paws cleanly inside the hollow box above boxFloor (no paws poking underneath!)
+          this.pos.y += (bx.y + 0.58 + duck - this.pos.y) * Math.min(1, dt * 7);
           this.vel.x *= Math.exp(-10 * dt);
           this.vel.y *= Math.exp(-10 * dt);
           this._activityTimer -= dt;
@@ -5715,11 +5970,21 @@ const Horace3D = {
       if (bed.glow) {
         bed.glow.material.opacity = 0.36 + 0.10 * Math.sin(this._t * 2.2);
       }
+      if (bed.cushion) {
+        const kneading = this._activity === "bed_knead";
+        const napping = this._idlePaused && this._idleAnim === "nap" && Math.hypot(bed.x - this.pos.x, bed.y - this.pos.y) < 0.7;
+        bed.cushion.scale.y = kneading ? (0.80 + Math.sin(this._t * 7.5) * 0.10) : (napping ? 0.82 : 1.0);
+      }
     }
     if (this._sceneObjects?.splash?.active && this._sceneObjects.splash.group) {
       const sp = this._sceneObjects.splash;
       const playingHere = this._activity === "splash_play" || (Math.hypot(sp.x - this.pos.x, (sp.y + 0.18) - this.pos.y) < 0.72 && this._smoothSpeed > 0.2);
       if (sp.glow) sp.glow.material.opacity = playingHere ? 0.56 + 0.14 * Math.sin(this._t * 5.0) : 0.32;
+      if (sp.duck) {
+        const da = this._t * (playingHere ? 1.8 : 0.55);
+        sp.duck.position.set(Math.cos(da) * 0.34, 0.068 + Math.sin(this._t * (playingHere ? 6.0 : 2.5)) * 0.018, Math.sin(da) * 0.22);
+        sp.duck.rotation.y = -da + Math.PI * 0.5;
+      }
       sp.rings.forEach((rg) => {
         const u = ((this._t * (playingHere ? 1.55 : 0.65) + rg.phase) % 1);
         const sc = 0.6 + u * 2.4;
@@ -6880,10 +7145,11 @@ const Horace3D = {
       if (r.mouthCavity) r.mouthCavity.visible = this._jawOpen > 0.03;
       if (r.mouthLineMesh) r.mouthLineMesh.visible = this._jawOpen <= 0.04;
       if (r.tonguePivot) {
-        r.tonguePivot.position.z = 0.08 + this._tongueOut * 0.118;
-        r.tonguePivot.rotation.x = this._tongueOut * 0.34;
+        // Keep tongue tucked inside open mouth cavity resting along lower jaw (never below chin!)
+        r.tonguePivot.position.set(0, 0.022, 0.072 + this._tongueOut * 0.074);
+        r.tonguePivot.rotation.x = -this._jawOpen * 0.38 + this._tongueOut * 0.16;
         if (r.tongueMesh) {
-          r.tongueMesh.scale.z = 1.55 + groomS * 0.45;
+          r.tongueMesh.scale.z = 1.38 + groomS * 0.32;
           r.tongueMesh.visible = this._jawOpen > 0.05;
         }
       }

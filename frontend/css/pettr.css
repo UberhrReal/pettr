@@ -10262,7 +10262,8 @@ body.horace-3d-grabbing .horace-backdrop {
 }
 
 .horace-play-drawer.is-open {
-  max-height: 220px;
+  max-height: 360px;
+  overflow-y: auto;
   opacity: 1;
   pointer-events: auto;
   padding: 9px 10px;

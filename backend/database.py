@@ -3727,8 +3727,8 @@ def build_procedural_snapshot_briefing(target_date: Optional[datetime.date] = No
         if counts["events_pending"] > 0:
             n = counts["events_pending"]
             upcoming_phrases.append(f"{n} scheduled event{'s' if n != 1 else ''}")
-        if counts["projects_total"] > 0:
-            n = counts["projects_total"]
+        if counts["projects_pending"] > 0:
+            n = counts["projects_pending"]
             upcoming_phrases.append(f"{n} active project{'s' if n != 1 else ''}")
         if counts["reminders_active"] > 0:
             n = counts["reminders_active"]
@@ -3768,8 +3768,8 @@ def build_procedural_snapshot_briefing(target_date: Optional[datetime.date] = No
         if counts["events_pending"] > 0:
             n = counts["events_pending"]
             upcoming_phrases.append(f"{n} scheduled event{'s' if n != 1 else ''}")
-        if counts["projects_total"] > 0:
-            n = counts["projects_total"]
+        if counts["projects_pending"] > 0:
+            n = counts["projects_pending"]
             upcoming_phrases.append(f"{n} active project{'s' if n != 1 else ''}")
         if counts["reminders_active"] > 0:
             n = counts["reminders_active"]
