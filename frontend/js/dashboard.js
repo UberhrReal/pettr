@@ -447,13 +447,15 @@ const Dashboard = {
     const clientHour = new Date().getHours();
     this.activeDiurnalPeriod = this.getDiurnalPeriod(clientHour);
 
-    // Streamlined Mobile Greeting: crisp fixed time-of-day title with zero LLM fetch/typewriter bloat
+    // Streamlined Mobile Greeting: display crisp diurnal line beside PETTR banner title with zero clutter
     if (typeof App !== "undefined" && App.isMobileMode && App.isMobileMode()) {
       const mobileFixed = clientHour >= 5 && clientHour < 12
         ? "Good Morning"
         : (clientHour >= 12 && clientHour < 17 ? "Good Afternoon" : "Good Evening");
       greetingEl.textContent = mobileFixed;
       greetingEl.classList.remove("typing-cursor");
+      const mobileBannerEl = document.getElementById("mobileBannerGreeting");
+      if (mobileBannerEl) mobileBannerEl.textContent = mobileFixed;
       if (subtextEl) subtextEl.textContent = "";
       return;
     }
@@ -466,6 +468,7 @@ const Dashboard = {
     let phrases = [];
     let sub = "Ready to log and track your day.";
     let holidayInfo = null;
+    let fetchedIntel = intelOverride || null;
 
     if (intelOverride && intelOverride.phrases && intelOverride.phrases.length > 0) {
       phrases = [...intelOverride.phrases];
@@ -473,9 +476,11 @@ const Dashboard = {
       if (intelOverride.holiday) holidayInfo = intelOverride.holiday;
     } else {
       try {
-        const res = await fetch(`/api/daily-intel?date=${encodeURIComponent(this.selectedDate || "")}&hour=${clientHour}`);
+        const clientMinute = new Date().getMinutes();
+        const res = await fetch(`/api/daily-intel?date=${encodeURIComponent(this.selectedDate || "")}&hour=${clientHour}&minute=${clientMinute}`);
         if (res.ok) {
           const intel = await res.json();
+          fetchedIntel = intel;
           if (intel.phrases && intel.phrases.length > 0) phrases = intel.phrases;
           if (intel.subtext) sub = intel.subtext;
           if (intel.holiday) holidayInfo = intel.holiday;
@@ -632,6 +637,17 @@ const Dashboard = {
         subtextEl.dataset.hasIntelListener = "true";
         subtextEl.addEventListener("click", () => Dashboard.refreshDailyIntel());
       }
+      if (this._factRotateTimer) {
+        clearTimeout(this._factRotateTimer);
+        this._factRotateTimer = null;
+      }
+      const nextMs = fetchedIntel && Number(fetchedIntel.next_fact_change_ms);
+      if (nextMs && nextMs > 0) {
+        const clampedMs = Math.min(nextMs + 1500, 6 * 3600 * 1000);
+        this._factRotateTimer = setTimeout(() => {
+          this.startTypewriterGreeting();
+        }, clampedMs);
+      }
     }
 
     this.typewriterPhraseIndex = this.typewriterPhraseIndex % phrases.length;
@@ -688,7 +704,8 @@ const Dashboard = {
       if (subtextEl) subtextEl.style.opacity = "0.5";
       if (refreshBtn) refreshBtn.classList.add("spinning");
       const clientHour = new Date().getHours();
-      const res = await fetch(`/api/daily-intel?date=${encodeURIComponent(this.selectedDate || "")}&hour=${clientHour}&refresh=true`);
+      const clientMinute = new Date().getMinutes();
+      const res = await fetch(`/api/daily-intel?date=${encodeURIComponent(this.selectedDate || "")}&hour=${clientHour}&minute=${clientMinute}&refresh=true`);
       if (res.ok) {
         const intel = await res.json();
         if (typeof App !== 'undefined' && App.showToast) {
@@ -2398,11 +2415,13 @@ const Dashboard = {
       const data = await res.json();
       if (this.selectedDate !== targetDate) return;
 
-      this.isSnapshotLocked = Boolean(data.is_locked);
+      this.isSnapshotLocked = Boolean(data.is_locked || this.isPastDay());
       this.snapshotBriefing = data.briefing || null;
       this.snapshotLockDate = targetDate;
       try {
-        localStorage.setItem("pettr_snapshot_lock_" + targetDate, this.isSnapshotLocked ? "true" : "false");
+        if (!this.isPastDay()) {
+          localStorage.setItem("pettr_snapshot_lock_" + targetDate, this.isSnapshotLocked ? "true" : "false");
+        }
       } catch (_) {}
       if (!(options && options.skipRerender && this.isSnapshotLocked)) {
         this.applySnapshotLockUI();
@@ -2529,12 +2548,13 @@ const Dashboard = {
     const dualLayout = document.getElementById("briefingDualLayout");
     const lockedView = document.getElementById("snapshotLockedBriefingView");
 
-    const locked = Boolean(this.isSnapshotLocked);
+    const isPastDay = this.isPastDay();
+    const locked = Boolean(this.isSnapshotLocked || isPastDay);
     if (showcase) showcase.classList.toggle("is-locked-in", locked);
     if (lockedPill) lockedPill.style.display = locked ? "inline-flex" : "none";
-    if (lockBtn) lockBtn.style.display = locked ? "none" : "inline-flex";
-    if (unlockBtn) unlockBtn.style.display = locked ? "inline-flex" : "none";
-    if (focusBtn) focusBtn.style.display = locked ? "inline-flex" : "none";
+    if (lockBtn) lockBtn.style.display = (locked || isPastDay) ? "none" : "inline-flex";
+    if (unlockBtn) unlockBtn.style.display = (locked && !isPastDay) ? "inline-flex" : "none";
+    if (focusBtn) focusBtn.style.display = (locked && !isPastDay) ? "inline-flex" : "none";
     if (dualLayout) dualLayout.style.display = locked ? "none" : "";
     if (lockedView) {
       lockedView.style.display = locked ? "flex" : "none";
@@ -2994,13 +3014,13 @@ const Dashboard = {
     const tokenRegex = new RegExp(
       [
         // 1: Opening day/date phrase
-        "(^(?:Today|Tomorrow|Yesterday|For\\s+[A-Za-z]+,\\s+\\d+\\s+[A-Za-z]+\\s+\\d{4}))",
+        "(^(?:Today|Tomorrow|Yesterday|(?:For|On)\\s+[A-Za-z]+,\\s+\\d+\\s+[A-Za-z]+\\s+\\d{4}))",
         // 2: Quoted item title (with optional #NN rank prefix)
         "((?:#\\d+\\s+)?\"[^\"]+\")",
-        // 3: Overdue / Time Sensitive urgent markers
-        "(\\(\\d+\\s+overdue\\)|\\b\\d+\\s+items?\\s+(?:carry|carries)\\s+an?\\s+urgent\\s+Time\\s+Sensitive\\s+flag\\b|\\bTime\\s+Sensitive\\b)",
+        // 3: Overdue / Rolled over / Time Sensitive markers
+        "(\\(\\d+\\s+overdue\\)|\\b\\d+\\s+tasks?\\s+rolled\\s+over\\b|\\b\\d+\\s+rolled\\s+over\\b|\\b\\d+\\s+items?\\s+(?:carry|carries)\\s+an?\\s+urgent\\s+Time\\s+Sensitive\\s+flag\\b|\\bTime\\s+Sensitive\\b)",
         // 4: Key numerical category counts & completion statements
-        "(\\b\\d+\\s+(?:focus\\s+tasks?|trivial\\s+tasks?|trivial\\s+errands?|scheduled\\s+events?|active\\s+projects?|reminders?|pending\\s+items?|scheduled\\s+items?|items?\\s+in\\s+your\\s+Tasking\\s+Priority\\s+sequence)\\b|\\bcompleted\\s+cleanly\\b|\\bcurrently\\s+open\\b)",
+        "(\\b\\d+\\s+(?:focus\\s+tasks?|trivial\\s+tasks?|trivial\\s+errands?|scheduled\\s+events?|events?\\s+occurred|active\\s+projects?|reminders?|pending\\s+items?|scheduled\\s+items?|items?\\s+locked\\s+in|items?\\s+planned\\s+in\\s+sequence|items?\\s+in\\s+your\\s+Tasking\\s+Priority\\s+sequence|tasks?\\s+were\\s+ticked\\s+off)\\b|\\bcompleted\\s+cleanly\\b|\\bcurrently\\s+open\\b|\\bticked\\s+off\\b)",
         // 5: Parenthesized 24h event times
         "(\\(\\d{2}:\\d{2}(?:\\s*[-\\u2013\\u2014]\\s*\\d{2}:\\d{2})?\\))"
       ].join("|"),
@@ -3187,25 +3207,35 @@ const Dashboard = {
     const counts = b.counts || {};
     const isLockedDay = this.isPastDay() || this.isDaySealed(this.selectedDate);
 
-    const tallyItems = [
-      { key: "focus", label: "Focus", value: counts.focus_pending || 0, tone: "accent" },
-      { key: "trivial", label: "Trivial", value: counts.trivial_pending || 0, tone: "neutral" },
-      { key: "events", label: "Events", value: counts.events_pending || 0, tone: "neutral" }
-    ];
-    if ((counts.overdue_total || 0) > 0) {
-      tallyItems.push({ key: "overdue", label: "Overdue", value: counts.overdue_total, tone: "alert" });
-    } else if ((counts.queued_pending || 0) > 0) {
-      tallyItems.push({ key: "priority", label: "Priority", value: counts.queued_pending, tone: "accent" });
-    } else if ((counts.projects_total || 0) > 0) {
-      tallyItems.push({ key: "projects", label: "Projects", value: counts.projects_total, tone: "neutral" });
-    } else {
-      tallyItems.push({ key: "done", label: "Done", value: counts.total_completed || 0, tone: "done" });
+    const tallyItems = isLockedDay
+      ? [
+          { key: "locked", label: "Locked", value: (b.priority_queue || []).length || (counts.total_items || 0), tone: "accent" },
+          { key: "done", label: "Ticked", value: counts.total_completed || 0, tone: "done" },
+          { key: "events", label: "Events", value: (b.events || []).length, tone: "neutral" },
+          { key: "rolled", label: "Rolled", value: counts.rolled_over_total || counts.overdue_total || 0, tone: (counts.rolled_over_total || counts.overdue_total) ? "alert" : "neutral" },
+        ]
+      : [
+          { key: "focus", label: "Focus", value: counts.focus_pending || 0, tone: "accent" },
+          { key: "trivial", label: "Trivial", value: counts.trivial_pending || 0, tone: "neutral" },
+          { key: "events", label: "Events", value: counts.events_pending || 0, tone: "neutral" }
+        ];
+    if (!isLockedDay) {
+      if ((counts.overdue_total || 0) > 0) {
+        tallyItems.push({ key: "overdue", label: "Overdue", value: counts.overdue_total, tone: "alert" });
+      } else if ((counts.queued_pending || 0) > 0) {
+        tallyItems.push({ key: "priority", label: "Priority", value: counts.queued_pending, tone: "accent" });
+      } else if ((counts.projects_total || 0) > 0) {
+        tallyItems.push({ key: "projects", label: "Projects", value: counts.projects_total, tone: "neutral" });
+      } else {
+        tallyItems.push({ key: "done", label: "Done", value: counts.total_completed || 0, tone: "done" });
+      }
     }
 
     const renderQueueRow = (it, idx) => {
       const isDone = Boolean(it.completed);
       const itype = it.type || "task";
-      const isOverdue = Boolean(it.is_overdue && !isDone);
+      const isRolledHist = Boolean(isLockedDay && !isDone && itype !== "event" && (it.is_rolled_over || it.historical_status === "rolled_over"));
+      const isOverdue = Boolean(!isLockedDay && it.is_overdue && !isDone);
       const rankHtml = isDone
         ? `<span class="snapshot-unified-rank is-retired" title="Completed"><i data-lucide="check" style="width:13px;height:13px;"></i></span>`
         : `<span class="snapshot-unified-rank">${idx + 1}</span>`;
@@ -3230,7 +3260,8 @@ const Dashboard = {
       }
 
       const metaBits = [];
-      if (isOverdue) metaBits.push(`<span class="snapshot-meta-alert">Overdue</span>`);
+      if (isRolledHist) metaBits.push(`<span class="rolled-over-badge">Rolled over</span>`);
+      else if (isOverdue) metaBits.push(`<span class="snapshot-meta-alert">Overdue</span>`);
       if (it.time || it.time_label) metaBits.push(`<span class="font-mono">${this.escapeHtml(it.time || it.time_label)}</span>`);
       if (resolvedProjName) {
         metaBits.push(this.renderProjectTagHtml(resolvedProjName, resolvedProjColor, "padding:1px 6px; font-size:10.5px;"));
@@ -3241,7 +3272,7 @@ const Dashboard = {
       }
 
       return `
-        <div class="snapshot-unified-row snapshot-coalesce ${isDone ? 'completed' : ''}" data-snap-type="${itype}" data-snap-id="${it.id}">
+        <div class="snapshot-unified-row snapshot-coalesce ${isDone ? 'completed' : ''} ${isRolledHist ? 'is-rolled-over-hist' : ''}" data-snap-type="${itype}" data-snap-id="${it.id}">
           <div class="snapshot-unified-row-main">
             ${rankHtml}
             <input type="checkbox" class="snapshot-unified-checkbox" ${isDone ? 'checked' : ''} ${isLockedDay ? 'disabled' : ''}
@@ -3327,7 +3358,7 @@ const Dashboard = {
           <section class="snapshot-unified-section snapshot-stream-wide">
             <div class="snapshot-unified-section-header snapshot-coalesce">
               <span>Tasking Priority</span>
-              <span class="snapshot-unified-section-count" id="snapshotQueueRemainingLabel">${activeQueue.length} of ${queue.length} remaining</span>
+              <span class="snapshot-unified-section-count" id="snapshotQueueRemainingLabel">${isLockedDay ? `${retiredQueue.length} of ${queue.length} ticked off` : `${activeQueue.length} of ${queue.length} remaining`}</span>
             </div>
             ${queue.length > 0 ? `
               <div class="snapshot-unified-list ${queue.length >= 3 ? 'snapshot-unified-list--grid' : ''}" id="snapshotUnifiedQueueList">
@@ -3567,19 +3598,20 @@ const Dashboard = {
               cbDisabled = "disabled";
               cbTitle = "Cannot complete future tasks before the date arrives";
             }
-            const isSubOverdue = Boolean(!isCompleted && (t.is_overdue || t.is_rolled_over || (t.urgency && t.urgency.label === "Overdue")));
+            const isHistRolled = Boolean(isPast && !isCompleted && t.is_rolled_over);
+            const isSubOverdue = Boolean(!isPast && !isCompleted && (t.is_overdue || t.is_rolled_over || (t.urgency && t.urgency.label === "Overdue")));
             return `
-              <div class="task-item ${isCompleted ? 'completed' : ''} ${isPast ? 'is-locked' : ''}" style="padding: 8px 10px; font-size: 13px;">
+              <div class="task-item ${isCompleted ? 'completed' : ''} ${isPast ? 'is-locked' : ''} ${isHistRolled ? 'is-rolled-over-hist' : ''}" style="padding: 8px 10px; font-size: 13px;">
                 <span class="priority-num-badge" title="Subtask priority #${idx + 1}">${rankStr}</span>
                 <input type="checkbox" class="task-checkbox" ${isCompleted ? 'checked' : ''} ${cbDisabled}
                        onchange="Dashboard.toggleTaskStatus(${t.id}, this.checked)" title="${cbTitle}">
                 <div class="task-body" onclick="${isPast ? '' : `EntityModal.open('task', ${t.id})`}" title="${isPast ? 'Locked historical task' : 'Click to edit or re-sort'}">
-                  <span class="task-title" style="font-size: 13px; ${isCompleted ? 'text-decoration: line-through; color: var(--text-dim);' : ''}">
+                  <span class="task-title" style="font-size: 13px; ${isCompleted ? 'text-decoration: line-through; color: var(--text-dim);' : (isHistRolled ? 'color: var(--text-dim);' : '')}">
                     ${this.escapeHtml(t.title)}
                   </span>
                   ${isSubOverdue ? `<span class="urgency-badge overdue" style="font-size:9px; padding:1px 5px; margin-left:6px;">OVERDUE</span>` : ''}
                 </div>
-                ${isPast ? '<span style="font-size:11px; color:var(--text-dim);"><i data-lucide="lock" style="width:11px;height:11px;display:inline-block;vertical-align:-1px;"></i></span>' : `<button class="action-icon-btn" onclick="event.stopPropagation(); EntityModal.open('task', ${t.id})" title="Edit / Re-sort" style="padding: 3px 8px;"><i data-lucide="edit-3" style="width:11px;height:11px;"></i></button>`}
+                ${isPast ? (isHistRolled ? '<span class="rolled-over-badge">Rolled over</span>' : '') : `<button class="action-icon-btn" onclick="event.stopPropagation(); EntityModal.open('task', ${t.id})" title="Edit / Re-sort" style="padding: 3px 8px;"><i data-lucide="edit-3" style="width:11px;height:11px;"></i></button>`}
               </div>
             `;
           }).join('')}
@@ -3637,9 +3669,10 @@ const Dashboard = {
 
     list.forEach((task, idx) => {
       const isCompleted = task.status === "completed";
+      const isHistRolled = Boolean(isPast && !isCompleted && task.is_rolled_over);
       const cleanTitle = (task.title || "").replace(/^\s*\[.*?\]\s*/, '');
       const el = document.createElement("div");
-      el.className = `task-item ${isCompleted ? "completed" : ""} ${isPast ? "is-locked" : ""}`;
+      el.className = `task-item ${isCompleted ? "completed" : ""} ${isPast ? "is-locked" : ""} ${isHistRolled ? "is-rolled-over-hist" : ""}`;
       el.dataset.taskId = task.id;
 
       const rankStr = String(idx + 1).padStart(2, "0");
@@ -3648,7 +3681,7 @@ const Dashboard = {
       const dueText = task.due_date ? App.formatMilitaryTime(task.due_date) : (task.due_date_raw ? App.formatMilitaryTime(task.due_date_raw) : "");
 
       const isTimeSensitive = Boolean(task.is_time_sensitive);
-      const isOverdue = Boolean(!isCompleted && (task.is_overdue || task.is_rolled_over || (task.urgency && task.urgency.label === "Overdue")));
+      const isOverdue = Boolean(!isPast && !isCompleted && (task.is_overdue || task.is_rolled_over || (task.urgency && task.urgency.label === "Overdue")));
       const badgeHtml = isCompleted
         ? ''
         : (isOverdue
@@ -3692,11 +3725,11 @@ const Dashboard = {
         ? '<span class="drag-handle disabled" title="Past records are locked"><i data-lucide="lock" style="width:12px;height:12px;display:inline-block;vertical-align:-1px;"></i></span>' 
         : '<span class="drag-handle" title="Hold & drag to reorder">≡</span>';
 
-      const actionsHtml = isPast ? `
+      const actionsHtml = isPast ? (isHistRolled ? `
         <div class="task-actions">
-          <span style="font-size:11px; color:var(--text-dim);" title="Archived item locked"><i data-lucide="lock" style="width:11px;height:11px;display:inline-block;vertical-align:-1px;"></i> Locked</span>
+          <span class="rolled-over-badge" title="Unfinished task carried forward after this day">Rolled over</span>
         </div>
-      ` : `
+      ` : '') : `
         <div class="task-actions">
           <button class="action-icon-btn ${isTimeSensitive ? 'active-ts' : ''}" onclick="event.stopPropagation(); Dashboard.toggleTaskTimeSensitive(${task.id})" title="${isTimeSensitive ? 'Remove TIME SENSITIVE flag' : 'Mark as TIME SENSITIVE'}"><i data-lucide="clock" style="width:11px;height:11px;${isTimeSensitive ? 'color:var(--urgent-orange);' : ''}"></i></button>
           <button class="action-icon-btn" onclick="event.stopPropagation(); EntityModal.open('task', ${task.id})" title="Edit / Re-sort"><i data-lucide="edit-3" style="width:11px;height:11px;"></i></button>
@@ -3710,7 +3743,7 @@ const Dashboard = {
         <input type="checkbox" class="task-checkbox" ${checkboxAttr} ${checkboxDisabled}
                onchange="Dashboard.toggleTaskStatus(${task.id}, this.checked)" title="${checkboxTitle}">
         <div class="task-body" onclick="${isPast ? '' : `EntityModal.open('task', ${task.id})`}" title="${isPast ? 'Locked historical record' : 'Click to view details, edit, or re-sort'}">
-          <div class="task-title" style="${isCompleted ? 'text-decoration: line-through; color: var(--text-dim);' : ''}">
+          <div class="task-title" style="${isCompleted ? 'text-decoration: line-through; color: var(--text-dim);' : (isHistRolled ? 'color: var(--text-dim);' : '')}">
             ${this.escapeHtml(cleanTitle)}
           </div>
           <div class="task-meta">
@@ -3872,7 +3905,6 @@ const Dashboard = {
             <div class="task-title" style="${isCompleted ? 'text-decoration: line-through; color: var(--text-dim);' : ''}">${this.escapeHtml(e.title)}</div>
             ${e.project_name ? this.renderProjectTagHtml(e.project_name, e.project_color) : ''}
           </div>
-          ${isPast ? '<span style="font-size:11px; color:var(--text-dim);"><i data-lucide="lock" style="width:11px;height:11px;display:inline-block;vertical-align:-1px;"></i> Locked</span>' : ''}
         `;
         container.appendChild(div);
       });
@@ -3986,7 +4018,6 @@ const Dashboard = {
             <div class="task-title" style="${r.is_dismissed ? 'text-decoration: line-through; color: var(--text-dim);' : ''}">${remMeta.badgeHtml}${this.escapeHtml(remMeta.displayTitle)}</div>
             ${r.details ? `<div style="font-size: 12px; color: var(--text-muted);">${this.escapeHtml(r.details)}</div>` : ''}
           </div>
-          ${isPast ? '<span style="font-size:11px; color:var(--text-dim);"><i data-lucide="lock" style="width:11px;height:11px;display:inline-block;vertical-align:-1px;"></i> Locked</span>' : ''}
         `;
         container.appendChild(div);
       });

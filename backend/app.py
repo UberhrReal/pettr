@@ -583,11 +583,11 @@ async def toggle_task_time_sensitive_endpoint(task_id: int):
     return {"status": "success", "task": task}
 
 @app.get("/api/daily-intel", dependencies=[Depends(auth.require_auth)])
-async def get_daily_intel_endpoint(date: Optional[str] = None, refresh: bool = False, hour: Optional[int] = None):
+async def get_daily_intel_endpoint(date: Optional[str] = None, refresh: bool = False, hour: Optional[int] = None, minute: Optional[int] = None):
     profile = get_user_profile()
     user_name = profile.get("user_name", "User")
     target = datetime.date.fromisoformat(date) if date else datetime.date.today()
-    return await daily_intel.get_or_generate_daily_intel(target, user_name, force_refresh=refresh, client_hour=hour)
+    return await daily_intel.get_or_generate_daily_intel(target, user_name, force_refresh=refresh, client_hour=hour, client_minute=minute)
 
 # --- Events & Reminders Routes ---
 
@@ -1173,6 +1173,8 @@ async def get_snapshot_briefing(request: Request, date: Optional[str] = None, ho
     user_name = profile.get("user_name", "User")
 
     lock_info = database.get_snapshot_lock(date_str)
+    is_past_day = target < client_now.date()
+    effective_locked = True if is_past_day else bool(lock_info.get("is_locked"))
     briefing = database.build_procedural_snapshot_briefing(target, today_date=client_now.date())
     remark_text = lock_info.get("llm_remark")
     remark_source = lock_info.get("remark_source") or "curated"
@@ -1189,7 +1191,8 @@ async def get_snapshot_briefing(request: Request, date: Optional[str] = None, ho
     return {
         "status": "success",
         "date": date_str,
-        "is_locked": bool(lock_info.get("is_locked")),
+        "is_locked": effective_locked,
+        "auto_locked": is_past_day,
         "locked_at": lock_info.get("locked_at"),
         "briefing": briefing,
         "remark": briefing["remark"],

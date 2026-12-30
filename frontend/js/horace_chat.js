@@ -85,6 +85,9 @@ const HoraceChat = {
 
     if (typeof window.Horace3D !== "undefined" && Horace3D.setMood) {
       Horace3D.setMood(mood);
+      if (mood === "happy" && Horace3D.triggerCelebration) {
+        Horace3D.triggerCelebration(1.55);
+      }
     }
     if (mood !== "thinking" && !this.isSending) {
       this.updateLiveStatus();
@@ -553,6 +556,10 @@ const HoraceChat = {
     const btn = document.getElementById("horaceToggleBtn");
 
     document.body.classList.add("horace-summoned");
+    if (typeof App !== "undefined") {
+      if (App.toggleMobileTabFab) App.toggleMobileTabFab(false);
+      if (App.toggleMobileToolWheel) App.toggleMobileToolWheel(false);
+    }
     if (panel) {
       this.restorePanelSize();
       this.applyDragPosition();
@@ -1185,12 +1192,18 @@ const HoraceChat = {
 
   syncPlayDrawerState() {
     if (typeof Horace3D === "undefined") return;
-    const bedBtn = document.getElementById("horaceObjBedBtn");
-    const splashBtn = document.getElementById("horaceObjSplashBtn");
-    const bedActive = Boolean(Horace3D._sceneObjects && Horace3D._sceneObjects.bed && Horace3D._sceneObjects.bed.active);
-    const splashActive = Boolean(Horace3D._sceneObjects && Horace3D._sceneObjects.splash && Horace3D._sceneObjects.splash.active);
-    if (bedBtn) bedBtn.classList.toggle("is-active", bedActive);
-    if (splashBtn) splashBtn.classList.toggle("is-active", splashActive);
+    const objMap = {
+      bed: "horaceObjBedBtn",
+      splash: "horaceObjSplashBtn",
+      lantern: "horaceObjLanternBtn",
+      yarn: "horaceObjYarnBtn",
+      musicbox: "horaceObjMusicBtn",
+    };
+    const objs = Horace3D._sceneObjects || {};
+    Object.entries(objMap).forEach(([key, btnId]) => {
+      const btn = document.getElementById(btnId);
+      if (btn) btn.classList.toggle("is-active", Boolean(objs[key] && objs[key].active));
+    });
   },
 
   async clearChat() {

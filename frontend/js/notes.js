@@ -154,7 +154,8 @@ const Notes = {
     this.saveTimeout = setTimeout(() => this.saveCurrentNote(), 600);
   },
 
-  async loadNotes(preferredNoteId = null) {
+  async loadNotes(preferredNoteId = null, options = {}) {
+    const preserveEditor = Boolean(options && options.preserveEditor);
     try {
       const [notesRes, foldersRes, projectsRes] = await Promise.all([
         fetch("/api/notes"),
@@ -187,7 +188,11 @@ const Notes = {
       if (targetId) {
         const match = this.allNotes.find(n => String(n.id) === String(targetId));
         if (match) {
-          this.selectNote(match);
+          if (preserveEditor && String(match.id) === String(this.currentNoteId)) {
+            this.renderFolderContextBar();
+          } else {
+            this.selectNote(match);
+          }
           return this.allNotes;
         }
       }
@@ -1086,9 +1091,28 @@ const Notes = {
         this.currentFolderName = data.note.folder_name || null;
         this.currentEventId = data.note.event_id || null;
         this.currentEventTitle = data.note.event_title || null;
+        const activeNoteTitle = document.getElementById("notesMediaActiveNoteTitle");
+        if (activeNoteTitle) activeNoteTitle.textContent = data.note.title || "Untitled";
         const statusEl = document.getElementById("noteSaveStatus");
         if (statusEl) statusEl.textContent = `Auto-saved at ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-        await this.loadNotes(this.currentNoteId);
+
+        // Update local cache and sidebar in-place so autosave never replaces editor.innerHTML or resets the caret
+        const savedId = String(data.note.id);
+        const existingIdx = this.allNotes.findIndex(n => String(n.id) === savedId);
+        if (existingIdx >= 0) {
+          this.allNotes[existingIdx] = { ...this.allNotes[existingIdx], ...data.note };
+        } else {
+          this.allNotes.unshift(data.note);
+        }
+        this.allNotes.sort((a, b) => {
+          const ua = String(a.updated_at || "");
+          const ub = String(b.updated_at || "");
+          if (ub !== ua) return ub.localeCompare(ua);
+          return Number(b.id || 0) - Number(a.id || 0);
+        });
+        this.renderSidebar(this.allNotes);
+        this.renderFolderContextBar();
+        this.updateBulkBarUI();
       }
     } catch (err) {
       const statusEl = document.getElementById("noteSaveStatus");

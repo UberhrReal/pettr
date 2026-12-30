@@ -287,6 +287,8 @@ const EdimensionWebview = {
             } else if (msg.type === "state" && msg.status) {
               this.status = msg.status;
               this.renderStatus();
+            } else if (msg.type === "external_link" && msg.url) {
+              this.promptOpenExternalLink(msg.url, msg.reason || "external");
             }
             if (msg.error && typeof App !== "undefined" && App.showToast) {
               App.showToast(msg.error, true);
@@ -310,6 +312,39 @@ const EdimensionWebview = {
       }
     });
     return this._connectPromise;
+  },
+
+  promptOpenExternalLink(url, reason = "external") {
+    const clean = String(url || "").trim();
+    if (!/^https?:\/\//i.test(clean)) return;
+    let hostLabel = clean;
+    try { hostLabel = new URL(clean).hostname.replace(/^www\./, ""); } catch (_) {}
+    const existing = document.getElementById("edimExternalLinkBanner");
+    if (existing) existing.remove();
+    const hostEl = document.getElementById("edimWebviewViewport") || document.body;
+    const banner = document.createElement("div");
+    banner.id = "edimExternalLinkBanner";
+    banner.style.cssText = "position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:40;display:inline-flex;align-items:center;gap:10px;padding:8px 12px;border-radius:999px;background:rgba(15,23,42,0.92);color:#f8fafc;border:1px solid rgba(148,163,184,0.35);box-shadow:0 12px 30px rgba(0,0,0,0.4);font-size:12px;max-width:calc(100% - 24px);backdrop-filter:blur(12px);";
+    const lbl = document.createElement("span");
+    lbl.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px;";
+    lbl.textContent = reason === "download" ? `Download link (${hostLabel})` : `External link (${hostLabel})`;
+    const link = document.createElement("a");
+    link.href = clean;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "Open in browser";
+    link.style.cssText = "color:#38bdf8;font-weight:600;text-decoration:none;white-space:nowrap;";
+    link.onclick = () => setTimeout(() => banner.remove(), 120);
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.textContent = "×";
+    closeBtn.style.cssText = "background:none;border:none;color:#cbd5e1;font-size:16px;line-height:1;cursor:pointer;padding:0 2px;";
+    closeBtn.onclick = () => banner.remove();
+    banner.append(lbl, link, closeBtn);
+    if (getComputedStyle(hostEl).position === "static") hostEl.style.position = "relative";
+    hostEl.appendChild(banner);
+    if (this._extBannerTimer) clearTimeout(this._extBannerTimer);
+    this._extBannerTimer = setTimeout(() => banner.remove(), 12000);
   },
 
   sendWs(payload) {

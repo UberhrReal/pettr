@@ -455,6 +455,11 @@ body {
   transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.mobile-banner-sep,
+.mobile-banner-greeting {
+  display: none;
+}
+
 .brand-title {
   font-family: var(--font-logo);
   font-style: normal;
@@ -21777,11 +21782,39 @@ body.horace-summoned {
     position: relative !important;
   }
   .brand-centre {
-    order: 1 !important;
+    order: 0 !important;
     margin-right: auto !important;
-    align-items: flex-start !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 10px !important;
     text-align: left !important;
     min-width: 0;
+  }
+  .brand-centre .brand-title {
+    font-size: 19px !important;
+    letter-spacing: 0.24em !important;
+    text-indent: 0 !important;
+    flex-shrink: 0;
+  }
+  .mobile-banner-sep {
+    display: inline-block !important;
+    width: 1px;
+    height: 15px;
+    background: color-mix(in srgb, var(--text-muted) 42%, transparent);
+    flex-shrink: 0;
+  }
+  .mobile-banner-greeting {
+    display: inline-block !important;
+    font-family: var(--font-heading, var(--font-sans));
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 36vw;
   }
   .brand-full-name,
   .brand-tagline-carousel,
@@ -21794,7 +21827,8 @@ body.horace-summoned {
   #refreshDailyIntelBtn,
   #missionClockWidget,
   .mission-clock-widget,
-  .standalone-backlog-card {
+  .standalone-backlog-card,
+  .scenic-world-quick {
     display: none !important;
   }
 
@@ -21808,12 +21842,46 @@ body.horace-summoned {
   #systemStatusPill,
   #horaceToggleBtn,
   .cmd-palette-trigger-btn,
-  .theme-trigger-btn,
-  .header-utility-tab-btn,
+  #headerGuideBtn,
   #headerLockBtn,
   .lock-btn,
   #scenicModeToggleBtn {
     display: none !important;
+  }
+  #themeBtnSliderToggle {
+    display: inline-flex !important;
+    order: 2 !important;
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    padding: 0 !important;
+    border-radius: 11px !important;
+    border: 1px solid var(--glass-edge) !important;
+    background: var(--glass-sheet-elevated) !important;
+    color: var(--text-main) !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+    margin: 0 !important;
+    position: relative !important;
+  }
+  #headerSettingsBtn {
+    display: inline-flex !important;
+    order: 3 !important;
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    padding: 0 !important;
+    border-radius: 11px !important;
+    border: 1px solid var(--glass-edge) !important;
+    background: var(--glass-sheet-elevated) !important;
+    color: var(--text-main) !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-shrink: 0 !important;
+    margin: 0 !important;
   }
 
   #tailscaleStatusPopover,
@@ -21835,7 +21903,7 @@ body.horace-summoned {
   }
   .mobile-tool-wheel-wrap {
     display: block !important;
-    order: 3 !important;
+    order: 4 !important;
     position: relative;
     z-index: 10028;
     flex-shrink: 0;
@@ -21875,7 +21943,7 @@ body.horace-summoned {
     position: absolute;
     top: 46px;
     right: 0;
-    width: min(296px, calc(100vw - 24px));
+    width: min(312px, calc(100vw - 24px));
     padding: 8px;
     border-radius: 20px;
     border: 1px solid var(--glass-edge);
@@ -21884,7 +21952,7 @@ body.horace-summoned {
     -webkit-backdrop-filter: blur(18px) saturate(160%);
     box-shadow: 0 18px 42px rgba(4, 8, 22, 0.44);
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 6px;
     opacity: 0;
     pointer-events: none;
@@ -21924,35 +21992,41 @@ body.horace-summoned {
   .main-content {
     padding: 6px 10px 106px 10px !important;
   }
+  .quick-input-section .greeting-container,
   .greeting-container {
-    margin-bottom: 6px !important;
-    padding: 0 2px !important;
-  }
-  .greeting-text {
-    font-size: clamp(18px, 5.2vw, 22px) !important;
-    line-height: 1.15 !important;
+    display: none !important;
   }
   .quick-input-section {
-    padding: 8px 9px !important;
-    border-radius: 14px !important;
-    margin-bottom: 8px !important;
+    padding: 12px 12px !important;
+    border-radius: 18px !important;
+    margin-bottom: 10px !important;
+    border: 1px solid color-mix(in srgb, var(--accent-cyan) 18%, var(--glass-edge)) !important;
+    box-shadow: 0 10px 28px rgba(4, 8, 22, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
   }
   .quick-input-wrapper {
-    min-height: 40px !important;
-    padding: 3px 4px 3px 10px !important;
-    gap: 4px !important;
+    min-height: 48px !important;
+    padding: 4px 5px 4px 12px !important;
+    border-radius: 14px !important;
+    gap: 6px !important;
+    border: 1px solid color-mix(in srgb, var(--glass-edge) 85%, transparent) !important;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease !important;
+  }
+  .quick-input-wrapper:focus-within {
+    border-color: color-mix(in srgb, var(--accent-cyan) 62%, var(--glass-edge)) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-cyan) 14%, transparent) !important;
   }
   .quick-input-wrapper .quick-input-box {
-    padding: 5px 4px !important;
-    font-size: 15px !important;
+    padding: 7px 4px !important;
+    font-size: 15.5px !important;
   }
   .voice-input-btn,
   .manual-create-btn,
   .quick-submit-btn {
-    min-height: 34px !important;
-    min-width: 34px !important;
-    padding: 0 9px !important;
-    font-size: 12px !important;
+    min-height: 38px !important;
+    min-width: 38px !important;
+    padding: 0 11px !important;
+    font-size: 12.5px !important;
+    border-radius: 10px !important;
   }
   .dashboard-date-navigator {
     padding: 5px 7px !important;
@@ -22065,8 +22139,10 @@ body.horace-summoned {
     right: 16px;
     bottom: calc(18px + env(safe-area-inset-bottom, 0px));
     z-index: 10025;
+    pointer-events: none !important;
   }
   .mobile-tab-fab-btn {
+    pointer-events: auto;
     width: 52px;
     height: 52px;
     border-radius: 17px;
@@ -22099,20 +22175,34 @@ body.horace-summoned {
       0 0 26px color-mix(in srgb, var(--accent-cyan) 42%, transparent);
   }
   .mobile-tab-fab-menu {
+    position: absolute;
+    bottom: 62px;
+    right: 0;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
     gap: 7px;
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
     transform-origin: bottom right;
     transform: translateY(12px) scale(0.88);
-    transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.18s;
   }
   .mobile-tab-fab-wrap.is-open .mobile-tab-fab-menu {
     opacity: 1;
+    visibility: visible;
     pointer-events: auto;
     transform: translateY(0) scale(1);
+    transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
+  }
+  body.horace-summoned #mobileTabFabWrap,
+  body.horace-summoned #mobileTabFabBackdrop,
+  body.horace-summoned #mobileToolWheelWrap,
+  body.horace-summoned #mobileToolWheelBackdrop,
+  body.horace-summoned .edim-edge-handle {
+    display: none !important;
+    pointer-events: none !important;
   }
   .mobile-tab-fab-item {
     display: inline-flex;
@@ -22169,4 +22259,24 @@ body.horace-summoned {
     height: 48px;
     border-radius: 15px;
   }
+}
+
+.rolled-over-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--urgent-orange, #f59e0b);
+  background: color-mix(in srgb, var(--urgent-orange, #f59e0b) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--urgent-orange, #f59e0b) 36%, transparent);
+}
+
+.task-item.is-rolled-over-hist,
+.snapshot-unified-row.is-rolled-over-hist {
+  opacity: 0.68;
 }

@@ -92,12 +92,44 @@ def get_historical_milestones_for_period(
     return sliced if len(sliced) >= 2 else candidates
 
 
+def _compute_diurnal_fact_slot(period: str, hour: int, minute: int, count: int) -> Tuple[int, int]:
+    """
+    Partitions a diurnal period's minute span evenly across `count` facts and returns
+    (slot_index, seconds_until_next_change). Matches get_diurnal_period() hour boundaries.
+    """
+    if count <= 1:
+        return 0, 3600
+    h = max(0, min(23, int(hour)))
+    m = max(0, min(59, int(minute)))
+    p = (period or "dawn").strip().lower()
+    if p == "dawn":
+        elapsed_min = max(0, min(359, (h - 6) * 60 + m))
+        total_min = 360
+    elif p == "afternoon":
+        elapsed_min = max(0, min(299, (h - 12) * 60 + m))
+        total_min = 300
+    elif p == "evening":
+        elapsed_min = max(0, min(239, (h - 17) * 60 + m))
+        total_min = 240
+    else:
+        offset_h = (h - 21) % 24
+        elapsed_min = max(0, min(539, offset_h * 60 + m))
+        total_min = 540
+    slot_len = total_min / float(count)
+    slot_idx = min(count - 1, max(0, int(elapsed_min / slot_len)))
+    next_boundary_min = (slot_idx + 1) * slot_len
+    secs_left = max(30, int(round((next_boundary_min - elapsed_min) * 60)))
+    return slot_idx, secs_left
+
+
 def get_historical_milestone_or_fact(
     target_date: datetime.date,
     avoid_fact: Optional[str] = None,
     period: Optional[str] = None,
+    client_hour: Optional[int] = None,
+    client_minute: Optional[int] = None,
 ) -> str:
-    """Returns a historical milestone for target_date (scoped to diurnal period when provided)."""
+    """Returns a historical milestone for target_date evenly rotated across the diurnal window."""
     candidates = get_historical_milestones_for_period(target_date, period) if period else get_historical_milestones_for_date(target_date)
     if avoid_fact:
         different = [c for c in candidates if c.strip().lower() != avoid_fact.strip().lower()]
@@ -107,6 +139,10 @@ def get_historical_milestone_or_fact(
         different_day = [c for c in all_for_day if c.strip().lower() != avoid_fact.strip().lower()]
         if different_day:
             return random.choice(different_day)
+    if period and client_hour is not None and len(candidates) > 1:
+        minute_val = 0 if client_minute is None else client_minute
+        slot_idx, _ = _compute_diurnal_fact_slot(period, client_hour, minute_val, len(candidates))
+        return candidates[slot_idx]
     return candidates[0]
 
 # Day of week momentum taglines
@@ -1035,6 +1071,7 @@ async def get_or_generate_daily_intel(target_date: Optional[datetime.date] = Non
                                       user_name: str = "User",
                                       force_refresh: bool = False,
                                       client_hour: Optional[int] = None,
+                                      client_minute: Optional[int] = None,
                                       db_path: Optional[Path] = None) -> Dict[str, Any]:
     """
     Fetches daily intelligence and typewriter lines.
@@ -1044,11 +1081,17 @@ async def get_or_generate_daily_intel(target_date: Optional[datetime.date] = Non
     today = target_date or datetime.date.today()
     date_key = today.strftime("%Y-%m-%d")
     date_label = today.strftime("%A, %B %d")
-    effective_hour = client_hour if client_hour is not None else datetime.datetime.now().hour
+    now_dt = datetime.datetime.now()
+    effective_hour = client_hour if client_hour is not None else now_dt.hour
+    effective_minute = client_minute if client_minute is not None else now_dt.minute
     period = get_diurnal_period(effective_hour)
     period_key = f"{date_key}_{period}"
 
-    fact = get_historical_milestone_or_fact(today, period=period)
+    period_facts = get_historical_milestones_for_period(today, period=period)
+    slot_idx, secs_until_next = _compute_diurnal_fact_slot(
+        period, effective_hour, effective_minute, len(period_facts)
+    )
+    fact = period_facts[slot_idx] if period_facts else get_historical_milestone_or_fact(today, period=period)
     default_subtext = f"{date_label} · 💡 {fact}"
 
     # 1. Check SQLite Cache
@@ -1061,15 +1104,8 @@ async def get_or_generate_daily_intel(target_date: Optional[datetime.date] = Non
                     cached = base_cached
 
         if cached and cached.get("phrases") and len(cached["phrases"]) > 0:
-            cached_subtext = cached.get("subtext") or default_subtext
-            if "·" not in cached_subtext and "💡" not in cached_subtext:
-                cached_subtext = default_subtext
-            if any(slogan in cached_subtext for slogan in ["Thursday thrust", "Wednesday wave", "Tuesday tempo", "Monday momentum", "Friday finale", "Saturday scan", "Sunday synch", "Deep work sprint"]):
-                cached_subtext = default_subtext
-
             cached_fact = fact
-            if cached_subtext and "💡" in cached_subtext:
-                cached_fact = cached_subtext.split("💡")[-1].strip()
+            cached_subtext = f"{date_label} · 💡 {cached_fact}"
 
             phrases_to_return = cached["phrases"]
             stale_name_in_phrases = (user_name != "Hong Rong") and any("Hong Rong" in p for p in phrases_to_return)
@@ -1167,6 +1203,10 @@ async def get_or_generate_daily_intel(target_date: Optional[datetime.date] = Non
                 "phrases": phrases_to_return,
                 "subtext": cached_subtext,
                 "milestone": cached_fact,
+                "period": period,
+                "period_facts": period_facts,
+                "fact_slot_index": slot_idx,
+                "next_fact_change_ms": secs_until_next * 1000,
                 "holiday": get_holiday_info(today),
                 "source": "cache",
                 "cached": True
@@ -1297,6 +1337,10 @@ async def get_or_generate_daily_intel(target_date: Optional[datetime.date] = Non
         "phrases": final_phrases,
         "subtext": subtext,
         "milestone": chosen_fact,
+        "period": period,
+        "period_facts": period_facts,
+        "fact_slot_index": slot_idx,
+        "next_fact_change_ms": secs_until_next * 1000,
         "holiday": get_holiday_info(today),
         "source": source,
         "cached": False

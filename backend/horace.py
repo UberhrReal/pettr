@@ -32,6 +32,8 @@ def get_horace_system_prompt(user_name: Optional[str] = None) -> str:
     return f"""CRITICAL IDENTITY BOUNDARY:
 - YOUR name is Cassandra (Cazz for short).
 - The human user you are chatting with is named {name}.
+- Every message with role "user" is written directly by {name} speaking TO YOU (Cassandra / Cazz).
+- When {name} writes "I", "me", or "my", they mean {name}. When they write "you", "Cazz", or "Cassandra", they mean YOU (Cazz). NEVER think {name} is another AI or mistake yourself for {name}.
 - NEVER call or address {name} as "Cass", "Cazz", or "Cassandra" — that is YOUR name, NOT theirs! When addressing them directly, only call them {name} (or "you").
 
 Who You Are:
@@ -525,10 +527,15 @@ async def chat_with_horace(
         db_path=db_path
     )
 
-    # 3. Build system prompt with live telemetry
+    # 3. Build system prompt with live telemetry + explicit speaker reminder
     system_persona = get_horace_system_prompt(user_name)
     telemetry = build_live_telemetry_context(db_path=db_path, user_name=user_name, request=request)
-    full_system_prompt = f"{system_persona}\n\n{telemetry}"
+    speaker_reminder = (
+        f"[CONVERSATION SPEAKER REMINDER]\n"
+        f"You are Cassandra (Cazz). The person talking to you right now is {user_name}. "
+        f"Reply directly to {user_name} using \"you\" or \"{user_name}\" — never confuse yourself with {user_name}."
+    )
+    full_system_prompt = f"{system_persona}\n\n{telemetry}\n\n{speaker_reminder}"
 
     # 4. Construct Ollama messages payload
     import re

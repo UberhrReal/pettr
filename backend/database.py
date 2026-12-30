@@ -1087,6 +1087,44 @@ def create_task(title: str,
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (title, description, project_id, tier, due_date, due_date_raw, recurrence, target_order, time_sensitive_val, course_id, now_created_str))
         task_id = cursor.lastrowid
+        # Auto-insert items with deadlines on the current day into today's Tasking Priority sequence
+        if due_date:
+            task_day = str(due_date).split("T")[0].split(" ")[0]
+            today_iso = datetime.date.today().isoformat()
+            if task_day == today_iso:
+                order_row = conn.execute("SELECT order_data FROM daily_orders WHERE date = ?", (today_iso,)).fetchone()
+                try:
+                    cur_order = json.loads(order_row["order_data"]) if (order_row and order_row["order_data"]) else []
+                except Exception:
+                    cur_order = []
+                already = any(
+                    isinstance(it, dict) and (it.get("type", "task") == "task") and str(it.get("id")) == str(task_id)
+                    for it in cur_order
+                )
+                if not already:
+                    mil = format_military_time(due_date)
+                    p_name = None
+                    p_color = None
+                    if project_id:
+                        pr_row = conn.execute("SELECT name, color FROM projects WHERE id = ?", (project_id,)).fetchone()
+                        if pr_row:
+                            p_name = pr_row["name"]
+                            p_color = pr_row["color"]
+                    cur_order.append({
+                        "type": "task",
+                        "id": int(task_id),
+                        "title": title,
+                        "tier": tier,
+                        "time": f"@ {mil}" if mil else "",
+                        "completed": False,
+                        "project_name": p_name,
+                        "project_color": p_color,
+                    })
+                    conn.execute("""
+                        INSERT INTO daily_orders (date, order_data, updated_at)
+                        VALUES (?, ?, CURRENT_TIMESTAMP)
+                        ON CONFLICT(date) DO UPDATE SET order_data = excluded.order_data, updated_at = CURRENT_TIMESTAMP
+                    """, (today_iso, json.dumps(cur_order)))
     return get_task_by_id(task_id, db_path)
 
 def get_task_by_id(task_id: int, db_path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
@@ -1135,10 +1173,46 @@ def get_tasks_for_day(target_date: Optional[datetime.date] = None, db_path: Opti
 
     date_str = target_date.strftime("%Y-%m-%d")
     is_today = (target_date == effective_today)
+    is_past = (target_date < effective_today)
     conn = get_connection(db_path)
 
-    # 1. Fetch tasks scheduled or completed for this specific target_date
-    if is_today:
+    # 1. Fetch tasks scheduled, completed, or historically locked/rolled over for this target_date
+    pinned_ids: set = set()
+    rollover_ids: set = set()
+    if is_past:
+        pinned_ids = set(_get_daily_order_task_ids(conn, date_str))
+        rollover_rows = conn.execute(
+            "SELECT DISTINCT task_id FROM task_rollovers WHERE from_date = date(?)",
+            (date_str,),
+        ).fetchall()
+        rollover_ids = {int(rr["task_id"]) for rr in rollover_rows}
+        extra_clause = ""
+        params: List[Any] = [date_str, date_str, date_str, date_str]
+        if pinned_ids:
+            placeholders = ",".join(["?"] * len(pinned_ids))
+            extra_clause = f" OR t.id IN ({placeholders})"
+            params.extend(sorted(pinned_ids))
+        query = f"""
+            SELECT DISTINCT t.*, p.name as project_name, p.color as project_color,
+                   c.course_code as course_code, c.course_name as course_name, c.color as course_color
+            FROM tasks t
+            LEFT JOIN projects p ON t.project_id = p.id
+            LEFT JOIN edimension_courses c ON t.course_id = c.id
+            WHERE t.status != 'cancelled'
+              AND (
+                  DATE(t.due_date) = DATE(?)
+                  OR (t.status = 'completed' AND (DATE(t.completed_at) = DATE(?) OR (t.completed_at IS NULL AND DATE(t.due_date) = DATE(?))))
+                  OR t.id IN (SELECT task_id FROM task_rollovers WHERE from_date = date(?))
+                  {extra_clause}
+              )
+            ORDER BY
+                CASE WHEN t.status = 'completed' AND DATE(t.completed_at) = DATE('{date_str}') THEN 1 ELSE 0 END ASC,
+                t.priority_order ASC,
+                t.due_date ASC,
+                t.created_at ASC
+        """
+        rows = conn.execute(query, tuple(params)).fetchall()
+    elif is_today:
         query = """
             SELECT t.*, p.name as project_name, p.color as project_color,
                    c.course_code as course_code, c.course_name as course_name, c.color as course_color
@@ -1175,18 +1249,43 @@ def get_tasks_for_day(target_date: Optional[datetime.date] = None, db_path: Opti
     standalone_focus = []
     standalone_trivial = []
 
+    def _apply_day_task_flags(item_d: Dict[str, Any]) -> None:
+        due_day = str(item_d["due_date"]).split("T")[0].split(" ")[0] if item_d.get("due_date") else None
+        comp_day = str(item_d["completed_at"]).split("T")[0].split(" ")[0] if item_d.get("completed_at") else None
+        created_day = str(item_d["created_at"]).split("T")[0].split(" ")[0] if item_d.get("created_at") else None
+        tid_int = int(item_d["id"])
+        if is_past:
+            completed_on_day = bool(
+                item_d.get("status") == "completed"
+                and (
+                    comp_day == date_str
+                    or (comp_day is None and due_day == date_str)
+                    or (due_day == date_str and created_day is not None and created_day > date_str)
+                )
+            )
+            if completed_on_day:
+                item_d["status"] = "completed"
+                item_d["completed"] = True
+                item_d["is_overdue"] = False
+                item_d["is_rolled_over"] = False
+                item_d["historical_status"] = "completed"
+            else:
+                item_d["status"] = "pending"
+                item_d["completed"] = False
+                item_d["is_overdue"] = False
+                item_d["is_rolled_over"] = True
+                item_d["historical_status"] = "rolled_over"
+            item_d["urgency"] = compute_urgency(item_d.get("due_date"), is_completed=completed_on_day)
+        else:
+            is_ov = bool(item_d.get("due_date") and item_d.get("status") == "pending" and due_day and due_day < date_str)
+            item_d["is_overdue"] = is_ov
+            item_d["is_rolled_over"] = is_ov
+            item_d["urgency"] = compute_urgency(item_d.get("due_date"), is_completed=bool(item_d.get("completed") or item_d.get("status") == "completed"))
+
     for r in rows:
         d = dict(r)
-        d["urgency"] = compute_urgency(d["due_date"], is_completed=bool(d.get("completed") or d.get("status") == "completed"))
         d["due_date_military"] = format_military_time(d["due_date"])
-        # Check if overdue and rolled over from previous day
-        is_overdue = False
-        if d.get("due_date") and d.get("status") == "pending":
-            task_day = str(d["due_date"]).split("T")[0].split(" ")[0]
-            if task_day < date_str:
-                is_overdue = True
-        d["is_overdue"] = is_overdue
-        d["is_rolled_over"] = is_overdue
+        _apply_day_task_flags(d)
         # Fetch attached reminders
         rem_rows = conn.execute("SELECT * FROM reminders WHERE task_id = ?", (d["id"],)).fetchall()
         d["reminders"] = [dict(rem) for rem in rem_rows]
@@ -1212,8 +1311,27 @@ def get_tasks_for_day(target_date: Optional[datetime.date] = None, db_path: Opti
     projects_list = []
     for pr in projects_rows:
         p_dict = dict(pr)
-        # Tasks due today or completed today for this project
-        if is_today:
+        # Tasks due today or completed today (or rolled over from this past day) for this project
+        if is_past:
+            p_extra = ""
+            p_params: List[Any] = [p_dict["id"], date_str, date_str, date_str, date_str]
+            if pinned_ids:
+                ph = ",".join(["?"] * len(pinned_ids))
+                p_extra = f" OR id IN ({ph})"
+                p_params.extend(sorted(pinned_ids))
+            today_tasks_rows = conn.execute(f"""
+                SELECT * FROM tasks
+                WHERE project_id = ?
+                  AND status != 'cancelled'
+                  AND (
+                    DATE(due_date) = DATE(?)
+                    OR (status = 'completed' AND (DATE(completed_at) = DATE(?) OR (completed_at IS NULL AND DATE(due_date) = DATE(?))))
+                    OR id IN (SELECT task_id FROM task_rollovers WHERE from_date = date(?))
+                    {p_extra}
+                  )
+                ORDER BY priority_order ASC, due_date ASC
+            """, tuple(p_params)).fetchall()
+        elif is_today:
             today_tasks_rows = conn.execute("""
                 SELECT * FROM tasks 
                 WHERE project_id = ? 
@@ -1241,16 +1359,9 @@ def get_tasks_for_day(target_date: Optional[datetime.date] = None, db_path: Opti
         p_tasks = []
         for pt in today_tasks_rows:
             pt_dict = dict(pt)
-            pt_dict["urgency"] = compute_urgency(pt_dict["due_date"], is_completed=bool(pt_dict.get("completed") or pt_dict.get("status") == "completed"))
             pt_dict["due_date_military"] = format_military_time(pt_dict["due_date"])
-            pt_dict["is_today"] = True
-            is_overdue = False
-            if pt_dict.get("due_date") and pt_dict.get("status") == "pending":
-                pt_day = str(pt_dict["due_date"]).split("T")[0].split(" ")[0]
-                if pt_day < date_str:
-                    is_overdue = True
-            pt_dict["is_overdue"] = is_overdue
-            pt_dict["is_rolled_over"] = is_overdue
+            pt_dict["is_today"] = not is_past
+            _apply_day_task_flags(pt_dict)
             p_tasks.append(pt_dict)
             
         p_dict["tasks"] = p_tasks
@@ -1464,7 +1575,10 @@ def get_notes(db_path: Optional[Path] = None) -> List[Dict[str, Any]]:
     """).fetchall()
     pin_counts = {
         int(r["note_id"]): int(r["cnt"] or 0)
-        for r in conn.execute("SELECT note_id, COUNT(*) AS cnt FROM note_linked_pins GROUP BY note_id").fetchall()
+        for r in conn.execute(
+            "SELECT note_id, COUNT(*) AS cnt FROM note_linked_pins WHERE note_id IS NOT NULL GROUP BY note_id"
+        ).fetchall()
+        if r["note_id"] is not None
     }
     res = []
     for r in rows:
@@ -3118,11 +3232,15 @@ def get_daily_order(date_str: str, db_path: Optional[Path] = None, today_date: O
             except Exception:
                 pass
 
-    if not raw_items:
+    is_past_order = (date_str < today_iso)
+    is_today_order = (date_str == today_iso)
+
+    if not raw_items and not is_today_order:
         return []
 
     valid_items = []
     has_changes = False
+    present_task_ids = set()
 
     for it in raw_items:
         itype = it.get("type", "task")
@@ -3136,7 +3254,7 @@ def get_daily_order(date_str: str, db_path: Optional[Path] = None, today_date: O
 
         if itype == "task":
             t_row = conn.execute("""
-                SELECT t.id, t.title, t.due_date, t.status, t.tier, t.completed_at,
+                SELECT t.id, t.title, t.due_date, t.status, t.tier, t.completed_at, t.created_at,
                        p.name AS project_name, p.color AS project_color
                 FROM tasks t
                 LEFT JOIN projects p ON t.project_id = p.id
@@ -3147,6 +3265,34 @@ def get_daily_order(date_str: str, db_path: Optional[Path] = None, today_date: O
                 t_status = t_row["status"]
                 t_tier = t_row["tier"]
                 comp_at = t_row["completed_at"]
+                created_at = t_row["created_at"]
+                if is_past_order:
+                    # Preserve every task locked into a past day's sequence without pruning!
+                    due_day = str(due_d).split("T")[0].split(" ")[0] if due_d else None
+                    comp_day = str(comp_at).split("T")[0].split(" ")[0] if comp_at else None
+                    created_day = str(created_at).split("T")[0].split(" ")[0] if created_at else None
+                    completed_on_day = bool(
+                        t_status == "completed"
+                        and (
+                            comp_day == date_str
+                            or (comp_day is None and due_day == date_str)
+                            or (due_day == date_str and created_day is not None and created_day > date_str)
+                        )
+                    )
+                    it["completed"] = completed_on_day
+                    it["is_overdue"] = False
+                    it["is_rolled_over"] = not completed_on_day
+                    it["historical_status"] = "completed" if completed_on_day else "rolled_over"
+                    if t_row["title"]:
+                        it["title"] = t_row["title"]
+                    if t_tier:
+                        it["tier"] = t_tier
+                    it["project_name"] = t_row["project_name"]
+                    it["project_color"] = t_row["project_color"]
+                    present_task_ids.add(str(iid))
+                    valid_items.append(it)
+                    continue
+
                 if due_d:
                     task_day = str(due_d).split("T")[0].split(" ")[0]
                     # If the task has an explicit due date moved into the future beyond date_str, prune it
@@ -3163,7 +3309,7 @@ def get_daily_order(date_str: str, db_path: Optional[Path] = None, today_date: O
                             if comp_day == date_str:
                                 is_completed_today = True
 
-                        is_overdue_rollover = (date_str == today_iso and (t_status == "pending" or is_completed_today))
+                        is_overdue_rollover = (is_today_order and (t_status == "pending" or is_completed_today))
                         if not is_overdue_rollover:
                             has_changes = True
                             continue
@@ -3195,6 +3341,7 @@ def get_daily_order(date_str: str, db_path: Optional[Path] = None, today_date: O
                     it["project_name"] = t_row["project_name"]
                 if t_row["project_color"] != it.get("project_color"):
                     it["project_color"] = t_row["project_color"]
+            present_task_ids.add(str(iid))
             valid_items.append(it)
         elif itype == "event":
             e_row = conn.execute("""
@@ -3232,7 +3379,37 @@ def get_daily_order(date_str: str, db_path: Optional[Path] = None, today_date: O
         else:
             valid_items.append(it)
 
-    if has_changes or (not row and valid_items):
+    # Auto-insert pending tasks with deadlines on the current day into today's Tasking Priority sequence
+    if is_today_order:
+        due_today_rows = conn.execute("""
+            SELECT t.id, t.title, t.due_date, t.status, t.tier,
+                   p.name AS project_name, p.color AS project_color
+            FROM tasks t
+            LEFT JOIN projects p ON t.project_id = p.id
+            WHERE t.status = 'pending'
+              AND t.due_date IS NOT NULL
+              AND DATE(t.due_date) = DATE(?)
+            ORDER BY t.priority_order ASC, t.due_date ASC, t.id ASC
+        """, (date_str,)).fetchall()
+        for dt_row in due_today_rows:
+            if str(dt_row["id"]) not in present_task_ids:
+                mil = format_military_time(dt_row["due_date"])
+                valid_items.append({
+                    "type": "task",
+                    "id": int(dt_row["id"]),
+                    "title": dt_row["title"],
+                    "tier": dt_row["tier"] or "focus",
+                    "time": f"@ {mil}" if mil else "",
+                    "completed": False,
+                    "is_overdue": False,
+                    "is_rolled_over": False,
+                    "project_name": dt_row["project_name"],
+                    "project_color": dt_row["project_color"],
+                })
+                present_task_ids.add(str(dt_row["id"]))
+                has_changes = True
+
+    if (not is_past_order) and (has_changes or (not row and valid_items)):
         with conn:
             conn.execute("""
                 INSERT INTO daily_orders (date, order_data, updated_at)
@@ -3428,7 +3605,9 @@ def build_procedural_snapshot_briefing(target_date: Optional[datetime.date] = No
             "tier": it.get("tier") or ("event" if itype == "event" else "focus"),
             "time": it.get("time") or "",
             "completed": bool(it.get("completed")),
-            "is_overdue": bool(it.get("is_overdue") or it.get("is_rolled_over")),
+            "is_overdue": bool(it.get("is_overdue")) if target_date >= eff_today else False,
+            "is_rolled_over": bool(it.get("is_rolled_over")),
+            "historical_status": it.get("historical_status"),
             "project_name": it.get("project_name"),
             "project_color": it.get("project_color"),
         })
@@ -3475,8 +3654,10 @@ def build_procedural_snapshot_briefing(target_date: Optional[datetime.date] = No
         "total_completed": (len(focus_items) - len(focus_pending)) + (len(trivial_items) - len(trivial_pending)) + (len(events_items) - len(events_pending)),
     }
 
-    # Natural language summary paragraph (100% factual & procedural)
+    # Natural language summary paragraph (100% factual, grammatically clean across past, present & future)
     delta_days = (target_date - eff_today).days
+    is_past_day = delta_days < 0
+    is_future_day = delta_days > 0
     if delta_days == 0:
         day_intro = f"Today ({target_date.strftime('%A, %d %b')})"
     elif delta_days == 1:
@@ -3484,63 +3665,159 @@ def build_procedural_snapshot_briefing(target_date: Optional[datetime.date] = No
     elif delta_days == -1:
         day_intro = f"Yesterday ({target_date.strftime('%A, %d %b')})"
     else:
-        day_intro = f"For {target_date.strftime('%A, %d %b %Y')}"
+        day_intro = f"On {target_date.strftime('%A, %d %b %Y')}" if is_past_day else f"For {target_date.strftime('%A, %d %b %Y')}"
 
-    upcoming_phrases = []
-    if counts["focus_pending"] > 0:
-        ov_note = f" ({counts['focus_overdue']} overdue)" if counts["focus_overdue"] > 0 else ""
-        n = counts["focus_pending"]
-        upcoming_phrases.append(f"{n} focus task{'s' if n != 1 else ''}{ov_note}")
-    if counts["trivial_pending"] > 0:
-        n = counts["trivial_pending"]
-        upcoming_phrases.append(f"{n} trivial errand{'s' if n != 1 else ''}")
-    if counts["events_pending"] > 0:
-        n = counts["events_pending"]
-        upcoming_phrases.append(f"{n} scheduled event{'s' if n != 1 else ''}")
-    if counts["projects_total"] > 0:
-        n = counts["projects_total"]
-        upcoming_phrases.append(f"{n} active project{'s' if n != 1 else ''}")
-    if counts["reminders_active"] > 0:
-        n = counts["reminders_active"]
-        upcoming_phrases.append(f"{n} reminder{'s' if n != 1 else ''}")
+    task_items_all = focus_items + trivial_items
+    task_total_cnt = len(task_items_all)
+    task_done_cnt = sum(1 for x in task_items_all if x["completed"])
+    task_rolled_cnt = sum(1 for x in task_items_all if (not x["completed"] and (x.get("is_rolled_over") or is_past_day)))
+    ev_total_cnt = len(events_items)
+    q_total_cnt = len(queued_items)
+    q_task_items = [x for x in queued_items if x.get("type") != "event"]
+    q_done_cnt = sum(1 for x in queued_items if x["completed"])
+    q_rolled_cnt = sum(1 for x in q_task_items if not x["completed"])
 
     sentences = []
-    if upcoming_phrases:
-        sentences.append(f"{day_intro}, you have {_join_natural_phrases(upcoming_phrases)} lined up.")
-    elif counts["total_completed"] > 0:
-        done_n = counts["total_completed"]
-        sentences.append(f"{day_intro}, all {done_n} scheduled item{'s are' if done_n != 1 else ' is'} completed cleanly.")
+    if is_past_day:
+        # Archived historical briefing: strictly past tense, summarizing locked-in items, ticked-off tasks, rollovers, and events.
+        if q_total_cnt == 0 and task_total_cnt == 0 and ev_total_cnt == 0:
+            sentences.append(f"{day_intro}, no tasks or events were logged.")
+        else:
+            if q_total_cnt > 0:
+                locked_phrase = "1 item locked in" if q_total_cnt == 1 else f"{q_total_cnt} items locked in"
+                if q_done_cnt == q_total_cnt:
+                    done_phrase = "the single item was ticked off" if q_total_cnt == 1 else f"all {q_total_cnt} were ticked off"
+                elif q_done_cnt == 0:
+                    done_phrase = "none were ticked off" if q_total_cnt != 1 else "it was not ticked off"
+                else:
+                    done_phrase = f"{q_done_cnt} {'was' if q_done_cnt == 1 else 'were'} ticked off"
+                roll_note = ""
+                if q_rolled_cnt > 0:
+                    roll_note = f", with {q_rolled_cnt} {'task' if q_rolled_cnt == 1 else 'tasks'} rolled over"
+                sentences.append(f"{day_intro}, you had {locked_phrase}, and {done_phrase}{roll_note}.")
+            elif task_total_cnt > 0:
+                if task_done_cnt == task_total_cnt:
+                    done_str = "the single scheduled task was ticked off" if task_total_cnt == 1 else f"all {task_total_cnt} tasks were ticked off"
+                elif task_done_cnt == 0:
+                    done_str = f"0 of {task_total_cnt} {'task was' if task_total_cnt == 1 else 'tasks were'} ticked off"
+                else:
+                    done_str = f"{task_done_cnt} of {task_total_cnt} tasks were ticked off"
+                roll_note = f" ({task_rolled_cnt} rolled over)" if task_rolled_cnt > 0 else ""
+                sentences.append(f"{day_intro}, {done_str}{roll_note}.")
+            else:
+                sentences.append(f"{day_intro}, no tasks were locked in.")
+
+            if ev_total_cnt == 1:
+                ev0 = events_items[0]
+                sentences.append(f"1 event occurred: \"{ev0['title']}\" ({ev0['time_label']}).")
+            elif ev_total_cnt > 1:
+                ev0 = events_items[0]
+                rest_ev = ev_total_cnt - 1
+                sentences.append(f"{ev_total_cnt} events occurred, starting with \"{ev0['title']}\" ({ev0['time_label']}) and {rest_ev} more.")
+            else:
+                sentences.append("No events took place that day.")
+    elif is_future_day:
+        upcoming_phrases = []
+        if counts["focus_pending"] > 0:
+            n = counts["focus_pending"]
+            upcoming_phrases.append(f"{n} focus task{'s' if n != 1 else ''}")
+        if counts["trivial_pending"] > 0:
+            n = counts["trivial_pending"]
+            upcoming_phrases.append(f"{n} trivial task{'s' if n != 1 else ''}")
+        if counts["events_pending"] > 0:
+            n = counts["events_pending"]
+            upcoming_phrases.append(f"{n} scheduled event{'s' if n != 1 else ''}")
+        if counts["projects_total"] > 0:
+            n = counts["projects_total"]
+            upcoming_phrases.append(f"{n} active project{'s' if n != 1 else ''}")
+        if counts["reminders_active"] > 0:
+            n = counts["reminders_active"]
+            upcoming_phrases.append(f"{n} reminder{'s' if n != 1 else ''}")
+
+        if upcoming_phrases:
+            sentences.append(f"{day_intro}, you have {_join_natural_phrases(upcoming_phrases)} scheduled.")
+        else:
+            sentences.append(f"{day_intro}, your schedule is open with no tasks, events, or reminders planned yet.")
+
+        if events_pending:
+            first_ev = events_pending[0]
+            if len(events_pending) == 1:
+                sentences.append(f"Your scheduled event will be \"{first_ev['title']}\" ({first_ev['time_label']}).")
+            else:
+                sentences.append(f"First on the calendar will be \"{first_ev['title']}\" ({first_ev['time_label']}), with {len(events_pending) - 1} more later.")
+
+        if queued_items:
+            q_rem = len(queued_pending)
+            if q_rem > 0:
+                head_title = queued_pending[0]["title"]
+                sentences.append(
+                    f"Tasking Priority has {q_rem} item{'s' if q_rem != 1 else ''} planned in sequence, starting with #{1:02d} \"{head_title}\"."
+                )
+        if counts["time_sensitive_count"] > 0:
+            ts_n = counts["time_sensitive_count"]
+            sentences.append(f"{ts_n} item{'s carry' if ts_n != 1 else ' carries'} an urgent Time Sensitive flag.")
     else:
-        sentences.append(f"{day_intro}, your slate is currently open with no pending tasks, events, or reminders scheduled.")
+        upcoming_phrases = []
+        if counts["focus_pending"] > 0:
+            ov_note = f" ({counts['focus_overdue']} overdue)" if counts["focus_overdue"] > 0 else ""
+            n = counts["focus_pending"]
+            upcoming_phrases.append(f"{n} focus task{'s' if n != 1 else ''}{ov_note}")
+        if counts["trivial_pending"] > 0:
+            n = counts["trivial_pending"]
+            upcoming_phrases.append(f"{n} trivial task{'s' if n != 1 else ''}")
+        if counts["events_pending"] > 0:
+            n = counts["events_pending"]
+            upcoming_phrases.append(f"{n} scheduled event{'s' if n != 1 else ''}")
+        if counts["projects_total"] > 0:
+            n = counts["projects_total"]
+            upcoming_phrases.append(f"{n} active project{'s' if n != 1 else ''}")
+        if counts["reminders_active"] > 0:
+            n = counts["reminders_active"]
+            upcoming_phrases.append(f"{n} reminder{'s' if n != 1 else ''}")
 
-    if events_pending:
-        first_ev = events_pending[0]
-        if len(events_pending) == 1:
-            sentences.append(f"Your scheduled commitment is \"{first_ev['title']}\" ({first_ev['time_label']}).")
+        if upcoming_phrases:
+            sentences.append(f"{day_intro}, you have {_join_natural_phrases(upcoming_phrases)} lined up.")
+        elif counts["total_completed"] > 0:
+            done_n = counts["total_completed"]
+            if done_n == 1:
+                sentences.append(f"{day_intro}, your single scheduled item is completed cleanly.")
+            else:
+                sentences.append(f"{day_intro}, all {done_n} scheduled items are completed cleanly.")
         else:
-            sentences.append(f"First on the calendar is \"{first_ev['title']}\" ({first_ev['time_label']}), with {len(events_pending) - 1} more later.")
+            sentences.append(f"{day_intro}, your slate is currently open with no pending tasks, events, or reminders scheduled.")
 
-    if queued_items:
-        q_rem = len(queued_pending)
-        if q_rem > 0:
-            head_title = queued_pending[0]["title"]
-            sentences.append(
-                f"Tasking Priority has {q_rem} pending item{'s' if q_rem != 1 else ''} locked in sequence, starting with #{1:02d} \"{head_title}\"."
-            )
-        else:
-            sentences.append(f"All {len(queued_items)} item{'s' if len(queued_items) != 1 else ''} in your Tasking Priority sequence are ticked off.")
-    elif counts["total_pending"] > 0:
-        sentences.append("No tasks are currently pinned into Tasking Priority, so items remain ordered by category priority.")
+        if events_pending:
+            first_ev = events_pending[0]
+            if len(events_pending) == 1:
+                sentences.append(f"Your scheduled commitment is \"{first_ev['title']}\" ({first_ev['time_label']}).")
+            else:
+                sentences.append(f"First on the calendar is \"{first_ev['title']}\" ({first_ev['time_label']}), with {len(events_pending) - 1} more later.")
 
-    if counts["time_sensitive_count"] > 0:
-        ts_n = counts["time_sensitive_count"]
-        sentences.append(f"{ts_n} item{'s carry' if ts_n != 1 else ' carries'} an urgent Time Sensitive flag.")
+        if queued_items:
+            q_rem = len(queued_pending)
+            if q_rem > 0:
+                head_title = queued_pending[0]["title"]
+                sentences.append(
+                    f"Tasking Priority has {q_rem} pending item{'s' if q_rem != 1 else ''} locked in sequence, starting with #{1:02d} \"{head_title}\"."
+                )
+            elif len(queued_items) == 1:
+                sentences.append("The single item in your Tasking Priority sequence is ticked off.")
+            else:
+                sentences.append(f"All {len(queued_items)} items in your Tasking Priority sequence are ticked off.")
+        elif counts["total_pending"] > 0:
+            sentences.append("No tasks are currently pinned into Tasking Priority, so items remain ordered by category priority.")
 
+        if counts["time_sensitive_count"] > 0:
+            ts_n = counts["time_sensitive_count"]
+            sentences.append(f"{ts_n} item{'s carry' if ts_n != 1 else ' carries'} an urgent Time Sensitive flag.")
+
+    counts["rolled_over_total"] = task_rolled_cnt
     summary_narrative = " ".join(sentences)
     briefing = {
         "date_iso": date_str,
         "date_display": target_date.strftime("%A, %d %B %Y"),
         "day_intro": day_intro,
+        "is_historical": is_past_day,
         "summary_narrative": summary_narrative,
         "counts": counts,
         "priority_queue": queued_items,

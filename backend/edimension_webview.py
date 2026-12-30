@@ -223,6 +223,74 @@ def build_theme_injection_js(tokens: Optional[Dict[str, Any]] = None, enabled: b
     """.strip()
 
 
+def build_link_guard_js() -> str:
+    """Prevents target=_blank popups, window.open(), and external redirects from crashing headless Chromium."""
+    allowed_json = json.dumps([s.lstrip(".").lower() for s in ALLOWED_HOST_SUFFIXES])
+    return f"""
+    (function() {{
+        try {{
+            if (window.__pettrLinkGuardInstalled) return 'already';
+            window.__pettrLinkGuardInstalled = true;
+            var ALLOWED = {allowed_json};
+            function isAllowed(rawUrl) {{
+                try {{
+                    var u = new URL(rawUrl, location.href);
+                    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+                    var h = (u.hostname || '').toLowerCase();
+                    if (/safelinks\\.protection\\.outlook\\.com$/i.test(h)) return false;
+                    for (var i = 0; i < ALLOWED.length; i++) {{
+                        var suf = ALLOWED[i];
+                        if (h === suf || h.endsWith('.' + suf)) return true;
+                    }}
+                    return false;
+                }} catch (_) {{ return false; }}
+            }}
+            function emitExternal(rawUrl) {{
+                try {{
+                    var u = new URL(rawUrl, location.href);
+                    if (u.protocol === 'http:' || u.protocol === 'https:') {{
+                        console.log('__PETTR_EXTERNAL_LINK__:' + u.href);
+                    }}
+                }} catch (_) {{}}
+            }}
+            var origOpen = window.open;
+            window.open = function(url, target, features) {{
+                if (!url) return null;
+                var href = String(url);
+                try {{ href = new URL(href, location.href).href; }} catch (_) {{}}
+                if (isAllowed(href)) {{
+                    location.assign(href);
+                }} else {{
+                    emitExternal(href);
+                }}
+                return null;
+            }};
+            document.addEventListener('click', function(ev) {{
+                var a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+                if (!a) return;
+                var rawHref = a.getAttribute('href') || '';
+                if (!rawHref || rawHref.charAt(0) === '#' || /^javascript:/i.test(rawHref) || /^mailto:/i.test(rawHref)) return;
+                var resolved = a.href || rawHref;
+                var tgt = (a.getAttribute('target') || '').toLowerCase();
+                var isBlank = (tgt === '_blank' || tgt === '_new');
+                if (!isAllowed(resolved)) {{
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    emitExternal(resolved);
+                }} else if (isBlank) {{
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    location.assign(resolved);
+                }}
+            }}, true);
+            return 'installed';
+        }} catch (err) {{
+            return 'error:' + String(err);
+        }}
+    }})();
+    """.strip()
+
+
 def _pick_free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
@@ -253,6 +321,8 @@ class EdimensionWebviewManager:
         self.clean_chrome = False
         self.theme_tokens: Dict[str, Any] = {}
         self._theme_script_id: Optional[str] = None
+        self._link_guard_script_id: Optional[str] = None
+        self._main_target_id: Optional[str] = None
         self.last_activity_at = time.monotonic()
         self._last_error = ""
         self._is_sleeping = False
@@ -397,6 +467,40 @@ class EdimensionWebviewManager:
         except Exception:
             pass
 
+    async def _sync_link_guard(self) -> None:
+        if not self.is_running():
+            return
+        js = build_link_guard_js()
+        try:
+            if not self._link_guard_script_id:
+                res = await self._cdp("Page.addScriptToEvaluateOnNewDocument", {"source": js}, timeout=4.0)
+                self._link_guard_script_id = (res.get("result") or {}).get("identifier")
+            await self._cdp("Runtime.evaluate", {"expression": js, "returnByValue": True}, timeout=4.0)
+        except Exception:
+            pass
+
+    async def _handle_external_or_popup(self, raw_url: str, reason: str = "external") -> None:
+        clean_url = (raw_url or "").strip()
+        if not clean_url or clean_url == "about:blank":
+            return
+        try:
+            parsed = urlparse(clean_url)
+        except Exception:
+            return
+        if parsed.scheme not in ("http", "https"):
+            return
+        if reason != "download" and is_allowed_webview_url(clean_url) and "safelinks.protection.outlook.com" not in (parsed.hostname or "").lower():
+            try:
+                await self._cdp("Page.navigate", {"url": clean_url}, timeout=10.0)
+            except Exception:
+                pass
+            return
+        await self._broadcast_json({
+            "type": "external_link",
+            "url": clean_url,
+            "reason": reason,
+        })
+
     async def _on_page_loaded(self) -> None:
         if not self.is_running():
             return
@@ -413,6 +517,7 @@ class EdimensionWebviewManager:
                     self.current_title = str(val["title"])[:140]
         except Exception:
             pass
+        await self._sync_link_guard()
         await self._sync_theme_on_document()
         await self._broadcast_json({"type": "state", "status": self.get_status()})
         await self.push_snapshot_frame()
@@ -517,6 +622,33 @@ class EdimensionWebviewManager:
                             asyncio.create_task(self._broadcast_json({"type": "state", "status": self.get_status()}))
                 elif method in ("Page.domContentEventFired", "Page.loadEventFired"):
                     asyncio.create_task(self._on_page_loaded())
+                elif method == "Page.windowOpen":
+                    open_url = str(params.get("url") or "").strip()
+                    if open_url:
+                        asyncio.create_task(self._handle_external_or_popup(open_url, reason="popup"))
+                elif method == "Page.downloadWillBegin":
+                    dl_url = str(params.get("url") or "").strip()
+                    dl_guid = params.get("guid")
+                    if dl_guid:
+                        asyncio.create_task(self._cdp_fire("Browser.cancelDownload", {"guid": dl_guid}))
+                    if dl_url:
+                        asyncio.create_task(self._handle_external_or_popup(dl_url, reason="download"))
+                elif method == "Target.targetCreated":
+                    t_info = params.get("targetInfo") or {}
+                    t_id = t_info.get("targetId")
+                    if t_info.get("type") == "page" and t_info.get("openerId") and t_id and t_id != self._main_target_id:
+                        t_url = str(t_info.get("url") or "").strip()
+                        asyncio.create_task(self._cdp_fire("Target.closeTarget", {"targetId": t_id}))
+                        if t_url and t_url != "about:blank":
+                            asyncio.create_task(self._handle_external_or_popup(t_url, reason="popup"))
+                elif method == "Runtime.consoleAPICalled":
+                    args = params.get("args") or []
+                    if args:
+                        val = str(args[0].get("value") or "")
+                        if val.startswith("__PETTR_EXTERNAL_LINK__:"):
+                            ext_url = val.split("__PETTR_EXTERNAL_LINK__:", 1)[1].strip()
+                            if ext_url:
+                                asyncio.create_task(self._handle_external_or_popup(ext_url, reason="external"))
         except asyncio.CancelledError:
             raise
         except Exception as exc:
@@ -635,6 +767,7 @@ class EdimensionWebviewManager:
                             page = next((t for t in targets if t.get("type") == "page" and t.get("webSocketDebuggerUrl")), None)
                             if page:
                                 ws_url = page["webSocketDebuggerUrl"]
+                                self._main_target_id = page.get("id")
                                 break
                     except Exception:
                         pass
@@ -666,12 +799,17 @@ class EdimensionWebviewManager:
             try:
                 await self._cdp("Page.enable")
                 await self._cdp("Runtime.enable")
+                try:
+                    await self._cdp("Target.setDiscoverTargets", {"discover": True}, timeout=4.0)
+                except Exception:
+                    pass
                 await self._cdp("Emulation.setDeviceMetricsOverride", {
                     "width": self.viewport_w,
                     "height": self.viewport_h,
                     "deviceScaleFactor": 1,
                     "mobile": self.viewport_w < 680,
                 })
+                await self._sync_link_guard()
                 await self._sync_theme_on_document()
                 await self._start_screencast()
 
@@ -725,6 +863,8 @@ class EdimensionWebviewManager:
             self._proc = None
         self._debug_port = None
         self._theme_script_id = None
+        self._link_guard_script_id = None
+        self._main_target_id = None
         self._last_frame_packet = None
 
     async def sleep(self) -> Dict[str, Any]:
@@ -975,58 +1115,61 @@ class EdimensionWebviewManager:
         if not self.is_running():
             return
 
-        if mtype == "mouse":
-            ev_kind = msg.get("event")
-            x = float(msg.get("x", 0))
-            y = float(msg.get("y", 0))
-            btn = msg.get("button", "left")
-            if btn not in ("left", "right", "middle", "none"):
-                btn = "left"
-            if ev_kind == "move":
-                await self._cdp("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y, "button": "none"})
-            elif ev_kind == "down":
-                await self._cdp("Input.dispatchMouseEvent", {"type": "mousePressed", "x": x, "y": y, "button": btn, "clickCount": int(msg.get("clickCount", 1))})
-            elif ev_kind == "up":
-                await self._cdp("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": x, "y": y, "button": btn, "clickCount": int(msg.get("clickCount", 1))})
-            elif ev_kind == "wheel":
-                await self._cdp("Input.dispatchMouseEvent", {
-                    "type": "mouseWheel",
-                    "x": x,
-                    "y": y,
-                    "deltaX": float(msg.get("deltaX", 0)),
-                    "deltaY": float(msg.get("deltaY", 0)),
-                })
-        elif mtype == "key":
-            ev_kind = "keyDown" if msg.get("event") == "down" else "keyUp"
-            key = str(msg.get("key") or "")
-            code = str(msg.get("code") or "")
-            key_code = int(msg.get("keyCode") or 0)
-            mods = int(msg.get("modifiers") or 0)
-            payload: Dict[str, Any] = {
-                "type": ev_kind,
-                "modifiers": mods,
-                "key": key,
-                "code": code,
-                "windowsVirtualKeyCode": key_code,
-                "nativeVirtualKeyCode": key_code,
-            }
-            text = msg.get("text")
-            if isinstance(text, str) and len(text) == 1 and ev_kind == "keyDown" and (mods & 2) == 0 and (mods & 4) == 0:
-                payload["text"] = text
-                payload["unmodifiedText"] = text
-            await self._cdp("Input.dispatchKeyEvent", payload)
-        elif mtype == "text":
-            txt = str(msg.get("text") or "")
-            if txt:
-                await self._cdp("Input.insertText", {"text": txt[:4000]})
-        elif mtype == "resize":
-            await self.resize(int(msg.get("width", self.viewport_w)), int(msg.get("height", self.viewport_h)))
-        elif mtype == "theme":
-            await self.apply_theme(
-                theme_match=msg.get("themeMatch"),
-                clean_chrome=msg.get("cleanChrome"),
-                tokens=msg.get("tokens"),
-            )
+        try:
+            if mtype == "mouse":
+                ev_kind = msg.get("event")
+                x = float(msg.get("x", 0))
+                y = float(msg.get("y", 0))
+                btn = msg.get("button", "left")
+                if btn not in ("left", "right", "middle", "none"):
+                    btn = "left"
+                if ev_kind == "move":
+                    await self._cdp("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y, "button": "none"}, timeout=3.0)
+                elif ev_kind == "down":
+                    await self._cdp("Input.dispatchMouseEvent", {"type": "mousePressed", "x": x, "y": y, "button": btn, "clickCount": int(msg.get("clickCount", 1))}, timeout=4.0)
+                elif ev_kind == "up":
+                    await self._cdp("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": x, "y": y, "button": btn, "clickCount": int(msg.get("clickCount", 1))}, timeout=4.0)
+                elif ev_kind == "wheel":
+                    await self._cdp("Input.dispatchMouseEvent", {
+                        "type": "mouseWheel",
+                        "x": x,
+                        "y": y,
+                        "deltaX": float(msg.get("deltaX", 0)),
+                        "deltaY": float(msg.get("deltaY", 0)),
+                    }, timeout=3.0)
+            elif mtype == "key":
+                ev_kind = "keyDown" if msg.get("event") == "down" else "keyUp"
+                key = str(msg.get("key") or "")
+                code = str(msg.get("code") or "")
+                key_code = int(msg.get("keyCode") or 0)
+                mods = int(msg.get("modifiers") or 0)
+                payload: Dict[str, Any] = {
+                    "type": ev_kind,
+                    "modifiers": mods,
+                    "key": key,
+                    "code": code,
+                    "windowsVirtualKeyCode": key_code,
+                    "nativeVirtualKeyCode": key_code,
+                }
+                text = msg.get("text")
+                if isinstance(text, str) and len(text) == 1 and ev_kind == "keyDown" and (mods & 2) == 0 and (mods & 4) == 0:
+                    payload["text"] = text
+                    payload["unmodifiedText"] = text
+                await self._cdp("Input.dispatchKeyEvent", payload, timeout=4.0)
+            elif mtype == "text":
+                txt = str(msg.get("text") or "")
+                if txt:
+                    await self._cdp("Input.insertText", {"text": txt[:4000]}, timeout=4.0)
+            elif mtype == "resize":
+                await self.resize(int(msg.get("width", self.viewport_w)), int(msg.get("height", self.viewport_h)))
+            elif mtype == "theme":
+                await self.apply_theme(
+                    theme_match=msg.get("themeMatch"),
+                    clean_chrome=msg.get("cleanChrome"),
+                    tokens=msg.get("tokens"),
+                )
+        except Exception as exc:
+            self._last_error = str(exc)
 
 
 webview_manager = EdimensionWebviewManager()

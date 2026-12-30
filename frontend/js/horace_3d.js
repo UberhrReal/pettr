@@ -142,9 +142,17 @@ const Horace3D = {
   _trickTimer: 0,
   _trickDuration: 1.0,
   _sceneObjects: {
-    bed: { active: false, group: null, glow: null, x: -2.1, y: -1.1 },
-    splash: { active: false, group: null, rings: [], drops: [], glow: null, x: 2.1, y: -1.1 },
+    bed: { active: false, group: null, glow: null, x: -2.1, y: -1.1, phase: 0 },
+    splash: { active: false, group: null, rings: [], drops: [], glow: null, x: 2.1, y: -1.1, phase: 0 },
+    lantern: { active: false, group: null, core: null, swing: null, glow: null, x: -1.25, y: -1.05, phase: 0, energy: 0 },
+    yarn: { active: false, group: null, mesh: null, band: null, glow: null, x: 1.25, y: -1.08, rollX: 0, rollZ: 0, phase: 0 },
+    musicbox: { active: false, group: null, note: null, key: null, glow: null, motes: [], x: 0.0, y: -1.12, phase: 0, energy: 0 },
   },
+  _draggingObj: null,
+  _celebrateTimer: 0,
+  _celebrateDuration: 1.65,
+  _celebrateBeat: 0,
+  _wetSplashDrops: 0,
   _toyBall: { active: false, mesh: null, glow: null, x: 0, y: 0, vx: 0, vy: 0, life: 0, catches: 0, squash: 1 },
   _starTreat: { active: false, mesh: null, glow: null, x: 0, y: 0, vx: 0, vy: 0, phase: 0, chompTimer: 0 },
   _firefly: {
@@ -329,6 +337,36 @@ const Horace3D = {
       "late-night compute zoomies hit different",
       "nyoom!! zero brakes installed",
       "burning surplus clock cycles cleanly~",
+    ],
+    bed: [
+      "gotta do three polite circles before settling in~",
+      "memory-foam stardust cushion... 11/10 nap architecture",
+      "warming up the crystal blanket spot right now",
+    ],
+    splash: [
+      "splish splash! cool water drops everywhere!",
+      "wait why does holographic water still make me wanna shake?!",
+      "five-star desktop spa day~",
+    ],
+    lantern: [
+      "boop the warm little star lantern and watch it swing!",
+      "cosy amber glow hits different next to the rack",
+      "tiny tabletop sun just for the two of us~",
+    ],
+    yarn: [
+      "look at me go!! unravelling absolutely zero production configs",
+      "round pink chaos orb!! mine!!",
+      "bap bap bap— tactical yarn roll complete",
+    ],
+    musicbox: [
+      "ooh tiny lo-fi arpeggios from a crystal box~",
+      "vibing responsibly to imaginary chimes rn",
+      "little wind-up melody makes every backlog friendlier",
+    ],
+    celebrate: [
+      "yatta!! nail'd that cleanly~",
+      "10/10 form, victory twirl unlocked!!",
+      "tiny fox cheer squad reporting for duty!!",
     ],
     flip: [
       "ten out of ten Olympic crystal backflip",
@@ -1769,32 +1807,44 @@ const Horace3D = {
   },
 
   /**
-   * Generates a flat flush neck-band collar geometry matching Cazz's exact neck cross-section.
+   * Generates a tilted 360-degree neck-wrapping collar geometry orthogonal to Cazz's ascending neck axis
+   * so throat, sides, and nape remain visibly wrapped from every camera angle with zero clipping.
    */
   _createFlatCollarBandGeometry(zLo = 0.436, zHi = 0.472, innerOff = 0.004, outerOff = 0.013) {
     const T = THREE;
-    const radialSegs = 28;
-    const sLo = this._evalCollarNeckSlice(zLo);
-    const sHi = this._evalCollarNeckSlice(zHi);
+    const radialSegs = 32;
+    const zMid = (zLo + zHi) * 0.5;
+    const sMid = this._evalCollarNeckSlice(zMid);
+    const tilt = 0.88;
+    const cosA = Math.cos(tilt);
+    const sinA = Math.sin(tilt);
+    // Band height along neck axis & proud radial clearance outside neck fluff
+    const halfBand = Math.max(0.010, (zHi - zLo) * 1.05);
+    const rInBase = sMid.rx + Math.max(0.014, innerOff + 0.012);
+    const rOutBase = sMid.rx + Math.max(0.030, outerOff + 0.022);
 
-    const ringPts = (sl, off) => {
+    const ringPts = (axisOffset, radiusBase) => {
       const out = [];
       for (let i = 0; i <= radialSegs; i++) {
         const th = (i / radialSegs) * Math.PI * 2;
         const cosT = Math.cos(th);
         const sinT = Math.sin(th);
-        const vyScale = sinT < 0 ? 1.08 : 0.92;
-        const x = cosT * (sl.rx + off);
-        const y = sl.y + sinT * (sl.ry + off) * vyScale;
-        out.push([x, y, sl.zLocal]);
+        const sideFlare = 1.0 + Math.abs(cosT) * 0.04;
+        const napeClear = sinT > 0 ? 1.05 : 1.03;
+        const rX = radiusBase * sideFlare;
+        const rPerp = radiusBase * napeClear;
+        const x = cosT * rX;
+        const y = sMid.y + sinT * rPerp * cosA + axisOffset * sinA;
+        const z = sMid.zLocal - sinT * rPerp * sinA + axisOffset * cosA;
+        out.push([x, y, z]);
       }
       return out;
     };
 
-    const loIn = ringPts(sLo, innerOff);
-    const hiIn = ringPts(sHi, innerOff);
-    const loOut = ringPts(sLo, outerOff);
-    const hiOut = ringPts(sHi, outerOff);
+    const loIn = ringPts(-halfBand, rInBase + 0.004);
+    const hiIn = ringPts(halfBand, Math.max(rInBase - 0.008, rInBase * 0.94));
+    const loOut = ringPts(-halfBand, rOutBase + 0.005);
+    const hiOut = ringPts(halfBand, Math.max(rOutBase - 0.008, rOutBase * 0.95));
 
     const positions = [];
     const pushQuad = (a, b, c, d) => {
@@ -1813,8 +1863,8 @@ const Horace3D = {
   },
 
   /**
-   * Builds a snug flat indigo & rose-silver crystalline neck band flush against Cazz's neck
-   * with a dynamically swinging pendulum 4-point star charm anchored at the front throat seam.
+   * Builds a snug 360-degree crystalline scarf/collar around Cazz's inclined neck
+   * with silver upper/lower piping and a swinging 4-point star charm at the throat seam.
    */
   _buildCollar(collarMat, bellMat, linerMat, glowTex, p) {
     const T = THREE;
@@ -1829,15 +1879,24 @@ const Horace3D = {
     collarGroup.add(collarBand);
 
     const collarTrim = new T.Mesh(
-      this._facetizeCrystalGeometry(this._createFlatCollarBandGeometry(0.464, 0.472, 0.012, 0.0155), () => [1.0, 0.94, 0.98]),
+      this._facetizeCrystalGeometry(this._createFlatCollarBandGeometry(0.464, 0.474, 0.011, 0.018), () => [1.0, 0.94, 0.98]),
       bellMat
     );
     collarGroup.add(collarTrim);
 
-    const throatSlice = this._evalCollarNeckSlice(0.442);
-    const throatY = throatSlice.y - (throatSlice.ry + 0.013) * 1.08;
+    const collarLowerTrim = new T.Mesh(
+      this._facetizeCrystalGeometry(this._createFlatCollarBandGeometry(0.434, 0.444, 0.012, 0.019), () => [1.0, 0.94, 0.98]),
+      bellMat
+    );
+    collarGroup.add(collarLowerTrim);
+
+    const sMid = this._evalCollarNeckSlice(0.454);
+    const tilt = 0.88;
+    const rOutFront = (sMid.rx + 0.036) * 1.03;
+    const throatY = sMid.y - rOutFront * Math.cos(tilt) - 0.022;
+    const throatZ = sMid.zLocal + rOutFront * Math.sin(tilt) - 0.010;
     const collarBellPivot = new T.Group();
-    collarBellPivot.position.set(0, throatY - 0.004, throatSlice.zLocal + 0.008);
+    collarBellPivot.position.set(0, throatY, throatZ);
     collarGroup.add(collarBellPivot);
 
     const bellLink = new T.Mesh(
@@ -2318,24 +2377,32 @@ const Horace3D = {
     this._starTreat.mesh = treatMesh;
     this._starTreat.glow = treatGlow;
 
-    // 4. Spawnable Pet Bed (faceted translucent cushion + bolster rim)
+    // 4. Spawnable Pet Bed (plush tiered velvet-crystal bolster + tufted blanket throw)
     const bedGrp = new T.Group();
     bedGrp.visible = false;
     const bedMat = this._makeSpiritFoxMaterial(0xede9fe, 0x8b5cf6, 0x4c1d95, 0xfbcfe8, 0.65);
     const bedCushionMat = this._makeSpiritFoxMaterial(0xfff1f2, 0xf9a8d4, 0x9d174d, 0xffffff, 0.55);
+    const bedBlanketMat = this._makeSpiritFoxMaterial(0xf5d0fe, 0xc084fc, 0x6b21a8, 0xfef08a, 0.52);
     const bedRim = new T.Mesh(
-      this._facetizeCrystalGeometry(new T.TorusGeometry(0.66, 0.15, 7, 16), () => [0.96, 0.92, 1.0]),
+      this._facetizeCrystalGeometry(new T.TorusGeometry(0.66, 0.16, 8, 18), () => [0.96, 0.92, 1.0]),
       bedMat
     );
     bedRim.rotation.x = Math.PI * 0.5;
-    bedRim.scale.set(1.22, 0.88, 0.65);
-    bedRim.position.y = 0.06;
+    bedRim.scale.set(1.24, 0.90, 0.68);
+    bedRim.position.y = 0.07;
     const bedCushion = new T.Mesh(
-      this._facetizeCrystalGeometry(new T.CylinderGeometry(0.64, 0.68, 0.11, 14), () => [1.0, 0.96, 0.98]),
+      this._facetizeCrystalGeometry(new T.CylinderGeometry(0.64, 0.68, 0.12, 16), () => [1.0, 0.96, 0.98]),
       bedCushionMat
     );
     bedCushion.scale.set(1.16, 1.0, 0.84);
     bedCushion.position.y = 0.02;
+    const bedPillow = new T.Mesh(
+      this._facetizeCrystalGeometry(new T.SphereGeometry(0.22, 10, 8), () => [1.0, 0.95, 1.0]),
+      bedBlanketMat
+    );
+    bedPillow.scale.set(1.35, 0.42, 0.82);
+    bedPillow.position.set(-0.34, 0.09, -0.06);
+    bedPillow.rotation.z = -0.14;
     const bedGlow = new T.Sprite(
       new T.SpriteMaterial({
         map: glowTex,
@@ -2346,14 +2413,14 @@ const Horace3D = {
         depthWrite: false,
       })
     );
-    bedGlow.scale.set(2.3, 1.2, 1);
+    bedGlow.scale.set(2.4, 1.25, 1);
     bedGlow.position.y = -0.02;
-    bedGrp.add(bedGlow, bedCushion, bedRim);
+    bedGrp.add(bedGlow, bedCushion, bedRim, bedPillow);
     this._scene.add(bedGrp);
     this._sceneObjects.bed.group = bedGrp;
     this._sceneObjects.bed.glow = bedGlow;
 
-    // 5. Spawnable Splash Pad (crystal aquatic pad + animated concentric ripples + droplets)
+    // 5. Spawnable Splash Pad (crystal aquatic pad + shimmering rim + ripples + fountain mist)
     const splashGrp = new T.Group();
     splashGrp.visible = false;
     const padRimMat = this._makeSpiritFoxMaterial(0xbae6fd, 0x0284c7, 0x0c4a6e, 0xe0f2fe, 0.72);
@@ -2364,17 +2431,28 @@ const Horace3D = {
       side: T.DoubleSide,
     });
     const padRim = new T.Mesh(
-      this._facetizeCrystalGeometry(new T.TorusGeometry(0.68, 0.08, 6, 16), () => [0.92, 0.98, 1.0]),
+      this._facetizeCrystalGeometry(new T.TorusGeometry(0.68, 0.09, 7, 18), () => [0.92, 0.98, 1.0]),
       padRimMat
     );
     padRim.rotation.x = Math.PI * 0.5;
-    padRim.scale.set(1.24, 0.88, 0.55);
-    padRim.position.y = 0.02;
-    const padPool = new T.Mesh(new T.CircleGeometry(0.66, 20), padWaterMat);
+    padRim.scale.set(1.24, 0.88, 0.58);
+    padRim.position.y = 0.025;
+    const padPool = new T.Mesh(new T.CircleGeometry(0.66, 22), padWaterMat);
     padPool.rotation.x = -Math.PI * 0.5;
     padPool.scale.set(1.22, 0.86, 1);
-    padPool.position.y = 0.025;
-    splashGrp.add(padPool, padRim);
+    padPool.position.y = 0.028;
+    const padGlow = new T.Sprite(
+      new T.SpriteMaterial({
+        map: glowTex,
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.36,
+        blending: p.blendAdditive ? T.AdditiveBlending : T.NormalBlending,
+        depthWrite: false,
+      })
+    );
+    padGlow.scale.set(2.3, 1.15, 1);
+    splashGrp.add(padGlow, padPool, padRim);
 
     const splashRings = [];
     for (let i = 0; i < 3; i++) {
@@ -2383,23 +2461,180 @@ const Horace3D = {
         new T.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.65, side: T.DoubleSide, depthWrite: false })
       );
       rm.rotation.x = -Math.PI * 0.5;
-      rm.position.y = 0.035;
+      rm.position.y = 0.036;
       splashGrp.add(rm);
       splashRings.push({ mesh: rm, phase: i / 3 });
     }
     const splashDrops = [];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 10; i++) {
       const dm = new T.Mesh(
-        new T.OctahedronGeometry(0.048, 0),
+        new T.OctahedronGeometry(0.052, 0),
         new T.MeshBasicMaterial({ color: i % 2 === 0 ? 0xe0f2fe : 0x7dd3fc, transparent: true, opacity: 0 })
       );
       splashGrp.add(dm);
-      splashDrops.push({ mesh: dm, ang: (i / 8) * Math.PI * 2, phase: i * 0.42 });
+      splashDrops.push({ mesh: dm, ang: (i / 10) * Math.PI * 2, phase: i * 0.35 });
     }
     this._scene.add(splashGrp);
     this._sceneObjects.splash.group = splashGrp;
     this._sceneObjects.splash.rings = splashRings;
     this._sceneObjects.splash.drops = splashDrops;
+    this._sceneObjects.splash.glow = padGlow;
+
+    // 6. Spawnable Star Lantern (arched tabletop stand + swinging golden star core)
+    const lanternGrp = new T.Group();
+    lanternGrp.visible = false;
+    const standMat = this._makeSpiritFoxMaterial(0xe0e7ff, 0x6366f1, 0x1e1b4b, 0xfef08a, 0.78);
+    const lanternCoreMat = new T.MeshBasicMaterial({ color: 0xfde047 });
+    const lBase = new T.Mesh(
+      this._facetizeCrystalGeometry(new T.CylinderGeometry(0.24, 0.30, 0.07, 10), () => [0.95, 0.95, 1.0]),
+      standMat
+    );
+    lBase.position.y = 0.035;
+    const lPost = new T.Mesh(
+      this._facetizeCrystalGeometry(new T.CylinderGeometry(0.032, 0.044, 0.78, 8), () => [0.92, 0.95, 1.0]),
+      standMat
+    );
+    lPost.position.set(-0.14, 0.42, 0);
+    const lArm = new T.Mesh(
+      this._facetizeCrystalGeometry(new T.CylinderGeometry(0.024, 0.028, 0.28, 8), () => [0.92, 0.95, 1.0]),
+      standMat
+    );
+    lArm.rotation.z = -Math.PI * 0.44;
+    lArm.position.set(-0.02, 0.79, 0);
+    const lSwing = new T.Group();
+    lSwing.position.set(0.11, 0.76, 0);
+    const lCord = new T.Mesh(
+      new T.CylinderGeometry(0.008, 0.008, 0.18, 6),
+      standMat
+    );
+    lCord.position.y = -0.09;
+    const lCore = new T.Mesh(
+      this._facetizeCrystalGeometry(new T.OctahedronGeometry(0.14, 0), () => [1.0, 0.98, 0.85]),
+      lanternCoreMat
+    );
+    lCore.scale.set(0.95, 1.25, 0.95);
+    lCore.position.y = -0.24;
+    const lGlow = new T.Sprite(
+      new T.SpriteMaterial({
+        map: glowTex,
+        color: 0xfef08a,
+        transparent: true,
+        opacity: 0.78,
+        blending: p.blendAdditive ? T.AdditiveBlending : T.NormalBlending,
+        depthWrite: false,
+      })
+    );
+    lGlow.scale.set(1.25, 1.25, 1);
+    lGlow.position.y = -0.24;
+    lSwing.add(lCord, lGlow, lCore);
+    lanternGrp.add(lBase, lPost, lArm, lSwing);
+    this._scene.add(lanternGrp);
+    this._sceneObjects.lantern.group = lanternGrp;
+    this._sceneObjects.lantern.swing = lSwing;
+    this._sceneObjects.lantern.core = lCore;
+    this._sceneObjects.lantern.glow = lGlow;
+
+    // 7. Spawnable Yarn Ball (wound coral-rose crystal yarn orb + trailing thread curl)
+    const yarnGrp = new T.Group();
+    yarnGrp.visible = false;
+    const yarnMat = this._makeSpiritFoxMaterial(0xffe4e6, 0xf43f5e, 0x881337, 0xfbcfe8, 0.62);
+    const yarnStripeMat = this._makeSpiritFoxMaterial(0xfef2f2, 0xfb7185, 0x9f1239, 0xffffff, 0.56);
+    const yarnSphere = new T.Mesh(
+      this._facetizeCrystalGeometry(new T.SphereGeometry(0.24, 14, 10), () => [1.0, 0.93, 0.96]),
+      yarnMat
+    );
+    yarnSphere.position.y = 0.24;
+    const yarnBand = new T.Mesh(
+      this._facetizeCrystalGeometry(new T.TorusGeometry(0.23, 0.036, 6, 18), () => [1.0, 0.96, 1.0]),
+      yarnStripeMat
+    );
+    yarnBand.rotation.set(0.75, 0.45, 0.2);
+    yarnSphere.add(yarnBand);
+    const yarnBand2 = yarnBand.clone();
+    yarnBand2.rotation.set(-0.65, 1.15, 0.4);
+    yarnSphere.add(yarnBand2);
+    const yarnGlow = new T.Sprite(
+      new T.SpriteMaterial({
+        map: glowTex,
+        color: 0xfb7185,
+        transparent: true,
+        opacity: 0.42,
+        blending: p.blendAdditive ? T.AdditiveBlending : T.NormalBlending,
+        depthWrite: false,
+      })
+    );
+    yarnGlow.scale.set(1.25, 0.72, 1);
+    yarnGlow.position.y = 0.06;
+    yarnGrp.add(yarnGlow, yarnSphere);
+    this._scene.add(yarnGrp);
+    this._sceneObjects.yarn.group = yarnGrp;
+    this._sceneObjects.yarn.mesh = yarnSphere;
+    this._sceneObjects.yarn.band = yarnBand;
+    this._sceneObjects.yarn.glow = yarnGlow;
+
+    // 8. Spawnable Music Box (faceted jewel case + brass wind-up key + floating spinning crystal note)
+    const mbGrp = new T.Group();
+    mbGrp.visible = false;
+    const mbBodyMat = this._makeSpiritFoxMaterial(0xfae8ff, 0xa855f7, 0x3b0764, 0xfde047, 0.74);
+    const mbGoldMat = this._makeSpiritFoxMaterial(0xfef9c3, 0xfbbf24, 0x78350f, 0xffffff, 0.85);
+    const mbBox = new T.Mesh(
+      this._facetizeCrystalGeometry(new T.CylinderGeometry(0.28, 0.32, 0.24, 8), () => [0.96, 0.92, 1.0]),
+      mbBodyMat
+    );
+    mbBox.position.y = 0.14;
+    const mbLid = new T.Mesh(
+      this._facetizeCrystalGeometry(new T.CylinderGeometry(0.29, 0.29, 0.05, 8), () => [1.0, 0.97, 1.0]),
+      mbGoldMat
+    );
+    mbLid.position.set(0, 0.27, -0.02);
+    mbLid.rotation.x = -0.35;
+    const mbKey = new T.Mesh(
+      this._facetizeCrystalGeometry(new T.TorusGeometry(0.065, 0.016, 5, 10), () => [1.0, 0.98, 0.90]),
+      mbGoldMat
+    );
+    mbKey.position.set(0.32, 0.14, 0);
+    mbKey.rotation.y = Math.PI * 0.5;
+    const mbNote = new T.Mesh(
+      this._facetizeCrystalGeometry(new T.OctahedronGeometry(0.11, 0), () => [1.0, 0.96, 1.0]),
+      mbGoldMat
+    );
+    mbNote.scale.set(0.72, 1.35, 0.72);
+    mbNote.position.y = 0.44;
+    const mbGlow = new T.Sprite(
+      new T.SpriteMaterial({
+        map: glowTex,
+        color: 0xe879f9,
+        transparent: true,
+        opacity: 0.55,
+        blending: p.blendAdditive ? T.AdditiveBlending : T.NormalBlending,
+        depthWrite: false,
+      })
+    );
+    mbGlow.scale.set(1.4, 1.4, 1);
+    mbGlow.position.y = 0.44;
+    const mbMotes = [];
+    for (let i = 0; i < 4; i++) {
+      const sp = new T.Sprite(
+        new T.SpriteMaterial({
+          map: starTex,
+          color: i % 2 === 0 ? 0xfef08a : 0xf0abfc,
+          transparent: true,
+          opacity: 0,
+          blending: p.blendAdditive ? T.AdditiveBlending : T.NormalBlending,
+          depthWrite: false,
+        })
+      );
+      sp.scale.setScalar(0.18);
+      mbGrp.add(sp);
+      mbMotes.push({ sprite: sp, phase: i * 0.25 });
+    }
+    mbGrp.add(mbGlow, mbBox, mbLid, mbKey, mbNote);
+    this._scene.add(mbGrp);
+    this._sceneObjects.musicbox.group = mbGrp;
+    this._sceneObjects.musicbox.note = mbNote;
+    this._sceneObjects.musicbox.key = mbKey;
+    this._sceneObjects.musicbox.glow = mbGlow;
+    this._sceneObjects.musicbox.motes = mbMotes;
   },
 
   _buildBusyProps() {
@@ -3710,42 +3945,66 @@ const Horace3D = {
     return ball;
   },
 
+  _getFireflyFlightBounds() {
+    const { halfW, halfH, w } = this._getFrustumHalfSize();
+    const isNarrow = w <= 768;
+    const pr = this._getPanelObstacleRect();
+    let chaseFloorY = Math.max(-halfH + 1.05, -1.42);
+    if (pr && pr.top > 140) {
+      const wp = this.screenToWorld(w * 0.5, Math.max(120, pr.top - 96));
+      chaseFloorY = Math.max(chaseFloorY, wp.y);
+    }
+    const maxY = Math.max(chaseFloorY + 0.95, halfH - (isNarrow ? 0.95 : 1.15));
+    const evadesZero = this._firefly && this._firefly.evadesLeft <= 0;
+    const flyMinX = -(halfW - 0.65);
+    const flyMaxX = halfW - 0.65;
+    let flyMinY = chaseFloorY + (evadesZero ? 0.54 : 0.64);
+    if (pr && pr.top > 135) {
+      const panelSafe = this.screenToWorld(w * 0.5, Math.max(108, pr.top - 78));
+      flyMinY = Math.max(flyMinY, Math.min(maxY - 0.85, panelSafe.y));
+    }
+    const flyMaxY = Math.max(flyMinY + 0.35, Math.min(maxY, chaseFloorY + 1.55));
+    return { flyMinX, flyMaxX, flyMinY, flyMaxY, halfW, halfH, w, isNarrow };
+  },
+
+  triggerCelebration(duration = 1.65) {
+    if (!this.active) this.summon();
+    this._celebrateDuration = Math.max(0.95, duration);
+    this._celebrateTimer = this._celebrateDuration;
+    this._celebrateBeat = 0;
+    this._yipTimer = Math.max(this._yipTimer, 0.45);
+    this._emitSparks(16, true);
+    if (Math.random() < 0.45 && this._thoughtCooldown <= 2.5) this.showThought("celebrate");
+  },
+
   triggerPounce(targetX = null, targetY = null) {
     if (this._isMobileStationary()) {
       this.reactAffection();
       return null;
     }
     if (!this.active) this.summon();
-    const { halfW, halfH, w } = this._getFrustumHalfSize();
-    const isNarrow = w <= 768;
-    const pr = this._getPanelObstacleRect();
-    let safeMinY = -halfH * 0.15;
-    if (pr && pr.top > 140) {
-      const wp = this.screenToWorld(w * 0.5, Math.max(120, pr.top - 96));
-      safeMinY = Math.max(safeMinY, wp.y);
-    }
-    const maxY = halfH - (isNarrow ? 0.95 : 1.15);
-    const spanX = Math.max(0.6, halfW - 1.05);
+    const { flyMinX, flyMaxX, flyMinY, flyMaxY, halfW } = this._getFireflyFlightBounds();
+    const spanX = Math.max(0.6, flyMaxX - 0.35);
     let fx = targetX !== null ? targetX : (this.pos.x >= 0 ? -1 : 1) * (0.9 + Math.random() * Math.max(0.4, spanX - 0.9));
-    let fy = targetY !== null ? targetY : safeMinY + Math.random() * Math.max(0.45, maxY - safeMinY);
+    let fy = targetY !== null ? targetY : flyMinY + Math.random() * Math.max(0.35, flyMaxY - flyMinY);
     if (targetX === null && Math.hypot(fx - this.pos.x, fy - this.pos.y) < 1.9) {
       fx = (this.pos.x >= 0 ? -1 : 1) * spanX * 0.82;
     }
 
     const fly = this._firefly;
     fly.active = true;
-    fly.baseX = Math.max(-(halfW - 0.65), Math.min(halfW - 0.65, fx));
-    fly.baseY = Math.max(safeMinY, Math.min(maxY, fy));
+    fly.baseX = Math.max(flyMinX, Math.min(flyMaxX, fx));
+    fly.baseY = Math.max(flyMinY, Math.min(flyMaxY, fy));
     const entrySide = this.pos.x >= 0 ? -1 : 1;
     fly.entering = true;
     fly.enterT = 0;
     fly.enterDur = 0.80;
     fly.startX = entrySide * (halfW + 1.35);
-    fly.startY = Math.max(safeMinY, Math.min(maxY, fly.baseY + (Math.random() - 0.5) * 0.65));
+    fly.startY = Math.max(flyMinY, Math.min(flyMaxY, fly.baseY + (Math.random() - 0.5) * 0.55));
     fly.x = fly.startX;
     fly.y = fly.startY;
     fly.vx = -entrySide * 1.4;
-    fly.vy = 0.55;
+    fly.vy = 0.25;
     fly.phase = Math.random() * Math.PI * 2;
     fly.wingPhase = 0;
     fly.evadesLeft = 2 + Math.floor(Math.random() * 2);
@@ -3814,6 +4073,24 @@ const Horace3D = {
     return this._trick;
   },
 
+  _hitTestSceneObject(clientX, clientY) {
+    if (!this.active || !this._sceneObjects) return null;
+    const keys = ["musicbox", "yarn", "lantern", "splash", "bed"];
+    let bestKind = null;
+    let bestDist = 48;
+    for (const k of keys) {
+      const obj = this._sceneObjects[k];
+      if (!obj || !obj.active) continue;
+      const sp = this.worldToScreen(obj.x, obj.y);
+      const d = Math.hypot(clientX - sp.x, clientY - sp.y);
+      if (d <= bestDist) {
+        bestDist = d;
+        bestKind = k;
+      }
+    }
+    return bestKind;
+  },
+
   toggleSceneObject(kind = "bed") {
     const obj = this._sceneObjects?.[kind];
     if (!obj) return false;
@@ -3831,10 +4108,17 @@ const Horace3D = {
     }
     obj.active = !obj.active;
     if (obj.active) {
-      const sign = kind === "bed" ? -1 : 1;
-      const safeX = sign * Math.min(halfW - 1.15, 3.05);
-      obj.x = Math.max(-(halfW - 0.95), Math.min(halfW - 0.95, safeX));
+      const xPresets = {
+        bed: -Math.min(halfW - 1.15, 3.05),
+        splash: Math.min(halfW - 1.15, 3.05),
+        lantern: -Math.min(halfW - 1.05, 1.85),
+        yarn: Math.min(halfW - 1.05, 1.85),
+        musicbox: 0.0,
+      };
+      const rawX = xPresets[kind] !== undefined ? xPresets[kind] : 0;
+      obj.x = Math.max(-(halfW - 0.95), Math.min(halfW - 0.95, rawX));
       obj.y = floorY;
+      obj.phase = 0;
       if (obj.group) {
         obj.group.position.set(obj.x, obj.y - 0.44, 0.08);
         obj.group.visible = true;
@@ -3842,16 +4126,37 @@ const Horace3D = {
       this._idlePaused = false;
       this._trick = null;
       this._trickTimer = 0;
-      this._activity = kind === "bed" ? "goto_bed" : "goto_splash";
+      const gotoMap = {
+        bed: "goto_bed",
+        splash: "goto_splash",
+        lantern: "goto_lantern",
+        yarn: "goto_yarn",
+        musicbox: "goto_musicbox",
+      };
+      const emoteMap = {
+        bed: "oooh comfy!",
+        splash: "splash pad!",
+        lantern: "warm starlight~",
+        yarn: "yarn ball!!",
+        musicbox: "ooh music box~",
+      };
+      this._activity = gotoMap[kind] || "none";
       this._activityTimer = 8.0;
       this.target.x = obj.x;
       this.target.y = floorY + 0.16;
       this._emitSparks(10);
-      this._showEmote(kind === "bed" ? "oooh comfy!" : "splash pad!");
+      this._showEmote(emoteMap[kind] || "ooh!");
       if (Math.random() < 0.72) this.showThought(kind);
     } else {
       if (obj.group) obj.group.visible = false;
-      if (this._activity === `goto_${kind}` || (kind === "splash" && this._activity === "splash_play")) {
+      if (
+        this._activity === `goto_${kind}` ||
+        (kind === "bed" && this._activity === "bed_circle") ||
+        (kind === "splash" && (this._activity === "splash_play" || this._activity === "splash_shake")) ||
+        (kind === "lantern" && this._activity === "lantern_bat") ||
+        (kind === "yarn" && this._activity === "yarn_play") ||
+        (kind === "musicbox" && this._activity === "music_sway")
+      ) {
         this._activity = "none";
       }
       if (kind === "bed" && this._idlePaused && this._idleAnim === "nap") {
@@ -4035,6 +4340,34 @@ const Horace3D = {
         }
       }
 
+      if (this._draggingObj && (this._draggingObj.pointerId === null || e.pointerId === undefined || e.pointerId === this._draggingObj.pointerId)) {
+        const dObj = this._draggingObj;
+        const obj = this._sceneObjects?.[dObj.kind];
+        if (obj) {
+          const { halfW, halfH, w } = this._getFrustumHalfSize();
+          const pr = this._getPanelObstacleRect();
+          let minFloorY = Math.max(-halfH + 0.95, -halfH * 0.75);
+          if (pr && pr.top > 135) {
+            const pWp = this.screenToWorld(w * 0.5, Math.max(108, pr.top - 78));
+            minFloorY = Math.max(minFloorY, Math.min(halfH - 1.25, pWp.y) - 0.18);
+          }
+          obj.x = Math.max(-(halfW - 0.75), Math.min(halfW - 0.75, wp.x + dObj.offX));
+          obj.y = Math.max(minFloorY, Math.min(halfH - 0.95, wp.y + dObj.offY));
+          if (obj.group) {
+            obj.group.position.set(obj.x, obj.y - 0.44, 0.08);
+          }
+          if (Math.hypot(e.clientX - dObj.downX, e.clientY - dObj.downY) > 6) {
+            dObj.moved = true;
+          }
+          if (this._activity === `goto_${dObj.kind}`) {
+            this.target.x = obj.x;
+            this.target.y = obj.y + 0.16;
+          }
+        }
+        if (e.cancelable) e.preventDefault();
+        return;
+      }
+
       if (this.dragging && (this._activePointerId === null || e.pointerId === undefined || e.pointerId === this._activePointerId)) {
         const now = performance.now();
         const newX = wp.x + this._downWorld.offX;
@@ -4121,7 +4454,29 @@ const Horace3D = {
         if (e.cancelable) e.preventDefault();
         return;
       }
-      if (!this._hitTest(e.clientX, e.clientY, isTouch)) return;
+      const hitCazz = this._hitTest(e.clientX, e.clientY, isTouch);
+      if (!hitCazz && !this._isMobileStationary()) {
+        const hitObjKind = this._hitTestSceneObject(e.clientX, e.clientY);
+        if (hitObjKind) {
+          const obj = this._sceneObjects[hitObjKind];
+          const wpObj = this.screenToWorld(e.clientX, e.clientY);
+          this._draggingObj = {
+            kind: hitObjKind,
+            pointerId: e.pointerId !== undefined ? e.pointerId : null,
+            downX: e.clientX,
+            downY: e.clientY,
+            offX: obj.x - wpObj.x,
+            offY: obj.y - wpObj.y,
+            moved: false,
+          };
+          document.body.classList.add("horace-3d-grabbing");
+          this._emitSparks(4, true);
+          if (typeof App !== "undefined" && App.haptic) App.haptic("tick", true);
+          if (e.cancelable) e.preventDefault();
+          return;
+        }
+      }
+      if (!hitCazz) return;
 
       this._lastInteractAt = Date.now();
       const wp = this.screenToWorld(e.clientX, e.clientY);
@@ -4169,6 +4524,31 @@ const Horace3D = {
     }, { passive: false });
 
     const releaseDrag = (e) => {
+      if (this._draggingObj && (this._draggingObj.pointerId === null || e.pointerId === undefined || e.pointerId === this._draggingObj.pointerId)) {
+        const dObj = this._draggingObj;
+        this._draggingObj = null;
+        document.body.classList.remove("horace-3d-grabbing");
+        const obj = this._sceneObjects?.[dObj.kind];
+        if (obj && obj.active) {
+          if (!dObj.moved) {
+            this._idlePaused = false;
+            this._activity = `goto_${dObj.kind}`;
+            this._activityTimer = 7.5;
+            this.target.x = obj.x;
+            this.target.y = obj.y + 0.16;
+            if (Math.random() < 0.55) this.showThought(dObj.kind);
+          } else {
+            this._emitSparks(6, true);
+            if (this._idlePaused && this._idleAnim === "nap" && dObj.kind === "bed") {
+              this._idlePaused = false;
+              this._activity = "goto_bed";
+              this._activityTimer = 7.5;
+            }
+          }
+          if (typeof App !== "undefined" && App.haptic) App.haptic("light", true);
+        }
+        return;
+      }
       if (this._touchDownCandidate && (this._touchDownCandidate.pointerId === null || e.pointerId === undefined || e.pointerId === this._touchDownCandidate.pointerId)) {
         const cand = this._touchDownCandidate;
         this._touchDownCandidate = null;
@@ -4262,6 +4642,7 @@ const Horace3D = {
     if (this._snowPounceTimer > 0) this._snowPounceTimer = Math.max(0, this._snowPounceTimer - dt);
     if (this._yipTimer > 0) this._yipTimer = Math.max(0, this._yipTimer - dt);
     if (this._speakTimer > 0) this._speakTimer = Math.max(0, this._speakTimer - dt);
+    if (this._celebrateTimer > 0) this._celebrateTimer = Math.max(0, this._celebrateTimer - dt);
     const activePlay = this._activity === "firefly_chase" || this._activity === "chase_ball" || this._activity === "zoomies";
     this._exertion = activePlay || this._smoothSpeed > 2.2
       ? Math.min(1, this._exertion + dt * 0.28)
@@ -4367,9 +4748,11 @@ const Horace3D = {
         this._emitSparks(10);
         this._showEmote(ball.catches >= 3 ? "caught!" : "bat!");
         if (ball.catches >= 3 || ball.life <= 0) {
+          const won = ball.catches >= 3;
           ball.active = false;
           if (ball.mesh) ball.mesh.visible = false;
           this._activity = "none";
+          if (won) this.triggerCelebration(1.55);
           if (this._thoughtCooldown < 4) this.showThought("ball");
         }
       } else if (ball.life <= 0) {
@@ -4387,21 +4770,28 @@ const Horace3D = {
       fly.wingPhase += dt * (44 + fly.fleeEnergy * 18);
 
       if (fly.entering) {
+        const prevFx = fly.x;
+        const prevFy = fly.y;
+        const safeFlyDt = Math.max(0.008, dt);
         fly.enterT = Math.min(1, (fly.enterT || 0) + dt / Math.max(0.25, fly.enterDur || 0.8));
         const ease = 1 - Math.pow(1 - fly.enterT, 3);
-        const arcY = Math.sin(fly.enterT * Math.PI * 2.2) * 0.24;
+        const arcY = Math.sin(fly.enterT * Math.PI * 2) * (1 - fly.enterT) * 0.28;
         fly.x = fly.startX + (fly.baseX - fly.startX) * ease;
         fly.y = fly.startY + (fly.baseY - fly.startY) * ease + arcY;
-        fly.vx = (fly.baseX - fly.startX) * 0.8;
-        fly.vy = Math.cos(fly.enterT * Math.PI * 2.2) * 0.5;
+        fly.vx = (fly.x - prevFx) / safeFlyDt;
+        fly.vy = (fly.y - prevFy) / safeFlyDt;
         if (fly.mesh) {
           fly.mesh.position.set(fly.x, fly.y, 0.24);
-          fly.mesh.rotation.set(0, Math.atan2(fly.vx, 0.8), 0);
+          fly.mesh.rotation.set(0, Math.atan2(fly.vx, Math.max(0.45, Math.abs(fly.vy) + 0.5)), 0);
           const flap = Math.sin(fly.wingPhase) * 0.88;
           if (fly.wingL) fly.wingL.rotation.z = 0.22 + flap;
           if (fly.wingR) fly.wingR.rotation.z = -0.22 - flap;
         }
         if (fly.enterT >= 1) {
+          fly.x = fly.baseX;
+          fly.y = fly.baseY;
+          fly.vx = Math.max(-4.5, Math.min(4.5, fly.vx * 0.45));
+          fly.vy = Math.max(-3.0, Math.min(3.0, fly.vy * 0.45));
           fly.entering = false;
           this._activity = "firefly_chase";
           this._activityTimer = 0;
@@ -4416,15 +4806,7 @@ const Horace3D = {
         fly.fleeEnergy = Math.max(0.14, fly.fleeEnergy - dt * 0.44);
       }
 
-      const flyMinX = -(halfW - 0.65);
-      const flyMaxX = halfW - 0.65;
-      // Keep firefly hovering in a lively aerial catch band above chaseFloorY so Cazz prances underneath & leaps UP to catch it
-      let flyMinY = chaseFloorY + (fly.evadesLeft <= 0 ? 0.54 : 0.64);
-      if (pr && pr.top > 135) {
-        const panelSafe = this.screenToWorld(w * 0.5, Math.max(108, pr.top - 78));
-        flyMinY = Math.max(flyMinY, Math.min(maxY - 0.85, panelSafe.y));
-      }
-      const flyMaxY = Math.max(flyMinY + 0.35, Math.min(maxY, chaseFloorY + 1.55));
+      const { flyMinX, flyMaxX, flyMinY, flyMaxY } = this._getFireflyFlightBounds();
 
       const fdx = fly.x - this.pos.x;
       const fdy = fly.y - this.pos.y;
@@ -4479,18 +4861,18 @@ const Horace3D = {
       fly.y += fly.vy * dt;
 
       if (fly.x < flyMinX) {
-        fly.x = flyMinX;
-        fly.vx = Math.abs(fly.vx) * 0.85 + 0.9;
+        fly.x += (flyMinX - fly.x) * Math.min(1, dt * 8);
+        fly.vx = Math.abs(fly.vx) * 0.55 + 0.65;
       } else if (fly.x > flyMaxX) {
-        fly.x = flyMaxX;
-        fly.vx = -Math.abs(fly.vx) * 0.85 - 0.9;
+        fly.x += (flyMaxX - fly.x) * Math.min(1, dt * 8);
+        fly.vx = -Math.abs(fly.vx) * 0.55 - 0.65;
       }
       if (fly.y < flyMinY) {
-        fly.y = flyMinY;
-        fly.vy = Math.abs(fly.vy) * 0.85 + 0.8;
+        fly.y += (flyMinY - fly.y) * Math.min(1, dt * 8);
+        fly.vy = Math.abs(fly.vy) * 0.55 + 0.55;
       } else if (fly.y > flyMaxY) {
-        fly.y = flyMaxY;
-        fly.vy = -Math.abs(fly.vy) * 0.85 - 0.6;
+        fly.y += (flyMaxY - fly.y) * Math.min(1, dt * 8);
+        fly.vy = -Math.abs(fly.vy) * 0.55 - 0.45;
       }
 
       if (fly.mesh) {
@@ -4532,6 +4914,7 @@ const Horace3D = {
           this.scaleSpring = { x: 1.18, y: 0.86, z: 1.12 };
           this._emitSparks(18);
           this._showEmote("gotcha!");
+          this.triggerCelebration(1.55);
           if (Math.random() < 0.82) this.showThought("pounce");
           if (typeof App !== "undefined" && App.haptic) App.haptic("double");
         } else if (horizAlign <= 1.85 && Math.abs(this.pos.y - chaseFloorY) < 0.52 && fly.crouchCooldown <= 0) {
@@ -4568,6 +4951,7 @@ const Horace3D = {
           this.scaleSpring = { x: 1.18, y: 0.86, z: 1.12 };
           this._emitSparks(18);
           this._showEmote("gotcha!");
+          this.triggerCelebration(1.55);
           if (Math.random() < 0.82) this.showThought("pounce");
           if (typeof App !== "undefined" && App.haptic) App.haptic("double");
         } else if (this._activityTimer <= 0 || (this.vel.y < 0 && this.pos.y <= chaseFloorY + 0.04)) {
@@ -4686,18 +5070,38 @@ const Horace3D = {
         // Hold crouch steady while eyeing the firefly
         this.vel.x *= Math.exp(-10 * dt);
         this.vel.y *= Math.exp(-10 * dt);
-      } else if (this._activity === "goto_bed" && this._sceneObjects?.bed?.active) {
+      } else if ((this._activity === "goto_bed" || this._activity === "bed_circle") && this._sceneObjects?.bed?.active) {
         const bed = this._sceneObjects.bed;
-        this.target.x = bed.x;
-        this.target.y = bed.y + 0.16;
-        if (Math.hypot(bed.x - this.pos.x, (bed.y + 0.16) - this.pos.y) < 0.34) {
-          this._activity = "none";
-          this._idlePaused = true;
-          this._idleAnim = "nap";
-          this._idleTimer = 14.0;
-          this._showEmote("zzz~");
+        if (this._activity === "goto_bed") {
+          this.target.x = bed.x;
+          this.target.y = bed.y + 0.16;
+          if (Math.hypot(bed.x - this.pos.x, (bed.y + 0.16) - this.pos.y) < 0.38) {
+            this._activity = "bed_circle";
+            this._activityTimer = 2.6;
+            bed.phase = 0;
+            this._showEmote("sniff sniff~");
+          }
+        } else {
+          bed.phase = (bed.phase || 0) + dt * 3.25;
+          const circR = 0.36 * Math.max(0.2, Math.min(1, this._activityTimer / 1.0));
+          this.target.x = bed.x + Math.cos(bed.phase) * circR;
+          this.target.y = bed.y + 0.16 + Math.sin(bed.phase) * circR * 0.42;
+          this._activityTimer -= dt;
+          if (this._activityTimer <= 0) {
+            this.pos.x = bed.x;
+            this.pos.y = bed.y + 0.16;
+            this.target.x = bed.x;
+            this.target.y = bed.y + 0.16;
+            this.vel.x *= 0.2;
+            this.vel.y *= 0.2;
+            this._activity = "none";
+            this._idlePaused = true;
+            this._idleAnim = "nap";
+            this._idleTimer = 15.0;
+            this._showEmote("zzz~");
+          }
         }
-      } else if ((this._activity === "goto_splash" || this._activity === "splash_play") && this._sceneObjects?.splash?.active) {
+      } else if ((this._activity === "goto_splash" || this._activity === "splash_play" || this._activity === "splash_shake") && this._sceneObjects?.splash?.active) {
         const spPad = this._sceneObjects.splash;
         if (this._activity === "goto_splash") {
           this.target.x = spPad.x;
@@ -4707,15 +5111,96 @@ const Horace3D = {
             this._activityTimer = 3.2;
             this._showEmote("splish splash!");
           }
-        } else {
+        } else if (this._activity === "splash_play") {
           this.target.x = spPad.x + Math.sin(this._t * 6.5) * 0.22;
           this.target.y = spPad.y + 0.18;
           this._activityTimer -= dt;
+          if (this._activityTimer <= 0) {
+            this._activity = "splash_shake";
+            this._activityTimer = 1.35;
+            this._wetSplashDrops = 1.0;
+            this._showEmote("brrr~ shake off!");
+            this._emitSparks(12, true);
+          }
+        } else {
+          const sideX = spPad.x >= 0 ? -0.68 : 0.68;
+          this.target.x = spPad.x + sideX;
+          this.target.y = spPad.y + 0.18;
+          this._activityTimer -= dt;
+          this._wetSplashDrops = Math.max(0, this._wetSplashDrops - dt * 0.72);
+          if (Math.random() < dt * 10) this._emitSparks(2, true);
           if (this._activityTimer <= 0) {
             this._activity = "none";
             this._idlePaused = false;
             this._stretchTimer = 0.85;
             this._showEmote("all refreshed!");
+          }
+        }
+      } else if ((this._activity === "goto_lantern" || this._activity === "lantern_bat") && this._sceneObjects?.lantern?.active) {
+        const lt = this._sceneObjects.lantern;
+        const standX = lt.x + (this.pos.x >= lt.x ? 0.56 : -0.56);
+        this.target.x = standX;
+        this.target.y = lt.y + 0.16;
+        if (this._activity === "goto_lantern") {
+          if (Math.hypot(standX - this.pos.x, (lt.y + 0.16) - this.pos.y) < 0.42) {
+            this._activity = "lantern_bat";
+            this._activityTimer = 3.4;
+            lt.energy = 1.0;
+            this._showEmote("boop!");
+            this._emitSparks(8, true);
+          }
+        } else {
+          this._activityTimer -= dt;
+          lt.energy = Math.max(lt.energy || 0, 0.55 + Math.sin(this._t * 3.8) * 0.35);
+          if (this._activityTimer <= 0) {
+            this._activity = "none";
+            this._idlePaused = false;
+          }
+        }
+      } else if ((this._activity === "goto_yarn" || this._activity === "yarn_play") && this._sceneObjects?.yarn?.active) {
+        const yn = this._sceneObjects.yarn;
+        const nearX = yn.x + (this.pos.x >= yn.x ? 0.44 : -0.44);
+        if (this._activity === "goto_yarn") {
+          this.target.x = nearX;
+          this.target.y = yn.y + 0.14;
+          if (Math.hypot(nearX - this.pos.x, (yn.y + 0.14) - this.pos.y) < 0.42) {
+            this._activity = "yarn_play";
+            this._activityTimer = 3.6;
+            yn.phase = 0;
+            this._showEmote("bap bap~");
+          }
+        } else {
+          yn.phase = (yn.phase || 0) + dt * 4.2;
+          const rollOff = Math.sin(yn.phase) * 0.42;
+          this.target.x = yn.x + rollOff * 0.72 + (this.pos.x >= yn.x ? 0.36 : -0.36);
+          this.target.y = yn.y + 0.14;
+          yn.rollZ = rollOff * 3.8;
+          this._activityTimer -= dt;
+          if (this._activityTimer <= 0) {
+            this._activity = "none";
+            this._idlePaused = false;
+            yn.rollZ = 0;
+            this._showEmote("mine~");
+          }
+        }
+      } else if ((this._activity === "goto_musicbox" || this._activity === "music_sway") && this._sceneObjects?.musicbox?.active) {
+        const mb = this._sceneObjects.musicbox;
+        const sitX = mb.x + (this.pos.x >= mb.x ? 0.62 : -0.62);
+        this.target.x = sitX;
+        this.target.y = mb.y + 0.16;
+        if (this._activity === "goto_musicbox") {
+          if (Math.hypot(sitX - this.pos.x, (mb.y + 0.16) - this.pos.y) < 0.42) {
+            this._activity = "music_sway";
+            this._activityTimer = 4.8;
+            mb.energy = 1.0;
+            this._showEmote("♪~");
+          }
+        } else {
+          this._activityTimer -= dt;
+          mb.energy = 1.0;
+          if (this._activityTimer <= 0) {
+            this._activity = "none";
+            this._idlePaused = false;
           }
         }
       } else if (!this.dragging && this._petTimer > 0 && this._activity === "none" && this.mood !== "offline") {
@@ -4908,7 +5393,7 @@ const Horace3D = {
       }
     }
 
-    // Animate spawnable Pet Bed & Splash Pad ripples/droplets
+    // Animate all 5 spawnable interactive scene objects
     if (this._sceneObjects?.bed?.active && this._sceneObjects.bed.group) {
       const bed = this._sceneObjects.bed;
       if (bed.glow) {
@@ -4918,6 +5403,7 @@ const Horace3D = {
     if (this._sceneObjects?.splash?.active && this._sceneObjects.splash.group) {
       const sp = this._sceneObjects.splash;
       const playingHere = this._activity === "splash_play" || (Math.hypot(sp.x - this.pos.x, (sp.y + 0.18) - this.pos.y) < 0.72 && this._smoothSpeed > 0.2);
+      if (sp.glow) sp.glow.material.opacity = playingHere ? 0.56 + 0.14 * Math.sin(this._t * 5.0) : 0.32;
       sp.rings.forEach((rg) => {
         const u = ((this._t * (playingHere ? 1.55 : 0.65) + rg.phase) % 1);
         const sc = 0.6 + u * 2.4;
@@ -4931,9 +5417,52 @@ const Horace3D = {
         }
         const du = ((this._t * 2.8 + dr.phase) % 1);
         const arc = Math.sin(du * Math.PI);
-        const rad = 0.18 + du * 0.52;
-        dr.mesh.position.set(Math.cos(dr.ang) * rad, 0.04 + arc * 0.34, Math.sin(dr.ang) * rad * 0.78);
-        dr.mesh.material.opacity = arc * 0.88;
+        const rad = 0.18 + du * 0.54;
+        dr.mesh.position.set(Math.cos(dr.ang) * rad, 0.04 + arc * 0.36, Math.sin(dr.ang) * rad * 0.78);
+        dr.mesh.material.opacity = arc * 0.90;
+      });
+    }
+    if (this._sceneObjects?.lantern?.active && this._sceneObjects.lantern.group) {
+      const lt = this._sceneObjects.lantern;
+      lt.energy = Math.max(0.18, (lt.energy || 0.2) * Math.exp(-0.45 * dt));
+      if (lt.swing) {
+        lt.swing.rotation.z = Math.sin(this._t * 3.1) * 0.16 * lt.energy;
+        lt.swing.rotation.x = Math.cos(this._t * 2.3) * 0.08 * lt.energy;
+      }
+      if (lt.core) lt.core.rotation.y = this._t * 1.4;
+      if (lt.glow) {
+        const p = 0.68 + 0.28 * Math.sin(this._t * 2.8) * lt.energy;
+        lt.glow.material.opacity = Math.min(0.95, p);
+        lt.glow.scale.setScalar(1.15 + lt.energy * 0.35);
+      }
+    }
+    if (this._sceneObjects?.yarn?.active && this._sceneObjects.yarn.group) {
+      const yn = this._sceneObjects.yarn;
+      const playRoll = this._activity === "yarn_play" ? Math.sin(yn.phase || 0) * 0.42 : 0;
+      yn.group.position.x = yn.x + playRoll;
+      if (yn.mesh) {
+        yn.mesh.rotation.z = -(yn.rollZ || 0) + (this._activity === "yarn_play" ? Math.sin(this._t * 7.0) * 0.4 : 0);
+        yn.mesh.rotation.x = (this._activity === "yarn_play" ? this._t * 2.4 : 0);
+      }
+    }
+    if (this._sceneObjects?.musicbox?.active && this._sceneObjects.musicbox.group) {
+      const mb = this._sceneObjects.musicbox;
+      const playing = this._activity === "music_sway" ? 1 : 0;
+      mb.energy = playing ? 1.0 : Math.max(0.2, (mb.energy || 0.2) * Math.exp(-0.5 * dt));
+      if (mb.key) mb.key.rotation.x = this._t * (playing ? 3.8 : 0.8);
+      if (mb.note) {
+        mb.note.rotation.y = this._t * (playing ? 3.2 : 1.1);
+        mb.note.position.y = 0.44 + Math.sin(this._t * 2.8) * 0.06;
+      }
+      if (mb.glow) mb.glow.material.opacity = 0.42 + 0.26 * mb.energy + 0.08 * Math.sin(this._t * 3.5);
+      (mb.motes || []).forEach((m, idx) => {
+        const u = (this._t * (playing ? 0.72 : 0.28) + m.phase) % 1;
+        m.sprite.position.set(
+          Math.sin(this._t * 2.2 + idx * 1.7) * (0.14 + u * 0.24),
+          0.38 + u * 0.72,
+          Math.cos(this._t * 1.9 + idx) * 0.14
+        );
+        m.sprite.material.opacity = Math.sin(u * Math.PI) * (playing ? 0.92 : 0.35);
       });
     }
 
@@ -4945,7 +5474,7 @@ const Horace3D = {
     this._smoothSpeed += (rawSpeed - this._smoothSpeed) * (1 - Math.exp(-10 * dt));
 
     const isPetting = !this.dragging && this._petTimer > 0 && this._activity === "none" && this.mood !== "offline";
-    const movingTarget = !this.dragging && !isPetting && (this._smoothSpeed > 0.38 || this._activity === "chase_ball" || this._activity === "zoomies" || this._activity === "firefly_chase" || this._activity === "chase_treat" || this._activity === "goto_bed" || this._activity === "goto_splash" || this._activity === "splash_play") && this._activity !== "pounce_crouch" && this._activity !== "firefly_notice" && this._activity !== "snow_pounce" ? 1 : 0;
+    const movingTarget = !this.dragging && !isPetting && (this._smoothSpeed > 0.38 || this._activity === "chase_ball" || this._activity === "zoomies" || this._activity === "firefly_chase" || this._activity === "chase_treat" || this._activity === "goto_bed" || this._activity === "bed_circle" || this._activity === "goto_splash" || this._activity === "splash_play" || this._activity === "goto_lantern" || this._activity === "goto_yarn" || this._activity === "goto_musicbox") && this._activity !== "pounce_crouch" && this._activity !== "firefly_notice" && this._activity !== "snow_pounce" ? 1 : 0;
     const isOfflineSleep = !this.dragging && this._activity === "none" && movingTarget < 0.5 && this.mood === "offline" && !this.busyAnim && this._boopTimer <= 0 && this._flipTimer <= 0;
     const isResting = !this.dragging && !isPetting && this._activity === "none" && movingTarget < 0.5 && this.mood === "idle" && !this.busyAnim && this._idlePaused;
     const isThinkingCalm = !this.dragging && !isPetting && this._activity === "none" && movingTarget < 0.5 && (this.mood === "thinking" || Boolean(this.busyAnim));
@@ -4954,7 +5483,7 @@ const Horace3D = {
     const groomTarget = !isPetting && isResting && this._idleAnim === "groom" ? 1 : 0;
     const scratchTarget = !isPetting && isResting && this._idleAnim === "ear_scratch" ? 1 : 0;
     const watchTarget = !isPetting && isResting && this._idleAnim === "butterfly_watch" ? 1 : 0;
-    const sitTarget = !isOfflineSleep && (isPetting ? (this._petPose === "sit" ? 1 : 0) : ((isResting && (this._idleAnim === "sit" || this._idleAnim === "groom" || this._idleAnim === "ear_scratch" || this._idleAnim === "butterfly_watch")) || isThinkingCalm ? 1 : 0));
+    const sitTarget = !isOfflineSleep && (isPetting ? (this._petPose === "sit" ? 1 : 0) : ((isResting && (this._idleAnim === "sit" || this._idleAnim === "groom" || this._idleAnim === "ear_scratch" || this._idleAnim === "butterfly_watch")) || isThinkingCalm || this._activity === "music_sway" || this._activity === "lantern_bat" ? 1 : 0));
     const stretchTarget = !isPetting && ((isResting && this._idleAnim === "stretch") || this._stretchTimer > 0) ? 1 : 0;
     const curiousTarget = !isPetting && isResting && this._idleAnim === "curious" ? 1 : 0;
     const chaseTarget = !isPetting && isResting && this._idleAnim === "chase_tail" ? 1 : 0;
@@ -4984,7 +5513,7 @@ const Horace3D = {
     const blinkTarget = this._blinkTimer < 0 ? Math.sin(Math.min(1, -this._blinkTimer / 0.18) * Math.PI) : 0;
     this._blinkAmount += (blinkTarget - this._blinkAmount) * (1 - Math.exp(-28 * dt));
 
-    const happyTarget = (this._petTimer > 0 || this.mood === "happy" || this._boopTimer > 0) ? 1 : 0;
+    const happyTarget = (this._petTimer > 0 || this.mood === "happy" || this._boopTimer > 0 || this._celebrateTimer > 0 || this._activity === "music_sway") ? 1 : 0;
     const curiousEyeTarget = (this._idleAnim === "curious" && isResting) || this._idleAnim === "butterfly_watch" || this.busyAnim === "gears" || this.busyAnim === "radar" || this.mood === "thinking" || this._activity === "pounce_crouch" || this._activity === "firefly_notice" ? 1 : 0;
     const surprisedEyeTarget = (this.hovered || this.dragging || this._pickupShockTimer > 0 || this._flipTimer > 0 || this._activity === "pounce_leap" || this._activity === "chase_ball" || this._activity === "firefly_notice") ? 1 : 0;
     const sleepyEyeTarget = (this.mood === "offline" || this._napBlend > 0.35) ? 1 : 0;
@@ -5334,6 +5863,25 @@ const Horace3D = {
         hipY = hipY * (1 - shakeEnv) + (-0.14) * shakeEnv;
       }
 
+      // Multi-beat celebration cheer waves (alternating joyful front-paw waves)
+      if (this._celebrateTimer > 0 && leg.isFront) {
+        const cu = 1 - this._celebrateTimer / (this._celebrateDuration || 1.65);
+        if (cu >= 0.48 && cu <= 0.88) {
+          const ce = Math.sin(((cu - 0.48) / 0.40) * Math.PI);
+          const alt = leg === legFR ? Math.sin(this._t * 16.0) : -Math.sin(this._t * 16.0);
+          hipX = hipX * (1 - ce * 0.72) + (-1.05 + alt * 0.28) * (ce * 0.72);
+          kneeX = kneeX * (1 - ce * 0.72) + (-0.32 - alt * 0.22) * (ce * 0.72);
+        }
+      }
+
+      // Playful paw bat for Star Lantern & Yarn Ball interactions
+      if ((this._activity === "lantern_bat" || this._activity === "yarn_play") && leg === legFR) {
+        const batWave = Math.sin(this._t * 9.5);
+        const batAmt = Math.max(0, batWave) * 0.65;
+        hipX = hipX * (1 - batAmt) + (-1.18) * batAmt;
+        kneeX = kneeX * (1 - batAmt) + (-0.24) * batAmt;
+      }
+
       // Seated paw-groom wash: paw lifted snug beneath lowered snout so extended tongue meets the paw directly
       if (gb > 0.005 && leg === legFR) {
         const wipe = Math.sin(this._t * 5.6);
@@ -5576,16 +6124,48 @@ const Horace3D = {
       spinBounceY = Math.sin(su * Math.PI) * 0.24;
     }
 
+    // Multi-beat Celebration: crouch anticipation -> high joyful hop + 360 twirl -> double landing bounce -> settle
+    let celY = 0;
+    let celYaw = 0;
+    let celScaleX = 1;
+    let celScaleY = 1;
+    if (this._celebrateTimer > 0) {
+      const cu = Math.max(0, Math.min(1, 1 - this._celebrateTimer / (this._celebrateDuration || 1.65)));
+      if (cu < 0.15) {
+        const c = Math.sin((cu / 0.15) * Math.PI);
+        celY = -0.10 * c;
+        celScaleX = 1 + 0.12 * c;
+        celScaleY = 1 - 0.12 * c;
+      } else if (cu <= 0.52) {
+        const au = (cu - 0.15) / 0.37;
+        const easedC = au < 0.5 ? 4 * au * au * au : 1 - Math.pow(-2 * au + 2, 3) / 2;
+        celY = Math.sin(au * Math.PI) * 0.64;
+        celYaw = easedC * Math.PI * 2;
+        celScaleX = 1 - 0.06 * Math.sin(au * Math.PI);
+        celScaleY = 1 + 0.09 * Math.sin(au * Math.PI);
+        if (au > 0.45 && this._celebrateBeat < 1) {
+          this._celebrateBeat = 1;
+          this._emitSparks(12, true);
+        }
+      } else if (cu <= 0.84) {
+        const bu = (cu - 0.52) / 0.32;
+        const hop = Math.abs(Math.sin(bu * Math.PI * 2));
+        celY = hop * 0.20 * (1 - bu * 0.4);
+        celScaleX = 1 + (1 - hop) * 0.07;
+        celScaleY = 1 - (1 - hop) * 0.07;
+      }
+    }
+
     const baseScale = this._curBaseScale;
     r.root.position.set(
       this.pos.x + chaseOffsetX,
-      this.pos.y + pranceBounce + breathBob + this._smoothBodyY + chaseOffsetY + flipY + spinBounceY + (this._hopArcTargetOverride || 0),
+      this.pos.y + pranceBounce + breathBob + this._smoothBodyY + chaseOffsetY + flipY + spinBounceY + celY + (this._hopArcTargetOverride || 0),
       0
     );
     r.root.scale.set(
-      this.scaleSpring.x * this._hopScaleX * flipScaleX * baseScale,
-      this.scaleSpring.y * this._hopScaleY * flipScaleY * baseScale,
-      this.scaleSpring.z * this._hopScaleX * flipScaleX * baseScale
+      this.scaleSpring.x * this._hopScaleX * flipScaleX * celScaleX * baseScale,
+      this.scaleSpring.y * this._hopScaleY * flipScaleY * celScaleY * baseScale,
+      this.scaleSpring.z * this._hopScaleX * flipScaleX * celScaleX * baseScale
     );
 
     // Yaw direction hysteresis prevents 180-deg snapping during vertical glide or target settle
@@ -5650,10 +6230,12 @@ const Horace3D = {
     const dragPitchTilt = Math.max(-0.24, Math.min(0.24, -this._dragVel.y * 0.025)) * dragS;
     const pitchTarget = Math.max(-0.22, Math.min(0.22, -this.vel.y * 0.042)) + this._smoothBodyPitch + this._hopPitch + dragPitchTilt;
     const sleepRoll = this._smoothCamSide * -0.16 * napS;
+    const splashShakeWave = this._activity === "splash_shake" ? Math.sin(t * 36.0) : 0;
+    const musicSwayWave = this._activity === "music_sway" ? Math.sin(t * 3.8) : 0;
     // Root body stays stationary during petting (all reaction lives in spine, head, ears, eyes & tail)
     const rollTarget = this.dragging
       ? Math.max(-0.42, Math.min(0.42, -this._dragVel.x * 0.036 + Math.sin(t * 7.5) * 0.08))
-      : Math.max(-0.15, Math.min(0.15, -this.vel.x * 0.028)) + turnBank + pounceCrouchS * Math.sin(t * 20) * 0.09 + chaseS * 0.22 + sleepRoll + stretchShakeEnv * Math.sin(t * 32) * 0.10;
+      : Math.max(-0.15, Math.min(0.15, -this.vel.x * 0.028)) + turnBank + pounceCrouchS * Math.sin(t * 20) * 0.09 + chaseS * 0.22 + sleepRoll + stretchShakeEnv * Math.sin(t * 32) * 0.10 + splashShakeWave * 0.24 + musicSwayWave * 0.09;
 
     const orientLerp = expLerp(8.5);
     this._currentPitch += (pitchTarget - this._currentPitch) * orientLerp;
@@ -5665,7 +6247,7 @@ const Horace3D = {
       extraYaw = Math.sin(p * Math.PI * 3) * 0.30;
     }
 
-    r.body.rotation.set(this._currentPitch + flipExtraPitch, this._facingYaw + extraYaw + spinYaw, this._currentRoll + flipExtraRoll);
+    r.body.rotation.set(this._currentPitch + flipExtraPitch, this._facingYaw + extraYaw + spinYaw + celYaw, this._currentRoll + flipExtraRoll);
 
     // Yawn progression envelope (gentle open -> wide peak yawn -> cosy close)
     let yawnEnv = 0;
@@ -5711,6 +6293,8 @@ const Horace3D = {
         (Math.sin(this._prancePhase) * 0.07 * this._moveBlend) +
         (petS * (Math.sin(t * 4.0) * 0.09 + this._petLeanX * 0.14)) +
         (stretchShakeEnv * Math.sin(t * 34) * 0.18) +
+        (this._activity === "splash_shake" ? Math.sin(t * 36) * 0.28 : 0) +
+        (this._activity === "music_sway" ? Math.sin(t * 3.8) * 0.10 : 0) +
         (this._turnWind * 0.12 * (1 - napS));
 
       const spineRate = expLerp(9.0);
@@ -5887,7 +6471,7 @@ const Horace3D = {
       gazeTargetY = 0.24;
     }
 
-    headRoll += Math.sin(t * 1.4) * 0.28 * curiousS + stretchShakeEnv * Math.sin(t * 30) * 0.26 - 0.34 * scratchS + 0.12 * groomS;
+    headRoll += Math.sin(t * 1.4) * 0.28 * curiousS + stretchShakeEnv * Math.sin(t * 30) * 0.26 + (this._activity === "splash_shake" ? Math.sin(t * 36) * 0.34 : 0) + (this._activity === "music_sway" ? Math.sin(t * 3.8) * 0.18 : 0) - 0.34 * scratchS + 0.12 * groomS;
     headYaw += (Math.sin(t * 1.0) * 0.14) * curiousS + 0.86 * chaseS + Math.max(-0.56, Math.min(0.56, this._turnLead * 0.55)) * (1 - napS) + 0.18 * groomS - 0.24 * scratchS;
     if (watchS > 0.05) {
       const lookX = Math.sin(t * 2.4) * 0.36 * watchS;

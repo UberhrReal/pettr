@@ -258,6 +258,7 @@ const App = {
     this.bindNavigation();
     this.initTabIndicator();
     this.initMobileTabFab();
+    this.initMobileHaptics();
     this.bindKeyboardShortcuts();
     this.bindHeaderScroll();
     this.initMissionClock();
@@ -1253,21 +1254,43 @@ const App = {
     this.showToast(`Haptic vibrations: ${next ? "On" : "Off"}`);
   },
 
-  haptic(type = "light") {
+  haptic(type = "light", force = false) {
     if (!this.isHapticsEnabled()) return;
     if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
     const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
-    if (now - this._lastHapticAt < 28) return;
+    if (!force && now - this._lastHapticAt < 16) return;
     this._lastHapticAt = now;
     try {
-      if (type === "tick") navigator.vibrate(8);
-      else if (type === "light") navigator.vibrate(14);
-      else if (type === "detent") navigator.vibrate(18);
-      else if (type === "medium") navigator.vibrate(26);
-      else if (type === "double") navigator.vibrate([14, 36, 22]);
-      else if (type === "success") navigator.vibrate([15, 30, 20]);
-      else if (type === "warning") navigator.vibrate([35, 35, 35]);
+      if (type === "tick") navigator.vibrate(12);
+      else if (type === "light") navigator.vibrate(18);
+      else if (type === "detent") navigator.vibrate(24);
+      else if (type === "medium") navigator.vibrate(34);
+      else if (type === "double") navigator.vibrate([18, 36, 26]);
+      else if (type === "success") navigator.vibrate([18, 30, 24]);
+      else if (type === "warning") navigator.vibrate([36, 36, 36]);
     } catch (e) {}
+  },
+
+  initMobileHaptics() {
+    if (this._mobileHapticsBound) return;
+    this._mobileHapticsBound = true;
+    const sel = [
+      ".action-icon-btn", ".quick-submit-btn", ".voice-input-btn", ".manual-create-btn",
+      ".date-step-btn", ".jump-today-btn", ".snapshot-action-btn", ".task-checkbox",
+      ".linked-book-slate", ".mobile-tool-wheel-btn", ".mobile-tool-wheel-node",
+      ".tab-btn", ".edim-edge-handle", ".theme-trigger-btn", ".horace-icon-btn",
+      ".world-selector-card", "input[type=\"checkbox\"]"
+    ].join(", ");
+    document.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "touch" && !this.isMobileMode()) return;
+      if (!e.target || !e.target.closest) return;
+      const hit = e.target.closest(sel);
+      if (!hit || hit.id === "mobileTabFabBtn") return;
+      const tone = hit.classList.contains("mobile-tool-wheel-node") || hit.classList.contains("task-checkbox")
+        ? "light"
+        : "tick";
+      this.haptic(tone, true);
+    }, { passive: true });
   },
 
   voiceRecognition: null,
@@ -2190,8 +2213,8 @@ const App = {
     if (btn) btn.setAttribute("aria-expanded", next ? "true" : "false");
     if (next) {
       this.toggleMobileTabFab(false);
-      this.haptic("light");
     }
+    this.haptic(next ? "medium" : "tick", true);
   },
 
   _syncMobileTabFabIcon(tabName = "dashboard") {
@@ -2283,7 +2306,7 @@ const App = {
       const nextTab = best ? best.dataset.tab : null;
       if (nextTab && nextTab !== hoveredTab) {
         hoveredTab = nextTab;
-        this.haptic("light");
+        this.haptic("detent", true);
       }
       return hoveredTab;
     };
@@ -2296,6 +2319,7 @@ const App = {
       startX = e.clientX;
       startY = e.clientY;
       try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+      this.haptic("tick", true);
 
       clearTimeout(holdTimer);
       holdTimer = setTimeout(() => {
@@ -2303,24 +2327,24 @@ const App = {
         scrubMode = true;
         wrap.classList.add("is-scrubbing");
         this.toggleMobileTabFab(true);
-        this.haptic("medium");
+        this.haptic("medium", true);
         highlightScrubAtY(startY);
-      }, 210);
+      }, 190);
     });
 
     btn.addEventListener("pointermove", (e) => {
       if (!pointerActive) return;
       const dx = e.clientX - startX;
       const dy = e.clientY - startY;
-      if (!scrubMode && (Math.hypot(dx, dy) >= 12)) {
+      if (!scrubMode && (Math.hypot(dx, dy) >= 10)) {
         clearTimeout(holdTimer);
         scrubMode = true;
         wrap.classList.add("is-scrubbing");
         this.toggleMobileTabFab(true);
-        this.haptic("medium");
+        this.haptic("medium", true);
       }
       if (scrubMode) {
-        e.preventDefault();
+        if (e.cancelable) e.preventDefault();
         highlightScrubAtY(e.clientY);
       }
     });
@@ -2335,11 +2359,12 @@ const App = {
         const picked = !cancelled ? (highlightScrubAtY(e.clientY) || hoveredTab) : null;
         this.toggleMobileTabFab(false);
         if (picked) {
+          this.haptic("medium", true);
           this.switchTab(picked);
         }
       } else if (!cancelled) {
         this.toggleMobileTabFab(!this.mobileTabFabOpen);
-        this.haptic("light");
+        this.haptic("light", true);
       }
       scrubMode = false;
       hoveredTab = null;

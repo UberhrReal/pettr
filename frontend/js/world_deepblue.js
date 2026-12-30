@@ -3625,10 +3625,10 @@ const WorldDeepBlue = {
     const dir = Math.random() < 0.55 ? 1 : -1;
     const isHunt = chosenStunt === "hunt_shark";
     const length = w < 720 ? 500 : 860;
-    const speed = isHunt ? (isNarrow ? 94 : 142) : (isNarrow ? 68 : 108);
+    const speed = isHunt ? (isNarrow ? 88 : 130) : (isNarrow ? 68 : 108);
     const startY = h * this._rand(0.18, 0.30);
     const startX = isHunt
-      ? (dir > 0 ? -240 : w + 240)
+      ? (dir > 0 ? -340 : w + 340)
       : (dir > 0 ? (-length * 0.28) : (w + length * 0.28));
 
     this.leviathan = {
@@ -3647,6 +3647,7 @@ const WorldDeepBlue = {
       jawOpen: 0,
       rollPhase: 0,
       huntPhase: isHunt ? "chase" : "stalk",
+      chaseTimer: 0,
       smoothPitch: 0,
       smoothJaw: 0,
       smoothSpeedMult: isHunt ? 1.18 : 0.95,
@@ -3655,13 +3656,15 @@ const WorldDeepBlue = {
       roarEmitted: 0,
       preyShark: isHunt
         ? {
-            x: dir > 0 ? -75 : w + 75,
+            x: dir > 0 ? -45 : w + 45,
             y: startY + this._rand(-26, 26),
             baseY: startY,
-            vx: dir * (isNarrow ? 72 : 112),
+            vx: dir * (isNarrow ? 82 : 122),
             vy: 0,
             evadeTime: 0,
             evadeDir: Math.random() < 0.5 ? -1 : 1,
+            dodgesLeft: 2,
+            dodgeCooldown: 0,
             stamina: 1.0,
             engulfT: 0,
             scale: 1,
@@ -5641,6 +5644,7 @@ const WorldDeepBlue = {
 
   // Unified Continuous 2.5D/3D Projected Submarine Renderer (used at ALL yaw angles 0..PI with zero 2D/3D swap!)
   _drawVolumetricTurningSub(ctx, style, yaw, pitch, bank, pal, step, thrusterGlow, showBeam, causticStrength) {
+    const baseAlpha = ctx.globalAlpha;
     const spec = this._getVolumetricSubSpec(style);
     const v = spec.variant || "liner";
     const cosY = Math.cos(yaw);
@@ -5800,8 +5804,8 @@ const WorldDeepBlue = {
 
     // 2. Side hydroplanes / wings / pontoons / nacelles helper (ordered strictly behind vs in front of hull by Z!)
     const drawSideFeature = (side, behindHullOnly) => {
-      // A lateral feature at lz = side * ... lies in front of the hull iff (side * cosY >= 0), else behind!
-      const isFrontSide = (side * cosY) >= -0.05;
+      // Partition strictly so port and starboard appendages never both appear in front of the hull at yaw = pi/2
+      const isFrontSide = Math.abs(cosY) < 0.02 ? (side > 0) : ((side * cosY) > 0);
       if (behindHullOnly && isFrontSide) return;
       if (!behindHullOnly && !isFrontSide) return;
 
@@ -5872,6 +5876,28 @@ const WorldDeepBlue = {
       stations.push({ u, pf, c, rx, ry });
     }
 
+    // Solid opaque body silhouette fill first so turned hulls have zero station seams or translucency
+    if (stations.length >= 2) {
+      ctx.save();
+      ctx.globalAlpha = baseAlpha;
+      const bodyGrad = ctx.createLinearGradient(0, -spec.hullR, 0, spec.hullR);
+      bodyGrad.addColorStop(0, hullLight);
+      bodyGrad.addColorStop(0.5, hullMid);
+      bodyGrad.addColorStop(1, hullDark);
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      stations.forEach((st, idx) => {
+        if (idx === 0) ctx.moveTo(st.c.x, st.c.y - st.ry);
+        else ctx.lineTo(st.c.x, st.c.y - st.ry);
+      });
+      for (let i = stations.length - 1; i >= 0; i--) {
+        ctx.lineTo(stations[i].c.x, stations[i].c.y + stations[i].ry);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
     for (let i = 0; i < stations.length; i++) {
       const s0 = stations[i];
       if (i > 0) {
@@ -5919,7 +5945,7 @@ const WorldDeepBlue = {
     // Dorsal ridge specular highlight + subtle caustic shimmer across upper curvature
     ctx.strokeStyle = pal.waterBounce;
     ctx.lineWidth = Math.max(1.0, 1.45);
-    ctx.globalAlpha = 0.56 + causticStrength * 0.24;
+    ctx.globalAlpha = baseAlpha * (0.56 + causticStrength * 0.24);
     ctx.beginPath();
     stations.forEach((st, idx) => {
       const topY = st.c.y - st.ry * 0.86;
@@ -5927,14 +5953,13 @@ const WorldDeepBlue = {
       else ctx.lineTo(st.c.x, topY);
     });
     ctx.stroke();
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = baseAlpha;
 
-    // 4. Flank Livery Stripes & Illuminated Cabin Windows on viewer-facing flank(s)
+    // 4. Flank Livery Stripes & Illuminated Cabin Windows strictly on viewer-facing flank(s)
     [-1, 1].forEach(side => {
-      // Back-face cull flank markings when facing well away from camera
       const visWeight = side * cosY;
-      if (visWeight < -0.10 && Math.abs(sinY) < 0.72) return;
-      const flankAlpha = this._clamp((visWeight + 0.45) * 1.35, 0.22, 1);
+      if (visWeight <= 0.16) return;
+      const flankAlpha = baseAlpha * this._clamp((visWeight - 0.16) / 0.34, 0, 1);
 
       if (v === "liner" || v === "explorer" || v === "catamaran" || v === "manta") {
         // Signature cyan livery stripe projected onto curved flank
@@ -6006,9 +6031,9 @@ const WorldDeepBlue = {
     const szHalf = v === "ssn" || v === "stealth" ? 4.2 : (v === "liner" || v === "explorer" || v === "catamaran" ? spec.beamW * 0.56 : 5.2);
     draw3DBox(sx0, sx1, sailTopY, sailBaseY, -szHalf, szHalf, hullLight, hullMid, hullDark, hullDark);
 
-    // Bridge window strip or tactical red slit on Sail
+    // Bridge window strip or tactical red slit on Sail (strict front-face culling)
     [-1, 1].forEach(side => {
-      if (side * cosY < -0.15 && Math.abs(sinY) < 0.7) return;
+      if (side * cosY <= 0.16) return;
       const bwY = sailTopY + spec.towerH * 0.34;
       const col = (v === "ssn" || v === "stealth") ? "rgba(248, 113, 113, 0.78)" : (pal.windowMid || "#FDE68A");
       draw3DQuad(
@@ -7919,25 +7944,40 @@ const WorldDeepBlue = {
 
         if (lev.huntPhase !== "strike") {
           const isNarrowHunt = w < 720;
+          lev.chaseTimer = (lev.chaseTimer || 0) + dt;
+          if (prey.dodgeCooldown > 0) prey.dodgeCooldown = Math.max(0, prey.dodgeCooldown - dt);
           if (huntIntensity > 0.28 || (lev.dir > 0 ? prey.x > w * 0.22 : prey.x < w * 0.78)) {
             lev.huntPhase = "lunge";
           }
           prey.evadeTime = (prey.evadeTime || 0) + dt * (2.6 + huntIntensity * 2.0);
-          // Aggressive evasive sprint into frame, then gradual fatigue past mid-screen so Leviathan catches up
-          const pastMid = lev.dir > 0 ? prey.x > w * 0.45 : prey.x < w * 0.55;
-          if (pastMid) {
-            prey.stamina = Math.max(0.24, (prey.stamina || 1.0) - dt * 0.28);
+          // Evasive shark dodge burst when Leviathan closes early so pursuit stays exciting and visible
+          if (
+            lev.chaseTimer < 4.4 &&
+            (prey.dodgesLeft || 0) > 0 &&
+            (prey.dodgeCooldown || 0) <= 0 &&
+            distX < 145
+          ) {
+            prey.dodgesLeft -= 1;
+            prey.dodgeCooldown = 1.45;
+            prey.evadeDir = -(prey.evadeDir || 1);
+            prey.vx = lev.dir * (isNarrowHunt ? 118 : 178);
+            prey.vy = (prey.evadeDir || 1) * (isNarrowHunt ? 78 : 110);
+          }
+          // Sustain aggressive evasive sprint well past mid-screen before fatigue lets Leviathan strike
+          const pastFatiguePoint = lev.dir > 0 ? prey.x > w * 0.68 : prey.x < w * 0.32;
+          if (pastFatiguePoint && lev.chaseTimer > 3.2) {
+            prey.stamina = Math.max(0.24, (prey.stamina || 1.0) - dt * 0.32);
           }
 
-          const baseCruise = isNarrowHunt ? 44 : 68;
-          const burstBonus = isNarrowHunt ? 48 : 82;
+          const baseCruise = isNarrowHunt ? 48 : 76;
+          const burstBonus = isNarrowHunt ? 52 : 90;
           const targetPreyVx = lev.dir * (baseCruise + huntIntensity * burstBonus * (prey.stamina || 1));
           const dodgeWave = Math.sin((prey.evadeTime || 0) * 2.3) + 0.55 * Math.sin((prey.evadeTime || 0) * 4.2);
           const minYBound = h * 0.13;
           const maxYBound = h * 0.54;
-          let targetPreyVy = dodgeWave * (prey.evadeDir || 1) * (36 + huntIntensity * 68);
-          if (prey.y < minYBound) targetPreyVy = Math.abs(targetPreyVy) + 32;
-          if (prey.y > maxYBound) targetPreyVy = -Math.abs(targetPreyVy) - 32;
+          let targetPreyVy = dodgeWave * (prey.evadeDir || 1) * (40 + huntIntensity * 72);
+          if (prey.y < minYBound) targetPreyVy = Math.abs(targetPreyVy) + 34;
+          if (prey.y > maxYBound) targetPreyVy = -Math.abs(targetPreyVy) - 34;
 
           prey.vx = this._lerp(prey.vx || targetPreyVx, targetPreyVx, dampPrey);
           prey.vy = this._lerp(prey.vy || 0, targetPreyVy, dampPrey);
@@ -7947,13 +7987,17 @@ const WorldDeepBlue = {
           const targetPreyPitch = this._clamp(Math.atan2(prey.vy, Math.max(18, Math.abs(prey.vx))), -0.48, 0.48);
           prey.pitch = this._lerp(prey.pitch || 0, targetPreyPitch, dampPrey);
 
-          // Aggressive predatory chase tracking + thrashing pursuit surge by Leviathan
-          const targetLevVy = this._clamp((prey.y - lev.baseY) * 2.8, -118, 118);
+          // Predatory chase tracking with capped surge until chaseTimer matures so Leviathan stalks first
+          const targetLevVy = this._clamp((prey.y - lev.baseY) * 2.6, -112, 112);
           lev.vy = this._lerp(lev.vy, targetLevVy, dampLev);
           lev.baseY += lev.vy * dt;
 
-          const closeSurge = distX < 210 ? smooth5(1 - Math.max(0, distX) / 210) * 0.58 : 0;
-          const targetSpdMult = 1.15 + huntIntensity * 0.68 + closeSurge;
+          const closeSurge = (lev.chaseTimer >= 3.0 && distX < 210)
+            ? smooth5(1 - Math.max(0, distX) / 210) * 0.58
+            : 0;
+          const targetSpdMult = lev.chaseTimer < 3.0
+            ? (1.02 + huntIntensity * 0.32)
+            : (1.16 + huntIntensity * 0.68 + closeSurge);
           lev.smoothSpeedMult = this._lerp(lev.smoothSpeedMult, targetSpdMult, dampSlow);
           const snapOsc = closeSurge > 0.18 ? Math.sin(step * 14) * 0.12 : 0;
           const targetJaw = 0.22 + huntIntensity * 0.58 + closeSurge * 0.48 + snapOsc;
@@ -7984,7 +8028,8 @@ const WorldDeepBlue = {
             });
           }
 
-          if (Math.hypot(prey.x - lev.x, (prey.y - lev.y) * 0.65) < 54 || (lev.dir > 0 ? lev.x >= prey.x - 10 : lev.x <= prey.x + 10)) {
+          const nearExitEdge = lev.dir > 0 ? prey.x > w * 0.86 : prey.x < w * 0.14;
+          if ((lev.chaseTimer >= 4.2 || nearExitEdge) && (Math.hypot(prey.x - lev.x, (prey.y - lev.y) * 0.65) < 54 || (lev.dir > 0 ? lev.x >= prey.x - 10 : lev.x <= prey.x + 10))) {
             lev.huntPhase = "strike";
             lev.chompTimer = 0.75;
             prey.engulfT = 0;
