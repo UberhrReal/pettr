@@ -18580,7 +18580,7 @@ body.edim-dragging #dailyOrderContainer {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
-    padding: 0;
+    padding: 12px 14px 20px;
     perspective: none !important;
     transform-style: flat !important;
     transform: none !important;
@@ -18623,10 +18623,21 @@ body.edim-dragging #dailyOrderContainer {
   .linked-monolith-card {
     height: auto;
     min-height: 212px;
-    transform: none !important;
+    border-radius: 20px !important;
+    overflow: hidden !important;
+    -webkit-clip-path: inset(0 round 20px);
+    clip-path: inset(0 round 20px);
+    isolation: isolate;
+    background: transparent !important;
     transform-style: flat !important;
-    will-change: auto !important;
+    will-change: transform !important;
     backface-visibility: visible !important;
+    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), filter 0.14s ease !important;
+  }
+  .linked-book-slate.is-touch-pressed,
+  .linked-monolith-card.is-touch-pressed {
+    transform: scale(0.955) !important;
+    filter: brightness(0.96);
   }
   .linked-book-face {
     position: relative !important;
@@ -18637,8 +18648,10 @@ body.edim-dragging #dailyOrderContainer {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     opacity: 1 !important;
-    overflow: hidden;
-    border-radius: 22px 10px 22px 10px;
+    overflow: hidden !important;
+    -webkit-clip-path: inset(0 round 20px);
+    clip-path: inset(0 round 20px);
+    border-radius: 20px !important;
   }
   .linked-aurora-wash,
   .linked-card-motif.is-logo {
@@ -18670,6 +18683,7 @@ body.edim-dragging #dailyOrderContainer {
     pointer-events: auto !important;
     width: calc(100% + 36px);
     margin: auto -18px -18px;
+    border-radius: 0 0 19px 19px;
   }
 }
 
@@ -20356,13 +20370,27 @@ body.perf-eco-mode .unorg-permanent-panel,
 body.perf-eco-mode .project-card,
 body.perf-eco-mode .note-editor-card,
 body.perf-eco-mode .timeline-card,
-body.perf-eco-mode .quick-input-section,
 body.perf-eco-mode .mission-clock-widget,
 body.perf-eco-mode .nav-tabs,
-body.perf-eco-mode .linked-monolith-card,
 body.perf-eco-mode .gdrive-workspace-card,
 body.perf-eco-mode .gdrive-card-type-pill,
 body.perf-eco-mode .horace-thought-shell {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: color-mix(in srgb, var(--bg-secondary) 92%, transparent) !important;
+}
+body.perf-eco-mode .linked-book-face {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.perf-eco-mode .quick-input-section,
+body.perf-eco-mode .linked-monolith-card,
+body.perf-eco-mode .linked-book-slate {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: transparent !important;
+}
+body.perf-eco-mode .quick-input-box {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   background: color-mix(in srgb, var(--bg-secondary) 92%, transparent) !important;
@@ -21837,8 +21865,14 @@ body.horace-summoned {
   .header-left-pills,
   .header-right-controls,
   #statusPillWrapper,
-  .theme-switcher-wrapper {
+  .theme-switcher-wrapper,
+  #themeSwitcherControl,
+  .theme-switcher-control {
     display: contents !important;
+    background: none !important;
+    border: none !important;
+    padding: 0 !important;
+    box-shadow: none !important;
   }
   #systemStatusPill,
   #horaceToggleBtn,
@@ -21998,27 +22032,43 @@ body.horace-summoned {
     display: none !important;
   }
   .quick-input-section {
-    padding: 12px 12px !important;
-    border-radius: 18px !important;
+    padding: 4px 0 8px !important;
+    border-radius: 0 !important;
     margin-bottom: 10px !important;
-    border: 1px solid color-mix(in srgb, var(--accent-cyan) 18%, var(--glass-edge)) !important;
-    box-shadow: 0 10px 28px rgba(4, 8, 22, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
   }
   .quick-input-wrapper {
-    min-height: 48px !important;
-    padding: 4px 5px 4px 12px !important;
-    border-radius: 14px !important;
+    min-height: 52px !important;
+    padding: 5px 6px 5px 14px !important;
+    border-radius: 16px !important;
     gap: 6px !important;
-    border: 1px solid color-mix(in srgb, var(--glass-edge) 85%, transparent) !important;
+    background: var(--glass-sheet-elevated) !important;
+    border: 1px solid color-mix(in srgb, var(--accent-cyan) 22%, var(--glass-edge)) !important;
+    box-shadow: 0 10px 26px rgba(4, 8, 22, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
     transition: border-color 0.18s ease, box-shadow 0.18s ease !important;
   }
   .quick-input-wrapper:focus-within {
-    border-color: color-mix(in srgb, var(--accent-cyan) 62%, var(--glass-edge)) !important;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-cyan) 14%, transparent) !important;
+    border-color: color-mix(in srgb, var(--accent-cyan) 65%, var(--glass-edge)) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-cyan) 16%, transparent) !important;
   }
-  .quick-input-wrapper .quick-input-box {
-    padding: 7px 4px !important;
-    font-size: 15.5px !important;
+  .quick-input-wrapper .quick-input-box,
+  body.perf-eco-mode .quick-input-wrapper .quick-input-box {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    padding: 10px 6px !important;
+    font-size: 16px !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    border-radius: 0 !important;
+  }
+  .quick-input-wrapper .quick-input-box:focus {
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
   }
   .voice-input-btn,
   .manual-create-btn,
@@ -22095,7 +22145,7 @@ body.horace-summoned {
     -webkit-backdrop-filter: none !important;
   }
 
-  /* Touch-safe Hub cards: zero tap-highlight/hover flicker */
+  /* Touch-safe Hub cards with tactile press/drag reactivity & zero tap-highlight flicker */
   .linked-bookshelf-row,
   .linked-bookshelf-row *,
   .linked-book-slate,
@@ -22103,11 +22153,18 @@ body.horace-summoned {
     -webkit-tap-highlight-color: transparent !important;
     touch-action: manipulation;
   }
-  .linked-book-slate,
-  .linked-book-pull,
-  .linked-monolith-card {
+  .linked-book-pull {
     transition: none !important;
     transform: none !important;
+  }
+  .linked-book-slate,
+  .linked-monolith-card {
+    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), filter 0.14s ease !important;
+  }
+  .linked-book-slate.is-touch-pressed,
+  .linked-monolith-card.is-touch-pressed {
+    transform: scale(0.955) !important;
+    filter: brightness(0.96);
   }
 
   /* eDimension handle moved bottom-left so it never collides with bottom-right Tab FAB */

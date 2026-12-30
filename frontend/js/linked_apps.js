@@ -484,6 +484,51 @@ const LinkedApps = {
       scheduleDeckReset();
     });
 
+    // Mobile/Touch tactile press, hold, and drag-across-card scale reactivity + haptics
+    let activeTouchCard = null;
+    let touchPointerId = null;
+    const isTouchHub = (e) =>
+      (e && e.pointerType === "touch") ||
+      (typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 900px), (hover: none)").matches);
+    const clearTouchCard = () => {
+      if (activeTouchCard) {
+        activeTouchCard.classList.remove("is-touch-pressed");
+        activeTouchCard = null;
+      }
+      touchPointerId = null;
+    };
+    const setTouchCard = (cardEl, hapticKind = "light") => {
+      if (cardEl === activeTouchCard) return;
+      if (activeTouchCard) activeTouchCard.classList.remove("is-touch-pressed");
+      activeTouchCard = cardEl;
+      if (activeTouchCard) {
+        activeTouchCard.classList.add("is-touch-pressed");
+        if (typeof App !== "undefined" && App.haptic) App.haptic(hapticKind, true);
+      }
+    };
+    deck.addEventListener("pointerdown", (e) => {
+      if (!isTouchHub(e)) return;
+      const cardEl = e.target && e.target.closest ? e.target.closest(".linked-book-slate, .linked-monolith-card") : null;
+      if (!cardEl) return;
+      touchPointerId = e.pointerId;
+      setTouchCard(cardEl, "light");
+    }, { passive: true });
+    deck.addEventListener("pointermove", (e) => {
+      if (touchPointerId === null || e.pointerId !== touchPointerId) return;
+      const hitEl = document.elementFromPoint(e.clientX, e.clientY);
+      const cardEl = hitEl && hitEl.closest ? hitEl.closest(".linked-book-slate, .linked-monolith-card") : null;
+      if (cardEl && deck.contains(cardEl)) {
+        if (cardEl !== activeTouchCard) setTouchCard(cardEl, "tick");
+      } else if (activeTouchCard) {
+        activeTouchCard.classList.remove("is-touch-pressed");
+        activeTouchCard = null;
+      }
+    }, { passive: true });
+    window.addEventListener("pointerup", (e) => {
+      if (touchPointerId !== null && e.pointerId === touchPointerId) clearTouchCard();
+    }, { passive: true });
+    window.addEventListener("pointercancel", clearTouchCard, { passive: true });
+
     hub.addEventListener("keydown", (e) => {
       if (this.selectedApp !== null) return;
       if (e.key === "ArrowRight" || e.key === "ArrowDown") {
