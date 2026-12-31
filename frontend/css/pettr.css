@@ -14116,6 +14116,105 @@ body.horace-3d-grabbing .horace-backdrop {
   --recurrence-purple-bg: rgba(34, 211, 238, 0.14);
 }
 
+/* Deep Blue Executive Briefing High-Contrast Maritime Hierarchy (brass-gold, seafoam-mint & reef-coral accents) */
+[data-world="deep-blue"] .briefing-showcase-window.is-locked-in,
+[data-world="deep-blue"][data-theme="morning"] .briefing-showcase-window.is-locked-in {
+  border-color: rgba(13, 148, 136, 0.44);
+  border-left: 3px solid #D97706;
+  box-shadow: 0 12px 32px rgba(14, 116, 144, 0.15);
+}
+[data-world="deep-blue"][data-theme="evening"] .briefing-showcase-window.is-locked-in,
+[data-world="deep-blue"][data-theme="dark"] .briefing-showcase-window.is-locked-in {
+  border-color: rgba(45, 212, 191, 0.46);
+  border-left: 3px solid #FBBF24;
+  box-shadow: 0 18px 46px rgba(2, 10, 26, 0.72), 0 0 28px rgba(45, 212, 191, 0.18);
+}
+
+[data-world="deep-blue"] .snapshot-unified-eyebrow,
+[data-world="deep-blue"] .snapshot-tally-cell.is-accent .snapshot-tally-num {
+  color: #0F766E;
+}
+[data-world="deep-blue"][data-theme="evening"] .snapshot-unified-eyebrow,
+[data-world="deep-blue"][data-theme="evening"] .snapshot-tally-cell.is-accent .snapshot-tally-num,
+[data-world="deep-blue"][data-theme="dark"] .snapshot-unified-eyebrow,
+[data-world="deep-blue"][data-theme="dark"] .snapshot-tally-cell.is-accent .snapshot-tally-num {
+  color: #5EEAD4;
+}
+
+/* Key counts: warm nautical brass/amber pill against cool cerulean glass */
+[data-world="deep-blue"] .snapshot-hl-count,
+[data-world="deep-blue"][data-theme="morning"] .snapshot-hl-count {
+  color: #78350F !important;
+  background: rgba(217, 119, 6, 0.14) !important;
+  border-bottom: 1.5px solid rgba(180, 83, 9, 0.56) !important;
+}
+[data-world="deep-blue"][data-theme="evening"] .snapshot-hl-count,
+[data-world="deep-blue"][data-theme="dark"] .snapshot-hl-count {
+  color: #FEF3C7 !important;
+  background: rgba(251, 191, 36, 0.20) !important;
+  border-bottom: 1.5px solid rgba(251, 191, 36, 0.68) !important;
+}
+
+/* Scheduled times: bright warm gold */
+[data-world="deep-blue"] .snapshot-hl-time,
+[data-world="deep-blue"][data-theme="morning"] .snapshot-hl-time {
+  color: #B45309 !important;
+}
+[data-world="deep-blue"][data-theme="evening"] .snapshot-hl-time,
+[data-world="deep-blue"][data-theme="dark"] .snapshot-hl-time {
+  color: #FBBF24 !important;
+}
+
+/* Task/project titles: crisp high-contrast ink with ocean-teal underline */
+[data-world="deep-blue"] .snapshot-hl-title,
+[data-world="deep-blue"][data-theme="morning"] .snapshot-hl-title {
+  color: #082436 !important;
+  text-decoration-color: rgba(13, 148, 136, 0.62) !important;
+}
+[data-world="deep-blue"][data-theme="evening"] .snapshot-hl-title,
+[data-world="deep-blue"][data-theme="dark"] .snapshot-hl-title {
+  color: #F8FAFC !important;
+  text-decoration-color: rgba(94, 234, 212, 0.68) !important;
+}
+
+/* Overdue / Urgent callouts: unmistakable reef coral */
+[data-world="deep-blue"] .snapshot-hl-alert,
+[data-world="deep-blue"][data-theme="morning"] .snapshot-hl-alert {
+  color: #BE123C !important;
+  background: rgba(225, 29, 72, 0.12) !important;
+  border-bottom: 1.5px solid rgba(190, 18, 60, 0.56) !important;
+}
+[data-world="deep-blue"][data-theme="evening"] .snapshot-hl-alert,
+[data-world="deep-blue"][data-theme="dark"] .snapshot-hl-alert {
+  color: #FDA4AF !important;
+  background: rgba(251, 113, 133, 0.18) !important;
+  border-bottom: 1.5px solid rgba(251, 113, 133, 0.64) !important;
+}
+
+/* Distinct action buttons in Deep Blue Briefing (gold Debrief vs seafoam Lock-in) */
+[data-world="deep-blue"] .snapshot-btn-debrief,
+[data-world="deep-blue"][data-theme="morning"] .snapshot-btn-debrief {
+  background: rgba(217, 119, 6, 0.13) !important;
+  border-color: rgba(180, 83, 9, 0.42) !important;
+  color: #92400E !important;
+}
+[data-world="deep-blue"][data-theme="evening"] .snapshot-btn-debrief,
+[data-world="deep-blue"][data-theme="dark"] .snapshot-btn-debrief {
+  background: rgba(251, 191, 36, 0.15) !important;
+  border-color: rgba(251, 191, 36, 0.48) !important;
+  color: #FDE68A !important;
+}
+[data-world="deep-blue"][data-theme="dark"] .snapshot-btn-lockin {
+  background: linear-gradient(135deg, rgba(45, 212, 191, 0.20), rgba(34, 211, 238, 0.16)) !important;
+  color: #5EEAD4 !important;
+  border-color: rgba(45, 212, 191, 0.48) !important;
+}
+[data-world="deep-blue"][data-theme="dark"] .snapshot-locked-pill {
+  background: rgba(45, 212, 191, 0.15);
+  border-color: rgba(45, 212, 191, 0.42);
+  color: #5EEAD4;
+}
+
 /* ==========================================================================
    v12.1 Scenic Hidden Dashboard Mode & Unified Glassmorphic Focus Cockpit
    ========================================================================== */

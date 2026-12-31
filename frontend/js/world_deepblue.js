@@ -5876,25 +5876,57 @@ const WorldDeepBlue = {
       stations.push({ u, pf, c, rx, ry });
     }
 
-    // Solid opaque body silhouette fill first so turned hulls have zero station seams or translucency
+    // Hull silhouette fill built via monotonic X-binned upper/lower envelope so turning head-on (yaw ≈ π/2) can NEVER self-intersect into a hollow bowtie!
     if (stations.length >= 2) {
       ctx.save();
-      ctx.globalAlpha = baseAlpha;
+      ctx.globalAlpha = 1.0;
       const bodyGrad = ctx.createLinearGradient(0, -spec.hullR, 0, spec.hullR);
       bodyGrad.addColorStop(0, hullLight);
       bodyGrad.addColorStop(0.5, hullMid);
       bodyGrad.addColorStop(1, hullDark);
       ctx.fillStyle = bodyGrad;
-      ctx.beginPath();
-      stations.forEach((st, idx) => {
-        if (idx === 0) ctx.moveTo(st.c.x, st.c.y - st.ry);
-        else ctx.lineTo(st.c.x, st.c.y - st.ry);
-      });
-      for (let i = stations.length - 1; i >= 0; i--) {
-        ctx.lineTo(stations[i].c.x, stations[i].c.y + stations[i].ry);
+      // Draw guaranteed-solid overlapping convex capsules linking every adjacent station pair
+      for (let i = 1; i < stations.length; i++) {
+        const a = stations[i - 1];
+        const b = stations[i];
+        ctx.beginPath();
+        ctx.ellipse(a.c.x, a.c.y, Math.max(2.4, a.rx), Math.max(2.4, a.ry), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(b.c.x, b.c.y, Math.max(2.4, b.rx), Math.max(2.4, b.ry), 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Solid bridging quad sorted with upper Y above lower Y (eliminates twisted hourglass holes!)
+        const xMin = Math.min(a.c.x, b.c.x);
+        const xMax = Math.max(a.c.x, b.c.x);
+        const topA = a.c.y - a.ry;
+        const botA = a.c.y + a.ry;
+        const topB = b.c.y - b.ry;
+        const botB = b.c.y + b.ry;
+        if (Math.abs(b.c.x - a.c.x) > 0.4) {
+          ctx.beginPath();
+          if (a.c.x <= b.c.x) {
+            ctx.moveTo(a.c.x, topA);
+            ctx.lineTo(b.c.x, topB);
+            ctx.lineTo(b.c.x, botB);
+            ctx.lineTo(a.c.x, botA);
+          } else {
+            ctx.moveTo(b.c.x, topB);
+            ctx.lineTo(a.c.x, topA);
+            ctx.lineTo(a.c.x, botA);
+            ctx.lineTo(b.c.x, botB);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Subtle hull vertical ring weld seam
+        if (i % 3 === 0 && Math.abs(cosY) > 0.28 && xMax - xMin > 1.5) {
+          ctx.strokeStyle = hullDark;
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.ellipse(b.c.x, b.c.y, Math.max(1.5, b.rx * 0.45), b.ry * 0.98, 0, -Math.PI * 0.5, Math.PI * 0.5, cosY < 0);
+          ctx.stroke();
+        }
       }
-      ctx.closePath();
-      ctx.fill();
       ctx.restore();
     }
 
@@ -6064,7 +6096,7 @@ const WorldDeepBlue = {
       });
     }
 
-    // Staggered Periscope / Photonics Masts + Nav Beacon atop Sail
+    // Staggered Periscope / Photonics Masts + Nav Beacon atop Sail + Port(Red)/Starboard(Green) running nav lights
     const mastP = proj(spec.towerU * spec.halfLen + spec.towerL * 0.12, sailTopY, 0);
     const mastTopP = proj(spec.towerU * spec.halfLen + spec.towerL * 0.12, sailTopY - (v === "ssn" ? 11 : 8), 0);
     ctx.strokeStyle = pal.waterBounce;
@@ -6077,6 +6109,25 @@ const WorldDeepBlue = {
     ctx.beginPath();
     ctx.arc(mastTopP.x, mastTopP.y, 1.5 * mastTopP.sc, 0, Math.PI * 2);
     ctx.fill();
+
+    // Port (red) / Starboard (green) running navigation lights visibly sweeping around during turns!
+    [-1, 1].forEach(side => {
+      if (side * cosY <= -0.10 && Math.abs(sinY) < 0.35) return;
+      const navP = proj(sx1 - 2, sailTopY + spec.towerH * 0.56, side * (szHalf + 0.9));
+      const isStbd = side > 0;
+      const navRgb = isStbd ? "16, 185, 129" : "248, 113, 113";
+      const navG = ctx.createRadialGradient(navP.x, navP.y, 0.5, navP.x, navP.y, 6.5 * navP.sc);
+      navG.addColorStop(0, `rgba(${navRgb}, 0.85)`);
+      navG.addColorStop(1, `rgba(${navRgb}, 0)`);
+      ctx.fillStyle = navG;
+      ctx.beginPath();
+      ctx.arc(navP.x, navP.y, 6.5 * navP.sc, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = isStbd ? "#6EE7B7" : "#FCA5A5";
+      ctx.beginPath();
+      ctx.arc(navP.x, navP.y, 1.45 * navP.sc, 0, Math.PI * 2);
+      ctx.fill();
+    });
 
     // Viewer-side lateral wings/nacelles/fins drawn OVER hull
     [-1, 1].forEach(side => drawSideFeature(side, false));
@@ -6104,6 +6155,23 @@ const WorldDeepBlue = {
       ctx.strokeStyle = hullLight;
       ctx.lineWidth = 1.45 * bowTip.sc;
       ctx.stroke();
+    } else if (sinY > -0.15) {
+      // Solid metallic bow cap dome for non-glass subs (prevents hollow nose face during head-on turns!)
+      const capG = ctx.createRadialGradient(
+        bowTip.x - bowW * 0.2,
+        bowTip.y - bowR * 0.35,
+        1,
+        bowTip.x,
+        bowTip.y,
+        Math.max(bowW, bowR) * 1.15
+      );
+      capG.addColorStop(0, hullLight);
+      capG.addColorStop(0.55, v === "ssn" ? "#1E293B" : hullMid);
+      capG.addColorStop(1, v === "ssn" ? "#050912" : hullDark);
+      ctx.fillStyle = capG;
+      ctx.beginPath();
+      ctx.ellipse(bowTip.x, bowTip.y, bowW * 1.06, bowR * 1.08, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // Ventral manipulator arm (experimental / tug)
@@ -6164,6 +6232,28 @@ const WorldDeepBlue = {
     const rawFs = typeof sub.facingScale === "number" ? sub.facingScale : (sub.facingLeft ? -1 : 1);
     const yaw = typeof sub.yaw === "number" ? sub.yaw : Math.acos(this._clamp(rawFs, -1, 1));
 
+    // Composite semi-transparent submarines via offscreen scratch canvas at alpha=1.0 so overlapping 3D hull rings NEVER look X-ray / hollow!
+    if (alpha < 0.99 && typeof document !== "undefined") {
+      if (!this._subScratchCanvas) {
+        this._subScratchCanvas = document.createElement("canvas");
+        this._subScratchCanvas.width = 420;
+        this._subScratchCanvas.height = 240;
+      }
+      const sc = this._subScratchCanvas;
+      const sctx = sc.getContext("2d");
+      sctx.clearRect(0, 0, sc.width, sc.height);
+      sctx.save();
+      sctx.globalAlpha = 1.0;
+      sctx.translate(sc.width * 0.5, sc.height * 0.5);
+      sctx.scale(s * scaleMult, s * scaleMult);
+      this._drawVolumetricTurningSub(sctx, sub.style, yaw, sub.pitch || 0, sub.bank || 0, pal, step, thrusterGlow, showBeam, causticStrength);
+      sctx.restore();
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(sc, sub.x - sc.width * 0.5, sub.y - sc.height * 0.5);
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(sub.x, sub.y);

@@ -2321,6 +2321,9 @@ const Horace3D = {
     const wizMat = this._makeSpiritFoxMaterial(0x6366f1, 0x3730a3, 0x1e1b4b, 0xc7d2fe, 0.72);
     const wizGoldMat = this._makeSpiritFoxMaterial(0xfef08a, 0xf59e0b, 0xb45309, 0xffffff, 0.85);
     const wizBrim = new T.Mesh(facet(new T.CylinderGeometry(0.185, 0.205, 0.024, 16), [0.96, 0.96, 1.0]), wizMat);
+    const wizBrimTrim = new T.Mesh(new T.TorusGeometry(0.198, 0.011, 6, 20), wizGoldMat);
+    wizBrimTrim.rotation.x = Math.PI * 0.5;
+    wizBrimTrim.position.y = -0.004;
     const wizCone = new T.Mesh(facet(new T.ConeGeometry(0.122, 0.34, 14), [1.0, 0.98, 1.0]), wizMat);
     wizCone.position.set(0, 0.165, -0.015);
     wizCone.rotation.set(-0.22, 0, 0.08);
@@ -2329,7 +2332,11 @@ const Horace3D = {
     wizBand.position.set(0, 0.032, -0.004);
     const wizStar = new T.Mesh(new T.OctahedronGeometry(0.034, 0), wizGoldMat);
     wizStar.position.set(0, 0.12, 0.102);
-    wizardGrp.add(wizBrim, wizCone, wizBand, wizStar);
+    const wizStarMini = new T.Mesh(new T.OctahedronGeometry(0.020, 0), wizGoldMat);
+    wizStarMini.position.set(0.068, 0.195, 0.036);
+    const wizTipBead = new T.Mesh(new T.OctahedronGeometry(0.028, 0), wizGoldMat);
+    wizTipBead.position.set(-0.026, 0.326, -0.088);
+    wizardGrp.add(wizBrim, wizBrimTrim, wizCone, wizBand, wizStar, wizStarMini, wizTipBead);
     wizardGrp.visible = false;
     r.head.add(wizardGrp);
     hats.wizard = wizardGrp;
@@ -2337,16 +2344,27 @@ const Horace3D = {
     const beanieGrp = new T.Group();
     beanieGrp.position.set(0, 0.208, -0.055);
     const beanieMat = this._makeSpiritFoxMaterial(0xfda4af, 0xf43f5e, 0x9f1239, 0xffe4e6, 0.72);
+    const beanieRibMat = this._makeSpiritFoxMaterial(0xfb7185, 0xe11d48, 0x881337, 0xffd5dc, 0.68);
     const cuffMat = this._makeSpiritFoxMaterial(0xffffff, 0xffe4e6, 0xfecdd3, 0xffffff, 0.65);
     const bDome = new T.Mesh(facet(new T.SphereGeometry(0.118, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.60), [1.0, 0.96, 0.98]), beanieMat);
     bDome.scale.set(1.04, 1.02, 1.12);
+    // Vertical knitted rib arcs wrapping dome
+    for (let i = 0; i < 6; i++) {
+      const rib = new T.Mesh(new T.TorusGeometry(0.121, 0.008, 5, 14, Math.PI * 0.56), beanieRibMat);
+      rib.rotation.set(0, (i / 6) * Math.PI * 2, Math.PI * 0.22);
+      rib.position.y = 0.004;
+      beanieGrp.add(rib);
+    }
     const bCuff = new T.Mesh(facet(new T.TorusGeometry(0.116, 0.025, 7, 16), [1.0, 0.98, 0.99]), cuffMat);
     bCuff.rotation.x = Math.PI * 0.5;
     bCuff.position.y = 0.004;
     bCuff.scale.set(1.04, 1.10, 0.88);
+    const bTag = new T.Mesh(new T.BoxGeometry(0.044, 0.028, 0.014), wizGoldMat);
+    bTag.position.set(0.068, 0.010, 0.122);
+    bTag.rotation.y = 0.48;
     const bPom = new T.Mesh(facet(new T.SphereGeometry(0.046, 10, 8), [1.0, 0.98, 0.99]), cuffMat);
     bPom.position.set(0, 0.132, -0.015);
-    beanieGrp.add(bDome, bCuff, bPom);
+    beanieGrp.add(bDome, bCuff, bTag, bPom);
     beanieGrp.visible = false;
     r.head.add(beanieGrp);
     hats.beanie = beanieGrp;
@@ -2357,12 +2375,25 @@ const Horace3D = {
     const capCreamMat = this._makeSpiritFoxMaterial(0xf0f9ff, 0xbae6fd, 0x38bdf8, 0xffffff, 0.68);
     const cDome = new T.Mesh(facet(new T.SphereGeometry(0.118, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), [0.98, 0.99, 1.0]), capMat);
     cDome.scale.set(1.04, 0.88, 1.12);
+    // 6-panel stitched seam ridges & front emblem patch
+    for (let i = 0; i < 3; i++) {
+      const seam = new T.Mesh(new T.TorusGeometry(0.120, 0.005, 4, 16, Math.PI), capCreamMat);
+      seam.rotation.y = (i * Math.PI) / 3;
+      seam.scale.set(1.04, 0.88, 1.12);
+      capGrp.add(seam);
+    }
+    const cPatch = new T.Mesh(new T.OctahedronGeometry(0.024, 0), wizGoldMat);
+    cPatch.position.set(0, 0.056, 0.120);
+    cPatch.scale.set(1.1, 1.1, 0.45);
     const cVisor = new T.Mesh(facet(new T.CylinderGeometry(0.120, 0.130, 0.018, 14, 1, false, -Math.PI * 0.5, Math.PI), [0.99, 1.0, 1.0]), capCreamMat);
     cVisor.position.set(0, 0.018, 0.148);
     cVisor.rotation.x = 0.03;
+    const cVisorUnder = new T.Mesh(new T.CylinderGeometry(0.118, 0.126, 0.008, 14, 1, false, -Math.PI * 0.5, Math.PI), capMat);
+    cVisorUnder.position.set(0, 0.009, 0.148);
+    cVisorUnder.rotation.x = 0.03;
     const cBtn = new T.Mesh(new T.SphereGeometry(0.018, 8, 6), capCreamMat);
     cBtn.position.set(0, 0.110, 0);
-    capGrp.add(cDome, cVisor, cBtn);
+    capGrp.add(cDome, cPatch, cVisor, cVisorUnder, cBtn);
     capGrp.visible = false;
     r.head.add(capGrp);
     hats.cap = capGrp;
@@ -2378,9 +2409,21 @@ const Horace3D = {
       band.scale.set(0.96, 1.06, 1.12);
       vestGrp.add(band);
     });
+    // Stand-up puffer collar rim + pocket flaps + gold zipper pull
+    const vestCollar = new T.Mesh(facet(new T.TorusGeometry(0.215, 0.030, 7, 16), [1, 1, 1]), vestMat);
+    vestCollar.position.set(0, 0.04, 0.175);
+    vestCollar.rotation.x = 0.45;
+    [-1, 1].forEach((side) => {
+      const pkt = new T.Mesh(facet(new T.BoxGeometry(0.022, 0.095, 0.085), [1, 1, 1]), vestTrimMat);
+      pkt.position.set(side * 0.242, -0.04, 0.02);
+      pkt.rotation.x = 0.22;
+      vestGrp.add(pkt);
+    });
     const vestZip = new T.Mesh(new T.BoxGeometry(0.022, 0.016, 0.30), vestTrimMat);
     vestZip.position.set(0, -0.255, 0.0);
-    vestGrp.add(vestZip);
+    const vestPull = new T.Mesh(new T.OctahedronGeometry(0.020, 0), wizGoldMat);
+    vestPull.position.set(0, -0.264, 0.11);
+    vestGrp.add(vestCollar, vestZip, vestPull);
     vestGrp.visible = false;
     r.torsoGroup.add(vestGrp);
     tops.vest = vestGrp;
@@ -2393,18 +2436,26 @@ const Horace3D = {
     jktShell.rotation.x = Math.PI * 0.5;
     jktShell.scale.set(0.98, 1.0, 1.08);
     jktMat.side = T.DoubleSide;
+    // Waistband hem trim & side pocket flaps with brass studs
+    const jktHem = new T.Mesh(new T.TorusGeometry(0.246, 0.016, 6, 18), jktLapelMat);
+    jktHem.position.z = -0.185;
+    jktHem.scale.set(0.98, 1.08, 1.0);
     [-1, 1].forEach((side) => {
       const lapel = new T.Mesh(facet(new T.BoxGeometry(0.078, 0.022, 0.145), [1, 1, 1]), jktLapelMat);
       lapel.position.set(side * 0.088, 0.225, 0.14);
       lapel.rotation.set(0.22, 0, side * -0.45);
-      jacketGrp.add(lapel);
+      const pocket = new T.Mesh(facet(new T.BoxGeometry(0.018, 0.082, 0.095), [1, 1, 1]), jktLapelMat);
+      pocket.position.set(side * 0.250, 0.04, 0.03);
+      const stud = new T.Mesh(new T.SphereGeometry(0.012, 6, 6), wizGoldMat);
+      stud.position.set(side * 0.262, 0.06, 0.03);
+      jacketGrp.add(lapel, pocket, stud);
     });
     [-0.08, 0.02, 0.12].forEach((bz) => {
       const btn = new T.Mesh(new T.SphereGeometry(0.018, 6, 6), new T.MeshBasicMaterial({ color: 0xfde047 }));
       btn.position.set(0, -0.264, bz);
       jacketGrp.add(btn);
     });
-    jacketGrp.add(jktShell);
+    jacketGrp.add(jktShell, jktHem);
     jacketGrp.visible = false;
     r.torsoGroup.add(jacketGrp);
     tops.jacket = jacketGrp;
@@ -2418,19 +2469,29 @@ const Horace3D = {
     sLoop.scale.set(1.06, 1.04, 1.0);
     const sStripe = new T.Mesh(facet(new T.TorusGeometry(0.216, 0.047, 6, 18, 0.55), [1.0, 0.99, 0.99]), scarfStripeMat);
     sStripe.rotation.set(0.85, 0, 0.9);
+    const sStripe2 = new T.Mesh(facet(new T.TorusGeometry(0.216, 0.047, 6, 18, 0.42), [1.0, 0.99, 0.99]), scarfStripeMat);
+    sStripe2.rotation.set(0.85, 0, 3.8);
     const sTail = new T.Mesh(facet(new T.BoxGeometry(0.095, 0.26, 0.030), [1.0, 0.96, 0.98]), scarfMat);
     sTail.position.set(0.095, -0.14, 0.175);
     sTail.rotation.set(-0.28, 0.12, -0.16);
     const sTailEnd = new T.Mesh(facet(new T.BoxGeometry(0.098, 0.044, 0.032), [1.0, 0.99, 0.99]), scarfStripeMat);
     sTailEnd.position.set(0.115, -0.25, 0.205);
     sTailEnd.rotation.set(-0.28, 0.12, -0.16);
-    scarfGrp.add(sLoop, sStripe, sTail, sTailEnd);
+    // Decorative knitted fringe tassels hanging from scarf tail end
+    [-0.034, 0, 0.034].forEach((fx) => {
+      const tassel = new T.Mesh(new T.CylinderGeometry(0.008, 0.006, 0.052, 6), scarfStripeMat);
+      tassel.position.set(0.122 + fx, -0.295, 0.218);
+      tassel.rotation.set(-0.28, 0.12, -0.16);
+      scarfGrp.add(tassel);
+    });
+    scarfGrp.add(sLoop, sStripe, sStripe2, sTail, sTailEnd);
     scarfGrp.visible = false;
     r.torsoGroup.add(scarfGrp);
     tops.scarf = scarfGrp;
 
     // --- SHOES (attached to all 4 anklePivots so they step, run, kick & knead naturally!) ---
     const bootMat = this._makeSpiritFoxMaterial(0xfef08a, 0xeab308, 0xa16207, 0xffffff, 0.78);
+    const bootTrimMat = new T.MeshBasicMaterial({ color: 0x78350f });
     const snkMat = this._makeSpiritFoxMaterial(0xfda4af, 0xf43f5e, 0x9f1239, 0xffe4e6, 0.72);
     const soleMat = new T.MeshBasicMaterial({ color: 0xffffff });
     [r.legFL, r.legFR, r.legBL, r.legBR].forEach((leg) => {
@@ -2440,9 +2501,16 @@ const Horace3D = {
       bFoot.position.set(0, -0.012, 0.036);
       const bCuff = new T.Mesh(facet(new T.CylinderGeometry(0.048, 0.050, 0.078, 10), [1.0, 0.98, 0.92]), bootMat);
       bCuff.position.set(0, 0.030, 0.004);
-      const bSole = new T.Mesh(new T.BoxGeometry(0.096, 0.014, 0.142), soleMat);
+      const bRim = new T.Mesh(new T.TorusGeometry(0.049, 0.008, 5, 12), soleMat);
+      bRim.rotation.x = Math.PI * 0.5;
+      bRim.position.set(0, 0.068, 0.004);
+      const bStrap = new T.Mesh(new T.BoxGeometry(0.104, 0.016, 0.018), bootTrimMat);
+      bStrap.position.set(0, 0.042, 0.008);
+      const bBuckle = new T.Mesh(new T.BoxGeometry(0.022, 0.022, 0.012), wizGoldMat);
+      bBuckle.position.set(0.052, 0.042, 0.012);
+      const bSole = new T.Mesh(new T.BoxGeometry(0.096, 0.014, 0.142), bootTrimMat);
       bSole.position.set(0, -0.038, 0.036);
-      bootGrp.add(bFoot, bCuff, bSole);
+      bootGrp.add(bFoot, bCuff, bRim, bStrap, bBuckle, bSole);
       bootGrp.visible = false;
       leg.anklePivot.add(bootGrp);
 
@@ -2454,7 +2522,15 @@ const Horace3D = {
       const sToe = new T.Mesh(new T.SphereGeometry(0.045, 8, 6), soleMat);
       sToe.scale.set(0.95, 0.58, 0.74);
       sToe.position.set(0, -0.012, 0.092);
-      snkGrp.add(sUpper, sSole, sToe);
+      // Crisp white shoelace bars + side sporty accent stripe
+      [0.012, 0.036, 0.060].forEach((lz) => {
+        const lace = new T.Mesh(new T.BoxGeometry(0.056, 0.008, 0.012), soleMat);
+        lace.position.set(0, 0.024, lz);
+        snkGrp.add(lace);
+      });
+      const sHeelTab = new T.Mesh(new T.BoxGeometry(0.026, 0.028, 0.012), soleMat);
+      sHeelTab.position.set(0, 0.022, -0.034);
+      snkGrp.add(sUpper, sSole, sToe, sHeelTab);
       snkGrp.visible = false;
       leg.anklePivot.add(snkGrp);
 
@@ -2670,6 +2746,19 @@ const Horace3D = {
       bedGrp.add(tassel);
     });
     bedGrp.add(bedGlow, bedCushion, bedRim, bedPillow);
+    // Gold bolster piping seam + secondary plush mini star-pillow
+    const bedPiping = new T.Mesh(new T.TorusGeometry(0.66, 0.018, 6, 22), tasselMat);
+    bedPiping.rotation.x = Math.PI * 0.5;
+    bedPiping.scale.set(1.24, 0.90, 1.0);
+    bedPiping.position.y = 0.165;
+    const starPillow = new T.Mesh(
+      this._facetizeCrystalGeometry(new T.OctahedronGeometry(0.115, 0), () => [1.0, 0.96, 0.88]),
+      tasselMat
+    );
+    starPillow.scale.set(1.15, 0.44, 1.15);
+    starPillow.position.set(0.32, 0.095, -0.14);
+    starPillow.rotation.y = 0.42;
+    bedGrp.add(bedPiping, starPillow);
     this._scene.add(bedGrp);
     this._sceneObjects.bed.group = bedGrp;
     this._sceneObjects.bed.glow = bedGlow;
@@ -2731,9 +2820,28 @@ const Horace3D = {
     const duckBeak = new T.Mesh(new T.ConeGeometry(0.024, 0.048, 6), new T.MeshBasicMaterial({ color: 0xf97316 }));
     duckBeak.rotation.x = Math.PI * 0.5;
     duckBeak.position.set(0, 0.068, 0.125);
+    // Duck eyes + folded wings for storybook charm
+    const duckEyeMat = new T.MeshBasicMaterial({ color: 0x0f172a });
+    const duckWingMat = new T.MeshBasicMaterial({ color: 0xfacc15 });
+    [-1, 1].forEach((s) => {
+      const eye = new T.Mesh(new T.SphereGeometry(0.010, 6, 6), duckEyeMat);
+      eye.position.set(s * 0.032, 0.088, 0.106);
+      const wing = new T.Mesh(new T.SphereGeometry(0.042, 6, 6), duckWingMat);
+      wing.scale.set(0.42, 0.62, 1.25);
+      wing.position.set(s * 0.078, 0.016, -0.008);
+      duckGrp.add(eye, wing);
+    });
     duckGrp.add(duckBody, duckHead, duckBeak);
     duckGrp.position.set(0.32, 0.075, -0.14);
-    splashGrp.add(padGlow, padPool, padRim, starDecal, duckGrp);
+    // Concentric pool mosaic accent ring inside splash floor
+    const poolMosaic = new T.Mesh(
+      new T.RingGeometry(0.36, 0.40, 22),
+      new T.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.45, side: T.DoubleSide })
+    );
+    poolMosaic.rotation.x = -Math.PI * 0.5;
+    poolMosaic.scale.set(1.22, 0.86, 1);
+    poolMosaic.position.y = 0.030;
+    splashGrp.add(padGlow, padPool, poolMosaic, padRim, starDecal, duckGrp);
     this._sceneObjects.splash.duck = duckGrp;
 
     const splashRings = [];
@@ -2820,7 +2928,17 @@ const Horace3D = {
     );
     lTassel.rotation.x = Math.PI;
     lTassel.position.y = -0.45;
-    lSwing.add(lCord, lCap, lGlow, lCore, lTassel);
+    // Delicate wrought-iron cage ribs framing the glowing crystal star core
+    const lCageRing = new T.Mesh(new T.TorusGeometry(0.145, 0.011, 5, 12), brassCapMat);
+    lCageRing.rotation.x = Math.PI * 0.5;
+    lCageRing.position.y = -0.355;
+    for (let i = 0; i < 4; i++) {
+      const ang = (i / 4) * Math.PI * 2;
+      const strut = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, 0.27, 5), brassCapMat);
+      strut.position.set(Math.cos(ang) * 0.14, -0.23, Math.sin(ang) * 0.14);
+      lSwing.add(strut);
+    }
+    lSwing.add(lCord, lCap, lCageRing, lGlow, lCore, lTassel);
     lanternGrp.add(lBase, lPost, lArm, lSwing);
     this._scene.add(lanternGrp);
     this._sceneObjects.lantern.group = lanternGrp;
@@ -2847,6 +2965,22 @@ const Horace3D = {
     const yarnBand2 = yarnBand.clone();
     yarnBand2.rotation.set(-0.65, 1.15, 0.4);
     yarnSphere.add(yarnBand2);
+    const yarnBand3 = yarnBand.clone();
+    yarnBand3.rotation.set(0.18, -0.82, 1.18);
+    yarnSphere.add(yarnBand3);
+    // Crossed wooden knitting needles with pastel bead stoppers tucked into the yarn
+    const needleMat = this._makeSpiritFoxMaterial(0xfde68a, 0xd97706, 0x78350f, 0xffffff, 0.65);
+    const beadMat = new T.MeshBasicMaterial({ color: 0xf9a8d4 });
+    [[-0.08, 0.34, 0.04, 0.58], [0.09, 0.35, -0.04, -0.52]].forEach(([nx, ny, nz, rz]) => {
+      const nGrp = new T.Group();
+      const shaft = new T.Mesh(new T.CylinderGeometry(0.011, 0.016, 0.56, 6), needleMat);
+      const knob = new T.Mesh(new T.SphereGeometry(0.032, 8, 6), beadMat);
+      knob.position.y = 0.29;
+      nGrp.add(shaft, knob);
+      nGrp.position.set(nx, ny, nz);
+      nGrp.rotation.set(0.16, 0.10, rz);
+      yarnSphere.add(nGrp);
+    });
     const yarnGlow = new T.Sprite(
       new T.SpriteMaterial({
         map: glowTex,
@@ -2893,6 +3027,18 @@ const Horace3D = {
     );
     mbLid.position.set(0, 0.27, -0.02);
     mbLid.rotation.x = -0.35;
+    // Glossy pale-silver inner mirror plate inside the hinged lid + corner gold studs
+    const mbMirror = new T.Mesh(
+      new T.CircleGeometry(0.22, 8),
+      new T.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.78, side: T.DoubleSide })
+    );
+    mbMirror.rotation.x = Math.PI * 0.5;
+    mbMirror.position.set(0, -0.028, 0);
+    mbLid.add(mbMirror);
+    const mbBaseRim = new T.Mesh(new T.TorusGeometry(0.30, 0.016, 6, 8), mbGoldMat);
+    mbBaseRim.rotation.x = Math.PI * 0.5;
+    mbBaseRim.position.y = 0.03;
+    mbGrp.add(mbBaseRim);
     const mbKey = new T.Mesh(
       this._facetizeCrystalGeometry(new T.TorusGeometry(0.065, 0.016, 5, 10), () => [1.0, 0.98, 0.90]),
       mbGoldMat
@@ -2972,6 +3118,31 @@ const Horace3D = {
     );
     boxStamp.position.set(0.32, frontH * 0.34, bD * 0.5 + 0.005);
     boxStamp.renderOrder = 4;
+    // Crisp high-DPI shipping label decal ("CAZZ · ↑") & side carry-handle cutouts
+    const lblCv = document.createElement("canvas");
+    lblCv.width = 160; lblCv.height = 96;
+    const lctx = lblCv.getContext("2d");
+    lctx.fillStyle = "#fffbeb";
+    lctx.fillRect(0, 0, 160, 96);
+    lctx.strokeStyle = "#92400e";
+    lctx.lineWidth = 4;
+    lctx.strokeRect(4, 4, 152, 88);
+    lctx.fillStyle = "#78350f";
+    lctx.font = "bold 26px sans-serif";
+    lctx.fillText("CAZZ", 18, 42);
+    lctx.font = "bold 14px sans-serif";
+    lctx.fillText("FRAGILE · ↑↑", 18, 70);
+    const lblTex = new T.CanvasTexture(lblCv);
+    if (typeof T.SRGBColorSpace !== "undefined") lblTex.colorSpace = T.SRGBColorSpace;
+    const boxLabel = new T.Mesh(new T.PlaneGeometry(0.34, 0.20), new T.MeshBasicMaterial({ map: lblTex }));
+    boxLabel.position.set(-0.30, frontH * 0.36, bD * 0.5 + 0.006);
+    boxLabel.renderOrder = 4;
+    const handleMat = new T.MeshBasicMaterial({ color: 0x452610 });
+    const handleL = new T.Mesh(new T.BoxGeometry(0.012, 0.08, 0.28), handleMat);
+    handleL.position.set(-bW * 0.5 - 0.004, bH * 0.72, 0);
+    const handleR = handleL.clone();
+    handleR.position.x = bW * 0.5 + 0.004;
+    boxGrp.add(boxLabel, handleL, handleR);
 
     const makeFlap = (wF, dF, pivotPos, rotAxis, angle, mat) => {
       const piv = new T.Group();
