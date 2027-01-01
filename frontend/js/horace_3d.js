@@ -2310,6 +2310,71 @@ const Horace3D = {
     } catch (_) {}
   },
 
+  _evalTorsoSlice(zTorso) {
+    const rings = [
+      { z: -0.58, y: 0.05, rx: 0.025, ry: 0.025 },
+      { z: -0.51, y: 0.04, rx: 0.145, ry: 0.140 },
+      { z: -0.37, y: 0.03, rx: 0.245, ry: 0.240 },
+      { z: -0.18, y: -0.02, rx: 0.235, ry: 0.225 },
+      { z: 0.02, y: -0.02, rx: 0.215, ry: 0.210 },
+      { z: 0.20, y: 0.05, rx: 0.260, ry: 0.270 },
+      { z: 0.35, y: 0.16, rx: 0.255, ry: 0.275 },
+      { z: 0.45, y: 0.31, rx: 0.195, ry: 0.225 },
+      { z: 0.50, y: 0.44, rx: 0.148, ry: 0.162 },
+      { z: 0.53, y: 0.51, rx: 0.070, ry: 0.075 },
+    ];
+    let rA = rings[0];
+    let rB = rings[1];
+    for (let i = 0; i < rings.length - 1; i++) {
+      if (zTorso >= rings[i].z) {
+        rA = rings[i];
+        rB = rings[i + 1];
+      }
+    }
+    const t = Math.max(0, Math.min(1, (zTorso - rA.z) / Math.max(0.001, rB.z - rA.z)));
+    return {
+      z: zTorso,
+      y: rA.y + (rB.y - rA.y) * t,
+      rx: rA.rx + (rB.rx - rA.rx) * t,
+      ry: rA.ry + (rB.ry - rA.ry) * t,
+    };
+  },
+
+  _createTorsoGarmentShell(zVals, padOut = 0.026, segs = 16, radialMod = null) {
+    const T = THREE;
+    const positions = [];
+    const indices = [];
+    for (let r = 0; r < zVals.length; r++) {
+      const sl = this._evalTorsoSlice(zVals[r]);
+      for (let s = 0; s <= segs; s++) {
+        const th = (s / segs) * Math.PI * 2;
+        const cosT = Math.cos(th);
+        const sinT = Math.sin(th);
+        const vyScale = sinT < 0 ? 1.08 : 0.92;
+        const extra = radialMod ? radialMod(r, th, sl) : 0;
+        positions.push(
+          cosT * (sl.rx + padOut + extra),
+          sl.y + sinT * (sl.ry + padOut + extra) * vyScale,
+          sl.z
+        );
+      }
+    }
+    const rowLen = segs + 1;
+    for (let r = 0; r < zVals.length - 1; r++) {
+      for (let s = 0; s < segs; s++) {
+        const a = r * rowLen + s;
+        const b = a + rowLen;
+        const c = a + 1;
+        const d = b + 1;
+        indices.push(a, c, b, c, d, b);
+      }
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    return geo;
+  },
+
   _buildWardrobe() {
     const T = THREE;
     const r = this._rig;
@@ -2319,311 +2384,513 @@ const Horace3D = {
     const hats = {};
     const tops = {};
     const shoesList = [];
+    const facet = (geo, tint = [1, 1, 1]) => this._facetizeCrystalGeometry(geo, (cx, cy, cz, nx, ny, nz, ti) => {
+      const h = this._crystalToneHash(ti, cx, cy, cz);
+      const bump = 0.94 + h * 0.12;
+      return [Math.min(1, tint[0] * bump), Math.min(1, tint[1] * bump), Math.min(1, tint[2] * bump)];
+    });
 
-    // --- HATS (mounted snugly between ears on r.head using Cazz's faceted crystal shader) ---
-    const facet = (geo, tint = [1, 1, 1]) => this._facetizeCrystalGeometry(geo, () => tint);
+    const goldMat = this._makeSpiritFoxMaterial(0xfef08a, 0xf59e0b, 0x92400e, 0xffffff, 0.86);
+    const pearlMat = this._makeSpiritFoxMaterial(0xffffff, 0xe2e8f0, 0x94a3b8, 0xffffff, 0.72);
+    const darkMetalMat = this._makeSpiritFoxMaterial(0x94a3b8, 0x334155, 0x0f172a, 0xe2e8f0, 0.78);
 
+    // =========================================================================
+    // HATS — Fitted cleanly between ear roots (x ∈ [-0.088, 0.088], z ≈ -0.06)
+    // =========================================================================
+
+    // 1. WIZARD HAT — arched ear-safe brim + custom curved bent spire + gold constellation stars + crescent charm
     const wizardGrp = new T.Group();
-    wizardGrp.position.set(0, 0.215, -0.055);
-    const wizMat = this._makeSpiritFoxMaterial(0x6366f1, 0x3730a3, 0x1e1b4b, 0xc7d2fe, 0.72);
-    const wizGoldMat = this._makeSpiritFoxMaterial(0xfef08a, 0xf59e0b, 0xb45309, 0xffffff, 0.85);
-    const wizBrim = new T.Mesh(facet(new T.CylinderGeometry(0.185, 0.205, 0.024, 16), [0.96, 0.96, 1.0]), wizMat);
-    const wizBrimTrim = new T.Mesh(new T.TorusGeometry(0.198, 0.011, 6, 20), wizGoldMat);
-    wizBrimTrim.rotation.x = Math.PI * 0.5;
-    wizBrimTrim.position.y = -0.004;
-    const wizCone = new T.Mesh(facet(new T.ConeGeometry(0.122, 0.34, 14), [1.0, 0.98, 1.0]), wizMat);
-    wizCone.position.set(0, 0.165, -0.015);
-    wizCone.rotation.set(-0.22, 0, 0.08);
-    const wizBand = new T.Mesh(facet(new T.TorusGeometry(0.118, 0.018, 6, 16), [1.0, 0.98, 0.92]), wizGoldMat);
+    wizardGrp.position.set(0, 0.232, -0.092);
+    wizardGrp.rotation.x = -0.10;
+    const wizMat = this._makeSpiritFoxMaterial(0x6366f1, 0x312e81, 0x1e1b4b, 0xc7d2fe, 0.78);
+    // Arched sculpted brim (narrower side-to-side so both pointed ears stand completely clear!)
+    const brimGeo = new T.TorusGeometry(0.118, 0.032, 7, 20);
+    const bp = brimGeo.attributes.position;
+    for (let i = 0; i < bp.count; i++) {
+      let x = bp.getX(i), y = bp.getY(i), z = bp.getZ(i);
+      x *= 0.88;
+      z *= 1.18;
+      y = y * 0.28 + Math.cos(Math.atan2(x, z)) * 0.014;
+      bp.setXYZ(i, x, y, z);
+    }
+    brimGeo.computeVertexNormals();
+    const wizBrim = new T.Mesh(facet(brimGeo, [0.96, 0.96, 1.0]), wizMat);
+    const wizBrimRim = new T.Mesh(new T.TorusGeometry(0.142, 0.008, 6, 24), goldMat);
+    wizBrimRim.rotation.x = Math.PI * 0.5;
+    wizBrimRim.scale.set(0.86, 1.16, 1.0);
+    wizBrimRim.position.y = -0.004;
+    // Custom curved multi-ring bent wizard spire sweeping gracefully backward
+    const wizCurvePts = [];
+    const wizRadii = [];
+    const segsH = 8;
+    for (let i = 0; i <= segsH; i++) {
+      const u = i / segsH;
+      wizCurvePts.push({
+        x: Math.sin(u * 2.2) * 0.022 * u,
+        y: u * 0.34 - u * u * 0.05,
+        z: -u * u * 0.165,
+      });
+      wizRadii.push(Math.max(0.006, 0.098 * Math.pow(1 - u, 1.05)));
+    }
+    const wPos = [], wIdx = [];
+    const wRadSeg = 10;
+    for (let i = 0; i <= segsH; i++) {
+      const c = wizCurvePts[i], rad = wizRadii[i];
+      for (let s = 0; s <= wRadSeg; s++) {
+        const th = (s / wRadSeg) * Math.PI * 2;
+        wPos.push(c.x + Math.cos(th) * rad * 0.92, c.y, c.z + Math.sin(th) * rad * 1.04);
+      }
+    }
+    const wRow = wRadSeg + 1;
+    for (let i = 0; i < segsH; i++) {
+      for (let s = 0; s < wRadSeg; s++) {
+        const a = i * wRow + s, b = a + wRow, c = a + 1, d = b + 1;
+        wIdx.push(a, c, b, c, d, b);
+      }
+    }
+    const wizSpireGeo = new T.BufferGeometry();
+    wizSpireGeo.setAttribute("position", new T.Float32BufferAttribute(wPos, 3));
+    wizSpireGeo.setIndex(wIdx);
+    const wizSpire = new T.Mesh(facet(wizSpireGeo, [0.98, 0.97, 1.0]), wizMat);
+    const wizBand = new T.Mesh(facet(new T.TorusGeometry(0.095, 0.015, 6, 18), [1, 0.98, 0.9]), goldMat);
     wizBand.rotation.x = Math.PI * 0.5;
-    wizBand.position.set(0, 0.032, -0.004);
-    const wizStar = new T.Mesh(new T.OctahedronGeometry(0.034, 0), wizGoldMat);
-    wizStar.position.set(0, 0.12, 0.102);
-    const wizStarMini = new T.Mesh(new T.OctahedronGeometry(0.020, 0), wizGoldMat);
-    wizStarMini.position.set(0.068, 0.195, 0.036);
-    const wizTipBead = new T.Mesh(new T.OctahedronGeometry(0.028, 0), wizGoldMat);
-    wizTipBead.position.set(-0.026, 0.326, -0.088);
-    wizardGrp.add(wizBrim, wizBrimTrim, wizCone, wizBand, wizStar, wizStarMini, wizTipBead);
+    wizBand.scale.set(0.92, 1.06, 1.0);
+    wizBand.position.y = 0.022;
+    const wizBuckle = new T.Mesh(facet(new T.BoxGeometry(0.030, 0.026, 0.012), [1, 1, 1]), pearlMat);
+    wizBuckle.position.set(0, 0.024, 0.104);
+    const wizStar1 = new T.Mesh(new T.OctahedronGeometry(0.024, 0), goldMat);
+    wizStar1.position.set(0.015, 0.105, 0.068);
+    const wizStar2 = new T.Mesh(new T.OctahedronGeometry(0.016, 0), pearlMat);
+    wizStar2.position.set(-0.042, 0.165, 0.016);
+    const wizTip = wizCurvePts[segsH];
+    const wizMoon = new T.Mesh(new T.TorusGeometry(0.022, 0.007, 5, 10, Math.PI * 1.35), goldMat);
+    wizMoon.position.set(wizTip.x, wizTip.y - 0.022, wizTip.z - 0.012);
+    wizMoon.rotation.z = 0.85;
+    wizardGrp.add(wizBrim, wizBrimRim, wizSpire, wizBand, wizBuckle, wizStar1, wizStar2, wizMoon);
     wizardGrp.visible = false;
     r.head.add(wizardGrp);
     hats.wizard = wizardGrp;
 
+    // 2. KNIT BEANIE — snug skullcap seated squarely between ears + 12 sculpted vertical ribs + woven patch + multi-lobed pom
     const beanieGrp = new T.Group();
-    beanieGrp.position.set(0, 0.208, -0.055);
-    const beanieMat = this._makeSpiritFoxMaterial(0xfda4af, 0xf43f5e, 0x9f1239, 0xffe4e6, 0.72);
-    const beanieRibMat = this._makeSpiritFoxMaterial(0xfb7185, 0xe11d48, 0x881337, 0xffd5dc, 0.68);
-    const cuffMat = this._makeSpiritFoxMaterial(0xffffff, 0xffe4e6, 0xfecdd3, 0xffffff, 0.65);
-    const bDome = new T.Mesh(facet(new T.SphereGeometry(0.118, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.60), [1.0, 0.96, 0.98]), beanieMat);
-    bDome.scale.set(1.04, 1.02, 1.12);
-    // Vertical knitted rib arcs wrapping dome
-    for (let i = 0; i < 6; i++) {
-      const rib = new T.Mesh(new T.TorusGeometry(0.121, 0.008, 5, 14, Math.PI * 0.56), beanieRibMat);
-      rib.rotation.set(0, (i / 6) * Math.PI * 2, Math.PI * 0.22);
+    beanieGrp.position.set(0, 0.238, -0.052);
+    const beanieMat = this._makeSpiritFoxMaterial(0xfda4af, 0xe11d48, 0x881337, 0xffe4e6, 0.74);
+    const beanieRibMat = this._makeSpiritFoxMaterial(0xfb7185, 0xbe123c, 0x6b0f26, 0xffd5dc, 0.70);
+    const bDomeGeo = new T.SphereGeometry(0.094, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.62);
+    bDomeGeo.scale(0.95, 1.04, 1.18);
+    const bDome = new T.Mesh(facet(bDomeGeo, [1.0, 0.96, 0.98]), beanieMat);
+    for (let i = 0; i < 8; i++) {
+      const rib = new T.Mesh(new T.TorusGeometry(0.096, 0.0075, 5, 14, Math.PI * 0.56), beanieRibMat);
+      rib.rotation.set(0, (i / 8) * Math.PI * 2, Math.PI * 0.22);
+      rib.scale.set(0.95, 1.04, 1.18);
       rib.position.y = 0.004;
       beanieGrp.add(rib);
     }
-    const bCuff = new T.Mesh(facet(new T.TorusGeometry(0.116, 0.025, 7, 16), [1.0, 0.98, 0.99]), cuffMat);
+    const bCuff = new T.Mesh(facet(new T.TorusGeometry(0.090, 0.022, 8, 18), [1.0, 0.98, 0.99]), pearlMat);
     bCuff.rotation.x = Math.PI * 0.5;
-    bCuff.position.y = 0.004;
-    bCuff.scale.set(1.04, 1.10, 0.88);
-    const bTag = new T.Mesh(new T.BoxGeometry(0.044, 0.028, 0.014), wizGoldMat);
-    bTag.position.set(0.068, 0.010, 0.122);
-    bTag.rotation.y = 0.48;
-    const bPom = new T.Mesh(facet(new T.SphereGeometry(0.046, 10, 8), [1.0, 0.98, 0.99]), cuffMat);
-    bPom.position.set(0, 0.132, -0.015);
-    beanieGrp.add(bDome, bCuff, bTag, bPom);
+    bCuff.scale.set(0.96, 1.16, 0.88);
+    bCuff.position.y = -0.002;
+    const bTag = new T.Mesh(facet(new T.BoxGeometry(0.038, 0.024, 0.012), [1, 0.96, 0.86]), goldMat);
+    bTag.position.set(0.044, 0.002, 0.114);
+    bTag.rotation.y = 0.36;
+    const pomGrp = new T.Group();
+    pomGrp.position.set(0, 0.108, -0.025);
+    [[0, 0, 0, 0.034], [0.022, 0.008, 0, 0.022], [-0.022, 0.006, 0.01, 0.022], [0, 0.016, -0.018, 0.022]].forEach(([px, py, pz, pr]) => {
+      const lobe = new T.Mesh(facet(new T.OctahedronGeometry(pr, 0), [1, 0.98, 0.99]), pearlMat);
+      lobe.position.set(px, py, pz);
+      pomGrp.add(lobe);
+    });
+    beanieGrp.add(bDome, bCuff, bTag, pomGrp);
     beanieGrp.visible = false;
     r.head.add(beanieGrp);
     hats.beanie = beanieGrp;
 
+    // 3. SUN CAP — 6-panel domed crown between ears + true curved aerodynamic visor bill + eyelets + crest emblem
     const capGrp = new T.Group();
-    capGrp.position.set(0, 0.224, -0.030);
-    const capMat = this._makeSpiritFoxMaterial(0x7dd3fc, 0x0284c7, 0x0c4a6e, 0xe0f2fe, 0.74);
-    const capCreamMat = this._makeSpiritFoxMaterial(0xf0f9ff, 0xbae6fd, 0x38bdf8, 0xffffff, 0.68);
-    const cDome = new T.Mesh(facet(new T.SphereGeometry(0.118, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), [0.98, 0.99, 1.0]), capMat);
-    cDome.scale.set(1.04, 0.88, 1.12);
-    // 6-panel stitched seam ridges & front emblem patch
+    capGrp.position.set(0, 0.238, -0.022);
+    const capMat = this._makeSpiritFoxMaterial(0x7dd3fc, 0x0284c7, 0x0c4a6e, 0xe0f2fe, 0.76);
+    const capLightMat = this._makeSpiritFoxMaterial(0xf0f9ff, 0xbae6fd, 0x38bdf8, 0xffffff, 0.70);
+    const cDomeGeo = new T.SphereGeometry(0.094, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.58);
+    cDomeGeo.scale(0.96, 0.86, 1.18);
+    const cDome = new T.Mesh(facet(cDomeGeo, [0.98, 0.99, 1.0]), capMat);
     for (let i = 0; i < 3; i++) {
-      const seam = new T.Mesh(new T.TorusGeometry(0.120, 0.005, 4, 16, Math.PI), capCreamMat);
+      const seam = new T.Mesh(new T.TorusGeometry(0.096, 0.004, 4, 16, Math.PI), capLightMat);
       seam.rotation.y = (i * Math.PI) / 3;
-      seam.scale.set(1.04, 0.88, 1.12);
+      seam.scale.set(0.96, 0.86, 1.18);
       capGrp.add(seam);
     }
-    const cPatch = new T.Mesh(new T.OctahedronGeometry(0.024, 0), wizGoldMat);
-    cPatch.position.set(0, 0.056, 0.120);
-    cPatch.scale.set(1.1, 1.1, 0.45);
-    const cVisor = new T.Mesh(facet(new T.CylinderGeometry(0.120, 0.130, 0.018, 14, 1, false, -Math.PI * 0.5, Math.PI), [0.99, 1.0, 1.0]), capCreamMat);
-    cVisor.position.set(0, 0.018, 0.148);
-    cVisor.rotation.x = 0.03;
-    const cVisorUnder = new T.Mesh(new T.CylinderGeometry(0.118, 0.126, 0.008, 14, 1, false, -Math.PI * 0.5, Math.PI), capMat);
-    cVisorUnder.position.set(0, 0.009, 0.148);
-    cVisorUnder.rotation.x = 0.03;
-    const cBtn = new T.Mesh(new T.SphereGeometry(0.018, 8, 6), capCreamMat);
-    cBtn.position.set(0, 0.110, 0);
-    capGrp.add(cDome, cPatch, cVisor, cVisorUnder, cBtn);
+    const cBtn = new T.Mesh(new T.SphereGeometry(0.015, 8, 6), goldMat);
+    cBtn.position.set(0, 0.088, 0);
+    const cPatch = new T.Mesh(facet(new T.OctahedronGeometry(0.022, 0), [1, 1, 1]), goldMat);
+    cPatch.position.set(0, 0.042, 0.106);
+    cPatch.scale.set(1.1, 1.05, 0.42);
+    // True curved arched athletic visor bill warping smoothly downward across x
+    const visorGeo = new T.BoxGeometry(0.168, 0.012, 0.118, 8, 1, 4);
+    const vp = visorGeo.attributes.position;
+    for (let i = 0; i < vp.count; i++) {
+      let x = vp.getX(i), y = vp.getY(i), z = vp.getZ(i);
+      const u = (z + 0.059) / 0.118;
+      x *= 1.0 - u * u * 0.28;
+      y -= (x * x) * 2.2 + u * 0.018;
+      vp.setXYZ(i, x, y, z);
+    }
+    visorGeo.computeVertexNormals();
+    const cVisor = new T.Mesh(facet(visorGeo, [1, 1, 1]), capLightMat);
+    cVisor.position.set(0, 0.006, 0.132);
+    [-1, 1].forEach((side) => {
+      const eyeDot = new T.Mesh(new T.SphereGeometry(0.008, 6, 6), pearlMat);
+      eyeDot.position.set(side * 0.072, 0.040, 0.044);
+      capGrp.add(eyeDot);
+    });
+    capGrp.add(cDome, cBtn, cPatch, cVisor);
     capGrp.visible = false;
     r.head.add(capGrp);
     hats.cap = capGrp;
 
-    // --- TOPS / VESTS / JACKETS / SCARF (mounted cleanly on r.torsoGroup) ---
+    // =========================================================================
+    // TOPS — Tailored lofted shells hugging Cazz's exact _evalTorsoSlice rings
+    // =========================================================================
+
+    // 1. PUFFER VEST — contoured quilted 4-baffle shell + stand-up fleece collar + welt pockets + central brass zip
     const vestGrp = new T.Group();
-    vestGrp.position.set(0, 0.055, 0.015);
-    const vestMat = this._makeSpiritFoxMaterial(0x5eead4, 0x0d9488, 0x115e59, 0xccfbf1, 0.74);
-    const vestTrimMat = new T.MeshBasicMaterial({ color: 0xf0fdfa });
-    [-0.10, 0.0, 0.10].forEach((oz, idx) => {
-      const band = new T.Mesh(facet(new T.TorusGeometry(0.242 - idx * 0.006, 0.044, 8, 16), [0.96, 1.0, 0.99]), vestMat);
-      band.position.z = oz;
-      band.scale.set(0.96, 1.06, 1.12);
-      vestGrp.add(band);
-    });
-    // Stand-up puffer collar rim + pocket flaps + gold zipper pull
-    const vestCollar = new T.Mesh(facet(new T.TorusGeometry(0.215, 0.030, 7, 16), [1, 1, 1]), vestMat);
-    vestCollar.position.set(0, 0.04, 0.175);
-    vestCollar.rotation.x = 0.45;
+    const vestMat = this._makeSpiritFoxMaterial(0x5eead4, 0x0d9488, 0x115e59, 0xccfbf1, 0.78);
+    const vestFleeceMat = this._makeSpiritFoxMaterial(0xf0fdfa, 0x99f6e4, 0x14b8a6, 0xffffff, 0.70);
+    const vestShellGeo = this._createTorsoGarmentShell(
+      [0.02, 0.08, 0.14, 0.20, 0.26, 0.32, 0.38],
+      0.024,
+      16,
+      (ri) => (ri % 2 === 1 ? 0.022 : 0.003) // Quilted puffer baffles!
+    );
+    const vestShell = new T.Mesh(facet(vestShellGeo, [0.98, 1.0, 0.99]), vestMat);
+    vestMat.side = T.DoubleSide;
+    const vCollarSl = this._evalTorsoSlice(0.39);
+    const vestCollar = new T.Mesh(facet(new T.TorusGeometry(vCollarSl.rx + 0.026, 0.028, 8, 18), [1, 1, 1]), vestFleeceMat);
+    vestCollar.position.set(0, vCollarSl.y + 0.015, vCollarSl.z);
+    vestCollar.rotation.x = 0.52;
+    const vHemSl = this._evalTorsoSlice(0.02);
+    const vestHem = new T.Mesh(new T.TorusGeometry(vHemSl.rx + 0.026, 0.014, 6, 18), vestFleeceMat);
+    vestHem.position.set(0, vHemSl.y, vHemSl.z);
     [-1, 1].forEach((side) => {
-      const pkt = new T.Mesh(facet(new T.BoxGeometry(0.022, 0.095, 0.085), [1, 1, 1]), vestTrimMat);
-      pkt.position.set(side * 0.242, -0.04, 0.02);
-      pkt.rotation.x = 0.22;
-      vestGrp.add(pkt);
+      const pSl = this._evalTorsoSlice(0.16);
+      const pkt = new T.Mesh(facet(new T.BoxGeometry(0.018, 0.072, 0.088), [1, 1, 1]), vestFleeceMat);
+      pkt.position.set(side * (pSl.rx + 0.036), pSl.y - 0.02, pSl.z);
+      const pull = new T.Mesh(new T.OctahedronGeometry(0.013, 0), goldMat);
+      pull.position.set(side * (pSl.rx + 0.048), pSl.y + 0.01, pSl.z + 0.03);
+      vestGrp.add(pkt, pull);
     });
-    const vestZip = new T.Mesh(new T.BoxGeometry(0.022, 0.016, 0.30), vestTrimMat);
-    vestZip.position.set(0, -0.255, 0.0);
-    const vestPull = new T.Mesh(new T.OctahedronGeometry(0.020, 0), wizGoldMat);
-    vestPull.position.set(0, -0.264, 0.11);
-    vestGrp.add(vestCollar, vestZip, vestPull);
+    const zipPts = [0.02, 0.14, 0.26, 0.36].map((z) => {
+      const s = this._evalTorsoSlice(z);
+      return new T.Vector3(0, s.y - (s.ry + 0.034) * 1.08, s.z);
+    });
+    const zipGeo = new T.TubeGeometry(new T.CatmullRomCurve3(zipPts), 10, 0.009, 6, false);
+    const vestZip = new T.Mesh(zipGeo, goldMat);
+    vestGrp.add(vestShell, vestCollar, vestHem, vestZip);
     vestGrp.visible = false;
     r.torsoGroup.add(vestGrp);
     tops.vest = vestGrp;
 
+    // 2. DENIM / PILOT JACKET — tailored lofted coat + shearling lapels + shoulder epaulets + waist hem + chest flap pockets
     const jacketGrp = new T.Group();
-    jacketGrp.position.set(0, 0.055, 0.005);
-    const jktMat = this._makeSpiritFoxMaterial(0x818cf8, 0x4338ca, 0x1e1b4b, 0xe0e7ff, 0.72);
-    const jktLapelMat = this._makeSpiritFoxMaterial(0xe0e7ff, 0xa5b4fc, 0x6366f1, 0xffffff, 0.65);
-    const jktShell = new T.Mesh(facet(new T.CylinderGeometry(0.254, 0.244, 0.38, 14, 1, true), [0.97, 0.97, 1.0]), jktMat);
-    jktShell.rotation.x = Math.PI * 0.5;
-    jktShell.scale.set(0.98, 1.0, 1.08);
+    const jktMat = this._makeSpiritFoxMaterial(0x818cf8, 0x3730a3, 0x1e1b4b, 0xe0e7ff, 0.76);
+    const jktShearMat = this._makeSpiritFoxMaterial(0xfffbeb, 0xe2e8f0, 0x94a3b8, 0xffffff, 0.68);
+    const jktShellGeo = this._createTorsoGarmentShell([-0.08, 0.02, 0.12, 0.22, 0.32, 0.38], 0.025, 16);
+    const jktShell = new T.Mesh(facet(jktShellGeo, [0.97, 0.97, 1.0]), jktMat);
     jktMat.side = T.DoubleSide;
-    // Waistband hem trim & side pocket flaps with brass studs
-    const jktHem = new T.Mesh(new T.TorusGeometry(0.246, 0.016, 6, 18), jktLapelMat);
-    jktHem.position.z = -0.185;
-    jktHem.scale.set(0.98, 1.08, 1.0);
+    const jHemSl = this._evalTorsoSlice(-0.08);
+    const jktHem = new T.Mesh(facet(new T.TorusGeometry(jHemSl.rx + 0.026, 0.017, 6, 18), [1, 1, 1]), jktShearMat);
+    jktHem.position.set(0, jHemSl.y, jHemSl.z);
+    const jColSl = this._evalTorsoSlice(0.36);
     [-1, 1].forEach((side) => {
-      const lapel = new T.Mesh(facet(new T.BoxGeometry(0.078, 0.022, 0.145), [1, 1, 1]), jktLapelMat);
-      lapel.position.set(side * 0.088, 0.225, 0.14);
-      lapel.rotation.set(0.22, 0, side * -0.45);
-      const pocket = new T.Mesh(facet(new T.BoxGeometry(0.018, 0.082, 0.095), [1, 1, 1]), jktLapelMat);
-      pocket.position.set(side * 0.250, 0.04, 0.03);
-      const stud = new T.Mesh(new T.SphereGeometry(0.012, 6, 6), wizGoldMat);
-      stud.position.set(side * 0.262, 0.06, 0.03);
-      jacketGrp.add(lapel, pocket, stud);
+      const lapel = new T.Mesh(facet(new T.BoxGeometry(0.082, 0.022, 0.125), [1, 1, 1]), jktShearMat);
+      lapel.position.set(side * 0.095, jColSl.y + jColSl.ry * 0.88, jColSl.z - 0.04);
+      lapel.rotation.set(0.32, side * -0.18, side * -0.52);
+      const epaulet = new T.Mesh(facet(new T.BoxGeometry(0.068, 0.014, 0.085), [1, 1, 1]), jktShearMat);
+      epaulet.position.set(side * 0.175, jColSl.y + jColSl.ry * 0.66, jColSl.z - 0.10);
+      epaulet.rotation.z = side * -0.58;
+      const eBtn = new T.Mesh(new T.SphereGeometry(0.012, 6, 6), goldMat);
+      eBtn.position.set(side * 0.195, jColSl.y + jColSl.ry * 0.64, jColSl.z - 0.06);
+      const pkSl = this._evalTorsoSlice(0.18);
+      const pkt = new T.Mesh(facet(new T.BoxGeometry(0.018, 0.068, 0.088), [1, 1, 1]), jktShearMat);
+      pkt.position.set(side * (pkSl.rx + 0.032), pkSl.y + 0.01, pkSl.z);
+      const stud = new T.Mesh(new T.SphereGeometry(0.011, 6, 6), goldMat);
+      stud.position.set(side * (pkSl.rx + 0.044), pkSl.y + 0.03, pkSl.z);
+      jacketGrp.add(lapel, epaulet, eBtn, pkt, stud);
     });
-    [-0.08, 0.02, 0.12].forEach((bz) => {
-      const btn = new T.Mesh(new T.SphereGeometry(0.018, 6, 6), new T.MeshBasicMaterial({ color: 0xfde047 }));
-      btn.position.set(0, -0.264, bz);
-      jacketGrp.add(btn);
-    });
-    jacketGrp.add(jktShell, jktHem);
+    const backSeam = new T.Mesh(new T.BoxGeometry(0.014, 0.014, 0.42), jktShearMat);
+    backSeam.position.set(0, 0.255, 0.14);
+    backSeam.rotation.x = -0.34;
+    jacketGrp.add(jktShell, jktHem, backSeam);
     jacketGrp.visible = false;
     r.torsoGroup.add(jacketGrp);
     tops.jacket = jacketGrp;
 
+    // 3. CHUNKY KNIT SCARF — double-wrapped neck ring + dual curved draped chest tails hugging chest slope + fringe tassels
     const scarfGrp = new T.Group();
-    scarfGrp.position.set(0, 0.20, 0.28);
-    const scarfMat = this._makeSpiritFoxMaterial(0xfb7185, 0xe11d48, 0x881337, 0xffe4e6, 0.72);
-    const scarfStripeMat = this._makeSpiritFoxMaterial(0xffffff, 0xffe4e6, 0xfecdd3, 0xffffff, 0.65);
-    const sLoop = new T.Mesh(facet(new T.TorusGeometry(0.215, 0.045, 8, 18), [1.0, 0.96, 0.98]), scarfMat);
-    sLoop.rotation.x = 0.85;
-    sLoop.scale.set(1.06, 1.04, 1.0);
-    const sStripe = new T.Mesh(facet(new T.TorusGeometry(0.216, 0.047, 6, 18, 0.55), [1.0, 0.99, 0.99]), scarfStripeMat);
-    sStripe.rotation.set(0.85, 0, 0.9);
-    const sStripe2 = new T.Mesh(facet(new T.TorusGeometry(0.216, 0.047, 6, 18, 0.42), [1.0, 0.99, 0.99]), scarfStripeMat);
-    sStripe2.rotation.set(0.85, 0, 3.8);
-    const sTail = new T.Mesh(facet(new T.BoxGeometry(0.095, 0.26, 0.030), [1.0, 0.96, 0.98]), scarfMat);
-    sTail.position.set(0.095, -0.14, 0.175);
-    sTail.rotation.set(-0.28, 0.12, -0.16);
-    const sTailEnd = new T.Mesh(facet(new T.BoxGeometry(0.098, 0.044, 0.032), [1.0, 0.99, 0.99]), scarfStripeMat);
-    sTailEnd.position.set(0.115, -0.25, 0.205);
-    sTailEnd.rotation.set(-0.28, 0.12, -0.16);
-    // Decorative knitted fringe tassels hanging from scarf tail end
-    [-0.034, 0, 0.034].forEach((fx) => {
-      const tassel = new T.Mesh(new T.CylinderGeometry(0.008, 0.006, 0.052, 6), scarfStripeMat);
-      tassel.position.set(0.122 + fx, -0.295, 0.218);
-      tassel.rotation.set(-0.28, 0.12, -0.16);
-      scarfGrp.add(tassel);
-    });
-    scarfGrp.add(sLoop, sStripe, sStripe2, sTail, sTailEnd);
+    const scarfMat = this._makeSpiritFoxMaterial(0xfb7185, 0xe11d48, 0x881337, 0xffe4e6, 0.76);
+    const scarfCreamMat = this._makeSpiritFoxMaterial(0xfff1f2, 0xfecdd3, 0xf43f5e, 0xffffff, 0.68);
+    const sSl = this._evalTorsoSlice(0.43);
+    const sWrapA = new T.Mesh(facet(new T.TorusGeometry(sSl.rx + 0.025, 0.040, 8, 20), [1, 0.96, 0.98]), scarfMat);
+    sWrapA.position.set(0, sSl.y - 0.01, sSl.z + 0.01);
+    sWrapA.rotation.x = 0.88;
+    const sWrapB = new T.Mesh(facet(new T.TorusGeometry(sSl.rx + 0.040, 0.032, 7, 20), [1, 0.98, 0.98]), scarfCreamMat);
+    sWrapB.position.set(0, sSl.y - 0.045, sSl.z - 0.015);
+    sWrapB.rotation.set(0.88, 0, 0.35);
+    // Curved draped front tails hugging chest slope smoothly
+    const buildScarfTail = (xOff, endZ, width, lenScale) => {
+      const curvePts = [0.43, 0.37, 0.31, 0.25].map((z, idx) => {
+        const ts = this._evalTorsoSlice(z);
+        return new T.Vector3(
+          xOff * (1 + idx * 0.14),
+          ts.y - (ts.ry + 0.048) * 1.02 - idx * 0.028 * lenScale,
+          z + 0.022
+        );
+      });
+      const tailGeo = new T.TubeGeometry(new T.CatmullRomCurve3(curvePts), 10, width, 6, false);
+      tailGeo.scale(1.25, 0.45, 1.0);
+      const tailMesh = new T.Mesh(facet(tailGeo, [1, 0.97, 0.98]), scarfMat);
+      const endPt = curvePts[curvePts.length - 1];
+      const stripe = new T.Mesh(facet(new T.BoxGeometry(width * 2.4, 0.028, 0.028), [1, 0.99, 0.99]), scarfCreamMat);
+      stripe.position.set(endPt.x * 1.25, endPt.y * 0.45 + 0.01, endPt.z);
+      const grp = new T.Group();
+      grp.add(tailMesh, stripe);
+      for (let f = -1; f <= 1; f++) {
+        const fr = new T.Mesh(new T.CylinderGeometry(0.007, 0.004, 0.046, 5), scarfCreamMat);
+        fr.position.set(endPt.x * 1.25 + f * 0.022, endPt.y * 0.45 - 0.032, endPt.z);
+        grp.add(fr);
+      }
+      return grp;
+    };
+    scarfGrp.add(sWrapA, sWrapB, buildScarfTail(0.068, 0.24, 0.036, 1.05), buildScarfTail(-0.048, 0.27, 0.030, 0.78));
     scarfGrp.visible = false;
     r.torsoGroup.add(scarfGrp);
     tops.scarf = scarfGrp;
 
-    // --- SHOES (attached to all 4 anklePivots so they step, run, kick & knead naturally!) ---
-    const bootMat = this._makeSpiritFoxMaterial(0xfef08a, 0xeab308, 0xa16207, 0xffffff, 0.78);
-    const bootTrimMat = new T.MeshBasicMaterial({ color: 0x78350f });
-    const snkMat = this._makeSpiritFoxMaterial(0xfda4af, 0xf43f5e, 0x9f1239, 0xffe4e6, 0.72);
-    const soleMat = new T.MeshBasicMaterial({ color: 0xffffff });
+    // =========================================================================
+    // SHOES — Sculpted Chelsea Rain Boots & Low-Top Athletic Sneakers (all 4 paws)
+    // =========================================================================
+    const bootMat = this._makeSpiritFoxMaterial(0xfef08a, 0xeab308, 0xa16207, 0xffffff, 0.80);
+    const bootDarkMat = this._makeSpiritFoxMaterial(0x92400e, 0x451a03, 0x1c0a00, 0xd97706, 0.65);
+    const snkMat = this._makeSpiritFoxMaterial(0xfda4af, 0xf43f5e, 0x9f1239, 0xffe4e6, 0.76);
+    const snkSoleMat = this._makeSpiritFoxMaterial(0xffffff, 0xe2e8f0, 0x94a3b8, 0xffffff, 0.65);
     [r.legFL, r.legFR, r.legBL, r.legBR].forEach((leg) => {
       if (!leg || !leg.anklePivot) return;
       const bootGrp = new T.Group();
-      const bFoot = new T.Mesh(facet(new T.BoxGeometry(0.092, 0.058, 0.136), [1.0, 0.98, 0.92]), bootMat);
-      bFoot.position.set(0, -0.012, 0.036);
-      const bCuff = new T.Mesh(facet(new T.CylinderGeometry(0.048, 0.050, 0.078, 10), [1.0, 0.98, 0.92]), bootMat);
-      bCuff.position.set(0, 0.030, 0.004);
-      const bRim = new T.Mesh(new T.TorusGeometry(0.049, 0.008, 5, 12), soleMat);
-      bRim.rotation.x = Math.PI * 0.5;
-      bRim.position.set(0, 0.068, 0.004);
-      const bStrap = new T.Mesh(new T.BoxGeometry(0.104, 0.016, 0.018), bootTrimMat);
-      bStrap.position.set(0, 0.042, 0.008);
-      const bBuckle = new T.Mesh(new T.BoxGeometry(0.022, 0.022, 0.012), wizGoldMat);
-      bBuckle.position.set(0.052, 0.042, 0.012);
-      const bSole = new T.Mesh(new T.BoxGeometry(0.096, 0.014, 0.142), bootTrimMat);
-      bSole.position.set(0, -0.038, 0.036);
-      bootGrp.add(bFoot, bCuff, bRim, bStrap, bBuckle, bSole);
+      const bVamp = new T.Mesh(facet(new T.SphereGeometry(0.046, 10, 8), [1, 0.98, 0.92]), bootMat);
+      bVamp.scale.set(0.98, 0.68, 1.56);
+      bVamp.position.set(0, -0.008, 0.036);
+      const bShaft = new T.Mesh(facet(new T.CylinderGeometry(0.045, 0.048, 0.095, 10), [1, 0.98, 0.92]), bootMat);
+      bShaft.position.set(0, 0.038, 0.004);
+      const bCuff = new T.Mesh(facet(new T.TorusGeometry(0.046, 0.008, 6, 14), [1, 1, 1]), snkSoleMat);
+      bCuff.rotation.x = Math.PI * 0.5;
+      bCuff.position.set(0, 0.084, 0.004);
+      [-1, 1].forEach((gs) => {
+        const gore = new T.Mesh(new T.BoxGeometry(0.008, 0.046, 0.036), bootDarkMat);
+        gore.position.set(gs * 0.044, 0.046, 0.004);
+        bootGrp.add(gore);
+      });
+      const bStrap = new T.Mesh(new T.TorusGeometry(0.049, 0.007, 5, 14), bootDarkMat);
+      bStrap.rotation.x = Math.PI * 0.5;
+      bStrap.position.set(0, 0.028, 0.006);
+      const bBuckle = new T.Mesh(new T.BoxGeometry(0.014, 0.022, 0.020), goldMat);
+      bBuckle.position.set(0.050, 0.028, 0.010);
+      const bPull = new T.Mesh(new T.BoxGeometry(0.018, 0.028, 0.012), bootDarkMat);
+      bPull.position.set(0, 0.092, -0.040);
+      const bSole = new T.Mesh(facet(new T.CylinderGeometry(0.048, 0.050, 0.018, 12), [1, 1, 1]), bootDarkMat);
+      bSole.scale.set(0.98, 1.0, 1.54);
+      bSole.position.set(0, -0.036, 0.036);
+      bootGrp.add(bVamp, bShaft, bCuff, bStrap, bBuckle, bPull, bSole);
       bootGrp.visible = false;
       leg.anklePivot.add(bootGrp);
 
       const snkGrp = new T.Group();
-      const sUpper = new T.Mesh(facet(new T.BoxGeometry(0.090, 0.054, 0.138), [1.0, 0.96, 0.98]), snkMat);
-      sUpper.position.set(0, -0.006, 0.036);
-      const sSole = new T.Mesh(new T.BoxGeometry(0.096, 0.020, 0.146), soleMat);
+      const sUpper = new T.Mesh(facet(new T.SphereGeometry(0.046, 10, 8), [1, 0.96, 0.98]), snkMat);
+      sUpper.scale.set(0.96, 0.64, 1.56);
+      sUpper.position.set(0, -0.004, 0.034);
+      const sCollar = new T.Mesh(facet(new T.TorusGeometry(0.041, 0.010, 6, 12), [1, 1, 1]), snkSoleMat);
+      sCollar.rotation.x = Math.PI * 0.5;
+      sCollar.position.set(0, 0.022, 0.004);
+      const sSole = new T.Mesh(facet(new T.CylinderGeometry(0.048, 0.051, 0.022, 12), [1, 1, 1]), snkSoleMat);
+      sSole.scale.set(0.98, 1.0, 1.58);
       sSole.position.set(0, -0.030, 0.038);
-      const sToe = new T.Mesh(new T.SphereGeometry(0.045, 8, 6), soleMat);
-      sToe.scale.set(0.95, 0.58, 0.74);
-      sToe.position.set(0, -0.012, 0.092);
-      // Crisp white shoelace bars + side sporty accent stripe
-      [0.012, 0.036, 0.060].forEach((lz) => {
-        const lace = new T.Mesh(new T.BoxGeometry(0.056, 0.008, 0.012), soleMat);
-        lace.position.set(0, 0.024, lz);
+      const sToe = new T.Mesh(new T.SphereGeometry(0.044, 10, 7), snkSoleMat);
+      sToe.scale.set(0.95, 0.52, 0.68);
+      sToe.position.set(0, -0.016, 0.088);
+      [0.016, 0.038, 0.058].forEach((lz, li) => {
+        const lace = new T.Mesh(new T.BoxGeometry(0.048, 0.006, 0.010), snkSoleMat);
+        lace.position.set(0, 0.026 - li * 0.006, lz);
+        lace.rotation.z = li % 2 === 0 ? 0.14 : -0.14;
         snkGrp.add(lace);
       });
-      const sHeelTab = new T.Mesh(new T.BoxGeometry(0.026, 0.028, 0.012), soleMat);
-      sHeelTab.position.set(0, 0.022, -0.034);
-      snkGrp.add(sUpper, sSole, sToe, sHeelTab);
+      [-1, 1].forEach((ss) => {
+        const stripe = new T.Mesh(new T.BoxGeometry(0.008, 0.016, 0.072), snkSoleMat);
+        stripe.position.set(ss * 0.044, -0.006, 0.036);
+        stripe.rotation.x = 0.14;
+        snkGrp.add(stripe);
+      });
+      const sHeel = new T.Mesh(new T.BoxGeometry(0.038, 0.028, 0.016), goldMat);
+      sHeel.position.set(0, -0.002, -0.036);
+      snkGrp.add(sUpper, sCollar, sSole, sToe, sHeel);
       snkGrp.visible = false;
       leg.anklePivot.add(snkGrp);
 
       shoesList.push({ boots: bootGrp, sneakers: snkGrp });
     });
 
-    // --- NECKWEAR (mounted flush on neck pivot: Dog Bandana [default], Reactive Collar, Royal Ruff, Vet Cone) ---
+    // =========================================================================
+    // NECKWEAR — Anatomically contoured around _evalCollarNeckSlice(0.45)
+    // =========================================================================
     const necks = {};
     const neckMount = r.collarGroup?.parent || r.torsoGroup;
-    const sNeck = this._evalCollarNeckSlice(0.454);
+    const sNeck = this._evalCollarNeckSlice(0.445);
     const neckTilt = 0.88;
-    const rNeckFront = (sNeck.rx + 0.042) * 1.04;
-    const neckThroatY = sNeck.y - rNeckFront * Math.cos(neckTilt) - 0.015;
-    const neckThroatZ = sNeck.zLocal + rNeckFront * Math.sin(neckTilt) - 0.008;
 
-    // 1. Default DOG BANDANA — sculpted warm coral-terracotta folded neckerchief with gold stitch & front diamond flap
+    // 1. DEFAULT DOG BANDANA — snug folded collar wrap + chest-hugging curved triangular bib + flush gold hem + nape knot tails
     const bandanaGrp = new T.Group();
-    const bandanaMat = this._makeSpiritFoxMaterial(0xfb7185, 0xe11d48, 0x881337, 0xffe4e6, 0.72);
-    const bandanaTrimMat = this._makeSpiritFoxMaterial(0xfef08a, 0xf59e0b, 0x92400e, 0xffffff, 0.82);
+    const bandanaMat = this._makeSpiritFoxMaterial(0xfb7185, 0xe11d48, 0x881337, 0xffe4e6, 0.78);
+    const sBand = this._evalCollarNeckSlice(0.456);
     const bandanaBand = new T.Mesh(
-      this._facetizeCrystalGeometry(this._createFlatCollarBandGeometry(0.432, 0.480, 0.006, 0.022), () => [1.0, 0.94, 0.95]),
+      facet(this._createFlatCollarBandGeometry(0.440, 0.474, -0.002, 0.009), [1.0, 0.94, 0.95]),
       bandanaMat
     );
-    const bandanaFlap = new T.Mesh(
-      facet(new T.ConeGeometry(0.155, 0.275, 4), [1.0, 0.95, 0.95]),
-      bandanaMat
-    );
-    bandanaFlap.scale.set(1.22, 1.0, 0.24);
-    bandanaFlap.position.set(0, neckThroatY - 0.095, neckThroatZ + 0.044);
-    bandanaFlap.rotation.set(0.32, Math.PI * 0.25, Math.PI);
-    const bandanaTrim = new T.Mesh(
-      facet(new T.TorusGeometry(0.102, 0.011, 5, 12, Math.PI * 0.80), [1.0, 0.98, 0.92]),
-      bandanaTrimMat
-    );
-    bandanaTrim.position.set(0, neckThroatY - 0.008, neckThroatZ + 0.062);
-    bandanaTrim.rotation.set(0.26, 0, Math.PI * 1.10);
-    const bandanaKnot = new T.Mesh(facet(new T.OctahedronGeometry(0.042, 0), [1, 0.96, 0.96]), bandanaTrimMat);
-    bandanaKnot.position.set(0, sNeck.y + sNeck.ry * 0.92, sNeck.zLocal - 0.14);
-    bandanaGrp.add(bandanaBand, bandanaFlap, bandanaTrim, bandanaKnot);
+    // Compute exact front-lower anchor directly on the collar ring so bib joins seamlessly with ZERO gap
+    const rColFront = sBand.rx + 0.028;
+    const bibTopY = sBand.y - rColFront * Math.cos(neckTilt) + 0.006;
+    const bibTopZ = sBand.zLocal + rColFront * Math.sin(neckTilt);
+    const bibRows = [
+      { y: bibTopY, z: bibTopZ + 0.004, halfW: 0.145, curve: 0.026 },
+      { y: bibTopY - 0.052, z: bibTopZ + 0.026, halfW: 0.122, curve: 0.028 },
+      { y: bibTopY - 0.106, z: bibTopZ + 0.036, halfW: 0.086, curve: 0.024 },
+      { y: bibTopY - 0.158, z: bibTopZ + 0.030, halfW: 0.044, curve: 0.016 },
+      { y: bibTopY - 0.200, z: bibTopZ + 0.016, halfW: 0.006, curve: 0.004 },
+    ];
+    const bibCols = 6;
+    const bPos = [], bIdx = [];
+    const evalBibPt = (row, u) => {
+      const x = u * row.halfW;
+      const arch = Math.cos(u * Math.PI * 0.5);
+      return [x, row.y, row.z + arch * row.curve];
+    };
+    for (let ri = 0; ri < bibRows.length; ri++) {
+      for (let ci = 0; ci <= bibCols; ci++) {
+        const u = (ci / bibCols) * 2 - 1;
+        bPos.push(...evalBibPt(bibRows[ri], u));
+      }
+    }
+    const bRow = bibCols + 1;
+    for (let ri = 0; ri < bibRows.length - 1; ri++) {
+      for (let ci = 0; ci < bibCols; ci++) {
+        const a = ri * bRow + ci, b = a + bRow, c = a + 1, d = b + 1;
+        bIdx.push(a, b, c, c, b, d);
+      }
+    }
+    const bibGeo = new T.BufferGeometry();
+    bibGeo.setAttribute("position", new T.Float32BufferAttribute(bPos, 3));
+    bibGeo.setIndex(bIdx);
+    bandanaMat.side = T.DoubleSide;
+    const bandanaBib = new T.Mesh(facet(bibGeo, [1.0, 0.96, 0.96]), bandanaMat);
+    // Flush gold stitched hem trim tracing the exact outer V-edge of the bib
+    const hemPtsL = bibRows.map((rw) => {
+      const p0 = evalBibPt(rw, -1);
+      return new T.Vector3(p0[0], p0[1], p0[2] + 0.004);
+    });
+    const hemPtsR = bibRows.slice().reverse().map((rw) => {
+      const p0 = evalBibPt(rw, 1);
+      return new T.Vector3(p0[0], p0[1], p0[2] + 0.004);
+    });
+    const hemGeo = new T.TubeGeometry(new T.CatmullRomCurve3([...hemPtsL, ...hemPtsR]), 22, 0.007, 6, false);
+    const bandanaHem = new T.Mesh(hemGeo, goldMat);
+    // Crisp knotted ribbon tails sitting naturally at the back nape
+    const napeBase = { y: sBand.y + sBand.ry * 0.88, z: sBand.zLocal - 0.13 };
+    const knotCenter = new T.Mesh(facet(new T.OctahedronGeometry(0.032, 0), [1, 0.95, 0.96]), bandanaMat);
+    knotCenter.position.set(0, napeBase.y, napeBase.z);
+    [-1, 1].forEach((side) => {
+      const tail = new T.Mesh(facet(new T.ConeGeometry(0.024, 0.115, 4), [1, 0.95, 0.95]), bandanaMat);
+      tail.scale.set(1.0, 1.0, 0.34);
+      tail.position.set(side * 0.038, napeBase.y - 0.020, napeBase.z - 0.048);
+      tail.rotation.set(-1.12, side * 0.32, side * 0.42);
+      bandanaGrp.add(tail);
+    });
+    bandanaGrp.add(bandanaBand, bandanaBib, bandanaHem, knotCenter);
     bandanaGrp.visible = false;
     neckMount.add(bandanaGrp);
     necks.bandana = bandanaGrp;
 
-    // 2. ROYAL RUFF — pleated ivory-and-gold Elizabethan collar fanning boldly around Cazz's neck
+    // 2. ROYAL RUFF — sculpted wavy sinusoidal pleated Elizabethan collar sitting proud & clear outside the neck
     const ruffGrp = new T.Group();
-    const ruffMat = this._makeSpiritFoxMaterial(0xfffbeb, 0xfde68a, 0xd97706, 0xffffff, 0.78);
+    const ruffMat = this._makeSpiritFoxMaterial(0xfffbeb, 0xfef08a, 0xd97706, 0xffffff, 0.80);
+    const ruffVelvetMat = this._makeSpiritFoxMaterial(0x818cf8, 0x4338ca, 0x1e1b4b, 0xe0e7ff, 0.72);
     const ruffPivot = new T.Group();
-    ruffPivot.position.set(0, sNeck.y - 0.045, sNeck.zLocal + 0.04);
-    ruffPivot.rotation.x = neckTilt - 0.04;
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      const pleat = new T.Mesh(facet(new T.ConeGeometry(0.088, 0.28, 5), [1, 0.99, 0.95]), i % 2 === 0 ? ruffMat : bandanaTrimMat);
-      const rad = 0.295;
-      pleat.position.set(Math.cos(a) * rad, Math.sin(a) * rad * 0.98, 0.024 * Math.sin(a * 7));
-      pleat.rotation.set(0.16, 0, a - Math.PI * 0.5);
-      pleat.scale.set(1.10, 1.0, 0.36);
-      ruffPivot.add(pleat);
+    ruffPivot.position.set(0, sBand.y + 0.012, sBand.zLocal + 0.012);
+    ruffPivot.rotation.x = neckTilt - 0.10;
+    const rSegs = 48, rRings = 4, pleats = 12;
+    const rPos = [], rIdx = [];
+    for (let ri = 0; ri < rRings; ri++) {
+      const u = ri / (rRings - 1);
+      const rad = 0.195 + u * 0.175;
+      for (let s = 0; s <= rSegs; s++) {
+        const th = (s / rSegs) * Math.PI * 2;
+        const wave = Math.sin(th * pleats) * (0.014 + u * 0.048);
+        const flareR = rad * (1.0 + Math.cos(th * pleats) * 0.045 * u);
+        rPos.push(Math.cos(th) * flareR, Math.sin(th) * flareR * 0.98, wave);
+      }
     }
-    const ruffCore = new T.Mesh(facet(new T.TorusGeometry(0.205, 0.028, 6, 20), [1, 0.98, 0.92]), ruffMat);
-    ruffPivot.add(ruffCore);
+    const rRow = rSegs + 1;
+    for (let ri = 0; ri < rRings - 1; ri++) {
+      for (let s = 0; s < rSegs; s++) {
+        const a = ri * rRow + s, b = a + rRow, c = a + 1, d = b + 1;
+        rIdx.push(a, c, b, c, d, b);
+      }
+    }
+    const ruffGeo = new T.BufferGeometry();
+    ruffGeo.setAttribute("position", new T.Float32BufferAttribute(rPos, 3));
+    ruffGeo.setIndex(rIdx);
+    ruffMat.side = T.DoubleSide;
+    const ruffMesh = new T.Mesh(facet(ruffGeo, [1, 0.99, 0.95]), ruffMat);
+    const ruffBand = new T.Mesh(new T.TorusGeometry(0.198, 0.024, 7, 20), ruffVelvetMat);
+    ruffPivot.add(ruffMesh, ruffBand);
+    for (let i = 0; i < pleats; i++) {
+      const th = (i / pleats) * Math.PI * 2 + Math.PI / (pleats * 2);
+      const bead = new T.Mesh(new T.SphereGeometry(0.014, 6, 6), pearlMat);
+      bead.position.set(Math.cos(th) * 0.375, Math.sin(th) * 0.368, Math.sin(th * pleats) * 0.062);
+      ruffPivot.add(bead);
+    }
     ruffGrp.add(ruffPivot);
     ruffGrp.visible = false;
     neckMount.add(ruffGrp);
     necks.ruff = ruffGrp;
 
-    // 3. CONE OF SHAME — translucent pastel sky-blue vet cone flaring around snout/head
+    // 3. CONE OF SHAME — translucent frosted acrylic vet cone + padded white inner neck cuff + radial snap fasteners + double lip rim
     const coneGrp = new T.Group();
     const coneMat = new T.MeshBasicMaterial({
       color: 0xbae6fd,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.38,
       side: T.DoubleSide,
       depthWrite: false,
     });
-    const coneRimMat = this._makeSpiritFoxMaterial(0xf0f9ff, 0x38bdf8, 0x0369a1, 0xffffff, 0.80);
+    const coneRimMat = this._makeSpiritFoxMaterial(0xf0f9ff, 0x38bdf8, 0x0369a1, 0xffffff, 0.82);
     const conePivot = new T.Group();
-    conePivot.position.set(0, sNeck.y + 0.02, sNeck.zLocal + 0.09);
-    conePivot.rotation.x = Math.PI * 0.5 - 0.42;
-    const coneShell = new T.Mesh(new T.CylinderGeometry(0.46, 0.20, 0.44, 20, 1, true), coneMat);
-    const coneRim = new T.Mesh(new T.TorusGeometry(0.46, 0.014, 6, 24), coneRimMat);
+    conePivot.position.set(0, sBand.y + 0.025, sBand.zLocal + 0.075);
+    conePivot.rotation.x = Math.PI * 0.5 - 0.36;
+    const coneShell = new T.Mesh(new T.CylinderGeometry(0.455, 0.198, 0.43, 24, 1, true), coneMat);
+    const coneRim = new T.Mesh(new T.TorusGeometry(0.455, 0.013, 6, 28), coneRimMat);
     coneRim.rotation.x = Math.PI * 0.5;
-    coneRim.position.y = 0.22;
-    const coneNeckBand = new T.Mesh(new T.TorusGeometry(0.20, 0.018, 6, 18), coneRimMat);
-    coneNeckBand.rotation.x = Math.PI * 0.5;
-    coneNeckBand.position.y = -0.22;
-    conePivot.add(coneShell, coneRim, coneNeckBand);
+    coneRim.position.y = 0.215;
+    const coneRimInner = new T.Mesh(new T.TorusGeometry(0.440, 0.007, 5, 28), pearlMat);
+    coneRimInner.rotation.x = Math.PI * 0.5;
+    coneRimInner.position.y = 0.205;
+    const coneNeckPad = new T.Mesh(new T.TorusGeometry(0.198, 0.022, 8, 22), pearlMat);
+    coneNeckPad.rotation.x = Math.PI * 0.5;
+    coneNeckPad.position.y = -0.215;
+    [0, 1, 2].forEach((k) => {
+      const snap = new T.Mesh(new T.CylinderGeometry(0.014, 0.014, 0.010, 8), darkMetalMat);
+      const u = 0.24 + k * 0.25;
+      const rr = 0.198 + u * (0.455 - 0.198);
+      snap.position.set(0, -0.215 + u * 0.43, -rr);
+      snap.rotation.x = Math.PI * 0.5;
+      conePivot.add(snap);
+    });
+    conePivot.add(coneShell, coneRim, coneRimInner, coneNeckPad);
     coneGrp.add(conePivot);
     coneGrp.visible = false;
     neckMount.add(coneGrp);
@@ -5525,6 +5792,7 @@ const Horace3D = {
         this._petZone = (wp.y - this.pos.y) > 0.22 ? "ears" : "body";
         if (this._petEmoteCooldown <= 0) {
           this._petEmoteCooldown = 2.6;
+          if (typeof App !== "undefined" && App.haptic) App.haptic("petPurr", true);
           this._emitSparks(6, true);
           if (e.pointerType === "touch" && typeof App !== "undefined" && App.haptic) {
             App.haptic("light");
@@ -5613,6 +5881,7 @@ const Horace3D = {
         this._petLeanY = Math.max(-1, Math.min(1, (wp.y - this.pos.y) * 0.9));
         if (this._petEmoteCooldown <= 0) {
           this._petEmoteCooldown = 2.4;
+          if (typeof App !== "undefined" && App.haptic) App.haptic("petPurr", true);
           this._emitSparks(5, true);
           this._showEmote(this.PET_EMOTES[Math.floor(Math.random() * this.PET_EMOTES.length)]);
         }

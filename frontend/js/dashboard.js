@@ -4881,7 +4881,7 @@ const Dashboard = {
 
     if (typeof App !== "undefined") {
       if (App.playCelebrationSound) App.playCelebrationSound(v.id, combo);
-      if (App.haptic) App.haptic(combo % 2 === 0 ? "double" : "success", true);
+      if (App.haptic) App.haptic("sweepCombo", true, combo);
     }
     if (typeof WaveCanvas !== "undefined" && WaveCanvas.triggerCelebration) {
       WaveCanvas.triggerCelebration(v.id, combo);

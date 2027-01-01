@@ -581,8 +581,8 @@ const HolidayThemes = {
     const isNarrow = w < 720;
     const isEco = typeof document !== "undefined" && document.body && document.body.classList.contains("perf-eco-mode");
     const sig = `${hol.id}:${isNarrow ? "m" : "d"}:${isDash ? "dash" : "world"}:${isEco ? "e" : "f"}`;
-    const baseTarget = isDash ? (isNarrow ? 9 : 22) : (isNarrow ? 14 : 38);
-    const targetCount = isEco ? Math.max(6, Math.round(baseTarget * 0.6)) : baseTarget;
+    const baseTarget = isDash ? (isNarrow ? 16 : 36) : (isNarrow ? 24 : 58);
+    const targetCount = isEco ? Math.max(10, Math.round(baseTarget * 0.65)) : baseTarget;
     const list = isDash ? this._dashParticles : this._particles;
     const prevSig = isDash ? this._dashParticleSig : this._particleSig;
 
@@ -749,33 +749,76 @@ const HolidayThemes = {
     ctx.restore();
   },
 
+  _spawnFireworkShell(w, h, hol, waterLineY = null, forcedX = null, forcedY = null) {
+    const isNarrow = w < 720;
+    const fx = forcedX !== null ? forcedX : w * (0.10 + Math.random() * 0.80);
+    const fy = forcedY !== null ? forcedY : h * (0.10 + Math.random() * 0.30);
+    const isSg = hol.id === "sg_national_day";
+    const isCny = hol.family === "lantern";
+    const isDiwali = hol.family === "diwali";
+    const palette = isSg
+      ? ["239, 68, 68", "255, 255, 255", "252, 165, 165", "251, 191, 36"]
+      : isCny
+        ? ["239, 68, 68", "250, 204, 21", "251, 146, 60", "254, 240, 138"]
+        : isDiwali
+          ? ["251, 191, 36", "236, 72, 153", "253, 224, 71", "192, 132, 252"]
+          : ["250, 204, 21", "56, 189, 248", "244, 114, 182", "167, 243, 208", "192, 132, 252", "251, 146, 60"];
+    const shapes = ["chrysanthemum", "willow", "ring", "double_peony"];
+    const shape = shapes[Math.floor(Math.random() * shapes.length)];
+    const rgb = palette[Math.floor(Math.random() * palette.length)];
+    const rgbInner = palette[(Math.floor(Math.random() * palette.length) + 1) % palette.length];
+    const scale = isNarrow ? 0.78 : (0.95 + Math.random() * 0.48);
+    const sparks = [];
+    const count = shape === "double_peony" ? (isNarrow ? 26 : 44) : (shape === "willow" ? (isNarrow ? 22 : 36) : (isNarrow ? 20 : 34));
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + (shape === "ring" ? 0 : (Math.random() - 0.5) * 0.14);
+      let spd = (48 + Math.random() * 64) * scale;
+      let ring = 1.0;
+      let gravity = 28;
+      if (shape === "ring") {
+        spd = 76 * scale + (Math.random() - 0.5) * 4;
+        gravity = 16;
+      } else if (shape === "willow") {
+        spd = (36 + Math.random() * 52) * scale;
+        gravity = 56;
+      } else if (shape === "double_peony") {
+        ring = i % 2 === 0 ? 1.0 : 0.54;
+        spd = (62 + Math.random() * 34) * scale;
+      } else {
+        ring = i % 3 === 0 ? 0.62 : 1.0;
+      }
+      sparks.push({ ang, spd, size: (1.6 + Math.random() * 1.8) * Math.min(1.25, scale), ring, gravity, twinkleSeed: Math.random() * Math.PI * 2 });
+    }
+    this._fireworks.push({
+      x: fx,
+      y: fy,
+      startX: fx + (Math.random() - 0.5) * 60,
+      startY: waterLineY ? waterLineY - 2 : Math.min(h * 0.88, fy + 165 + Math.random() * 75),
+      age: 0,
+      maxAge: shape === "willow" ? 2.55 : (1.95 + Math.random() * 0.55),
+      rgb,
+      rgbInner,
+      shape,
+      scale,
+      sparks
+    });
+  },
+
   _updateFireworks(ctx, w, h, hol, dt, waterLineY = null) {
     const isNarrow = w < 720;
+    const isEco = typeof document !== "undefined" && document.body && document.body.classList.contains("perf-eco-mode");
+    const maxShells = isEco ? (isNarrow ? 2 : 4) : (isNarrow ? 3 : 8);
     this._fwTimer -= dt;
-    if (this._fwTimer <= 0 && this._fireworks.length < (isNarrow ? 2 : 4)) {
-      this._fwTimer = isNarrow ? 2.4 + Math.random() * 1.9 : 1.35 + Math.random() * 1.5;
-      const fx = w * (0.12 + Math.random() * 0.76);
-      const fy = h * (0.08 + Math.random() * 0.18);
-      const isSg = hol.id === "sg_national_day";
-      const isCny = hol.family === "lantern";
-      const isDiwali = hol.family === "diwali";
-      const palette = isSg
-        ? ["239, 68, 68", "255, 255, 255", "252, 165, 165"]
-        : isCny
-          ? ["239, 68, 68", "250, 204, 21", "251, 146, 60"]
-          : isDiwali
-            ? ["251, 191, 36", "236, 72, 153", "253, 224, 71"]
-            : ["250, 204, 21", "56, 189, 248", "244, 114, 182", "167, 243, 208"];
-      const rgb = palette[Math.floor(Math.random() * palette.length)];
-      const rgbInner = palette[(Math.floor(Math.random() * palette.length) + 1) % palette.length];
-      const sparks = [];
-      const count = isNarrow ? 16 : 26;
-      for (let i = 0; i < count; i++) {
-        const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
-        const spd = 34 + Math.random() * 48;
-        sparks.push({ ang, spd, size: 1.4 + Math.random() * 1.5, ring: i % 2 === 0 ? 1.0 : 0.58 });
+    if (this._fwTimer <= 0 && this._fireworks.length < maxShells) {
+      // Choreographed multi-shell salvo bursts instead of a lone firework!
+      const isShow = hol.family === "new_year" || hol.family === "national_day";
+      const salvo = isShow ? (isNarrow ? 1 + (Math.random() < 0.65 ? 1 : 0) : (2 + Math.floor(Math.random() * 3))) : (1 + (Math.random() < 0.45 ? 1 : 0));
+      for (let k = 0; k < salvo && this._fireworks.length < maxShells; k++) {
+        const laneX = w * ((0.14 + ((k + Math.random() * 0.7) / Math.max(1, salvo)) * 0.72));
+        const laneY = h * (0.10 + Math.random() * 0.28);
+        this._spawnFireworkShell(w, h, hol, waterLineY, Math.max(40, Math.min(w - 40, laneX)), laneY);
       }
-      this._fireworks.push({ x: fx, y: fy, startY: waterLineY ? waterLineY - 4 : fy + 80, age: 0, maxAge: 1.7, rgb, rgbInner, sparks });
+      this._fwTimer = isShow ? (isNarrow ? 1.45 + Math.random() * 0.85 : 0.72 + Math.random() * 0.75) : (1.25 + Math.random() * 1.15);
     }
 
     const alive = [];
@@ -785,57 +828,86 @@ const HolidayThemes = {
       if (fw.age >= fw.maxAge) continue;
       alive.push(fw);
       const rawT = fw.age / fw.maxAge;
-      // Quick ascent trail over first 14%, then chrysanthemum bloom
-      if (rawT < 0.14) {
-        const u = rawT / 0.14;
-        const cy = fw.startY + (fw.y - fw.startY) * (1 - Math.pow(1 - u, 2));
-        const py = fw.startY + (fw.y - fw.startY) * (1 - Math.pow(1 - Math.max(0, u - 0.35), 2));
-        ctx.strokeStyle = `rgba(${fw.rgb}, ${(0.78 * u).toFixed(3)})`;
-        ctx.lineWidth = 1.6;
+      const sx0 = fw.startX !== undefined ? fw.startX : fw.x;
+
+      // Graceful curved rocket ascent with glowing comet tail & spark trail
+      if (rawT < 0.16) {
+        const u = rawT / 0.16;
+        const ease = 1 - Math.pow(1 - u, 2.1);
+        const cx = sx0 + (fw.x - sx0) * u;
+        const cy = fw.startY + (fw.y - fw.startY) * ease;
+        const uBack = Math.max(0, u - 0.38);
+        const px = sx0 + (fw.x - sx0) * uBack;
+        const py = fw.startY + (fw.y - fw.startY) * (1 - Math.pow(1 - uBack, 2.1));
+        const tg = ctx.createLinearGradient(px, py, cx, cy);
+        tg.addColorStop(0, `rgba(${fw.rgb}, 0)`);
+        tg.addColorStop(1, `rgba(255, 248, 220, ${(0.92 * u).toFixed(3)})`);
+        ctx.strokeStyle = tg;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.moveTo(fw.x, py);
-        ctx.lineTo(fw.x, cy);
+        ctx.moveTo(px, py);
+        ctx.lineTo(cx, cy);
         ctx.stroke();
+        ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, 2.1, 0, Math.PI * 2);
+        ctx.fill();
         continue;
       }
 
-      const t = (rawT - 0.14) / 0.86;
-      const env = t < 0.16 ? (t / 0.16) : Math.pow(1 - (t - 0.16) / 0.84, 1.35);
-      const radiusScale = 1 - Math.pow(1 - t, 2.25);
+      const t = (rawT - 0.16) / 0.84;
+      const env = t < 0.12 ? (t / 0.12) : Math.pow(1 - (t - 0.12) / 0.88, fw.shape === "willow" ? 1.15 : 1.32);
+      const radiusScale = 1 - Math.pow(1 - t, fw.shape === "willow" ? 1.85 : 2.35);
 
-      const coreR = 20 * (1 - t * 0.55);
-      const cg = ctx.createRadialGradient(fw.x, fw.y, 0, fw.x, fw.y, coreR);
-      cg.addColorStop(0, `rgba(255, 255, 255, ${(0.50 * env).toFixed(3)})`);
-      cg.addColorStop(1, `rgba(${fw.rgb}, 0)`);
-      ctx.fillStyle = cg;
+      // Soft ambient sky flash bloom on detonation
+      const flashR = 115 * fw.scale * (0.45 + 0.65 * (1 - t));
+      const fg = ctx.createRadialGradient(fw.x, fw.y, 0, fw.x, fw.y, flashR);
+      fg.addColorStop(0, `rgba(255, 255, 255, ${(0.42 * Math.max(0, 1 - t * 2.4)).toFixed(3)})`);
+      fg.addColorStop(0.28, `rgba(${fw.rgb}, ${(0.24 * env).toFixed(3)})`);
+      fg.addColorStop(1, `rgba(${fw.rgb}, 0)`);
+      ctx.fillStyle = fg;
       ctx.beginPath();
-      ctx.arc(fw.x, fw.y, coreR, 0, Math.PI * 2);
+      ctx.arc(fw.x, fw.y, flashR, 0, Math.PI * 2);
       ctx.fill();
 
       for (let s = 0; s < fw.sparks.length; s++) {
         const sp = fw.sparks[s];
         const col = sp.ring < 0.8 ? fw.rgbInner : fw.rgb;
         const rMul = sp.spd * sp.ring;
+        const grav = sp.gravity || 26;
+        const tailLag = fw.shape === "willow" ? 0.24 : 0.16;
+        const tBack = Math.max(0, t - tailLag);
+        const rBack = 1 - Math.pow(1 - tBack, fw.shape === "willow" ? 1.85 : 2.35);
         const sx = fw.x + Math.cos(sp.ang) * rMul * radiusScale;
-        const sy = fw.y + Math.sin(sp.ang) * rMul * radiusScale + 20 * t * t;
-        const px = fw.x + Math.cos(sp.ang) * rMul * Math.max(0, radiusScale - 0.14);
-        const py = fw.y + Math.sin(sp.ang) * rMul * Math.max(0, radiusScale - 0.14) + 20 * Math.max(0, t - 0.08) * Math.max(0, t - 0.08);
-        ctx.strokeStyle = `rgba(${col}, ${(0.82 * env).toFixed(3)})`;
-        ctx.lineWidth = sp.size * 0.85;
+        const sy = fw.y + Math.sin(sp.ang) * rMul * radiusScale + grav * t * t;
+        const px = fw.x + Math.cos(sp.ang) * rMul * rBack;
+        const py = fw.y + Math.sin(sp.ang) * rMul * rBack + grav * tBack * tBack;
+
+        // Glitter crackling tip flicker late in bloom
+        const crackle = t > 0.45 ? (0.55 + 0.45 * Math.sin(t * 42 + sp.twinkleSeed)) : 1.0;
+        const spAlpha = env * crackle;
+
+        ctx.strokeStyle = `rgba(${col}, ${(0.88 * spAlpha).toFixed(3)})`;
+        ctx.lineWidth = sp.size * (fw.shape === "willow" ? 0.78 : 0.96);
+        ctx.lineCap = "round";
         ctx.beginPath();
         ctx.moveTo(px, py);
         ctx.lineTo(sx, sy);
         ctx.stroke();
-        ctx.fillStyle = `rgba(255, 255, 255, ${(0.88 * env).toFixed(3)})`;
+
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.95 * spAlpha).toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(sx, sy, sp.size * 0.62, 0, Math.PI * 2);
+        ctx.arc(sx, sy, sp.size * 0.68, 0, Math.PI * 2);
         ctx.fill();
       }
 
       if (waterLineY && waterLineY > fw.y) {
-        ctx.fillStyle = `rgba(${fw.rgb}, ${(0.14 * env).toFixed(3)})`;
+        const rg = ctx.createRadialGradient(fw.x, waterLineY + 14, 2, fw.x, waterLineY + 14, 48 * radiusScale + 12);
+        rg.addColorStop(0, `rgba(${fw.rgb}, ${(0.24 * env).toFixed(3)})`);
+        rg.addColorStop(1, `rgba(${fw.rgb}, 0)`);
+        ctx.fillStyle = rg;
         ctx.beginPath();
-        ctx.ellipse(fw.x, waterLineY + 14, 28 * radiusScale + 8, 5, 0, 0, Math.PI * 2);
+        ctx.ellipse(fw.x, waterLineY + 14, 48 * radiusScale + 12, 8, 0, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -858,7 +930,7 @@ const HolidayThemes = {
         const nx = p.x / Math.max(1, vw);
         const ny = p.y / Math.max(1, vh);
         if (nx > 0.18 && nx < 0.82 && ny > 0.16 && ny < 0.86) {
-          centerFeather = 0.28;
+          centerFeather = 0.58;
         }
       }
       const a = p.alpha * (isDarkMode ? 0.88 : 0.76) * centerFeather;
@@ -2153,7 +2225,9 @@ const HolidayThemes = {
       this._drawSnowflakesAndParticles(ctx, hol, isDark, { dashboard: true, w, h });
       this._updateFireworks(ctx, w, h * 0.52, hol, safeDt, null);
     } else if (fam === "new_year" || fam === "national_day") {
-      this._updateFireworks(ctx, w, h * 0.52, hol, safeDt, null);
+      this._ensureParticles(hol, w, h, safeDt, { dashboard: true });
+      this._drawSnowflakesAndParticles(ctx, { ...hol, family: "diwali" }, isDark, { dashboard: true, w, h });
+      this._updateFireworks(ctx, w, h * 0.72, hol, safeDt, null);
     } else if (fam === "halloween" || fam === "mid_autumn") {
       this._drawMoonAndBats(ctx, w, h, hol, safeDt, step, w * 0.92, h * 0.14, w < 720 ? 18 : 26);
       if (fam === "halloween") {

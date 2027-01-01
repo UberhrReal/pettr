@@ -215,6 +215,21 @@ const App = {
       hBtn.setAttribute("aria-pressed", enabled ? "true" : "false");
       hBtn.classList.toggle("is-off", !enabled);
     }
+    const hSlider = document.getElementById("settingsHapticsIntensity");
+    const hVal = document.getElementById("settingsHapticsIntensityVal");
+    if (hSlider) {
+      const pct = this.getHapticIntensity();
+      hSlider.value = String(pct);
+      hSlider.disabled = !this.isHapticsEnabled();
+      if (hVal) hVal.textContent = `${pct}%`;
+    }
+    const qBtn = document.getElementById("settingsHapticsQuietBtn");
+    if (qBtn) {
+      const qOn = this.isHapticsQuietHoursEnabled();
+      qBtn.textContent = qOn ? "On" : "Off";
+      qBtn.setAttribute("aria-pressed", qOn ? "true" : "false");
+      qBtn.classList.toggle("is-off", !qOn);
+    }
   },
 
   startPerfDiagnostics() {
@@ -1243,6 +1258,50 @@ const App = {
     return this.hapticsEnabled !== false;
   },
 
+  getHapticIntensity() {
+    try {
+      const raw = localStorage.getItem("pettr_haptics_intensity");
+      if (raw !== null) {
+        const n = Math.max(0, Math.min(100, parseInt(raw, 10)));
+        if (!Number.isNaN(n)) return n;
+      }
+    } catch (_) {}
+    return typeof this.hapticIntensity === "number" ? this.hapticIntensity : 100;
+  },
+
+  setHapticIntensity(value) {
+    const pct = Math.max(0, Math.min(100, parseInt(value, 10) || 0));
+    this.hapticIntensity = pct;
+    try {
+      localStorage.setItem("pettr_haptics_intensity", String(pct));
+    } catch (_) {}
+    this.syncPerfSettingsUI();
+    if (pct > 0) this.haptic("scrollDetent", true);
+  },
+
+  isHapticsQuietHoursEnabled() {
+    try {
+      return localStorage.getItem("pettr_haptics_quiet_hours") === "true";
+    } catch (_) {}
+    return Boolean(this.hapticsQuietHours);
+  },
+
+  toggleHapticsQuietHours() {
+    const next = !this.isHapticsQuietHoursEnabled();
+    this.hapticsQuietHours = next;
+    try {
+      localStorage.setItem("pettr_haptics_quiet_hours", next ? "true" : "false");
+    } catch (_) {}
+    this.syncPerfSettingsUI();
+    this.showToast(`Haptics quiet hours (23:00–07:00): ${next ? "On" : "Off"}`);
+  },
+
+  _isInHapticQuietWindow() {
+    if (!this.isHapticsQuietHoursEnabled()) return false;
+    const hr = new Date().getHours();
+    return hr >= 23 || hr < 7;
+  },
+
   toggleHaptics() {
     const next = !this.isHapticsEnabled();
     this.hapticsEnabled = next;
@@ -1254,20 +1313,33 @@ const App = {
     this.showToast(`Haptic vibrations: ${next ? "On" : "Off"}`);
   },
 
-  haptic(type = "light", force = false) {
-    if (!this.isHapticsEnabled()) return;
+  haptic(type = "light", force = false, combo = 1) {
+    if (!this.isHapticsEnabled() || this._isInHapticQuietWindow()) return;
+    const pct = this.getHapticIntensity();
+    if (pct <= 0) return;
     if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
     const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
     if (!force && now - this._lastHapticAt < 16) return;
     this._lastHapticAt = now;
+    const scale = (ms) => Math.max(4, Math.round(ms * (pct / 100)));
+    const scalePat = (arr) => arr.map((v, i) => (i % 2 === 0 ? scale(v) : v));
     try {
-      if (type === "tick") navigator.vibrate(12);
-      else if (type === "light") navigator.vibrate(18);
-      else if (type === "detent") navigator.vibrate(24);
-      else if (type === "medium") navigator.vibrate(34);
-      else if (type === "double") navigator.vibrate([18, 36, 26]);
-      else if (type === "success") navigator.vibrate([18, 30, 24]);
-      else if (type === "warning") navigator.vibrate([36, 36, 36]);
+      if (type === "tick") navigator.vibrate(scale(12));
+      else if (type === "scrollDetent") navigator.vibrate(scale(8));
+      else if (type === "light") navigator.vibrate(scale(18));
+      else if (type === "detent") navigator.vibrate(scale(24));
+      else if (type === "pullTick") navigator.vibrate(scale(14));
+      else if (type === "pullComplete") navigator.vibrate(scalePat([16, 28, 26]));
+      else if (type === "swipeCommit") navigator.vibrate(scalePat([14, 24, 30]));
+      else if (type === "longPressArm") navigator.vibrate(scale(38));
+      else if (type === "medium") navigator.vibrate(scale(34));
+      else if (type === "double") navigator.vibrate(scalePat([18, 36, 26]));
+      else if (type === "success") navigator.vibrate(scalePat([18, 30, 24]));
+      else if (type === "petPurr") navigator.vibrate(scalePat([10, 24, 12, 24, 10, 28, 14]));
+      else if (type === "sweepCombo") {
+        const bump = Math.min(18, Math.max(0, (combo - 1) * 3));
+        navigator.vibrate(scalePat([14 + bump, 26, 20 + bump, 24, 26 + bump]));
+      } else if (type === "warning") navigator.vibrate(scalePat([36, 36, 36]));
     } catch (e) {}
   },
 

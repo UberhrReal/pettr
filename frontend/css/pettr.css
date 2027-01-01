@@ -840,83 +840,21 @@ body {
   100% { transform: rotate(360deg); }
 }
 
-/* --- Holiday Festive Decorations & Enhanced Tasteful UI Theming --- */
+/* --- Holiday Festive Decorations & Clean Refined UI Accents --- */
 html[data-holiday] body:not(.scenic-hidden-mode) .app-header {
-  border-top: 3px solid rgba(var(--holiday-accent, 234, 88, 12), 0.72);
-  box-shadow: 0 4px 20px rgba(var(--holiday-accent, 234, 88, 12), 0.10);
-}
-
-html[data-holiday] body:not(.scenic-hidden-mode) .app-header::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 1.5px;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(var(--holiday-accent, 234, 88, 12), 0.55) 25%,
-    rgba(var(--holiday-secondary, 245, 158, 11), 0.55) 50%,
-    rgba(var(--holiday-tertiary, var(--holiday-accent, 234, 88, 12)), 0.55) 75%,
-    transparent 100%
-  );
-}
-
-html[data-holiday] body:not(.scenic-hidden-mode) .nav-tab.active,
-html[data-holiday] body:not(.scenic-hidden-mode) .tab-btn.active {
-  border-color: rgba(var(--holiday-accent, 234, 88, 12), 0.52) !important;
-  box-shadow: 0 2px 12px rgba(var(--holiday-accent, 234, 88, 12), 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-}
-
-html[data-holiday] body:not(.scenic-hidden-mode) .quick-input-section {
-  border-color: rgba(var(--holiday-accent, 234, 88, 12), 0.34);
-  box-shadow: 0 10px 30px rgba(var(--holiday-accent, 234, 88, 12), 0.10), inset 0 1px 0 rgba(var(--holiday-secondary, 245, 158, 11), 0.22);
-}
-
-html[data-holiday] body:not(.scenic-hidden-mode) .quick-input-section:focus-within {
-  border-color: rgba(var(--holiday-accent, 234, 88, 12), 0.62);
-  box-shadow: 0 12px 32px rgba(var(--holiday-accent, 234, 88, 12), 0.18), 0 0 0 3px rgba(var(--holiday-accent, 234, 88, 12), 0.14);
-}
-
-html[data-holiday] body:not(.scenic-hidden-mode) .briefing-card,
-html[data-holiday] body:not(.scenic-hidden-mode) .daily-order-card {
-  border-top: 2px solid rgba(var(--holiday-accent, 234, 88, 12), 0.44);
+  border-top: 2.5px solid rgba(var(--holiday-accent, 234, 88, 12), 0.62);
 }
 
 html[data-holiday] body:not(.scenic-hidden-mode) .mission-beacon-dot {
   background: rgb(var(--holiday-accent, 234, 88, 12));
-  box-shadow: 0 0 10px rgba(var(--holiday-accent, 234, 88, 12), 0.82);
+  box-shadow: 0 0 9px rgba(var(--holiday-accent, 234, 88, 12), 0.78);
 }
 
 html[data-holiday] body:not(.scenic-hidden-mode) .brand-variant-tag,
 html[data-holiday] body:not(.scenic-hidden-mode) .pin-variant-badge {
   color: rgb(var(--holiday-accent, 234, 88, 12));
-  background: rgba(var(--holiday-accent, 234, 88, 12), 0.12);
-  border-color: rgba(var(--holiday-accent, 234, 88, 12), 0.36);
-}
-
-html[data-holiday] body:not(.scenic-hidden-mode)::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  background:
-    radial-gradient(ellipse 60% 35% at 0% 0%, rgba(var(--holiday-accent, 234, 88, 12), 0.10), transparent 70%),
-    radial-gradient(ellipse 55% 35% at 100% 0%, rgba(var(--holiday-secondary, 245, 158, 11), 0.10), transparent 70%),
-    radial-gradient(ellipse 65% 30% at 50% 100%, rgba(var(--holiday-tertiary, var(--holiday-accent, 234, 88, 12)), 0.08), transparent 70%);
-}
-
-@media (max-width: 900px) {
-  html[data-holiday] body:not(.scenic-hidden-mode) .app-header {
-    border-top-width: 2.5px;
-    box-shadow: none;
-  }
-  html[data-holiday] body:not(.scenic-hidden-mode)::before {
-    opacity: 0.72;
-  }
+  background: rgba(var(--holiday-accent, 234, 88, 12), 0.11);
+  border-color: rgba(var(--holiday-accent, 234, 88, 12), 0.30);
 }
 
 /* --- Daily Clean Sweep Celebration Banner & Spammable Cathartic Button --- */
