@@ -1331,7 +1331,7 @@ html[data-holiday] body:not(.scenic-hidden-mode) .pin-variant-badge {
   height: 100vh;
   height: 100dvh;
   pointer-events: none;
-  z-index: 1005;
+  z-index: -2;
   display: none;
   transition: opacity 360ms cubic-bezier(0.22, 1, 0.36, 1), transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
 }

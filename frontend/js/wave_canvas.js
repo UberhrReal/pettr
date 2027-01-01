@@ -966,8 +966,13 @@ const WaveCanvas = {
 
   _renderSharedPostDraw(ctx, w, h, mode, dt) {
     this.updateAndDrawActivityRipples(ctx, w, h, mode);
-    if (typeof HolidayThemes !== "undefined" && HolidayThemes.renderDashboardLayer) {
-      HolidayThemes.renderDashboardLayer(dt, mode, this.step);
+    if (typeof HolidayThemes !== "undefined") {
+      if (HolidayThemes.renderBackgroundLayer) {
+        HolidayThemes.renderBackgroundLayer(ctx, w, h, this.getWorldMode(), mode, dt, this.step);
+      }
+      if (HolidayThemes.clearDashboardLayer) {
+        HolidayThemes.clearDashboardLayer();
+      }
     }
   },
 

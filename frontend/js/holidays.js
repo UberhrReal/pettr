@@ -1246,21 +1246,26 @@ const HolidayThemes = {
 
   _drawUnderwaterSurfaceFireworks(ctx, w, h, hol, pal, dt, step) {
     const isNarrow = w < 720;
+    const isEco = typeof document !== "undefined" && document.body && document.body.classList.contains("perf-eco-mode");
+    const maxBursts = isEco ? (isNarrow ? 3 : 4) : (isNarrow ? 4 : 7);
     this._surfaceBurstTimer -= dt;
-    if (this._surfaceBurstTimer <= 0 && this._surfaceBursts.length < 4) {
-      this._surfaceBurstTimer = isNarrow ? 1.45 : 0.92 + Math.random() * 0.45;
+    if (this._surfaceBurstTimer <= 0 && this._surfaceBursts.length < maxBursts) {
+      this._surfaceBurstTimer = isNarrow ? 0.95 + Math.random() * 0.45 : 0.48 + Math.random() * 0.38;
       const isSg = hol.id === "sg_national_day";
       const colors = isSg
-        ? ["239, 68, 68", "255, 255, 255", "252, 165, 165"]
-        : ["250, 204, 21", "56, 189, 248", "244, 114, 182", "52, 211, 153"];
-      this._surfaceBursts.push({
-        x: w * (0.16 + Math.random() * 0.68),
-        rgb: colors[Math.floor(Math.random() * colors.length)],
-        rgb2: colors[(Math.floor(Math.random() * colors.length) + 1) % colors.length],
-        age: 0,
-        maxAge: 2.35,
-        slant: (Math.random() - 0.5) * 0.24
-      });
+        ? ["239, 68, 68", "255, 255, 255", "252, 165, 165", "251, 191, 36"]
+        : ["250, 204, 21", "56, 189, 248", "244, 114, 182", "52, 211, 153", "192, 132, 252"];
+      const salvo = Math.random() < 0.55 ? 2 : 1;
+      for (let k = 0; k < salvo && this._surfaceBursts.length < maxBursts; k++) {
+        this._surfaceBursts.push({
+          x: w * (0.10 + Math.random() * 0.80),
+          rgb: colors[Math.floor(Math.random() * colors.length)],
+          rgb2: colors[(Math.floor(Math.random() * colors.length) + 1) % colors.length],
+          age: 0,
+          maxAge: 2.6 + Math.random() * 0.65,
+          slant: (Math.random() - 0.5) * 0.32
+        });
+      }
     }
 
     ctx.save();
@@ -1272,45 +1277,183 @@ const HolidayThemes = {
       if (b.age >= b.maxAge) continue;
       alive.push(b);
       const t = b.age / b.maxAge;
-      const env = t < 0.18 ? (t / 0.18) : Math.pow(1 - (t - 0.18) / 0.82, 1.15);
-      const spread = 78 + t * 145;
+      const env = t < 0.14 ? (t / 0.14) : Math.pow(1 - (t - 0.14) / 0.86, 1.10);
+      const spread = 95 + t * 185;
 
       // Vivid chromatic bloom refracting along ocean surface ceiling
-      const sg = ctx.createRadialGradient(b.x, 8, 2, b.x, 14, spread);
-      sg.addColorStop(0, `rgba(255, 255, 255, ${(0.55 * env).toFixed(3)})`);
-      sg.addColorStop(0.28, `rgba(${b.rgb}, ${(0.52 * env).toFixed(3)})`);
-      sg.addColorStop(0.65, `rgba(${b.rgb2}, ${(0.22 * env).toFixed(3)})`);
+      const sg = ctx.createRadialGradient(b.x, 8, 2, b.x, 16, spread);
+      sg.addColorStop(0, `rgba(255, 255, 255, ${(0.62 * env).toFixed(3)})`);
+      sg.addColorStop(0.28, `rgba(${b.rgb}, ${(0.58 * env).toFixed(3)})`);
+      sg.addColorStop(0.65, `rgba(${b.rgb2}, ${(0.28 * env).toFixed(3)})`);
       sg.addColorStop(1, `rgba(${b.rgb}, 0)`);
       ctx.fillStyle = sg;
       ctx.beginPath();
-      ctx.ellipse(b.x, 12, spread, 42, 0, 0, Math.PI * 2);
+      ctx.ellipse(b.x, 14, spread, 54, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Refracted chromatic light shafts + cascading shimmer sparks
-      const depth = h * 0.48;
+      // Refracted chromatic light shafts descending deep into the water column
+      const depth = h * 0.68;
       const lg = ctx.createLinearGradient(b.x, 0, b.x + depth * b.slant, depth);
-      lg.addColorStop(0, `rgba(${b.rgb}, ${(0.28 * env).toFixed(3)})`);
-      lg.addColorStop(0.55, `rgba(${b.rgb2}, ${(0.12 * env).toFixed(3)})`);
+      lg.addColorStop(0, `rgba(${b.rgb}, ${(0.32 * env).toFixed(3)})`);
+      lg.addColorStop(0.48, `rgba(${b.rgb2}, ${(0.15 * env).toFixed(3)})`);
       lg.addColorStop(1, `rgba(${b.rgb}, 0)`);
       ctx.fillStyle = lg;
       ctx.beginPath();
-      ctx.moveTo(b.x - 28, 0);
-      ctx.lineTo(b.x + 28, 0);
-      ctx.lineTo(b.x + depth * b.slant + 78, depth);
-      ctx.lineTo(b.x + depth * b.slant - 78, depth);
+      ctx.moveTo(b.x - 36, 0);
+      ctx.lineTo(b.x + 36, 0);
+      ctx.lineTo(b.x + depth * b.slant + 108, depth);
+      ctx.lineTo(b.x + depth * b.slant - 108, depth);
       ctx.closePath();
       ctx.fill();
 
-      for (let s = 0; s < 5; s++) {
-        const spX = b.x + Math.sin(s * 2.1 + i * 1.7) * (32 + t * 48);
-        const spY = 14 + t * 56 + (s % 3) * 14;
-        ctx.fillStyle = `rgba(255, 255, 255, ${(0.72 * env).toFixed(3)})`;
+      for (let s = 0; s < 8; s++) {
+        const spX = b.x + Math.sin(s * 2.1 + i * 1.7) * (36 + t * 72);
+        const spY = 18 + t * 92 + (s % 4) * 18;
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.78 * env).toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(spX, spY, 1.5, 0, Math.PI * 2);
+        ctx.arc(spX, spY, 1.8, 0, Math.PI * 2);
         ctx.fill();
       }
     }
     this._surfaceBursts = alive;
+    ctx.restore();
+  },
+
+  _drawUnderwaterChampagneBubbles(ctx, w, h, colors, dt, step) {
+    const isNarrow = w < 720;
+    const isEco = typeof document !== "undefined" && document.body && document.body.classList.contains("perf-eco-mode");
+    const target = isEco ? (isNarrow ? 16 : 26) : (isNarrow ? 24 : 46);
+    if (!this._uwBubbles || this._uwBubbles.length === 0 || Math.abs((this._uwBubblesW || 0) - w) > 220) {
+      this._uwBubblesW = w;
+      this._uwBubbles = Array.from({ length: target }, () => ({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: 1.8 + Math.random() * 4.8,
+        vy: 24 + Math.random() * 44,
+        phase: Math.random() * Math.PI * 2,
+        cIdx: Math.floor(Math.random() * colors.length)
+      }));
+    }
+    while (this._uwBubbles.length > target) this._uwBubbles.pop();
+    ctx.save();
+    for (let i = 0; i < this._uwBubbles.length; i++) {
+      const b = this._uwBubbles[i];
+      b.phase += dt * 2.2;
+      b.y -= b.vy * dt;
+      b.x += Math.sin(b.phase) * 14 * dt;
+      if (b.y < -18) {
+        b.y = h + 16;
+        b.x = Math.random() * w;
+      }
+      const rgb = colors[b.cIdx % colors.length];
+      ctx.strokeStyle = `rgba(${rgb}, 0.56)`;
+      ctx.fillStyle = `rgba(${rgb}, 0.16)`;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+      ctx.beginPath();
+      ctx.arc(b.x - b.r * 0.32, b.y - b.r * 0.32, Math.max(0.7, b.r * 0.28), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  },
+
+  _drawBioluminescentBlooms(ctx, w, h, colors, dt, step) {
+    // Graceful underwater alternative to fireworks: expanding iridescent plankton-jelly pulse blooms
+    if (!this._uwBlooms) this._uwBlooms = [];
+    this._uwBloomTimer = (this._uwBloomTimer ?? 0.5) - dt;
+    const maxBlooms = w < 720 ? 3 : 5;
+    if (this._uwBloomTimer <= 0 && this._uwBlooms.length < maxBlooms) {
+      this._uwBloomTimer = 1.1 + Math.random() * 0.9;
+      this._uwBlooms.push({
+        x: w * (0.14 + Math.random() * 0.72),
+        y: h * (0.18 + Math.random() * 0.44),
+        age: 0,
+        maxAge: 2.8 + Math.random() * 0.8,
+        rgb: colors[Math.floor(Math.random() * colors.length)],
+        maxR: 62 + Math.random() * 58
+      });
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const alive = [];
+    for (let i = 0; i < this._uwBlooms.length; i++) {
+      const bl = this._uwBlooms[i];
+      bl.age += dt;
+      if (bl.age >= bl.maxAge) continue;
+      alive.push(bl);
+      const t = bl.age / bl.maxAge;
+      const env = Math.sin(t * Math.PI);
+      const rad = 12 + bl.maxR * (1 - Math.pow(1 - t, 2.1));
+      const rg = ctx.createRadialGradient(bl.x, bl.y, rad * 0.25, bl.x, bl.y, rad);
+      rg.addColorStop(0, `rgba(${bl.rgb}, 0)`);
+      rg.addColorStop(0.75, `rgba(${bl.rgb}, ${(0.28 * env).toFixed(3)})`);
+      rg.addColorStop(1, `rgba(${bl.rgb}, 0)`);
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(bl.x, bl.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+      for (let s = 0; s < 10; s++) {
+        const ang = (s / 10) * Math.PI * 2 + step * 0.25;
+        const px = bl.x + Math.cos(ang) * rad * 0.82;
+        const py = bl.y + Math.sin(ang) * rad * 0.82;
+        ctx.fillStyle = `rgba(255, 255, 255, ${(0.72 * env).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    this._uwBlooms = alive;
+    ctx.restore();
+  },
+
+  _drawDeepBlueHolidayRays(ctx, w, h, colors, step) {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const rayCount = w < 720 ? 3 : 5;
+    for (let i = 0; i < rayCount; i++) {
+      const baseFrac = (i + 0.5) / rayCount;
+      const xTop = w * baseFrac + Math.sin(step * 0.45 + i * 1.4) * 38;
+      const xBot = xTop + Math.sin(step * 0.3 + i) * 75 + 48;
+      const col = colors[i % colors.length];
+      const grad = ctx.createLinearGradient(xTop, 0, xBot, h * 0.82);
+      grad.addColorStop(0, `rgba(${col}, 0.16)`);
+      grad.addColorStop(0.55, `rgba(${col}, 0.06)`);
+      grad.addColorStop(1, `rgba(${col}, 0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(xTop - 26, 0);
+      ctx.lineTo(xTop + 26, 0);
+      ctx.lineTo(xBot + 92, h * 0.82);
+      ctx.lineTo(xBot - 92, h * 0.82);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  },
+
+  _drawAbyssalHalloweenSilhouettes(ctx, w, h, step) {
+    ctx.save();
+    const count = w < 720 ? 2 : 3;
+    for (let i = 0; i < count; i++) {
+      const spanW = w + 180;
+      const x = ((step * (24 + i * 11) + i * 380) % spanW) - 90;
+      const y = h * (0.20 + i * 0.14) + Math.sin(step * 1.2 + i * 2.1) * 20;
+      const sz = 22 + (i % 2) * 14;
+      const flap = Math.sin(step * 2.8 + i * 1.6) * sz * 0.32;
+      ctx.fillStyle = "rgba(15, 10, 32, 0.38)";
+      ctx.beginPath();
+      ctx.moveTo(x + sz, y);
+      ctx.quadraticCurveTo(x + sz * 0.1, y - sz * 0.72 + flap, x - sz * 0.4, y - sz * 0.18);
+      ctx.lineTo(x - sz * 1.45, y + 2);
+      ctx.lineTo(x - sz * 0.4, y + sz * 0.18);
+      ctx.quadraticCurveTo(x + sz * 0.1, y + sz * 0.72 - flap, x + sz, y);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
   },
 
@@ -1581,8 +1724,9 @@ const HolidayThemes = {
       this._ensureParticles({ ...hol, family: "diwali" }, w, h, dt);
       this._drawSnowflakesAndParticles(ctx, { ...hol, family: "diwali" }, isDark);
     } else if (fam === "new_year" || fam === "national_day") {
-      // Underwater-authentic refracted surface fireworks, glass corridor celebration bulbs & dome skyward beams
-      const nyCols = hol.id === "sg_national_day" ? ["239, 68, 68", "255, 255, 255"] : ["250, 204, 21", "56, 189, 248", "244, 114, 182"];
+      // Underwater-authentic refracted surface firework blooms, bioluminescent jelly-bloom rings, champagne bubble curtains & habitat dome skyward beams (ZERO aerial fireworks!)
+      const nyCols = hol.id === "sg_national_day" ? ["239, 68, 68", "255, 255, 255", "251, 191, 36"] : ["250, 204, 21", "56, 189, 248", "244, 114, 182", "52, 211, 153"];
+      this._drawDeepBlueHolidayRays(ctx, w, h, nyCols, step);
       this._drawLightGarland(ctx, L.westWingX + 20 * s, L.westWingY + 6 * s, L.hubX - 96 * s, L.hubY + 12 * s, 8 * s, 7, step, nyCols);
       this._drawLightGarland(ctx, L.hubX + 96 * s, L.hubY + 12 * s, L.eastWingX - 20 * s, L.eastWingY + 6 * s, 8 * s, 7, step, nyCols);
       ctx.save();
@@ -1593,30 +1737,40 @@ const HolidayThemes = {
         const topX = bx + Math.tan(sweep) * (L.westWingY - topY);
         const col = nyCols[idx % nyCols.length];
         const bg = ctx.createLinearGradient(bx, L.westWingY - 10 * s, topX, topY);
-        bg.addColorStop(0, `rgba(${col}, 0.24)`);
+        bg.addColorStop(0, `rgba(${col}, 0.28)`);
         bg.addColorStop(1, `rgba(${col}, 0)`);
         ctx.fillStyle = bg;
         ctx.beginPath();
-        ctx.moveTo(bx - 5 * s, L.westWingY - 12 * s);
-        ctx.lineTo(bx + 5 * s, L.westWingY - 12 * s);
-        ctx.lineTo(topX + 42 * s, topY);
-        ctx.lineTo(topX - 42 * s, topY);
+        ctx.moveTo(bx - 6 * s, L.westWingY - 12 * s);
+        ctx.lineTo(bx + 6 * s, L.westWingY - 12 * s);
+        ctx.lineTo(topX + 54 * s, topY);
+        ctx.lineTo(topX - 54 * s, topY);
         ctx.closePath();
         ctx.fill();
       });
       ctx.restore();
       this._drawUnderwaterSurfaceFireworks(ctx, w, h, hol, pal, dt, step);
+      this._drawBioluminescentBlooms(ctx, w, h, nyCols, dt, step);
+      this._drawUnderwaterChampagneBubbles(ctx, w, h, nyCols, dt, step);
       this._ensureParticles({ ...hol, family: "diwali" }, w, h, dt);
       this._drawSnowflakesAndParticles(ctx, { ...hol, family: "diwali" }, isDark);
     } else if (fam === "halloween") {
+      this._drawDeepBlueHolidayRays(ctx, w, h, ["147, 51, 234", "249, 115, 22"], step);
+      this._drawAbyssalHalloweenSilhouettes(ctx, w, h, step);
       const spots = [{ x: L.hubX - 42 * s, y: L.hubY + 10 * s }, ...(L.wreck && !L.isNarrow ? [{ x: L.wreck.x - 16 * L.wreck.scale, y: L.wreck.y - 22 * L.wreck.scale }] : [])];
       this._drawJackOLanterns(ctx, spots, step, s * 0.95);
+      this._drawUnderwaterChampagneBubbles(ctx, w, h, ["192, 132, 252", "251, 146, 60"], dt, step);
     } else {
-      // Aquatic-authentic bioluminescent marine sparks & dome accent glow (Mid-Autumn buoys, Valentine's, Easter, St. Patrick's, Earth Day, Solstice)
+      // Aquatic-authentic bioluminescent marine sparks, tinted caustic shafts, bubble ribbons & dome accent glow
       const cols = [hol.accent, hol.secondary, hol.tertiary || hol.accent];
+      this._drawDeepBlueHolidayRays(ctx, w, h, cols, step);
       if (fam === "mid_autumn" || fam === "easter" || fam === "valentines") {
         this._drawLightGarland(ctx, L.westWingX + 20 * s, L.westWingY + 6 * s, L.hubX - 96 * s, L.hubY + 12 * s, 8 * s, 7, step, cols, { lanterns: fam === "mid_autumn" });
         this._drawLightGarland(ctx, L.hubX + 96 * s, L.hubY + 12 * s, L.eastWingX - 20 * s, L.eastWingY + 6 * s, 8 * s, 7, step, cols, { lanterns: fam === "mid_autumn" });
+      }
+      this._drawUnderwaterChampagneBubbles(ctx, w, h, cols, dt, step);
+      if (fam === "easter" || fam === "valentines" || fam === "st_patricks") {
+        this._drawBioluminescentBlooms(ctx, w, h, cols, dt, step);
       }
       const dg = ctx.createRadialGradient(L.domeX, L.domeY - 4 * s, 2 * s, L.domeX, L.domeY - 4 * s, 30 * s);
       dg.addColorStop(0, `rgba(${hol.accent}, 0.28)`);
@@ -2132,129 +2286,36 @@ const HolidayThemes = {
     }
   },
 
-  renderDashboardLayer(dt = 0.016, mode = "light", step = 0) {
+  renderBackgroundLayer(ctx, w, h, world = "nature", mode = "light", dt = 0.016, step = 0) {
+    if (!ctx || w <= 0 || h <= 0) return false;
     if (typeof document !== "undefined" && document.hidden) return false;
-    const safeDt = Math.min(0.05, Math.max(0.008, Number(dt) || 0.016));
-    this._dashStep = step || (this._dashStep + safeDt);
-    const body = document.body;
-    const isHidden = Boolean(
-      (body && (body.classList.contains("scenic-hidden-mode") || body.classList.contains("cockpit-active"))) ||
-      (typeof App !== "undefined" && App.isScenicMode)
-    );
     const hol = this.getActiveHoliday();
-    if (isHidden || !hol || !hol.id) {
-      this.clearDashboardLayer();
-      return false;
-    }
-
-    let canvas = this._dashboardCanvas || document.getElementById("dashboardHolidayCanvas");
-    if (!canvas) {
-      canvas = document.createElement("canvas");
-      canvas.id = "dashboardHolidayCanvas";
-      canvas.className = "dashboard-holiday-canvas";
-      canvas.setAttribute("aria-hidden", "true");
-      const frost = document.getElementById("universalBackdropFrost");
-      if (frost && frost.parentNode) {
-        frost.parentNode.insertBefore(canvas, frost.nextSibling);
-      } else if (body) {
-        body.appendChild(canvas);
-      }
-    }
-    this._dashboardCanvas = canvas;
-
-    const w = window.innerWidth || 1440;
-    const h = window.innerHeight || 900;
-    const dpr = (typeof App !== "undefined" && App.getEffectiveDpr)
-      ? App.getEffectiveDpr("canvas")
-      : Math.min(window.devicePixelRatio || 1, 1.5);
-    const targetW = Math.max(1, Math.round(w * dpr));
-    const targetH = Math.max(1, Math.round(h * dpr));
-    if (canvas.width !== targetW || canvas.height !== targetH) {
-      canvas.width = targetW;
-      canvas.height = targetH;
-    }
-    canvas.style.display = "block";
-    canvas.style.width = `${w}px`;
-    canvas.style.height = `${h}px`;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return false;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-
+    if (!hol || !hol.id) return false;
+    const safeDt = Math.min(0.05, Math.max(0.004, Number(dt) || 0.016));
+    const safeStep = Number(step) || 0;
     const isDark = mode === "dark" || mode === "evening";
-    const fam = hol.family;
-    const reduced = this._prefersReducedMotion();
-    ctx.save();
-    this._drawSeasonalAtmosphere(ctx, w, h, hol, isDark);
 
-    // Static edge-framed accents for reduced-motion mode without particle drift
-    if (reduced) {
-      if (fam === "christmas") {
-        this._drawLightGarland(ctx, w * 0.03, 4, w * 0.97, 4, 11, w < 720 ? 10 : 18, 0, ["239, 68, 68", "52, 211, 153", "250, 204, 21"]);
-      } else if (fam === "lantern" || fam === "thanksgiving") {
-        const cols = fam === "lantern" ? ["239, 68, 68", "250, 204, 21"] : ["234, 88, 12", "245, 158, 11", "220, 38, 38", "253, 224, 71"];
-        this._drawLightGarland(ctx, w * 0.03, 4, w * 0.97, 4, 11, w < 720 ? 8 : 14, 0, cols, { lanterns: fam === "lantern" });
-      }
-      ctx.restore();
+    if (world === "deep-blue" && typeof WorldDeepBlue !== "undefined" && WorldDeepBlue.getLayout) {
+      const L = WorldDeepBlue.getLayout(w, h);
+      const pal = WorldDeepBlue.getPalette ? WorldDeepBlue.getPalette(mode) : { isDark };
+      this.drawDeepBlueOverlay(ctx, w, h, L, pal, mode, safeDt, safeStep, hol);
       return true;
     }
-
-    // Dashboard-framed holiday lights, lanterns, sleigh/bats/diyas & edge-feathered ambient particles
-    if (fam === "thanksgiving") {
-      const harvestCols = ["234, 88, 12", "245, 158, 11", "220, 38, 38", "253, 224, 71"];
-      this._drawLightGarland(ctx, w * 0.02, 4, w * 0.30, 8, 13, 8, step, harvestCols);
-      this._drawLightGarland(ctx, w * 0.70, 8, w * 0.98, 4, 13, 8, step + 1.2, harvestCols);
-      this._drawDiyaRow(ctx, [0.06, 0.94].map(f => ({ x: w * f, y: h - 10 })), step, 0.86);
-      this._ensureParticles(hol, w, h, safeDt, { dashboard: true });
-      this._drawSnowflakesAndParticles(ctx, hol, isDark, { dashboard: true, w, h });
-    } else if (fam === "christmas") {
-      this._ensureParticles(hol, w, h, safeDt, { dashboard: true });
-      this._drawSnowflakesAndParticles(ctx, hol, isDark, { dashboard: true, w, h });
-      this._drawLightGarland(ctx, w * 0.03, 4, w * 0.97, 4, 11, w < 720 ? 10 : 18, step, ["239, 68, 68", "52, 211, 153", "250, 204, 21"]);
-      this._drawSantaSleighSilhouette(ctx, w, Math.min(h, 460), safeDt, step);
-    } else if (fam === "lantern") {
-      this._drawLightGarland(ctx, w * 0.03, 4, w * 0.97, 4, 11, w < 720 ? 8 : 14, step, ["239, 68, 68", "250, 204, 21"], { lanterns: true });
-      this._ensureParticles(hol, w, h, safeDt, { dashboard: true });
-      this._drawSnowflakesAndParticles(ctx, hol, isDark, { dashboard: true, w, h });
-      this._updateFireworks(ctx, w, h * 0.52, hol, safeDt, null);
-    } else if (fam === "diwali") {
-      const diyaSpots = [0.08, 0.22, 0.78, 0.92].map(f => ({ x: w * f, y: h - 10 }));
-      this._drawDiyaRow(ctx, diyaSpots, step, w < 720 ? 0.85 : 1.05);
-      this._ensureParticles(hol, w, h, safeDt, { dashboard: true });
-      this._drawSnowflakesAndParticles(ctx, hol, isDark, { dashboard: true, w, h });
-      this._updateFireworks(ctx, w, h * 0.52, hol, safeDt, null);
-    } else if (fam === "new_year" || fam === "national_day") {
-      this._ensureParticles(hol, w, h, safeDt, { dashboard: true });
-      this._drawSnowflakesAndParticles(ctx, { ...hol, family: "diwali" }, isDark, { dashboard: true, w, h });
-      this._updateFireworks(ctx, w, h * 0.72, hol, safeDt, null);
-    } else if (fam === "halloween" || fam === "mid_autumn") {
-      this._drawMoonAndBats(ctx, w, h, hol, safeDt, step, w * 0.92, h * 0.14, w < 720 ? 18 : 26);
-      if (fam === "halloween") {
-        this._drawJackOLanterns(ctx, [{ x: w * 0.05, y: h - 14 }, { x: w * 0.95, y: h - 14 }], step, 1.10);
-      }
-      this._ensureParticles(hol, w, h, safeDt, { dashboard: true });
-      this._drawSnowflakesAndParticles(ctx, hol, isDark, { dashboard: true, w, h });
-    } else {
-      if (fam === "st_patricks") {
-        ctx.save();
-        ctx.globalAlpha = isDark ? 0.14 : 0.10;
-        const arcR = Math.min(w * 0.34, 300);
-        const arcCols = ["#EF4444", "#F59E0B", "#10B981", "#38BDF8", "#8B5CF6"];
-        arcCols.forEach((c, idx) => {
-          ctx.strokeStyle = c;
-          ctx.lineWidth = 3.5;
-          ctx.beginPath();
-          ctx.arc(w * 0.84, h * 0.32, arcR - idx * 4.2, Math.PI * 1.08, Math.PI * 1.92);
-          ctx.stroke();
-        });
-        ctx.restore();
-      }
-      this._ensureParticles(hol, w, h, safeDt, { dashboard: true });
-      this._drawSnowflakesAndParticles(ctx, hol, isDark, { dashboard: true, w, h });
+    if (world === "gateway" && typeof WorldGateway !== "undefined" && WorldGateway.getLayout) {
+      const L = WorldGateway.getLayout(w, h);
+      const pal = WorldGateway.getPalette ? WorldGateway.getPalette(mode) : { isNightLights: isDark };
+      this.drawGatewayOverlay(ctx, w, h, L, pal, mode, safeDt, safeStep, hol);
+      return true;
     }
-    ctx.restore();
+    this.drawNatureOverlay(ctx, w, h, mode, safeDt, safeStep, hol);
     return true;
+  },
+
+  renderDashboardLayer(dt = 0.016, mode = "light", step = 0) {
+    // Persistent holiday animations now live directly on #bgWaveCanvas (behind #universalBackdropFrost)
+    // so they are world-authentic (e.g. zero aerial fireworks underwater in Deep Blue) and naturally blur with the background.
+    this.clearDashboardLayer();
+    return false;
   },
 
   triggerCelebration(holiday) {
