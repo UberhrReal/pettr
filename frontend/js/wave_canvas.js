@@ -1215,27 +1215,51 @@ const WaveCanvas = {
     this.dandelions = alive;
   },
 
-  // --- LIGHT / AFTERNOON THEME: Soaring Swallow Flock Across Cloud Sky ---
-  spawnDayFlock(w, h) {
-    const fromLeft = Math.random() < 0.7;
-    const count = 4 + Math.floor(Math.random() * 4);
-    const baseY = 55 + Math.random() * Math.min(210, h * 0.28);
-    const baseSpeed = 1.6 + Math.random() * 0.9;
+  // --- LIGHT / AFTERNOON THEME: Multi-Flock Articulated Swallow & Seabird Formations ---
+  spawnDayFlock(w, h, opts = {}) {
+    const fromLeft = typeof opts.fromLeft === "boolean" ? opts.fromLeft : (Math.random() < 0.62);
+    const formation = opts.formation || (Math.random() < 0.58 ? "vee" : "loose");
+    const count = opts.count || (formation === "vee" ? (5 + Math.floor(Math.random() * 4)) : (6 + Math.floor(Math.random() * 5)));
+    const altBand = typeof opts.altBand === "number" ? opts.altBand : Math.floor(Math.random() * 3);
+    const bandFrac = altBand === 0 ? (0.09 + Math.random() * 0.08) : (altBand === 1 ? (0.18 + Math.random() * 0.09) : (0.28 + Math.random() * 0.09));
+    const baseY = Math.max(46, Math.min(h * bandFrac, h * 0.40));
+    const bandDepth = altBand === 0 ? 0.62 : (altBand === 1 ? 0.88 : 1.12);
+    const baseSpeed = (opts.boost ? 2.55 : (1.28 + Math.random() * 0.72)) * (0.82 + bandDepth * 0.28);
+    const flockId = `flk_${Date.now()}_${Math.floor(Math.random() * 999)}`;
 
     for (let i = 0; i < count; i++) {
-      const depth = 0.65 + Math.random() * 0.55; // Depth scaling (size & speed)
-      const lag = i * (26 + Math.random() * 20);
+      const depth = Math.max(0.52, Math.min(1.28, bandDepth + (Math.random() - 0.5) * 0.22));
+      let lag = 0;
+      let yOff = 0;
+      if (formation === "vee") {
+        // Classic aerodynamic V-formation with slight natural asymmetry
+        const rank = Math.ceil(i / 2);
+        const side = i === 0 ? 0 : (i % 2 === 1 ? -1 : 1);
+        lag = rank * (24 + Math.random() * 7) * depth;
+        yOff = side * rank * (11 + Math.random() * 4) * depth;
+      } else {
+        // Loose drifting murmuration arc
+        lag = i * (18 + Math.random() * 20) * depth;
+        yOff = (Math.sin(i * 1.15) * 24 + (Math.random() - 0.5) * 22) * depth;
+      }
       this.birds.push({
+        flockId,
+        formation,
         dir: fromLeft ? 1 : -1,
-        x: fromLeft ? (-35 - lag) : (w + 35 + lag),
-        y: baseY + (i - count / 2) * (14 + Math.random() * 10) + (Math.random() - 0.5) * 18,
-        vx: (fromLeft ? 1 : -1) * baseSpeed * (0.85 + depth * 0.35),
-        vy: (Math.random() - 0.52) * 0.25,
-        span: (9 + Math.random() * 5) * depth,
+        x: fromLeft ? (-44 - lag) : (w + 44 + lag),
+        y: baseY + yOff,
+        vx: (fromLeft ? 1 : -1) * baseSpeed * (0.94 + Math.random() * 0.12),
+        vy: (opts.vyBias || 0) + (Math.random() - 0.52) * 0.18,
+        span: (9.5 + Math.random() * 4.5) * depth,
+        depth,
         flapPhase: Math.random() * Math.PI * 2,
-        flapSpeed: 0.14 + Math.random() * 0.06,
-        glideClock: Math.random() * 180,
-        alpha: 0.22 + depth * 0.18
+        flapSpeed: 0.125 + Math.random() * 0.045,
+        glideClock: Math.floor(Math.random() * 210),
+        glideCycle: 145 + Math.floor(Math.random() * 75),
+        glideBank: (Math.random() - 0.5) * 0.26,
+        tailSpread: 0.8 + Math.random() * 0.35,
+        alpha: 0.24 + depth * 0.24,
+        hueKind: altBand === 2 ? "warm" : (altBand === 0 ? "haze" : "slate")
       });
     }
   },
@@ -1425,50 +1449,119 @@ const WaveCanvas = {
 
   updateAndDrawDayBirds(ctx, w, h) {
     const now = performance.now();
-    if (!this.nextFlockTime) {
-      this.nextFlockTime = now + 1500;
+    // Keep 2–3 staggered multi-altitude flocks alive simultaneously for a richer living sky
+    const activeFlocks = new Set(this.birds.map(b => b.flockId || "legacy")).size;
+    if (!this._flockSeeded) {
+      this._flockSeeded = true;
+      this.spawnDayFlock(w, h, { altBand: 0, formation: "vee", fromLeft: true, count: 6 });
+      this.spawnDayFlock(w, h, { altBand: 2, formation: "loose", fromLeft: false, count: 5 });
+      this.nextFlockTime = now + 5200 + Math.random() * 3400;
     }
-    if (now >= this.nextFlockTime) {
-      this.spawnDayFlock(w, h);
-      this.nextFlockTime = now + 11500 + Math.random() * 7000;
+    if (!this.nextFlockTime) {
+      this.nextFlockTime = now + 900;
+    }
+    if (now >= this.nextFlockTime || activeFlocks < 2) {
+      if (this.birds.length < 28 && activeFlocks < 3) {
+        const altBand = (activeFlocks + Math.floor(Math.random() * 2)) % 3;
+        this.spawnDayFlock(w, h, { altBand });
+      }
+      this.nextFlockTime = now + 5400 + Math.random() * 4800;
     }
 
     if (this.birds.length === 0) return;
 
+    const mode = this.getThemeMode ? this.getThemeMode() : "light";
     const alive = [];
     for (let i = 0; i < this.birds.length; i++) {
       const b = this.birds[i];
       b.glideClock += 1;
-      // Alternating 4-beat wing flaps and smooth motionless soar glides
-      const isGliding = (b.glideClock % 150) > 65;
-      if (!isGliding) {
-        b.flapPhase += b.flapSpeed;
+      const cycle = b.glideCycle || 165;
+      const inGlide = (b.glideClock % cycle) > (cycle * 0.44);
+      const glideBlend = inGlide ? Math.min(1, ((b.glideClock % cycle) - cycle * 0.44) / 14) : 0;
+
+      // Asymmetric realistic wingbeat: crisp snappy downstroke, slower feather-tuck recovery
+      if (!inGlide) {
+        b.flapPhase += b.flapSpeed * (Math.sin(b.flapPhase) > 0 ? 1.18 : 0.86);
       } else {
-        b.flapPhase += (0.35 - Math.sin(b.flapPhase)) * 0.08;
+        const targetGlide = 0.22;
+        b.flapPhase += (targetGlide - Math.sin(b.flapPhase)) * 0.09;
       }
 
+      const thermalWave = Math.sin(b.glideClock * 0.026 + (b.depth || 1) * 1.4) * 0.16;
+      const wingPower = inGlide ? 0 : Math.max(-0.18, -Math.cos(b.flapPhase) * 0.14);
       b.x += b.vx;
-      b.y += b.vy + Math.sin(b.glideClock * 0.03) * 0.18;
+      b.y += b.vy + thermalWave + wingPower;
 
-      if ((b.dir > 0 && b.x > w + 60) || (b.dir < 0 && b.x < -60)) continue;
+      if ((b.dir > 0 && b.x > w + 90) || (b.dir < 0 && b.x < -90) || b.y < -80 || b.y > h + 80) continue;
       alive.push(b);
 
-      const wingLift = Math.sin(b.flapPhase) * b.span * 0.52;
+      // Articulated 2-segment inner (wrist) + outer (primary tip) wing kinematics
+      const flapSin = Math.sin(b.flapPhase);
+      const innerLift = flapSin * b.span * 0.34;
+      const outerLag = Math.sin(b.flapPhase - 0.52);
+      const outerLift = outerLag * b.span * 0.56;
+      const bankTilt = (b.glideBank || 0) * glideBlend + Math.sin(b.glideClock * 0.018) * 0.08;
+      const d = b.dir || 1;
       const halfSpan = b.span;
+      const wristX = halfSpan * 0.44;
+      const tailLen = halfSpan * (0.40 + (b.tailSpread || 0.85) * 0.10);
+
+      let strokeCol = `rgba(48, 66, 86, ${b.alpha.toFixed(3)})`;
+      let rimCol = `rgba(255, 255, 255, ${(b.alpha * 0.42).toFixed(3)})`;
+      if (mode === "evening") {
+        strokeCol = b.hueKind === "haze"
+          ? `rgba(88, 66, 92, ${(b.alpha * 0.82).toFixed(3)})`
+          : `rgba(52, 34, 58, ${b.alpha.toFixed(3)})`;
+        rimCol = `rgba(255, 214, 165, ${(b.alpha * 0.48).toFixed(3)})`;
+      } else if (mode === "morning") {
+        strokeCol = b.hueKind === "haze"
+          ? `rgba(92, 108, 128, ${(b.alpha * 0.78).toFixed(3)})`
+          : `rgba(60, 74, 92, ${b.alpha.toFixed(3)})`;
+        rimCol = `rgba(255, 240, 220, ${(b.alpha * 0.46).toFixed(3)})`;
+      } else if (b.hueKind === "haze") {
+        strokeCol = `rgba(96, 118, 140, ${(b.alpha * 0.78).toFixed(3)})`;
+      }
 
       ctx.save();
       ctx.translate(b.x, b.y);
-      ctx.strokeStyle = `rgba(51, 65, 85, ${b.alpha.toFixed(3)})`;
-      ctx.lineWidth = Math.max(1.1, b.span * 0.12);
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
+      ctx.scale(d, 1);
+      ctx.rotate(bankTilt);
 
-      // Graceful dual-arc swallow silhouette
+      // Filled 2-segment silhouette: swept leading edge + tapered trailing edge for realistic solid wings
+      const farScale = 0.86;
+      const bodyLen = Math.max(2.6, halfSpan * 0.34);
+
+      ctx.fillStyle = strokeCol;
       ctx.beginPath();
-      ctx.moveTo(-halfSpan, -wingLift * 0.85);
-      ctx.quadraticCurveTo(-halfSpan * 0.45, -wingLift * 1.15 - 2, 0, 0);
-      ctx.quadraticCurveTo(halfSpan * 0.45, -wingLift * 1.15 - 2, halfSpan, -wingLift * 0.85);
-      ctx.stroke();
+      // Left (far) wing leading edge -> tip -> trailing edge -> wrist
+      ctx.moveTo(bodyLen * 0.35, -0.4);
+      ctx.quadraticCurveTo(-wristX * 0.45, -innerLift * farScale - 1.3, -wristX, -innerLift * farScale - 0.6);
+      ctx.quadraticCurveTo(-halfSpan * 0.78, -outerLift * farScale - 0.5, -halfSpan * 0.94, -outerLift * farScale + 0.8);
+      ctx.quadraticCurveTo(-wristX * 1.15, -innerLift * farScale + 1.9, -bodyLen * 0.25, 0.95);
+      // Forked swallowtail
+      ctx.lineTo(-bodyLen * 0.7 - tailLen * 0.55, 1.85);
+      ctx.lineTo(-bodyLen * 0.52, 0.75);
+      ctx.lineTo(-bodyLen * 0.7 - tailLen * 0.48, -0.75);
+      ctx.lineTo(-bodyLen * 0.22, -0.45);
+      // Right (near) wing leading edge -> wrist -> primary tip -> trailing edge
+      ctx.quadraticCurveTo(wristX * 0.52, -innerLift - 1.8, wristX, -innerLift - 0.8);
+      ctx.quadraticCurveTo(halfSpan * 0.76, -outerLift - 0.6, halfSpan, -outerLift + 0.9);
+      ctx.quadraticCurveTo(wristX * 1.12, -innerLift + 2.3, bodyLen * 0.52, 0.55);
+      // Streamlined beak/head cap
+      ctx.quadraticCurveTo(bodyLen * 1.05, 0.1, bodyLen * 0.35, -0.4);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle sunlit upper-wing edge glint on nearer flocks
+      if ((b.depth || 1) >= 0.78) {
+        ctx.strokeStyle = rimCol;
+        ctx.lineWidth = Math.max(0.55, halfSpan * 0.055);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-wristX * 0.85, -innerLift * farScale - 0.8);
+        ctx.quadraticCurveTo(0, -1.0, wristX * 0.95, -innerLift - 0.9);
+        ctx.stroke();
+      }
       ctx.restore();
     }
     this.birds = alive;
@@ -1728,6 +1821,50 @@ const WaveCanvas = {
           glideClock: Math.random() * 140,
           alpha: 0.28 + depth * 0.18
         });
+      }
+    }
+  },
+
+  triggerCelebration(variant = "confetti", combo = 1) {
+    const w = this.width || window.innerWidth;
+    const h = this.height || window.innerHeight;
+    const mode = this.getThemeMode();
+    const world = this.getWorldMode();
+    this.notifyActivity(3200);
+
+    // Multi-ring radial celebration wave
+    this.pulseActivity({ kind: "finalise", x: w * 0.5, y: h * 0.36, color: null });
+    if (world === "gateway" && typeof WorldGateway !== "undefined" && WorldGateway.triggerCelebration) {
+      WorldGateway.triggerCelebration(variant, combo);
+      return;
+    }
+    if (world === "deep-blue" && typeof WorldDeepBlue !== "undefined" && WorldDeepBlue.triggerCelebration) {
+      WorldDeepBlue.triggerCelebration(variant, combo);
+      return;
+    }
+    if (!this.isMobileViewport()) {
+      // Nature celebration: joyful sweeping multi-flock + luminous atmospheric burst
+      this.spawnDayFlock(w, h, { altBand: 1, formation: "vee", fromLeft: combo % 2 === 1, count: 7, boost: true, vyBias: -0.25 });
+      if (mode === "dark") {
+        this.auroraBoost = Math.min(1.6, (this.auroraBoost || 0) + 1.0);
+        if (this.spawnMeteor) this.spawnMeteor(w, h, "254, 240, 138");
+      } else if (mode === "evening") {
+        for (let i = 0; i < 8; i++) this.spawnLeaf(w, h, true);
+      } else if (mode === "morning") {
+        for (let i = 0; i < 8; i++) {
+          this.dandelions.push({
+            isMote: true,
+            x: w * (0.2 + Math.random() * 0.6),
+            y: h * (0.3 + Math.random() * 0.4),
+            vx: (Math.random() - 0.5) * 2.4,
+            vy: -(0.8 + Math.random() * 1.4),
+            size: 3 + Math.random() * 3.5,
+            sway: Math.random() * Math.PI * 2,
+            swaySpeed: 0.04,
+            tilt: 0,
+            alpha: 0.85
+          });
+        }
       }
     }
   },

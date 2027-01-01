@@ -5666,6 +5666,30 @@ const WorldGateway = {
     }
   },
 
+  triggerCelebration(variant = "launch", combo = 1) {
+    const w = this._lastW || window.innerWidth;
+    const h = this._lastH || window.innerHeight;
+    const bursts = Math.min(4, 1 + Math.floor(combo / 2));
+    for (let i = 0; i < bursts; i++) {
+      this.orbiters.push({
+        x: w * (0.14 + Math.random() * 0.72),
+        y: 20 + Math.random() * (h * 0.22),
+        vx: (Math.random() < 0.5 ? 1 : -1) * (4.6 + Math.random() * 3.4),
+        vy: -0.35 - Math.random() * 0.45,
+        life: 0,
+        maxLife: 62
+      });
+    }
+    if (this.spawnFighterFormation) {
+      this.spawnFighterFormation(w, h, { isMajor: true });
+    }
+    if (this.rocket && (this.rocket.phase === "arm_swing" || this.rocket.phase === "erect" || this.rocket.phase === "pad_idle")) {
+      this.rocket.phase = "launch";
+      this.rocket.t = 0;
+      this.rocket.phaseDuration = this._rand ? this._rand(12.5, 14.5) : 13.5;
+    }
+  },
+
   draw(ctx, viewW, viewH, mode, dt, step, diurnalHour = null) {
     const vp = this._getStageViewport(viewW, viewH);
     const w = vp.stageW;

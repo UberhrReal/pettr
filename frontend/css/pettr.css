@@ -460,6 +460,71 @@ body {
   display: none;
 }
 
+/* --- Explicit PETTR Desktop / PETTR Mobile Variant Titles --- */
+.variant-desktop-only { display: inline; }
+.variant-mobile-only { display: none; }
+
+@media (max-width: 900px) {
+  .variant-desktop-only { display: none; }
+  .variant-mobile-only { display: inline; }
+}
+
+.pin-variant-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  margin-bottom: 8px;
+  border-radius: 999px;
+  font-family: var(--font-logo);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--focus-indigo);
+  background: color-mix(in srgb, var(--focus-indigo) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--focus-indigo) 28%, transparent);
+}
+
+.brand-title-row {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+}
+
+.brand-variant-tag {
+  font-family: var(--font-logo);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: var(--focus-indigo);
+  background: color-mix(in srgb, var(--focus-indigo) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--focus-indigo) 26%, transparent);
+  transform: translateY(-4px);
+  white-space: nowrap;
+}
+
+.app-header.header-compact .brand-variant-tag {
+  font-size: 7.5px;
+  padding: 1px 5px;
+  transform: translateY(-2px);
+}
+
+@media (max-width: 900px) {
+  .brand-title-row {
+    gap: 5px;
+  }
+  .brand-variant-tag {
+    font-size: 7.5px;
+    padding: 1.5px 5px;
+    letter-spacing: 0.12em;
+    transform: translateY(-1px);
+  }
+}
+
 .brand-title {
   font-family: var(--font-logo);
   font-style: normal;
@@ -775,18 +840,186 @@ body {
   100% { transform: rotate(360deg); }
 }
 
-/* --- Holiday Festive Decorations & Stylised Crest Plaques --- */
+/* --- Holiday Festive Decorations & Enhanced Tasteful UI Theming --- */
 html[data-holiday] body:not(.scenic-hidden-mode) .app-header {
-  border-top: 2px solid rgba(var(--holiday-accent, 234, 88, 12), 0.55);
+  border-top: 3px solid rgba(var(--holiday-accent, 234, 88, 12), 0.72);
+  box-shadow: 0 4px 20px rgba(var(--holiday-accent, 234, 88, 12), 0.10);
+}
+
+html[data-holiday] body:not(.scenic-hidden-mode) .app-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1.5px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(var(--holiday-accent, 234, 88, 12), 0.55) 25%,
+    rgba(var(--holiday-secondary, 245, 158, 11), 0.55) 50%,
+    rgba(var(--holiday-tertiary, var(--holiday-accent, 234, 88, 12)), 0.55) 75%,
+    transparent 100%
+  );
+}
+
+html[data-holiday] body:not(.scenic-hidden-mode) .nav-tab.active,
+html[data-holiday] body:not(.scenic-hidden-mode) .tab-btn.active {
+  border-color: rgba(var(--holiday-accent, 234, 88, 12), 0.52) !important;
+  box-shadow: 0 2px 12px rgba(var(--holiday-accent, 234, 88, 12), 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 html[data-holiday] body:not(.scenic-hidden-mode) .quick-input-section {
-  border-bottom-color: rgba(var(--holiday-accent, 234, 88, 12), 0.28);
+  border-color: rgba(var(--holiday-accent, 234, 88, 12), 0.34);
+  box-shadow: 0 10px 30px rgba(var(--holiday-accent, 234, 88, 12), 0.10), inset 0 1px 0 rgba(var(--holiday-secondary, 245, 158, 11), 0.22);
+}
+
+html[data-holiday] body:not(.scenic-hidden-mode) .quick-input-section:focus-within {
+  border-color: rgba(var(--holiday-accent, 234, 88, 12), 0.62);
+  box-shadow: 0 12px 32px rgba(var(--holiday-accent, 234, 88, 12), 0.18), 0 0 0 3px rgba(var(--holiday-accent, 234, 88, 12), 0.14);
+}
+
+html[data-holiday] body:not(.scenic-hidden-mode) .briefing-card,
+html[data-holiday] body:not(.scenic-hidden-mode) .daily-order-card {
+  border-top: 2px solid rgba(var(--holiday-accent, 234, 88, 12), 0.44);
 }
 
 html[data-holiday] body:not(.scenic-hidden-mode) .mission-beacon-dot {
   background: rgb(var(--holiday-accent, 234, 88, 12));
-  box-shadow: 0 0 8px rgba(var(--holiday-accent, 234, 88, 12), 0.72);
+  box-shadow: 0 0 10px rgba(var(--holiday-accent, 234, 88, 12), 0.82);
+}
+
+html[data-holiday] body:not(.scenic-hidden-mode) .brand-variant-tag,
+html[data-holiday] body:not(.scenic-hidden-mode) .pin-variant-badge {
+  color: rgb(var(--holiday-accent, 234, 88, 12));
+  background: rgba(var(--holiday-accent, 234, 88, 12), 0.12);
+  border-color: rgba(var(--holiday-accent, 234, 88, 12), 0.36);
+}
+
+html[data-holiday] body:not(.scenic-hidden-mode)::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 60% 35% at 0% 0%, rgba(var(--holiday-accent, 234, 88, 12), 0.10), transparent 70%),
+    radial-gradient(ellipse 55% 35% at 100% 0%, rgba(var(--holiday-secondary, 245, 158, 11), 0.10), transparent 70%),
+    radial-gradient(ellipse 65% 30% at 50% 100%, rgba(var(--holiday-tertiary, var(--holiday-accent, 234, 88, 12)), 0.08), transparent 70%);
+}
+
+@media (max-width: 900px) {
+  html[data-holiday] body:not(.scenic-hidden-mode) .app-header {
+    border-top-width: 2.5px;
+    box-shadow: none;
+  }
+  html[data-holiday] body:not(.scenic-hidden-mode)::before {
+    opacity: 0.72;
+  }
+}
+
+/* --- Daily Clean Sweep Celebration Banner & Spammable Cathartic Button --- */
+.clean-sweep-banner {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 13px 16px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, #10b981 44%, transparent);
+  background: linear-gradient(
+    125deg,
+    color-mix(in srgb, #10b981 16%, var(--glass-sheet-subtle)) 0%,
+    color-mix(in srgb, #f59e0b 12%, var(--glass-sheet-subtle)) 55%,
+    color-mix(in srgb, #6366f1 14%, var(--glass-sheet-subtle)) 100%
+  );
+  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  animation: cleanSweepIn 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cleanSweepIn {
+  0% { opacity: 0; transform: translateY(-8px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.clean-sweep-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.clean-sweep-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: -0.01em;
+}
+
+.clean-sweep-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.clean-sweep-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: linear-gradient(135deg, #10b981 0%, #f59e0b 100%);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.32);
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.clean-sweep-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px) scale(1.02);
+}
+
+.clean-sweep-btn:active,
+.clean-sweep-btn.is-pop {
+  animation: cleanSweepBounce 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes cleanSweepBounce {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.90); }
+  75% { transform: scale(1.10); }
+  100% { transform: scale(1); }
+}
+
+.clean-sweep-count {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.26);
+  font-variant-numeric: tabular-nums;
+}
+
+.clean-sweep-particle {
+  position: fixed;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 10080;
+  will-change: transform, opacity;
 }
 
 .holiday-decoration-badge {
@@ -9121,13 +9354,13 @@ body {
 
 .horace-thought-shell {
   position: relative;
-  max-width: min(240px, calc(100vw - 40px));
+  max-width: min(244px, calc(100vw - 40px));
   padding: 2px 6px;
   border-radius: 0;
   font-size: 13px;
   font-weight: 500;
-  font-style: italic;
-  letter-spacing: 0.01em;
+  font-style: normal;
+  letter-spacing: 0.005em;
   line-height: 1.42;
   text-align: left;
   color: #f8fafc;
@@ -9136,18 +9369,13 @@ body {
   box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  text-shadow:
-    0 1px 3px rgba(6, 10, 24, 0.92),
-    0 0 12px rgba(6, 10, 24, 0.78),
-    0 0 22px color-mix(in srgb, var(--accent-cyan) 42%, transparent);
+  text-shadow: 0 1px 2px rgba(6, 10, 24, 0.78);
   transform-origin: 0% 50%;
-  transform: translate3d(0, calc(-50% + 10px), 0) scale(0.95);
-  filter: blur(4px);
+  transform: translate3d(0, calc(-50% + 6px), 0) scale(0.98);
   opacity: 0;
   transition:
-    opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.62s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.46s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .horace-3d-thought.is-tail-right .horace-thought-shell {
@@ -9157,18 +9385,16 @@ body {
 
 .horace-3d-thought.is-visible .horace-thought-shell {
   opacity: 1;
-  filter: blur(0px);
   transform: translate3d(0, -50%, 0) scale(1);
-  animation: horaceThoughtFloat 4.2s ease-in-out 0.55s infinite;
 }
 
 .horace-3d-thought.is-pop .horace-thought-shell {
-  animation: horaceThoughtFloat 4.2s ease-in-out 0.55s infinite;
+  animation: none;
 }
 
 @keyframes horaceThoughtFloat {
   0%, 100% { transform: translate3d(0, -50%, 0) scale(1); }
-  50% { transform: translate3d(0, calc(-50% - 5px), 0) scale(1); }
+  50% { transform: translate3d(0, -50%, 0) scale(1); }
 }
 
 .horace-thought-dots {
@@ -9184,7 +9410,7 @@ body {
   border-radius: 0;
   font-size: 13.5px;
   font-weight: 600;
-  font-style: italic;
+  font-style: normal;
   white-space: nowrap;
 }
 
@@ -9193,10 +9419,7 @@ body {
   border: none;
   box-shadow: none;
   color: #fef3c7;
-  text-shadow:
-    0 1px 4px rgba(24, 12, 4, 0.94),
-    0 0 12px rgba(24, 12, 4, 0.80),
-    0 0 24px rgba(251, 191, 36, 0.42);
+  text-shadow: 0 1px 2px rgba(24, 12, 4, 0.78);
 }
 
 [data-theme="morning"] .horace-thought-shell {
@@ -9204,10 +9427,7 @@ body {
   border: none;
   box-shadow: none;
   color: #292524;
-  text-shadow:
-    0 1px 2px rgba(255, 255, 255, 0.96),
-    0 0 10px rgba(255, 248, 240, 0.92),
-    0 0 22px rgba(251, 146, 60, 0.38);
+  text-shadow: 0 1px 1px rgba(255, 255, 255, 0.85);
 }
 
 :is([data-theme="light"], [data-theme="afternoon"]) .horace-thought-shell {
@@ -9215,10 +9435,7 @@ body {
   border: none;
   box-shadow: none;
   color: #0f172a;
-  text-shadow:
-    0 1px 2px rgba(255, 255, 255, 0.98),
-    0 0 10px rgba(255, 255, 255, 0.94),
-    0 0 22px color-mix(in srgb, var(--focus-indigo) 32%, transparent);
+  text-shadow: 0 1px 1px rgba(255, 255, 255, 0.90);
 }
 
 body.horace-3d-hover .horace-backdrop {

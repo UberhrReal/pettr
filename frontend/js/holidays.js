@@ -579,8 +579,10 @@ const HolidayThemes = {
   _ensureParticles(hol, w, h, dt, opts = {}) {
     const isDash = Boolean(opts.dashboard);
     const isNarrow = w < 720;
-    const sig = `${hol.id}:${isNarrow ? "m" : "d"}:${isDash ? "dash" : "world"}`;
-    const targetCount = isDash ? (isNarrow ? 10 : 18) : (isNarrow ? 18 : 34);
+    const isEco = typeof document !== "undefined" && document.body && document.body.classList.contains("perf-eco-mode");
+    const sig = `${hol.id}:${isNarrow ? "m" : "d"}:${isDash ? "dash" : "world"}:${isEco ? "e" : "f"}`;
+    const baseTarget = isDash ? (isNarrow ? 9 : 22) : (isNarrow ? 14 : 38);
+    const targetCount = isEco ? Math.max(6, Math.round(baseTarget * 0.6)) : baseTarget;
     const list = isDash ? this._dashParticles : this._particles;
     const prevSig = isDash ? this._dashParticleSig : this._particleSig;
 
@@ -653,28 +655,53 @@ const HolidayThemes = {
     if (fam === "thanksgiving") {
       topRgb = "234, 88, 12";
       botRgb = "245, 158, 11";
-      topA = isDark ? 0.12 : 0.07;
-      botA = isDark ? 0.18 : 0.09;
+      topA = isDark ? 0.16 : 0.09;
+      botA = isDark ? 0.22 : 0.12;
     } else if (fam === "lantern" || fam === "mid_autumn") {
       topRgb = fam === "lantern" ? "220, 38, 38" : "245, 158, 11";
       botRgb = "250, 204, 21";
-      topA = isDark ? 0.11 : 0.05;
-      botA = isDark ? 0.14 : 0.06;
+      topA = isDark ? 0.15 : 0.08;
+      botA = isDark ? 0.19 : 0.09;
     } else if (fam === "halloween") {
       topRgb = "147, 51, 234";
       botRgb = "249, 115, 22";
-      topA = isDark ? 0.15 : 0.06;
-      botA = isDark ? 0.16 : 0.07;
+      topA = isDark ? 0.20 : 0.09;
+      botA = isDark ? 0.20 : 0.10;
     } else if (fam === "diwali") {
       topRgb = "236, 72, 153";
       botRgb = "251, 191, 36";
-      topA = isDark ? 0.11 : 0.05;
-      botA = isDark ? 0.18 : 0.08;
+      topA = isDark ? 0.16 : 0.08;
+      botA = isDark ? 0.22 : 0.11;
     } else if (fam === "christmas") {
-      topRgb = "186, 230, 253";
+      topRgb = "220, 38, 38";
+      botRgb = "16, 185, 129";
+      topA = isDark ? 0.13 : 0.07;
+      botA = isDark ? 0.14 : 0.07;
+    } else if (fam === "valentines") {
+      topRgb = "244, 63, 94";
+      botRgb = "249, 168, 212";
+      topA = isDark ? 0.15 : 0.08;
+      botA = isDark ? 0.18 : 0.09;
+    } else if (fam === "st_patricks" || fam === "earth_day") {
+      topRgb = "16, 185, 129";
       botRgb = "52, 211, 153";
-      topA = isDark ? 0.10 : 0.05;
-      botA = isDark ? 0.08 : 0.04;
+      topA = isDark ? 0.14 : 0.07;
+      botA = isDark ? 0.18 : 0.09;
+    } else if (fam === "easter") {
+      topRgb = "192, 132, 252";
+      botRgb = "253, 224, 71";
+      topA = isDark ? 0.12 : 0.07;
+      botA = isDark ? 0.14 : 0.08;
+    } else if (fam === "midsummer") {
+      topRgb = "251, 191, 36";
+      botRgb = "56, 189, 248";
+      topA = isDark ? 0.14 : 0.08;
+      botA = isDark ? 0.16 : 0.08;
+    } else if (fam === "new_year" || fam === "national_day") {
+      topRgb = hol.id === "sg_national_day" ? "239, 68, 68" : "99, 102, 241";
+      botRgb = hol.id === "sg_national_day" ? "255, 255, 255" : "251, 191, 36";
+      topA = isDark ? 0.16 : 0.07;
+      botA = isDark ? 0.16 : 0.08;
     }
 
     if (topRgb) {

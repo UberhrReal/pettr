@@ -2770,6 +2770,14 @@ def get_daily_briefing(target_date: Optional[datetime.date] = None, db_path: Opt
 
     conn = get_connection(db_path)
     outlook = generate_tomorrow_outlook(target_date, today_tasks, today_events, today_reminders, conn, db_path)
+    date_iso = target_date.strftime("%Y-%m-%d")
+    completed_today_row = conn.execute(
+        """SELECT COUNT(*) AS cnt FROM tasks
+           WHERE status = 'completed'
+             AND (date(due_date) = ? OR date(completed_at) = ?)""",
+        (date_iso, date_iso),
+    ).fetchone()
+    completed_today_count = int(completed_today_row["cnt"]) if completed_today_row else 0
 
     return {
         "date": target_date.strftime("%A, %B %d, %Y"),
@@ -2786,8 +2794,9 @@ def get_daily_briefing(target_date: Optional[datetime.date] = None, db_path: Opt
         "focus_tasks": today_tasks["focus"],
         "trivial_tasks": today_tasks["trivial"],
         "projects": today_tasks.get("projects", []),
-        "is_sealed": is_day_sealed(target_date.strftime("%Y-%m-%d"), db_path),
-        "date_iso": target_date.strftime("%Y-%m-%d")
+        "completed_today_count": completed_today_count,
+        "is_sealed": is_day_sealed(date_iso, db_path),
+        "date_iso": date_iso
     }
 
 def get_exploded_view(db_path: Optional[Path] = None) -> Dict[str, Any]:

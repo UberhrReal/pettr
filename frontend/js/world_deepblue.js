@@ -3750,6 +3750,36 @@ const WorldDeepBlue = {
     }
   },
 
+  triggerCelebration(variant = "bloom", combo = 1) {
+    const w = this._lastW || window.innerWidth;
+    const h = this._lastH || window.innerHeight;
+    const cx = w * (0.28 + Math.random() * 0.44);
+    const cy = h * (0.34 + Math.random() * 0.24);
+    if (this.spawnLeviathan && combo <= 2) {
+      this.spawnLeviathan(w, h, { isMajor: true });
+    }
+    this.sonarRings.push({
+      x: cx,
+      y: cy,
+      r: 14,
+      maxR: Math.max(w, h) * 0.58,
+      life: 0,
+      maxLife: 78
+    });
+    if (this.sonarRings.length > 6) this.sonarRings.shift();
+    const bubbleCount = Math.min(34, 18 + combo * 3);
+    for (let i = 0; i < bubbleCount; i++) {
+      this.bubbles.push({
+        x: w * (0.08 + Math.random() * 0.84),
+        y: h * (0.72 + Math.random() * 0.26),
+        r: 1.8 + Math.random() * 3.8,
+        vy: -(1.4 + Math.random() * 2.1),
+        wobble: Math.random() * Math.PI * 2,
+        alpha: 0.52 + Math.random() * 0.36
+      });
+    }
+  },
+
   draw(ctx, viewW, viewH, mode, dt, step, diurnalHour = null) {
     const vp = this._getStageViewport(viewW, viewH);
     const w = vp.stageW;

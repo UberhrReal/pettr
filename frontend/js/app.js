@@ -1271,6 +1271,46 @@ const App = {
     } catch (e) {}
   },
 
+  _celebAudioCtx: null,
+  playCelebrationSound(variant = "chime", combo = 1) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return false;
+      if (!this._celebAudioCtx) this._celebAudioCtx = new AudioCtx();
+      const ctx = this._celebAudioCtx;
+      if (ctx.state === "suspended" && ctx.resume) ctx.resume().catch(() => {});
+      const now = ctx.currentTime;
+      const semitoneShift = Math.min(12, Math.max(0, (combo - 1)));
+      const pitchMul = Math.pow(2, semitoneShift / 12);
+      const chordMap = {
+        confetti: [523.25, 659.25, 783.99, 1046.5],
+        spark: [587.33, 739.99, 880.0, 1174.66],
+        chime: [493.88, 622.25, 739.99, 987.77],
+        pop: [440.0, 554.37, 659.25, 880.0],
+        boom: [392.0, 523.25, 659.25, 783.99],
+        cheers: [523.25, 659.25, 830.61, 1046.5]
+      };
+      const notes = chordMap[variant] || chordMap.confetti;
+      const count = combo === 1 ? notes.length : Math.min(notes.length, 2 + (combo % 3));
+      for (let i = 0; i < count; i++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = i % 2 === 0 ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(notes[i] * pitchMul, now + i * 0.065);
+        gain.gain.setValueAtTime(0.0001, now + i * 0.065);
+        gain.gain.exponentialRampToValueAtTime(0.095, now + i * 0.065 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.065 + 0.36);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.065);
+        osc.stop(now + i * 0.065 + 0.38);
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  },
+
   initMobileHaptics() {
     if (this._mobileHapticsBound) return;
     this._mobileHapticsBound = true;

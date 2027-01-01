@@ -1380,8 +1380,15 @@ const Dashboard = {
     const outlook = data.tomorrow_outlook || {};
     const witty = outlook.witty_quip || "Focus deeply, execute swiftly, and reflect calmly.";
 
+    // Clean Sweep celebration banner when all scheduled tasks for today are completed
+    let html = "";
+    const sweepState = this.getCleanSweepState(data);
+    if (sweepState.isCleanSweep) {
+      html += this.renderCleanSweepBanner(sweepState);
+    }
+
     // Parse focus, trivial, appointments, reminders into structured snapshot
-    let html = `
+    html += `
       <div class="briefing-section-block">
         <div class="briefing-section-header">
           <span style="display:flex; align-items:center; gap:6px;">
@@ -3805,6 +3812,7 @@ const Dashboard = {
         await this.saveDailyOrder();
       }
       await this.refresh({ skipLockedSnapshotRerender: silentSnapshot });
+      if (isCompleted) this.maybeTriggerDailyCleanSweep();
       if (typeof Timeline !== "undefined") Timeline.refresh();
       if (typeof Mindmap !== "undefined") Mindmap.refresh();
     } catch (err) {
@@ -4743,6 +4751,143 @@ const Dashboard = {
     } catch (err) {
       console.error(err);
       App.showToast("Network error submitting item", true);
+    }
+  },
+
+  CLEAN_SWEEP_VARIANTS: [
+    { id: "confetti", btn: "Pop!", title: "Clean Sweep!", sub: "Every task for today is ticked off.", colors: ["#10b981", "#f59e0b", "#6366f1", "#ec4899"], cameos: ["clean sweep!! we're so back", "every single box ticked~ proud of you!"] },
+    { id: "spark", btn: "Spark!", title: "Zero Pending.", sub: "Flawless run today. Enjoy the calm.", colors: ["#38bdf8", "#a855f7", "#fde047", "#34d399"], cameos: ["all clear!! server rack cheering rn", "zero tasks left, maximum peace unlocked"] },
+    { id: "chime", btn: "Ding!", title: "Board Cleared!", sub: "Nothing left hanging on today's slate.", colors: ["#fbbf24", "#fb7185", "#818cf8", "#2dd4bf"], cameos: ["ding ding ding! full sweep today~", "cleared the board like a pro"] },
+    { id: "pop", btn: "Boom!", title: "All Done Today!", sub: "Go close a few browser tabs and rest.", colors: ["#f97316", "#f43f5e", "#facc15", "#14b8a6"], cameos: ["boom! done and dusted for today", "okay go drink water and celebrate~"] },
+    { id: "cheers", btn: "Cheers!", title: "Mission Complete.", sub: "Today's checklist is 100% done.", colors: ["#22d3ee", "#a78bfa", "#f472b6", "#facc15"], cameos: ["cheers! clean slate acquired", "cazz approves of this immaculate sweep"] }
+  ],
+  _cleanSweepBurstCount: 0,
+
+  getDailyCleanSweepVariant() {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), 0, 0);
+    const dayOfYear = Math.floor((now - start) / 86400000);
+    const list = this.CLEAN_SWEEP_VARIANTS;
+    return list[Math.abs(dayOfYear) % list.length];
+  },
+
+  getCleanSweepState(briefingData = null) {
+    const todayStr = (typeof this.isToday === "function" && this.isToday()) ? this.selectedDate : null;
+    if (!todayStr || this.isPastDay() || this.isFutureDay()) {
+      return { isCleanSweep: false, total: 0, completed: 0, pending: 0 };
+    }
+    const data = briefingData || this.briefingData || {};
+    const focus = data.focus_tasks || (this.tasks && this.tasks.focus) || [];
+    const trivial = data.trivial_tasks || (this.tasks && this.tasks.trivial) || [];
+    const projTasks = (data.projects || data.projects_due || (this.tasks && this.tasks.projects) || []).flatMap(p => p.tasks || []);
+    const map = new Map();
+    [...focus, ...trivial, ...projTasks].forEach(t => {
+      if (t && t.id !== undefined) map.set(String(t.id), t);
+    });
+    const all = Array.from(map.values());
+    const completedInline = all.filter(t => t.status === "completed").length;
+    const pending = all.length - completedInline;
+    const completedTodayBackend = Number(data.completed_today_count || (this.briefingData && this.briefingData.completed_today_count) || 0);
+    const completed = Math.max(completedInline, completedTodayBackend);
+    const total = Math.max(all.length, completed + pending);
+    return {
+      isCleanSweep: total > 0 && pending === 0,
+      total,
+      completed,
+      pending
+    };
+  },
+
+  renderCleanSweepBanner(state) {
+    const v = this.getDailyCleanSweepVariant();
+    const burst = this._cleanSweepBurstCount || 0;
+    const countBadge = burst > 0 ? `<span class="clean-sweep-count" id="cleanSweepBurstCount">×${burst}</span>` : `<span class="clean-sweep-count" id="cleanSweepBurstCount" style="display:none;">×0</span>`;
+    return `
+      <div class="clean-sweep-banner" id="cleanSweepBanner" data-variant="${v.id}">
+        <div class="clean-sweep-copy">
+          <div class="clean-sweep-title">🎉 ${this.escapeHtml(v.title)} <span style="opacity:0.75;font-weight:600;">(${state.completed}/${state.total})</span></div>
+          <div class="clean-sweep-sub">${this.escapeHtml(v.sub)}</div>
+        </div>
+        <button type="button" class="clean-sweep-btn" id="cleanSweepBtn" onclick="Dashboard.triggerCleanSweepBurst(this)">
+          <span>${this.escapeHtml(v.btn)}</span>
+          ${countBadge}
+        </button>
+      </div>
+    `;
+  },
+
+  maybeTriggerDailyCleanSweep() {
+    const state = this.getCleanSweepState();
+    if (!state.isCleanSweep) return;
+    const todayKey = this.selectedDate || new Date().toISOString().slice(0, 10);
+    let already = "";
+    try { already = localStorage.getItem("pettr_celebrated_date") || ""; } catch (_) {}
+    if (already === todayKey) return;
+    try { localStorage.setItem("pettr_celebrated_date", todayKey); } catch (_) {}
+
+    const v = this.getDailyCleanSweepVariant();
+    const btn = document.getElementById("cleanSweepBtn");
+    this.triggerCleanSweepBurst(btn, { auto: true });
+    if (typeof window.Horace3D !== "undefined" && Horace3D.triggerCameoCelebration) {
+      const line = v.cameos[Math.floor(Math.random() * v.cameos.length)];
+      Horace3D.triggerCameoCelebration(line);
+    }
+  },
+
+  triggerCleanSweepBurst(btn = null, opts = {}) {
+    const v = this.getDailyCleanSweepVariant();
+    this._cleanSweepBurstCount = (this._cleanSweepBurstCount || 0) + (opts.auto ? 0 : 1);
+    const combo = Math.max(1, this._cleanSweepBurstCount);
+
+    const badge = document.getElementById("cleanSweepBurstCount");
+    if (badge && this._cleanSweepBurstCount > 0) {
+      badge.textContent = `×${this._cleanSweepBurstCount}`;
+      badge.style.display = "inline-block";
+    }
+    if (btn) {
+      btn.classList.remove("is-pop");
+      void btn.offsetWidth;
+      btn.classList.add("is-pop");
+    }
+
+    // Spawn crisp GPU-transform confetti particles from button center (or top-center)
+    const rect = btn ? btn.getBoundingClientRect() : { left: window.innerWidth * 0.5, top: window.innerHeight * 0.35, width: 0, height: 0 };
+    const ox = rect.left + rect.width * 0.5;
+    const oy = rect.top + rect.height * 0.5;
+    const isMob = typeof App !== "undefined" && App.isMobileMode && App.isMobileMode();
+    const count = isMob ? 12 : 22;
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement("span");
+      el.className = "clean-sweep-particle";
+      el.style.left = `${ox}px`;
+      el.style.top = `${oy}px`;
+      el.style.background = v.colors[i % v.colors.length];
+      document.body.appendChild(el);
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35;
+      const spd = 75 + Math.random() * 145;
+      const dx = Math.cos(ang) * spd;
+      const dy = Math.sin(ang) * spd - 55;
+      const rot = (Math.random() - 0.5) * 520;
+      if (el.animate) {
+        const anim = el.animate([
+          { transform: "translate(-50%, -50%) scale(1) rotate(0deg)", opacity: 1 },
+          { transform: `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px)) scale(0.85) rotate(${rot.toFixed(0)}deg)`, opacity: 0 }
+        ], { duration: 680 + Math.random() * 240, easing: "cubic-bezier(0.16, 1, 0.3, 1)" });
+        anim.onfinish = () => el.remove();
+      } else {
+        setTimeout(() => el.remove(), 750);
+      }
+    }
+
+    if (typeof App !== "undefined") {
+      if (App.playCelebrationSound) App.playCelebrationSound(v.id, combo);
+      if (App.haptic) App.haptic(combo % 2 === 0 ? "double" : "success", true);
+    }
+    if (typeof WaveCanvas !== "undefined" && WaveCanvas.triggerCelebration) {
+      WaveCanvas.triggerCelebration(v.id, combo);
+    }
+    if (typeof window.Horace3D !== "undefined" && Horace3D.active && Horace3D.triggerCelebration) {
+      Horace3D.triggerCelebration(1.1);
     }
   },
 

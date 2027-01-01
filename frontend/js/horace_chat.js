@@ -31,7 +31,9 @@ const HoraceChat = {
     { id: "radar", quip: "Scanning backlog..." },
     { id: "typing", quip: "Typing..." },
     { id: "gears", quip: "Overclocking..." },
-    { id: "book", quip: "Checking..." }
+    { id: "book", quip: "Checking..." },
+    { id: "telescope", quip: "Stargazing..." },
+    { id: "hourglass", quip: "Timing thoughts..." }
   ],
 
   HEADER_WHISPERS: [

@@ -149,8 +149,13 @@ const Horace3D = {
     musicbox: { active: false, group: null, note: null, key: null, glow: null, motes: [], x: 0.0, y: -1.12, phase: 0, energy: 0 },
     box: { active: false, group: null, glow: null, flapF: null, flapB: null, x: -0.65, y: -1.12, phase: 0, peekT: 0 },
   },
-  _wardrobe: { hat: null, top: null, shoes: null },
+  _wardrobe: { hat: null, top: null, neck: "bandana", shoes: null },
   _wardrobeMeshes: null,
+  _thoughtFullText: "",
+  _thoughtRevealChars: 0,
+  _thoughtRevealTimer: 0,
+  _cameoTimer: 0,
+  _cameoActive: false,
   _draggingObj: null,
   _celebrateTimer: 0,
   _celebrateDuration: 1.65,
@@ -2287,9 +2292,11 @@ const Horace3D = {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") {
+          const hasNeck = Object.prototype.hasOwnProperty.call(parsed, "neck");
           this._wardrobe = {
             hat: parsed.hat || null,
             top: parsed.top || null,
+            neck: hasNeck ? (parsed.neck || null) : "bandana",
             shoes: parsed.shoes || null,
           };
         }
@@ -2537,7 +2544,92 @@ const Horace3D = {
       shoesList.push({ boots: bootGrp, sneakers: snkGrp });
     });
 
-    this._wardrobeMeshes = { hats, tops, shoesList };
+    // --- NECKWEAR (mounted flush on neck pivot: Dog Bandana [default], Reactive Collar, Royal Ruff, Vet Cone) ---
+    const necks = {};
+    const neckMount = r.collarGroup?.parent || r.torsoGroup;
+    const sNeck = this._evalCollarNeckSlice(0.454);
+    const neckTilt = 0.88;
+    const rNeckFront = (sNeck.rx + 0.042) * 1.04;
+    const neckThroatY = sNeck.y - rNeckFront * Math.cos(neckTilt) - 0.015;
+    const neckThroatZ = sNeck.zLocal + rNeckFront * Math.sin(neckTilt) - 0.008;
+
+    // 1. Default DOG BANDANA — sculpted warm coral-terracotta folded neckerchief with gold stitch & front diamond flap
+    const bandanaGrp = new T.Group();
+    const bandanaMat = this._makeSpiritFoxMaterial(0xfb7185, 0xe11d48, 0x881337, 0xffe4e6, 0.72);
+    const bandanaTrimMat = this._makeSpiritFoxMaterial(0xfef08a, 0xf59e0b, 0x92400e, 0xffffff, 0.82);
+    const bandanaBand = new T.Mesh(
+      this._facetizeCrystalGeometry(this._createFlatCollarBandGeometry(0.432, 0.480, 0.006, 0.022), () => [1.0, 0.94, 0.95]),
+      bandanaMat
+    );
+    const bandanaFlap = new T.Mesh(
+      facet(new T.ConeGeometry(0.155, 0.275, 4), [1.0, 0.95, 0.95]),
+      bandanaMat
+    );
+    bandanaFlap.scale.set(1.22, 1.0, 0.24);
+    bandanaFlap.position.set(0, neckThroatY - 0.095, neckThroatZ + 0.044);
+    bandanaFlap.rotation.set(0.32, Math.PI * 0.25, Math.PI);
+    const bandanaTrim = new T.Mesh(
+      facet(new T.TorusGeometry(0.102, 0.011, 5, 12, Math.PI * 0.80), [1.0, 0.98, 0.92]),
+      bandanaTrimMat
+    );
+    bandanaTrim.position.set(0, neckThroatY - 0.008, neckThroatZ + 0.062);
+    bandanaTrim.rotation.set(0.26, 0, Math.PI * 1.10);
+    const bandanaKnot = new T.Mesh(facet(new T.OctahedronGeometry(0.042, 0), [1, 0.96, 0.96]), bandanaTrimMat);
+    bandanaKnot.position.set(0, sNeck.y + sNeck.ry * 0.92, sNeck.zLocal - 0.14);
+    bandanaGrp.add(bandanaBand, bandanaFlap, bandanaTrim, bandanaKnot);
+    bandanaGrp.visible = false;
+    neckMount.add(bandanaGrp);
+    necks.bandana = bandanaGrp;
+
+    // 2. ROYAL RUFF — pleated ivory-and-gold Elizabethan collar fanning boldly around Cazz's neck
+    const ruffGrp = new T.Group();
+    const ruffMat = this._makeSpiritFoxMaterial(0xfffbeb, 0xfde68a, 0xd97706, 0xffffff, 0.78);
+    const ruffPivot = new T.Group();
+    ruffPivot.position.set(0, sNeck.y - 0.045, sNeck.zLocal + 0.04);
+    ruffPivot.rotation.x = neckTilt - 0.04;
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const pleat = new T.Mesh(facet(new T.ConeGeometry(0.088, 0.28, 5), [1, 0.99, 0.95]), i % 2 === 0 ? ruffMat : bandanaTrimMat);
+      const rad = 0.295;
+      pleat.position.set(Math.cos(a) * rad, Math.sin(a) * rad * 0.98, 0.024 * Math.sin(a * 7));
+      pleat.rotation.set(0.16, 0, a - Math.PI * 0.5);
+      pleat.scale.set(1.10, 1.0, 0.36);
+      ruffPivot.add(pleat);
+    }
+    const ruffCore = new T.Mesh(facet(new T.TorusGeometry(0.205, 0.028, 6, 20), [1, 0.98, 0.92]), ruffMat);
+    ruffPivot.add(ruffCore);
+    ruffGrp.add(ruffPivot);
+    ruffGrp.visible = false;
+    neckMount.add(ruffGrp);
+    necks.ruff = ruffGrp;
+
+    // 3. CONE OF SHAME — translucent pastel sky-blue vet cone flaring around snout/head
+    const coneGrp = new T.Group();
+    const coneMat = new T.MeshBasicMaterial({
+      color: 0xbae6fd,
+      transparent: true,
+      opacity: 0.42,
+      side: T.DoubleSide,
+      depthWrite: false,
+    });
+    const coneRimMat = this._makeSpiritFoxMaterial(0xf0f9ff, 0x38bdf8, 0x0369a1, 0xffffff, 0.80);
+    const conePivot = new T.Group();
+    conePivot.position.set(0, sNeck.y + 0.02, sNeck.zLocal + 0.09);
+    conePivot.rotation.x = Math.PI * 0.5 - 0.42;
+    const coneShell = new T.Mesh(new T.CylinderGeometry(0.46, 0.20, 0.44, 20, 1, true), coneMat);
+    const coneRim = new T.Mesh(new T.TorusGeometry(0.46, 0.014, 6, 24), coneRimMat);
+    coneRim.rotation.x = Math.PI * 0.5;
+    coneRim.position.y = 0.22;
+    const coneNeckBand = new T.Mesh(new T.TorusGeometry(0.20, 0.018, 6, 18), coneRimMat);
+    coneNeckBand.rotation.x = Math.PI * 0.5;
+    coneNeckBand.position.y = -0.22;
+    conePivot.add(coneShell, coneRim, coneNeckBand);
+    coneGrp.add(conePivot);
+    coneGrp.visible = false;
+    neckMount.add(coneGrp);
+    necks.cone = coneGrp;
+
+    this._wardrobeMeshes = { hats, tops, necks, shoesList };
     this._applyWardrobeVisibility();
   },
 
@@ -2551,6 +2643,12 @@ const Horace3D = {
     Object.entries(wm.tops || {}).forEach(([id, mesh]) => {
       if (mesh) mesh.visible = w.top === id;
     });
+    Object.entries(wm.necks || {}).forEach(([id, mesh]) => {
+      if (mesh) mesh.visible = w.neck === id;
+    });
+    if (this._rig?.collarGroup) {
+      this._rig.collarGroup.visible = w.neck === "collar";
+    }
     (wm.shoesList || []).forEach((pair) => {
       if (pair.boots) pair.boots.visible = w.shoes === "boots";
       if (pair.sneakers) pair.sneakers.visible = w.shoes === "sneakers";
@@ -2562,19 +2660,43 @@ const Horace3D = {
 
   toggleOutfitItem(slot, itemId) {
     if (!this.active) this.summon();
-    if (!["hat", "top", "shoes"].includes(slot)) return null;
+    if (!["hat", "top", "neck", "shoes"].includes(slot)) return null;
     this._wardrobe[slot] = this._wardrobe[slot] === itemId ? null : itemId;
     this._saveWardrobePrefs();
     this._applyWardrobeVisibility();
-    this._emitSparks(8, true);
-    if (this._wardrobe[slot]) this._showEmote("ooh cozy!");
-    else this._showEmote("poof~");
+    this._emitSparks(9, true);
+
+    const reactions = {
+      bandana: ["ready for adventure!", "classic dog bandana energy"],
+      collar: ["jingle check~ hear that star?", "fancy collar mode unlocked"],
+      ruff: ["thou shall complete thy tasks!", "feeling slightly dramatic now"],
+      cone: ["hey... why is everything echoing", "i promise i won't chew the cables"],
+      wizard: ["local model casting focus spells", "+3 arcane ram bonus"],
+      beanie: ["maximum cozy rack vibes", "ear warmers deployed"],
+      cap: ["sunlight? never heard of it", "casual walk-mode engaged"],
+      vest: ["puffer armor ready", "toasty silicon core"],
+      jacket: ["denim chic~", "feeling unreasonably cool"],
+      scarf: ["wrapped up snug!", "winter compile protection"],
+      boots: ["puddle-proof paws!", "stomp stomp"],
+      sneakers: ["zoomies speed +15%", "fresh kicks check"],
+    };
+    const activeId = this._wardrobe[slot];
+    if (activeId && reactions[activeId]) {
+      const pool = reactions[activeId];
+      this._showEmote(pool[Math.floor(Math.random() * pool.length)]);
+      if (activeId === "cone") this._yawnTimer = 0.0;
+    } else if (activeId) {
+      this._showEmote("ooh cozy!");
+    } else {
+      this._showEmote("poof~");
+    }
+    this.scaleSpring = { x: 0.94, y: 1.09, z: 0.94 };
     if (typeof App !== "undefined" && App.haptic) App.haptic("light", true);
     return this._wardrobe[slot];
   },
 
   clearWardrobe() {
-    this._wardrobe = { hat: null, top: null, shoes: null };
+    this._wardrobe = { hat: null, top: null, neck: null, shoes: null };
     this._saveWardrobePrefs();
     this._applyWardrobeVisibility();
     this._showEmote("all clear~");
@@ -3178,6 +3300,35 @@ const Horace3D = {
     this._sceneObjects.box.glow = boxGlow;
     this._sceneObjects.box.flapF = flapF;
     this._sceneObjects.box.flapB = flapB;
+
+    // Grounding soft contact shadows beneath all 6 spawnable objects so nothing floats visually
+    const shadowTex = this._createShadowTexture();
+    const shadowSpecs = [
+      ["bed", 2.15, 0.72, -0.02],
+      ["splash", 2.05, 0.68, -0.01],
+      ["lantern", 0.92, 0.34, -0.01],
+      ["yarn", 0.78, 0.30, -0.01],
+      ["musicbox", 0.95, 0.36, -0.01],
+      ["box", 1.75, 0.56, -0.02],
+    ];
+    shadowSpecs.forEach(([key, sx, sy, oy]) => {
+      const g = this._sceneObjects[key]?.group;
+      if (!g) return;
+      const sh = new T.Sprite(
+        new T.SpriteMaterial({
+          map: shadowTex,
+          color: p.shadowTint,
+          transparent: true,
+          opacity: Math.min(0.46, (p.shadowOpacity || 0.34) * 1.15),
+          blending: T.NormalBlending,
+          depthWrite: false,
+        })
+      );
+      sh.scale.set(sx, sy, 1);
+      sh.position.set(0, oy, 0.04);
+      sh.renderOrder = -2;
+      g.add(sh);
+    });
   },
 
   _makeGearGeometry(outerR, innerR, teeth, thickness = 0.036, holeR = 0.0) {
@@ -3718,6 +3869,86 @@ const Horace3D = {
       grp.add(rim, disc, orb1, orb2);
       body.add(grp);
       props.radar = { group: grp, orb1, orb2, canvas: cv, ctx, tex: rTex, lastDrawT: -1, appear: 0, baseRx: 0.0, baseY: -0.10, baseScale: 0.86 };
+    }
+
+    // 7. TELESCOPE — Brass & crystal celestial spyglass scanning for distant ideas
+    {
+      const grp = new T.Group();
+      grp.visible = false;
+      grp.position.set(0.06, -0.06, 1.24);
+      grp.scale.setScalar(0.84);
+      const brassMat = this._makeSpiritFoxMaterial(0xfef08a, 0xd97706, 0x78350f, 0xffffff, 0.82);
+      const tubeMat = this._makeSpiritFoxMaterial(0xe0e7ff, 0x4338ca, 0x1e1b4b, 0x93c5fd, 0.78);
+      const lensMat = new T.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.92 });
+      const scope = new T.Group();
+      const barrel = new T.Mesh(facet(new T.CylinderGeometry(0.115, 0.072, 0.62, 12), [1, 1, 1]), tubeMat);
+      barrel.rotation.x = Math.PI * 0.5;
+      const band1 = new T.Mesh(new T.TorusGeometry(0.114, 0.016, 6, 16), brassMat);
+      band1.position.z = 0.28;
+      const band2 = new T.Mesh(new T.TorusGeometry(0.095, 0.014, 6, 16), brassMat);
+      band2.position.z = 0.02;
+      const eyepiece = new T.Mesh(new T.CylinderGeometry(0.060, 0.068, 0.14, 10), brassMat);
+      eyepiece.rotation.x = Math.PI * 0.5;
+      eyepiece.position.z = -0.34;
+      const lens = new T.Mesh(new T.CircleGeometry(0.105, 16), lensMat);
+      lens.position.z = 0.312;
+      scope.add(barrel, band1, band2, eyepiece, lens);
+      scope.rotation.set(-0.34, 0.42, 0);
+      const stars = [];
+      for (let i = 0; i < 4; i++) {
+        const sp = new T.Sprite(
+          new T.SpriteMaterial({
+            map: starTex,
+            color: i % 2 === 0 ? 0xfef08a : 0x7dd3fc,
+            transparent: true,
+            opacity: 0.85,
+            blending: T.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        sp.scale.setScalar(0.18);
+        grp.add(sp);
+        stars.push({ sprite: sp, phase: i * 0.25 });
+      }
+      grp.add(scope);
+      body.add(grp);
+      props.telescope = { group: grp, scope, stars, appear: 0, baseRx: 0.0, baseY: -0.06, baseScale: 0.84 };
+    }
+
+    // 8. HOURGLASS — Floating crystal hourglass with gently cascading golden sand particles
+    {
+      const grp = new T.Group();
+      grp.visible = false;
+      grp.position.set(0, -0.06, 1.24);
+      grp.scale.setScalar(0.86);
+      const frameMat = this._makeSpiritFoxMaterial(0xfef9c3, 0xf59e0b, 0x92400e, 0xffffff, 0.84);
+      const glassMat = new T.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.34, side: T.DoubleSide, depthWrite: false });
+      const sandMat = new T.MeshBasicMaterial({ color: 0xfde047 });
+      const hgPivot = new T.Group();
+      const capTop = new T.Mesh(facet(new T.CylinderGeometry(0.24, 0.24, 0.044, 12), [1, 1, 1]), frameMat);
+      capTop.position.y = 0.31;
+      const capBot = capTop.clone();
+      capBot.position.y = -0.31;
+      const bulbTop = new T.Mesh(new T.ConeGeometry(0.20, 0.29, 14, 1, true), glassMat);
+      bulbTop.rotation.x = Math.PI;
+      bulbTop.position.y = 0.145;
+      const bulbBot = new T.Mesh(new T.ConeGeometry(0.20, 0.29, 14, 1, true), glassMat);
+      bulbBot.position.y = -0.145;
+      const sandTop = new T.Mesh(new T.ConeGeometry(0.14, 0.14, 10), sandMat);
+      sandTop.rotation.x = Math.PI;
+      sandTop.position.y = 0.09;
+      const sandBot = new T.Mesh(new T.ConeGeometry(0.15, 0.12, 10), sandMat);
+      sandBot.position.y = -0.23;
+      const grains = [];
+      for (let i = 0; i < 6; i++) {
+        const g = new T.Mesh(new T.OctahedronGeometry(0.018, 0), sandMat);
+        hgPivot.add(g);
+        grains.push({ mesh: g, phase: i / 6 });
+      }
+      hgPivot.add(capTop, capBot, bulbTop, bulbBot, sandTop, sandBot);
+      grp.add(hgPivot);
+      body.add(grp);
+      props.hourglass = { group: grp, pivot: hgPivot, sandTop, sandBot, grains, appear: 0, baseRx: 0.0, baseY: -0.06, baseScale: 0.86 };
     }
 
     this._props = props;
@@ -4705,12 +4936,15 @@ const Horace3D = {
       this._bubbleY = targetY;
       this._bubbleInited = true;
     } else {
-      // Smooth framerate-independent damped follow (extra calm during rapid spins / tail-chasing!)
-      const safeDt = Math.min(0.05, Math.max(0.004, dt || 0.016));
-      const rate = rapidMotion ? 2.1 : 3.8;
-      const alpha = 1 - Math.exp(-rate * safeDt);
-      this._bubbleX += (targetX - this._bubbleX) * alpha;
-      this._bubbleY += (targetY - this._bubbleY) * alpha;
+      // Pin thought completely still when Cazz isn't actively translating (easy to read during spins, pets, idle!)
+      const moveSpeed = Math.hypot(this.vel.x || 0, this.vel.y || 0);
+      if (moveSpeed >= 0.35 || this.dragging) {
+        const safeDt = Math.min(0.05, Math.max(0.004, dt || 0.016));
+        const rate = 2.6;
+        const alpha = 1 - Math.exp(-rate * safeDt);
+        this._bubbleX += (targetX - this._bubbleX) * alpha;
+        this._bubbleY += (targetY - this._bubbleY) * alpha;
+      }
     }
     this._thoughtEl.style.transform = `translate3d(${this._bubbleX.toFixed(2)}px, ${this._bubbleY.toFixed(2)}px, 0)`;
   },
@@ -4743,8 +4977,14 @@ const Horace3D = {
       }
     }
     if (!text) return null;
-    this._thoughtTextEl.textContent = text;
-    this._thoughtTimer = 4.8;
+    // Letter-by-letter typewriter reveal (keeps reading hold generous after forming)
+    this._thoughtFullText = text;
+    this._thoughtRevealChars = 1;
+    this._thoughtRevealTimer = 0;
+    this._thoughtStartMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    this._thoughtTextEl.textContent = text.slice(0, 1);
+    const revealDur = Math.min(2.2, text.length * 0.032);
+    this._thoughtTimer = revealDur + 3.8;
     this._thoughtCooldown = 14.0 + Math.random() * 6.0;
     this._thoughtEl.classList.remove("is-emote", "is-pop");
     this._positionThoughtBubble(true);
@@ -4752,6 +4992,18 @@ const Horace3D = {
     this._thoughtEl.classList.add("is-visible", "is-pop");
     if (this._emoteEl) this._emoteEl.classList.remove("is-visible");
     return text;
+  },
+
+  triggerCameoCelebration(line = "clean sweep! proud of you~") {
+    const wasOpen = typeof HoraceChat !== "undefined" && HoraceChat.isOpen;
+    if (!this.active) {
+      this._cameoActive = true;
+      this.summon();
+    }
+    this._cameoTimer = wasOpen ? 0 : 5.4;
+    if (this.triggerCelebration) this.triggerCelebration(1.85);
+    this._emitSparks(18, true);
+    this.showThought(line, true);
   },
 
   tossBall(originX = null, originY = null) {
@@ -5544,15 +5796,40 @@ const Horace3D = {
 
     if (this._thoughtTimer > 0) {
       this._thoughtTimer = Math.max(0, this._thoughtTimer - dt);
+      if (this._thoughtFullText && this._thoughtRevealChars < this._thoughtFullText.length && this._thoughtTextEl && !this._thoughtEl?.classList.contains("is-emote")) {
+        const nowMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+        const elapsedMs = Math.max(0, nowMs - (this._thoughtStartMs || nowMs));
+        const targetChars = Math.min(this._thoughtFullText.length, Math.max(1, 1 + Math.floor(elapsedMs / 28)));
+        if (targetChars !== this._thoughtRevealChars) {
+          this._thoughtRevealChars = targetChars;
+          this._thoughtTextEl.textContent = this._thoughtFullText.slice(0, this._thoughtRevealChars);
+        }
+      }
       this._positionThoughtBubble(false, dt);
       if (this._thoughtTimer <= 0 && this._thoughtEl) {
         this._thoughtEl.classList.remove("is-visible", "is-emote", "is-pop");
+        this._thoughtFullText = "";
       }
     } else if (this._thoughtCooldown > 0) {
       this._thoughtCooldown = Math.max(0, this._thoughtCooldown - dt);
     } else if (this._summonAge > 2.2 && !this.dragging && this.mood !== "thinking" && !this.busyAnim) {
       const cat = this._activity === "chase_ball" ? "ball" : (this._idlePaused && this._idleAnim === "nap") ? "nap" : null;
       this.showThought(cat);
+    }
+
+    if (this._cameoTimer > 0) {
+      const chatOpen = typeof HoraceChat !== "undefined" && HoraceChat.isOpen;
+      if (chatOpen) {
+        this._cameoTimer = 0;
+        this._cameoActive = false;
+      } else {
+        this._cameoTimer = Math.max(0, this._cameoTimer - dt);
+        if (this._cameoTimer <= 0 && this._cameoActive) {
+          this._cameoActive = false;
+          this.dismiss();
+          return;
+        }
+      }
     }
 
     const scRate = 1 - Math.exp(-12 * dt);
@@ -7702,6 +7979,31 @@ const Horace3D = {
           this._drawRadarScreen(prop.ctx, prop.canvas.width, prop.canvas.height, t);
           prop.tex.needsUpdate = true;
         }
+      } else if (kind === "telescope") {
+        if (prop.scope) {
+          prop.scope.rotation.y = 0.35 + Math.sin(t * 0.9) * 0.36;
+          prop.scope.rotation.x = -0.32 + Math.cos(t * 0.7) * 0.14;
+        }
+        (prop.stars || []).forEach((s, i) => {
+          const u = (t * 0.8 + s.phase) % 1;
+          s.sprite.position.set(Math.sin(t * 1.1 + i * 1.7) * 0.42, 0.24 + Math.cos(t * 1.3 + i) * 0.16, 0.22);
+          s.sprite.material.opacity = 0.35 + Math.sin(u * Math.PI) * 0.65;
+          s.sprite.scale.setScalar(0.14 + Math.sin(u * Math.PI) * 0.08);
+        });
+      } else if (kind === "hourglass") {
+        const cycle = (t * 0.22) % 1;
+        if (prop.pivot) {
+          prop.pivot.rotation.z = cycle > 0.88 ? Math.sin(((cycle - 0.88) / 0.12) * Math.PI * 0.5) * Math.PI : 0;
+          prop.group.position.y = (prop.baseY ?? -0.06) + Math.sin(t * 2.0) * 0.025;
+        }
+        const prog = Math.min(1, cycle / 0.88);
+        if (prop.sandTop) prop.sandTop.scale.setScalar(Math.max(0.22, 1 - prog * 0.75));
+        if (prop.sandBot) prop.sandBot.scale.set(0.35 + prog * 0.65, 0.25 + prog * 0.75, 0.35 + prog * 0.65);
+        (prop.grains || []).forEach((g) => {
+          const u = (t * 1.85 + g.phase) % 1;
+          g.mesh.position.set(Math.sin(t * 8 + g.phase * 12) * 0.014, 0.02 - u * 0.22, 0);
+          g.mesh.visible = cycle <= 0.88;
+        });
       }
     }
   },

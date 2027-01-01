@@ -10,7 +10,7 @@
   <title>PETTR - Personal Errands, Task Tracker & Repository</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,100..700;1,100..700&family=Outfit:wght@100..700&family=Space+Grotesk:wght@300;400;500;600;700;800;900&family=Syne:wght@700;800;900&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Instrument+Serif:ital@0;1&family=Inter:wght@200;300;400;500;600;700;800&family=Geist:wght@200;300;400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/pettr.css?v=28.7">
+  <link rel="stylesheet" href="/static/css/pettr.css?v=29.0">
   <!-- Lucide Icons & Three.js Libraries -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -28,6 +28,10 @@
     <div class="pin-card">
       <div class="pin-splash-head">
         <div class="pin-logo">PETTR</div>
+        <div class="pin-variant-badge" aria-label="App variant">
+          <span class="variant-desktop-only">PETTR Desktop</span>
+          <span class="variant-mobile-only">PETTR Mobile</span>
+        </div>
         <div class="pin-acronym-splash">Personal Errands, Task Tracker &amp; Repository</div>
         <div class="pin-splash-rule" aria-hidden="true"></div>
       </div>
@@ -129,7 +133,13 @@
 
       <!-- Central Brand Block -->
       <div class="brand-centre">
-        <div class="brand-title">PETTR</div>
+        <div class="brand-title-row">
+          <div class="brand-title">PETTR</div>
+          <span class="brand-variant-tag" aria-label="App variant">
+            <span class="variant-desktop-only">Desktop</span>
+            <span class="variant-mobile-only">Mobile</span>
+          </span>
+        </div>
         <span class="mobile-banner-sep" aria-hidden="true"></span>
         <span class="mobile-banner-greeting" id="mobileBannerGreeting">Good Evening</span>
         <div class="brand-tagline-carousel" id="heroDynamicTagline">
@@ -3441,6 +3451,23 @@ WS     /ws                                    Real-time multi-device dashboard s
           </div>
         </div>
         <div class="horace-drawer-row">
+          <span class="horace-drawer-label">Neck</span>
+          <div class="horace-drawer-chips">
+            <button type="button" class="horace-icon-btn horace-play-btn" data-outfit-slot="neck" data-outfit-id="bandana" onclick="Horace3D.toggleOutfitItem('neck', 'bandana')" title="Dog Bandana (Default)" aria-label="Toggle Dog Bandana">
+              <i data-lucide="bookmark" style="width:14px;height:14px;"></i><span class="horace-icon-label">Bandana</span>
+            </button>
+            <button type="button" class="horace-icon-btn horace-play-btn" data-outfit-slot="neck" data-outfit-id="collar" onclick="Horace3D.toggleOutfitItem('neck', 'collar')" title="Star Collar (Reactive)" aria-label="Toggle Star Collar">
+              <i data-lucide="bell" style="width:14px;height:14px;"></i><span class="horace-icon-label">Collar</span>
+            </button>
+            <button type="button" class="horace-icon-btn horace-play-btn" data-outfit-slot="neck" data-outfit-id="ruff" onclick="Horace3D.toggleOutfitItem('neck', 'ruff')" title="Royal Ruff" aria-label="Toggle Royal Ruff">
+              <i data-lucide="flower-2" style="width:14px;height:14px;"></i><span class="horace-icon-label">Ruff</span>
+            </button>
+            <button type="button" class="horace-icon-btn horace-play-btn" data-outfit-slot="neck" data-outfit-id="cone" onclick="Horace3D.toggleOutfitItem('neck', 'cone')" title="Cone of Shame" aria-label="Toggle Cone of Shame">
+              <i data-lucide="triangle" style="width:14px;height:14px;"></i><span class="horace-icon-label">Cone</span>
+            </button>
+          </div>
+        </div>
+        <div class="horace-drawer-row">
           <span class="horace-drawer-label">Wardrobe</span>
           <div class="horace-drawer-chips">
             <button type="button" class="horace-icon-btn horace-play-btn" data-outfit-slot="hat" data-outfit-id="wizard" onclick="Horace3D.toggleOutfitItem('hat', 'wizard')" title="Wizard Hat" aria-label="Toggle Wizard Hat">
@@ -3756,27 +3783,27 @@ WS     /ws                                    Real-time multi-device dashboard s
   <div class="toast-container" id="toastContainer"></div>
 
   <!-- Scripts -->
-  <script src="/static/js/pin_lock.js?v=28.7"></script>
-  <script src="/static/js/app.js?v=28.7"></script>
-  <script src="/static/js/drag_drop.js?v=28.7"></script>
-  <script src="/static/js/holidays.js?v=28.7"></script>
-  <script src="/static/js/world_gateway.js?v=28.7"></script>
-  <script src="/static/js/world_deepblue.js?v=28.7"></script>
-  <script src="/static/js/wave_canvas.js?v=28.7"></script>
-  <script src="/static/js/tactile.js?v=28.7"></script>
-  <script src="/static/js/entity_modal.js?v=28.7"></script>
-  <script src="/static/js/timeline.js?v=28.7"></script>
-  <script src="/static/js/mindmap.js?v=28.7"></script>
-  <script src="/static/js/dashboard.js?v=28.7"></script>
-  <script src="/static/js/exploded.js?v=28.7"></script>
-  <script src="/static/js/notes.js?v=28.7"></script>
-  <script src="/static/js/history.js?v=28.7"></script>
-  <script src="/static/js/edimension_webview.js?v=28.7"></script>
-  <script src="/static/js/linked_apps.js?v=28.7"></script>
-  <script src="/static/js/command_palette.js?v=28.7"></script>
-  <script src="/static/js/focus_cockpit.js?v=28.7"></script>
-  <script src="/static/js/evening_debrief.js?v=28.7"></script>
-  <script src="/static/js/horace_3d.js?v=28.7"></script>
-  <script src="/static/js/horace_chat.js?v=28.7"></script>
+  <script src="/static/js/pin_lock.js?v=29.0"></script>
+  <script src="/static/js/app.js?v=29.0"></script>
+  <script src="/static/js/drag_drop.js?v=29.0"></script>
+  <script src="/static/js/holidays.js?v=29.0"></script>
+  <script src="/static/js/world_gateway.js?v=29.0"></script>
+  <script src="/static/js/world_deepblue.js?v=29.0"></script>
+  <script src="/static/js/wave_canvas.js?v=29.0"></script>
+  <script src="/static/js/tactile.js?v=29.0"></script>
+  <script src="/static/js/entity_modal.js?v=29.0"></script>
+  <script src="/static/js/timeline.js?v=29.0"></script>
+  <script src="/static/js/mindmap.js?v=29.0"></script>
+  <script src="/static/js/dashboard.js?v=29.0"></script>
+  <script src="/static/js/exploded.js?v=29.0"></script>
+  <script src="/static/js/notes.js?v=29.0"></script>
+  <script src="/static/js/history.js?v=29.0"></script>
+  <script src="/static/js/edimension_webview.js?v=29.0"></script>
+  <script src="/static/js/linked_apps.js?v=29.0"></script>
+  <script src="/static/js/command_palette.js?v=29.0"></script>
+  <script src="/static/js/focus_cockpit.js?v=29.0"></script>
+  <script src="/static/js/evening_debrief.js?v=29.0"></script>
+  <script src="/static/js/horace_3d.js?v=29.0"></script>
+  <script src="/static/js/horace_chat.js?v=29.0"></script>
 </body>
 </html>
