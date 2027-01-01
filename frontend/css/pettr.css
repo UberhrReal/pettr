@@ -460,138 +460,104 @@ body {
   display: none;
 }
 
-/* --- Refined Minimalist Centered PETTR Desktop / Mobile Variants --- */
-.variant-desktop-only { display: inline; }
+/* --- Refined Overlapping Icon Variants (Desktop Monitor / Mobile Phone) --- */
+.variant-desktop-only { display: inline-flex; align-items: center; justify-content: center; }
 .variant-mobile-only { display: none; }
 
 @media (max-width: 900px) {
   .variant-desktop-only { display: none; }
-  .variant-mobile-only { display: inline; }
+  .variant-mobile-only { display: inline-flex; align-items: center; justify-content: center; }
 }
 
-.pin-variant-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: -2px;
-  margin-bottom: 10px;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  font-family: var(--font-logo);
-  font-size: 8.5px;
-  font-weight: 400;
-  letter-spacing: 0.34em;
-  text-indent: 0.34em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  opacity: 0.82;
-  line-height: 1;
-}
-
-.pin-variant-badge::before,
-.pin-variant-badge::after {
-  content: "";
-  width: 22px;
-  height: 1px;
-  opacity: 0.45;
-  flex-shrink: 0;
-}
-
-.pin-variant-badge::before {
-  background: linear-gradient(90deg, transparent, currentColor);
-}
-
-.pin-variant-badge::after {
-  background: linear-gradient(90deg, currentColor, transparent);
-}
-
+.pin-title-wrap,
 .brand-title-row {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-}
-
-.brand-variant-tag {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  font-family: var(--font-logo);
-  font-size: 8px;
-  font-weight: 400;
-  letter-spacing: 0.36em;
-  text-indent: 0.36em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  opacity: 0.78;
-  line-height: 1;
-  white-space: nowrap;
-  transform: none;
 }
 
-.brand-variant-tag::before,
-.brand-variant-tag::after {
-  content: "";
-  width: 18px;
-  height: 1px;
-  opacity: 0.42;
-  flex-shrink: 0;
+.pin-title-wrap {
+  margin-bottom: 8px;
 }
 
-.brand-variant-tag::before {
-  background: linear-gradient(90deg, transparent, currentColor);
+.pin-title-wrap .pin-logo {
+  position: relative;
+  z-index: 1;
+  margin-bottom: 0 !important;
 }
 
-.brand-variant-tag::after {
-  background: linear-gradient(90deg, currentColor, transparent);
+.brand-title-row .brand-title {
+  position: relative;
+  z-index: 1;
 }
 
-.app-header.header-compact .brand-title-row {
-  gap: 2px;
+.pin-variant-badge,
+.brand-variant-tag {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-main);
+  opacity: 0.28;
+  transition: opacity 0.28s ease, transform 0.28s ease;
 }
 
-.app-header.header-compact .brand-variant-tag {
-  font-size: 7px;
-  letter-spacing: 0.30em;
-  text-indent: 0.30em;
-  padding: 0;
-  transform: none;
+.pin-variant-badge svg {
+  width: 46px;
+  height: 46px;
+  display: block;
 }
 
-.app-header.header-compact .brand-variant-tag::before,
-.app-header.header-compact .brand-variant-tag::after {
-  width: 12px;
+.brand-variant-tag svg {
+  width: 56px;
+  height: 56px;
+  display: block;
+}
+
+[data-theme="dark"] .pin-variant-badge,
+[data-theme="dark"] .brand-variant-tag,
+[data-theme="evening"] .pin-variant-badge,
+[data-theme="evening"] .brand-variant-tag {
+  opacity: 0.30;
+}
+
+.app-header.header-compact .brand-variant-tag svg {
+  width: 30px;
+  height: 30px;
 }
 
 @media (max-width: 900px) {
   .brand-title-row {
     display: inline-flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
+    align-items: center;
+    justify-content: center;
   }
-  .brand-variant-tag {
-    font-size: 6.5px;
-    font-weight: 400;
-    letter-spacing: 0.32em;
-    text-indent: 0;
-    opacity: 0.72;
-    padding: 0;
-    transform: none;
+  .brand-variant-tag svg {
+    width: 28px;
+    height: 28px;
   }
-  .brand-variant-tag::before,
-  .brand-variant-tag::after {
-    display: none;
+  .pin-variant-badge svg {
+    width: 42px;
+    height: 42px;
   }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .brand-title {
