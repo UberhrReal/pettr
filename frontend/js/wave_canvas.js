@@ -1969,7 +1969,7 @@ const WaveCanvas = {
 
     const birds = Array.from({ length: cfg.count }, (_, idx) => {
       const layer = idx % 4;
-      const depth = 0.50 + layer * 0.21 + (Math.random() - 0.5) * 0.08;
+      const depth = 0.56 + layer * 0.24 + (Math.random() - 0.5) * 0.08;
       const arm = idx % 2 === 0 ? -1 : 1;
       const rank = Math.ceil(idx / 2);
       const jitX = (Math.random() - 0.5) * 18;
@@ -2014,6 +2014,28 @@ const WaveCanvas = {
       };
     });
 
+    // Spawn drifting sculpted slipstream feathers & luminous wake motes that tumble smoothly behind the flock
+    const feathers = Array.from({ length: isNarrow ? 5 : 11 }, (_, fi) => ({
+      spawnU: 0.08 + fi * (0.68 / Math.max(1, isNarrow ? 5 : 11)) + Math.random() * 0.06,
+      life: 2.2 + Math.random() * 1.4,
+      yOff: (Math.random() - 0.5) * 58,
+      driftX: (Math.random() - 0.5) * 28,
+      fallSpeed: 18 + Math.random() * 20,
+      swayFreq: 2.2 + Math.random() * 1.8,
+      swayAmp: 12 + Math.random() * 14,
+      rot: Math.random() * Math.PI * 2,
+      rotSpd: (Math.random() - 0.5) * 3.0,
+      sz: (isNarrow ? 6.5 : 9.2) + Math.random() * 4.5,
+      isAccent: fi % 3 === 0
+    }));
+    const motes = Array.from({ length: isNarrow ? 10 : 22 }, (_, mi) => ({
+      uOff: -0.02 - Math.random() * 0.22,
+      yOff: (Math.random() - 0.5) * 95,
+      sz: 1.4 + Math.random() * 2.6,
+      twinkle: Math.random() * Math.PI * 2,
+      freq: 3.5 + Math.random() * 3.2
+    }));
+
     this.naturePhenomena.push({
       type: "thermal_flock",
       species,
@@ -2025,7 +2047,9 @@ const WaveCanvas = {
       w,
       h,
       mode,
-      birds
+      birds,
+      feathers,
+      motes
     });
   },
 
@@ -2136,22 +2160,91 @@ const WaveCanvas = {
       ? Math.sin(this._smooth5((p - 0.36) / 0.30) * Math.PI)
       : 0;
 
-    // Subtle rising thermal updraft silk streamlines beneath flock
-    for (let s = 0; s < 3; s++) {
-      const sx0 = cNow.x - dir * (175 - s * 50);
-      const sy0 = cNow.y + 42 + s * 18;
-      ctx.save();
-      ctx.strokeStyle = `rgba(${pal.ribbon}, ${(env * (0.14 - s * 0.032)).toFixed(3)})`;
-      ctx.lineWidth = Math.max(0.9, (2.1 - s * 0.38) * (isNarrow ? 0.8 : 1));
+    // 0. Luminous sweeping silk wind-stream ribbons weaving gracefully behind and across the flock
+    ctx.save();
+    const ribbonCount = isNarrow ? 3 : 5;
+    for (let s = 0; s < ribbonCount; s++) {
+      const lagU = 0.04 + s * 0.032;
+      const head = evalFlockCenter(Math.min(1, Math.max(0, p - lagU * 0.35)));
+      const mid1 = evalFlockCenter(Math.min(1, Math.max(0, p - lagU * 0.95)));
+      const mid2 = evalFlockCenter(Math.min(1, Math.max(0, p - lagU * 1.55)));
+      const tail = evalFlockCenter(Math.min(1, Math.max(0, p - lagU * 2.25)));
+      const yWave = (s - (ribbonCount - 1) * 0.5) * 24 + Math.sin(ph.elapsed * 2.1 + s * 1.2) * 14;
+      const rg = ctx.createLinearGradient(tail.x, tail.y + yWave, head.x, head.y + yWave);
+      rg.addColorStop(0, `rgba(${pal.ribbon}, 0)`);
+      rg.addColorStop(0.55, `rgba(${pal.ribbon}, ${(env * (0.30 - s * 0.035)).toFixed(3)})`);
+      rg.addColorStop(1, `rgba(255, 255, 255, ${(env * (0.34 - s * 0.04)).toFixed(3)})`);
+      ctx.strokeStyle = rg;
+      ctx.lineWidth = Math.max(1.1, (3.2 - s * 0.42) * (isNarrow ? 0.78 : 1));
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(sx0, sy0);
+      ctx.moveTo(tail.x, tail.y + yWave * 1.25);
       ctx.bezierCurveTo(
-        sx0 + dir * 75, sy0 - 18,
-        sx0 + dir * 155, sy0 - 44 - pivotT * 24,
-        sx0 + dir * 245, sy0 - 52 - pivotT * 18
+        mid2.x, mid2.y + yWave + Math.sin(ph.elapsed * 2.8 + s) * 16,
+        mid1.x, mid1.y + yWave - Math.cos(ph.elapsed * 2.4 + s) * 12,
+        head.x + dir * (18 - s * 8), head.y + yWave * 0.65
       );
       ctx.stroke();
+    }
+    ctx.restore();
+
+    // 0b. Twinkling sunlit / golden / starlit atmospheric wake motes trailing behind the flock
+    if (Array.isArray(ph.motes)) {
+      ctx.save();
+      for (let mi = 0; mi < ph.motes.length; mi++) {
+        const mt = ph.motes[mi];
+        const uM = p + mt.uOff;
+        if (uM < 0 || uM > 1) continue;
+        const mp = evalFlockCenter(uM);
+        const tw = 0.42 + 0.58 * Math.sin(ph.elapsed * mt.freq + mt.twinkle);
+        const ma = env * tw * 0.68;
+        if (ma <= 0.04) continue;
+        const mx = mp.x + Math.sin(ph.elapsed * 1.4 + mt.twinkle) * 10;
+        const my = mp.y + mt.yOff + Math.cos(ph.elapsed * 1.1 + mt.twinkle) * 8;
+        const mg = ctx.createRadialGradient(mx, my, 0, mx, my, mt.sz * 2.8);
+        mg.addColorStop(0, `rgba(255, 255, 255, ${ma.toFixed(3)})`);
+        mg.addColorStop(0.45, `rgba(${pal.ribbon}, ${(ma * 0.55).toFixed(3)})`);
+        mg.addColorStop(1, `rgba(${pal.ribbon}, 0)`);
+        ctx.fillStyle = mg;
+        ctx.beginPath();
+        ctx.arc(mx, my, mt.sz * 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 0c. Soft sculpted feathers tumbling gracefully downward in the slipstream behind the flock
+    if (Array.isArray(ph.feathers)) {
+      ctx.save();
+      for (let fi = 0; fi < ph.feathers.length; fi++) {
+        const ft = ph.feathers[fi];
+        const uAge = (p - ft.spawnU) * ph.duration;
+        if (uAge < 0 || uAge > ft.life) continue;
+        const tF = uAge / ft.life;
+        const fEnv = Math.sin(Math.min(1, tF * 4.0) * Math.PI * 0.5) * Math.pow(1 - tF, 1.35) * env;
+        if (fEnv <= 0.02) continue;
+        const orig = evalFlockCenter(ft.spawnU);
+        const fx = orig.x + ft.driftX * tF + Math.sin(uAge * ft.swayFreq) * ft.swayAmp;
+        const fy = orig.y + ft.yOff + uAge * ft.fallSpeed;
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.rotate(ft.rot + uAge * ft.rotSpd);
+        ctx.globalAlpha = fEnv * 0.85;
+        ctx.fillStyle = ft.isAccent ? pal.accent : pal.ventral;
+        ctx.beginPath();
+        ctx.moveTo(-ft.sz, 0);
+        ctx.quadraticCurveTo(-ft.sz * 0.15, -ft.sz * 0.42, ft.sz * 0.85, -ft.sz * 0.05);
+        ctx.quadraticCurveTo(0, ft.sz * 0.36, -ft.sz, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = pal.rim;
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.moveTo(-ft.sz * 1.15, 0.02);
+        ctx.lineTo(ft.sz * 0.80, -ft.sz * 0.04);
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.restore();
     }
 
@@ -2205,27 +2298,32 @@ const WaveCanvas = {
       if (dir < 0) ctx.scale(-1, 1);
       ctx.rotate(Math.max(-0.58, Math.min(0.58, rotLocal)));
 
-      // Subtle trailing wingtip thermal vortex whisper (desktop near-layer birds)
-      if (!isNarrow && b.depth > 0.78 && (species === "albatross" || species === "crane" || species === "falcon" || species === "heron")) {
-        ctx.strokeStyle = `rgba(${pal.ribbon}, ${(env * 0.17).toFixed(3)})`;
-        ctx.lineWidth = 0.85;
-        ctx.beginPath();
-        ctx.moveTo(-sz * 0.9, -sz * (0.45 * flapOuter + 0.1));
-        ctx.quadraticCurveTo(-sz * 1.6, -sz * 0.12, -sz * 2.2, -sz * 0.04);
-        ctx.stroke();
-      }
-
-      const spanMult = species === "albatross" ? 1.54 : (species === "crane" || species === "heron" ? 1.28 : (species === "falcon" ? 1.14 : 1.04));
-      const tucked = species === "falcon" ? (1 - localStoop * 0.52) : 1;
+      const spanMult = species === "albatross" ? 1.56 : (species === "crane" || species === "heron" ? 1.32 : (species === "falcon" ? 1.18 : 1.08));
+      const tucked = species === "falcon" ? (1 - localStoop * 0.50) : 1;
       const farElbX = -sz * 0.16 * tucked;
-      const farElbY = -sz * (0.30 * flapInner + 0.22);
-      const farTipX = -sz * (0.80 * spanMult) * tucked;
-      const farTipY = farElbY - sz * (0.22 * flapOuter + 0.06);
+      const farElbY = -sz * (0.48 * flapInner + 0.24);
+      const farTipX = -sz * (0.84 * spanMult) * tucked;
+      const farTipY = farElbY - sz * (0.34 * flapOuter + 0.07);
 
       const nearElbX = -sz * 0.12 * tucked;
-      const nearElbY = -sz * (0.44 * flapInner + 0.16);
-      const nearTipX = -sz * (0.98 * spanMult) * tucked;
-      const nearTipY = nearElbY - sz * (0.36 * flapOuter + 0.08);
+      const nearElbY = -sz * (0.64 * flapInner + 0.18);
+      const nearTipX = -sz * (1.02 * spanMult) * tucked;
+      const nearTipY = nearElbY - sz * (0.48 * flapOuter + 0.09);
+
+      // Graceful flowing wingtip vortex ribbon trailing behind every near-layer bird
+      if (b.depth > 0.70) {
+        const tailLen = sz * (isNarrow ? 1.85 : 2.95);
+        const vg = ctx.createLinearGradient(nearTipX, nearTipY, nearTipX - tailLen, nearTipY * 0.2);
+        vg.addColorStop(0, `rgba(${pal.ribbon}, ${(env * 0.34).toFixed(3)})`);
+        vg.addColorStop(1, `rgba(${pal.ribbon}, 0)`);
+        ctx.strokeStyle = vg;
+        ctx.lineWidth = Math.max(0.9, 1.35 * b.depth);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(nearTipX, nearTipY);
+        ctx.quadraticCurveTo(nearTipX - tailLen * 0.45, nearTipY * 0.35 + Math.sin(ph.elapsed * 4 + b.idx) * 4, nearTipX - tailLen, nearTipY * 0.08);
+        ctx.stroke();
+      }
 
       // 1. Far Articulated Wing (shaded interior depth + secondary trailing covert contour)
       ctx.fillStyle = pal.tip;
