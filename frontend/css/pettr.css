@@ -460,7 +460,7 @@ body {
   display: none;
 }
 
-/* --- Explicit PETTR Desktop / PETTR Mobile Variant Titles --- */
+/* --- Refined Minimalist Centered PETTR Desktop / Mobile Variants --- */
 .variant-desktop-only { display: inline; }
 .variant-mobile-only { display: none; }
 
@@ -472,56 +472,125 @@ body {
 .pin-variant-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 10px;
-  margin-bottom: 8px;
-  border-radius: 999px;
+  justify-content: center;
+  gap: 8px;
+  margin-top: -2px;
+  margin-bottom: 10px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
   font-family: var(--font-logo);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.22em;
+  font-size: 8.5px;
+  font-weight: 400;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
   text-transform: uppercase;
-  color: var(--focus-indigo);
-  background: color-mix(in srgb, var(--focus-indigo) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--focus-indigo) 28%, transparent);
+  color: var(--text-muted);
+  opacity: 0.82;
+  line-height: 1;
+}
+
+.pin-variant-badge::before,
+.pin-variant-badge::after {
+  content: "";
+  width: 22px;
+  height: 1px;
+  opacity: 0.45;
+  flex-shrink: 0;
+}
+
+.pin-variant-badge::before {
+  background: linear-gradient(90deg, transparent, currentColor);
+}
+
+.pin-variant-badge::after {
+  background: linear-gradient(90deg, currentColor, transparent);
 }
 
 .brand-title-row {
-  display: inline-flex;
-  align-items: baseline;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 3px;
 }
 
 .brand-variant-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
   font-family: var(--font-logo);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.18em;
+  font-size: 8px;
+  font-weight: 400;
+  letter-spacing: 0.36em;
+  text-indent: 0.36em;
   text-transform: uppercase;
-  padding: 2px 7px;
-  border-radius: 999px;
-  color: var(--focus-indigo);
-  background: color-mix(in srgb, var(--focus-indigo) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--focus-indigo) 26%, transparent);
-  transform: translateY(-4px);
+  color: var(--text-muted);
+  opacity: 0.78;
+  line-height: 1;
   white-space: nowrap;
+  transform: none;
+}
+
+.brand-variant-tag::before,
+.brand-variant-tag::after {
+  content: "";
+  width: 18px;
+  height: 1px;
+  opacity: 0.42;
+  flex-shrink: 0;
+}
+
+.brand-variant-tag::before {
+  background: linear-gradient(90deg, transparent, currentColor);
+}
+
+.brand-variant-tag::after {
+  background: linear-gradient(90deg, currentColor, transparent);
+}
+
+.app-header.header-compact .brand-title-row {
+  gap: 2px;
 }
 
 .app-header.header-compact .brand-variant-tag {
-  font-size: 7.5px;
-  padding: 1px 5px;
-  transform: translateY(-2px);
+  font-size: 7px;
+  letter-spacing: 0.30em;
+  text-indent: 0.30em;
+  padding: 0;
+  transform: none;
+}
+
+.app-header.header-compact .brand-variant-tag::before,
+.app-header.header-compact .brand-variant-tag::after {
+  width: 12px;
 }
 
 @media (max-width: 900px) {
   .brand-title-row {
-    gap: 5px;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
   }
   .brand-variant-tag {
-    font-size: 7.5px;
-    padding: 1.5px 5px;
-    letter-spacing: 0.12em;
-    transform: translateY(-1px);
+    font-size: 6.5px;
+    font-weight: 400;
+    letter-spacing: 0.32em;
+    text-indent: 0;
+    opacity: 0.72;
+    padding: 0;
+    transform: none;
+  }
+  .brand-variant-tag::before,
+  .brand-variant-tag::after {
+    display: none;
   }
 }
 
@@ -848,13 +917,6 @@ html[data-holiday] body:not(.scenic-hidden-mode) .app-header {
 html[data-holiday] body:not(.scenic-hidden-mode) .mission-beacon-dot {
   background: rgb(var(--holiday-accent, 234, 88, 12));
   box-shadow: 0 0 9px rgba(var(--holiday-accent, 234, 88, 12), 0.78);
-}
-
-html[data-holiday] body:not(.scenic-hidden-mode) .brand-variant-tag,
-html[data-holiday] body:not(.scenic-hidden-mode) .pin-variant-badge {
-  color: rgb(var(--holiday-accent, 234, 88, 12));
-  background: rgba(var(--holiday-accent, 234, 88, 12), 0.11);
-  border-color: rgba(var(--holiday-accent, 234, 88, 12), 0.30);
 }
 
 /* --- Daily Clean Sweep Celebration Banner & Spammable Cathartic Button --- */
